@@ -1,0 +1,16 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { findRoutine } from "@/lib/recovery/mobility";
+import { MobilityPlayer } from "./mobility-player";
+
+export async function generateMetadata({ params }: PageProps<"/recuperacao/mobilidade/[slug]">): Promise<Metadata> {
+  const { slug } = await params;
+  return { title: findRoutine(slug)?.name ?? "Mobilidade" };
+}
+
+export default async function MobilityRoutinePage({ params }: PageProps<"/recuperacao/mobilidade/[slug]">) {
+  const { slug } = await params;
+  const routine = findRoutine(slug);
+  if (!routine) notFound();
+  return <MobilityPlayer routine={routine} />;
+}

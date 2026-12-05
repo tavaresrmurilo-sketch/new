@@ -10,6 +10,7 @@ import { ActionButton, ConfirmButton } from "@/components/ui/confirm-button";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { Sheet, SheetButton } from "@/components/ui/sheet";
 import { cn } from "@/lib/cn";
+import { formatClock, playBeep, useNow, usePreference, useStoredString, useWakeLock, useWakeLockSupported } from "@/lib/client/timer";
 import { formatKg } from "@/lib/training/progress";
 import { addExerciseToSession, addSet, discardSession, finishSession, removeSet, saveSet } from "../../actions";
 import { ExercisePicker, type ExerciseOption } from "../../_components/exercise-picker";
@@ -52,107 +53,28 @@ function singleTarget(target: string | null): string | null {
   return m ? m[1] : null;
 }
 
-function formatClock(totalSeconds: number): string {
-  const s = Math.max(0, Math.floor(totalSeconds));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const sec = s % 60;
-  const mm = String(m).padStart(h > 0 ? 2 : 1, "0");
-  return h > 0 ? `${h}:${mm}:${String(sec).padStart(2, "0")}` : `${mm}:${String(sec).padStart(2, "0")}`;
-}
-
-function playBeep(ctx: AudioContext) {
-  const start = ctx.currentTime + 0.02;
-  [0, 0.24, 0.48].forEach((offset, i) => {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.value = i === 2 ? 1320 : 880;
-    gain.gain.setValueAtTime(0.0001, start + offset);
-    gain.gain.exponentialRampToValueAtTime(0.4, start + offset + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + offset + 0.2);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start(start + offset);
-    osc.stop(start + offset + 0.22);
-  });
-}
-
 type Rest = { endsAt: number; total: number };
 
+function parseRest(raw: string | null): Rest | null {
+  if (!raw) return null;
+  try {
+    const value = JSON.parse(raw) as Partial<Rest>;
+    return typeof value.endsAt === "number" && typeof value.total === "number" ? { endsAt: value.endsAt, total: value.total } : null;
+  } catch {
+    return null;
+  }
+}
+
+function restFor(seconds: number): Rest {
+  return { endsAt: Date.now() + seconds * 1000, total: seconds };
+}
+
+/** Descanso salvo no aparelho: continua contando se a tela recarregar ou o app for reaberto. */
 function useRestTimer(sessionId: string) {
-  const key = `p27-rest:${sessionId}`;
-  const [rest, setRestState] = useState<Rest | null>(null);
-  const setRest = useCallback(
-    (next: Rest | null) => {
-      setRestState(next);
-      try {
-        if (next) localStorage.setItem(key, JSON.stringify(next));
-        else localStorage.removeItem(key);
-      } catch {
-        /* armazenamento indisponível: o cronômetro funciona só nesta tela */
-      }
-    },
-    [key],
-  );
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(key);
-      if (!raw) return;
-      const saved = JSON.parse(raw) as Rest;
-      if (typeof saved.endsAt === "number" && saved.endsAt > Date.now()) setRestState(saved);
-      else localStorage.removeItem(key);
-    } catch {
-      /* ignora valor inválido */
-    }
-  }, [key]);
+  const [raw, setRaw] = useStoredString(`p27-rest:${sessionId}`);
+  const rest = useMemo(() => parseRest(raw), [raw]);
+  const setRest = useCallback((next: Rest | null) => setRaw(next ? JSON.stringify(next) : null), [setRaw]);
   return { rest, setRest };
-}
-
-function useWakeLock(enabled: boolean) {
-  useEffect(() => {
-    if (!enabled || typeof navigator === "undefined" || !("wakeLock" in navigator)) return;
-    let sentinel: WakeLockSentinel | null = null;
-    let cancelled = false;
-    const request = async () => {
-      try {
-        const lock = await navigator.wakeLock.request("screen");
-        if (cancelled) lock.release().catch(() => {});
-        else sentinel = lock;
-      } catch {
-        /* o navegador pode negar (bateria fraca, aba em segundo plano) */
-      }
-    };
-    const onVisibility = () => {
-      if (document.visibilityState === "visible") request();
-    };
-    request();
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => {
-      cancelled = true;
-      document.removeEventListener("visibilitychange", onVisibility);
-      sentinel?.release().catch(() => {});
-    };
-  }, [enabled]);
-}
-
-function usePreference(key: string, fallback: boolean): [boolean, (v: boolean) => void] {
-  const [value, setValue] = useState(fallback);
-  useEffect(() => {
-    const raw = localStorage.getItem(key);
-    if (raw !== null) setValue(raw === "1");
-  }, [key]);
-  const update = useCallback(
-    (v: boolean) => {
-      setValue(v);
-      try {
-        localStorage.setItem(key, v ? "1" : "0");
-      } catch {
-        /* sem armazenamento */
-      }
-    },
-    [key],
-  );
-  return [value, update];
 }
 
 export function SessionLogger({
@@ -171,12 +93,7 @@ export function SessionLogger({
   options: ExerciseOption[];
 }) {
   const startedAt = useMemo(() => new Date(startedAtIso).getTime(), [startedAtIso]);
-  const [now, setNow] = useState(() => new Date(nowIso).getTime());
-  useEffect(() => {
-    setNow(Date.now());
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, []);
+  const now = useNow(new Date(nowIso).getTime(), 1000);
 
   const allSets = useMemo(() => exercises.flatMap((e) => e.sets), [exercises]);
   const serverDone = useMemo(() => Object.fromEntries(allSets.map((s) => [s.id, s.completed])) as Record<string, boolean>, [allSets]);
@@ -187,8 +104,7 @@ export function SessionLogger({
   const { rest, setRest } = useRestTimer(sessionId);
   const [soundOn, setSoundOn] = usePreference("p27-rest-sound", true);
   const [keepAwake, setKeepAwake] = usePreference("p27-keep-awake", true);
-  const [wakeLockSupported, setWakeLockSupported] = useState(false);
-  useEffect(() => setWakeLockSupported("wakeLock" in navigator), []);
+  const wakeLockSupported = useWakeLockSupported();
   useWakeLock(keepAwake);
   const [info, setInfo] = useState<LoggerExercise | null>(null);
 
@@ -272,7 +188,7 @@ export function SessionLogger({
     });
     if (next) {
       const remaining = allSets.filter((s) => s.id !== set.id && !done[s.id]).length;
-      if (remaining > 0 && set.restSeconds > 0) setRest({ endsAt: Date.now() + set.restSeconds * 1000, total: set.restSeconds });
+      if (remaining > 0 && set.restSeconds > 0) setRest(restFor(set.restSeconds));
       else if (remaining === 0) {
         setRest(null);
         toast.success("Todas as séries feitas! Conclua o treino para salvar.");
@@ -546,24 +462,20 @@ function RestTimer({
   setSoundOn: (v: boolean) => void;
   audioRef: React.RefObject<AudioContext | null>;
 }) {
-  const [now, setNow] = useState(() => Date.now());
+  const now = useNow(0, 250, Boolean(rest));
   const signaled = useRef<number | null>(null);
-  const [finished, setFinished] = useState(false);
-
-  useEffect(() => {
-    if (!rest) return;
-    setFinished(false);
-    setNow(Date.now());
-    const t = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(t);
-  }, [rest]);
-
   const remaining = rest ? Math.max(0, Math.ceil((rest.endsAt - now) / 1000)) : 0;
+  // Descanso que terminou há muito tempo (app reaberto depois) não toca nem aparece.
+  const stale = rest !== null && now - rest.endsAt > 5000;
+  const finished = rest !== null && remaining === 0;
 
   useEffect(() => {
     if (!rest || remaining > 0 || signaled.current === rest.endsAt) return;
     signaled.current = rest.endsAt;
-    setFinished(true);
+    if (stale) {
+      setRest(null);
+      return;
+    }
     if (soundOn && audioRef.current) {
       try {
         playBeep(audioRef.current);
@@ -574,13 +486,13 @@ function RestTimer({
     navigator.vibrate?.([220, 120, 220]);
     const t = setTimeout(() => setRest(null), 4000);
     return () => clearTimeout(t);
-  }, [rest, remaining, soundOn, audioRef, setRest]);
+  }, [rest, remaining, stale, soundOn, audioRef, setRest]);
 
   const pct = rest ? Math.min(1, Math.max(0, remaining / rest.total)) : 0;
 
   return (
     <AnimatePresence>
-      {rest && (
+      {rest && !stale && (
         <motion.div
           key="rest"
           initial={{ y: 120, opacity: 0 }}

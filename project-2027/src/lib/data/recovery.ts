@@ -92,3 +92,17 @@ export async function getMobilityLogs(userId: string, start: string, end: string
     .where(and(eq(mobilityLogs.userId, userId), gte(mobilityLogs.date, start), lte(mobilityLogs.date, end)))
     .orderBy(desc(mobilityLogs.date), desc(mobilityLogs.createdAt));
 }
+
+/** Prontidão de cada dia com check-in ou sono registrado (para a tendência). */
+export async function getReadinessSeries(userId: string, start: string, end: string): Promise<Array<{ date: string; score: number | null; pain: boolean }>> {
+  const [checkins, sleeps] = await Promise.all([getCheckinsBetween(userId, start, end), getSleepLogs(userId, start, end)]);
+  const checkinByDate = new Map(checkins.map((c) => [c.date, c]));
+  const sleepByDate = new Map(sleeps.map((s) => [s.date, s]));
+  const dates = [...new Set([...checkinByDate.keys(), ...sleepByDate.keys()])].sort();
+  return dates.map((date) => {
+    const c = checkinByDate.get(date);
+    const s = sleepByDate.get(date);
+    const r = computeReadiness({ energy: c?.energy, soreness: c?.soreness, mood: c?.mood, stress: c?.stress, pain: c?.pain, sleepMinutes: s?.durationMin, sleepQuality: s?.quality });
+    return { date, score: r.score, pain: Boolean(c?.pain) };
+  });
+}
