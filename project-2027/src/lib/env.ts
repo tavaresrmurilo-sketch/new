@@ -1,0 +1,105 @@
+import "server-only";
+
+/**
+ * Leitura centralizada das variáveis de ambiente do servidor.
+ * Nada aqui é enviado ao navegador. Funções (e não constantes) para que o build
+ * não falhe quando uma integração opcional não estiver configurada.
+ */
+
+function read(name: string): string | undefined {
+  const value = process.env[name];
+  return value && value.trim() !== "" ? value.trim() : undefined;
+}
+
+export function requireEnv(name: string): string {
+  const value = read(name);
+  if (!value) {
+    throw new Error(`Variável de ambiente ${name} não configurada. Veja project-2027/README.md.`);
+  }
+  return value;
+}
+
+export function databaseUrl(): string {
+  return requireEnv("DATABASE_URL");
+}
+
+/** Segredo do app (mínimo 32 caracteres): cifra tokens do Google e assina valores internos. */
+export function appSecret(): string {
+  const value = read("APP_SECRET");
+  if (value && value.length >= 32) return value;
+  if (process.env.NODE_ENV !== "production") {
+    // Apenas em desenvolvimento/teste: evita exigir configuração para rodar localmente.
+    return "dev-only-secret-change-me-dev-only-secret-change-me";
+  }
+  throw new Error("APP_SECRET ausente ou com menos de 32 caracteres. Gere com: npm run secret");
+}
+
+export function appUrl(): string | undefined {
+  const explicit = read("APP_URL") ?? read("NEXT_PUBLIC_APP_URL");
+  if (explicit) return explicit.replace(/\/$/, "");
+  const vercel = read("VERCEL_PROJECT_PRODUCTION_URL");
+  if (vercel) return `https://${vercel}`;
+  return undefined;
+}
+
+export function signupCode(): string | undefined {
+  return read("SIGNUP_CODE");
+}
+
+export type AiProviderName = "anthropic" | "openai";
+
+export type AiConfig = {
+  provider: AiProviderName;
+  apiKey: string;
+  model: string;
+  baseUrl?: string;
+  effort: "low" | "medium" | "high" | "xhigh" | "max";
+};
+
+/** Configuração da IA ou null quando nenhuma chave foi definida (o app usa o motor local). */
+export function aiConfig(): AiConfig | null {
+  const provider = (read("AI_PROVIDER") ?? "anthropic").toLowerCase();
+  if (provider === "openai") {
+    const apiKey = read("AI_API_KEY") ?? read("OPENAI_API_KEY");
+    const model = read("AI_MODEL");
+    if (!apiKey || !model) return null;
+    return {
+      provider: "openai",
+      apiKey,
+      model,
+      baseUrl: (read("AI_BASE_URL") ?? "https://api.openai.com/v1").replace(/\/$/, ""),
+      effort: "low",
+    };
+  }
+  const apiKey = read("AI_API_KEY") ?? read("ANTHROPIC_API_KEY");
+  if (!apiKey) return null;
+  const effort = read("AI_EFFORT");
+  return {
+    provider: "anthropic",
+    apiKey,
+    model: read("AI_MODEL") ?? "claude-opus-5-5",
+    baseUrl: read("AI_BASE_URL"),
+    effort:
+      effort === "medium" || effort === "high" || effort === "xhigh" || effort === "max" || effort === "low"
+        ? effort
+        : "low",
+  };
+}
+
+export function vapidConfig(): { publicKey: string; privateKey: string; subject: string } | null {
+  const publicKey = read("VAPID_PUBLIC_KEY") ?? read("NEXT_PUBLIC_VAPID_PUBLIC_KEY");
+  const privateKey = read("VAPID_PRIVATE_KEY");
+  if (!publicKey || !privateKey) return null;
+  return { publicKey, privateKey, subject: read("VAPID_SUBJECT") ?? "mailto:admin@example.com" };
+}
+
+export function cronSecret(): string | undefined {
+  return read("CRON_SECRET");
+}
+
+export function googleConfig(): { clientId: string; clientSecret: string } | null {
+  const clientId = read("GOOGLE_CLIENT_ID");
+  const clientSecret = read("GOOGLE_CLIENT_SECRET");
+  if (!clientId || !clientSecret) return null;
+  return { clientId, clientSecret };
+}

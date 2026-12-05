@@ -1,0 +1,139 @@
+"use client";
+
+import { createContext, startTransition, useActionState, useContext, useEffect, useRef, type ReactNode } from "react";
+import { useFormStatus } from "react-dom";
+import { toast } from "sonner";
+import { cn } from "@/lib/cn";
+import { buttonClasses, type ButtonSize, type ButtonVariant } from "./button";
+import { useSheet } from "./sheet";
+import { Spinner } from "./spinner";
+
+export type FormResult = { ok: true; message?: string; data?: unknown } | { ok: false; error: string };
+
+const PendingContext = createContext(false);
+
+/**
+ * Formulário ligado a uma Server Action. Mostra o retorno como aviso (toast),
+ * preserva o que foi digitado quando há erro e pode limpar/fechar ao concluir.
+ */
+export function ActionForm({
+  action,
+  children,
+  className,
+  onSuccess,
+  resetOnSuccess = false,
+  confirmMessage,
+  id,
+  keepOpen = false,
+}: {
+  action: (formData: FormData) => Promise<FormResult | void>;
+  children: ReactNode;
+  className?: string;
+  onSuccess?: (result: FormResult) => void;
+  resetOnSuccess?: boolean;
+  confirmMessage?: string;
+  id?: string;
+  /** Dentro de um painel, fecha ao concluir com sucesso (padrão: sim). */
+  keepOpen?: boolean;
+}) {
+  const sheet = useSheet();
+  const formRef = useRef<HTMLFormElement>(null);
+  const [state, dispatch, pending] = useActionState<{ n: number; result: FormResult | null }, FormData>(
+    async (prev, formData) => {
+      try {
+        const result = (await action(formData)) ?? { ok: true };
+        return { n: prev.n + 1, result };
+      } catch (error) {
+        // Redirecionamentos do Next.js são lançados como erro e devem seguir adiante.
+        if (error && typeof error === "object" && "digest" in error) throw error;
+        return { n: prev.n + 1, result: { ok: false, error: "Não foi possível concluir. Tente novamente." } };
+      }
+    },
+    { n: 0, result: null },
+  );
+
+  const onSuccessRef = useRef(onSuccess);
+  useEffect(() => {
+    onSuccessRef.current = onSuccess;
+  });
+
+  useEffect(() => {
+    const result = state.result;
+    if (!result) return;
+    if (result.ok) {
+      if (result.message) toast.success(result.message);
+      if (resetOnSuccess) formRef.current?.reset();
+      onSuccessRef.current?.(result);
+      if (!keepOpen) sheet?.close();
+    } else {
+      toast.error(result.error);
+    }
+  }, [state, resetOnSuccess, keepOpen, sheet]);
+
+  return (
+    <PendingContext.Provider value={pending}>
+      <form
+        id={id}
+        ref={formRef}
+        className={className}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (pending) return;
+          if (confirmMessage && !window.confirm(confirmMessage)) return;
+          const formData = new FormData(event.currentTarget);
+          const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+          if (submitter?.name) formData.set(submitter.name, submitter.value);
+          startTransition(() => dispatch(formData));
+        }}
+      >
+        {children}
+      </form>
+    </PendingContext.Provider>
+  );
+}
+
+export function useFormPending(): boolean {
+  const ctx = useContext(PendingContext);
+  const { pending } = useFormStatus();
+  return ctx || pending;
+}
+
+export function SubmitButton({
+  children,
+  variant = "primary",
+  size = "md",
+  className,
+  name,
+  value,
+  disabled,
+  form,
+}: {
+  children: ReactNode;
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  className?: string;
+  name?: string;
+  value?: string;
+  disabled?: boolean;
+  form?: string;
+}) {
+  const pending = useFormPending();
+  return (
+    <button
+      type="submit"
+      name={name}
+      value={value}
+      form={form}
+      disabled={disabled || pending}
+      aria-busy={pending}
+      className={cn(buttonClasses(variant, size, className), "relative")}
+    >
+      <span className={cn("inline-flex items-center gap-2", pending && "opacity-0")}>{children}</span>
+      {pending && (
+        <span className="absolute inset-0 flex items-center justify-center">
+          <Spinner className="size-4" />
+        </span>
+      )}
+    </button>
+  );
+}

@@ -1,0 +1,141 @@
+import "server-only";
+import { and, count, eq, gte, isNotNull, lte } from "drizzle-orm";
+import { addDays, diffDays, eachDay, startOfWeek, weekdayOf, zonedToUtc } from "@/lib/dates";
+import { db } from "@/lib/db";
+import { tasks, type Profile } from "@/lib/db/schema";
+import { computeReadiness, TEEN_SLEEP_MAX_HOURS, TEEN_SLEEP_MIN_HOURS } from "@/lib/recovery/readiness";
+import { getRestDaysBetween, isGymDay } from "./agenda";
+import { getHabitsWithLogs, habitCompletion } from "./habits";
+import { getCheckinsBetween, getHydrationByDay, getMobilityLogs, getSleepLogs } from "./recovery";
+import { getDiveScores, getJournalBetween } from "./sports";
+import { getSessionsBetween } from "./training";
+
+export type WeeklySummary = {
+  weekStart: string;
+  weekEnd: string;
+  elapsedDays: number;
+  complete: boolean;
+  sessionsDone: number;
+  sessionsPlanned: number;
+  setsDone: number;
+  volumeKg: number;
+  trainingMinutes: number;
+  avgEffort: number | null;
+  sleepAvgMin: number | null;
+  nightsLogged: number;
+  nightsInRange: number;
+  hydrationAvgMl: number | null;
+  hydrationDaysLogged: number;
+  hydrationDaysOnGoal: number;
+  readinessAvg: number | null;
+  checkins: number;
+  painDays: number;
+  habitsDone: number;
+  habitsTarget: number;
+  tasksCompleted: number;
+  divesLogged: number;
+  bestDive: { code: string; total: number; event: string } | null;
+  journalEntries: number;
+  mobilityMinutes: number;
+  restDays: number;
+};
+
+function avg(values: number[]): number | null {
+  return values.length === 0 ? null : values.reduce((a, b) => a + b, 0) / values.length;
+}
+
+/** Resumo de uma semana (segunda a domingo) calculado só com os registros do atleta. */
+export async function getWeeklySummary(userId: string, profile: Profile, anyDayInWeek: string, today: string): Promise<WeeklySummary> {
+  const weekStart = startOfWeek(anyDayInWeek);
+  const weekEnd = addDays(weekStart, 6);
+  const lastDay = today < weekEnd ? today : weekEnd;
+  const elapsed = lastDay < weekStart ? [] : eachDay(weekStart, lastDay);
+
+  const [sessions, rests, sleeps, hydration, checkins, habitList, dives, journal, mobility, taskRow] = await Promise.all([
+    getSessionsBetween(userId, weekStart, weekEnd),
+    getRestDaysBetween(userId, weekStart, weekEnd),
+    getSleepLogs(userId, weekStart, weekEnd),
+    getHydrationByDay(userId, weekStart, weekEnd),
+    getCheckinsBetween(userId, weekStart, weekEnd),
+    getHabitsWithLogs(userId, weekStart, weekEnd),
+    getDiveScores(userId, weekStart, weekEnd),
+    getJournalBetween(userId, weekStart, weekEnd),
+    getMobilityLogs(userId, weekStart, weekEnd),
+    db
+      .select({ total: count() })
+      .from(tasks)
+      .where(
+        and(
+          eq(tasks.userId, userId),
+          isNotNull(tasks.completedAt),
+          gte(tasks.completedAt, zonedToUtc(weekStart, "00:00", profile.timezone)),
+          lte(tasks.completedAt, zonedToUtc(addDays(weekEnd, 1), "00:00", profile.timezone)),
+        ),
+      ),
+  ]);
+
+  const restDates = new Set(rests.map((r) => r.date));
+  const weekDays = eachDay(weekStart, weekEnd);
+  const sessionsPlanned = weekDays.filter((d) => isGymDay(profile, d, restDates)).length;
+
+  const trainingMinutes = sessions.reduce((a, s) => {
+    if (!s.finishedAt) return a;
+    const min = Math.round((s.finishedAt.getTime() - s.startedAt.getTime()) / 60000);
+    return a + (min > 0 && min < 360 ? min : 0);
+  }, 0);
+
+  const sleepMinutes = sleeps.map((s) => s.durationMin);
+  const hydrationValues = [...hydration.values()];
+  const sleepByDate = new Map(sleeps.map((s) => [s.date, s]));
+  const readinessScores = checkins
+    .map((c) => {
+      const sleep = sleepByDate.get(c.date);
+      return computeReadiness({ ...c, sleepMinutes: sleep?.durationMin, sleepQuality: sleep?.quality }).score;
+    })
+    .filter((s): s is number => s !== null);
+  const habits = habitCompletion(habitList, elapsed, weekdayOf);
+  const best = dives.reduce<(typeof dives)[number] | null>((b, d) => (!b || d.totalScore > b.totalScore ? d : b), null);
+  const efforts = sessions.map((s) => s.perceivedEffort).filter((e): e is number => e !== null);
+
+  return {
+    weekStart,
+    weekEnd,
+    elapsedDays: elapsed.length,
+    complete: today > weekEnd,
+    sessionsDone: sessions.length,
+    sessionsPlanned,
+    setsDone: sessions.reduce((a, s) => a + s.summary.completedSets, 0),
+    volumeKg: sessions.reduce((a, s) => a + s.summary.volumeKg, 0),
+    trainingMinutes,
+    avgEffort: avg(efforts),
+    sleepAvgMin: avg(sleepMinutes),
+    nightsLogged: sleeps.length,
+    nightsInRange: sleepMinutes.filter((m) => m >= TEEN_SLEEP_MIN_HOURS * 60 && m <= TEEN_SLEEP_MAX_HOURS * 60).length,
+    hydrationAvgMl: avg(hydrationValues),
+    hydrationDaysLogged: hydrationValues.length,
+    hydrationDaysOnGoal: hydrationValues.filter((v) => v >= profile.hydrationGoalMl).length,
+    readinessAvg: avg(readinessScores),
+    checkins: checkins.length,
+    painDays: checkins.filter((c) => c.pain).length,
+    habitsDone: habits.done,
+    habitsTarget: habits.target,
+    tasksCompleted: taskRow[0]?.total ?? 0,
+    divesLogged: dives.length,
+    bestDive: best ? { code: best.diveCode, total: best.totalScore, event: best.event } : null,
+    journalEntries: journal.length,
+    mobilityMinutes: mobility.reduce((a, m) => a + m.durationMin, 0),
+    restDays: rests.length,
+  };
+}
+
+export function prepDayInfo(profile: Profile, today: string): { dayNumber: number | null; daysToStart: number | null; daysToReturn: number | null; progress: number | null } {
+  const sinceStart = diffDays(profile.prepStartDate, today);
+  const daysToReturn = profile.returnDate ? diffDays(today, profile.returnDate) : null;
+  const total = profile.returnDate ? diffDays(profile.prepStartDate, profile.returnDate) : null;
+  return {
+    dayNumber: sinceStart >= 0 ? sinceStart + 1 : null,
+    daysToStart: sinceStart < 0 ? -sinceStart : null,
+    daysToReturn,
+    progress: total && total > 0 ? Math.max(0, Math.min(1, sinceStart / total)) : null,
+  };
+}

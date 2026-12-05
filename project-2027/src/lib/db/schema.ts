@@ -1,0 +1,850 @@
+import { relations, sql } from "drizzle-orm";
+import {
+  bigserial,
+  boolean,
+  date,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  real,
+  smallint,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+/* -------------------------------------------------------------------------- */
+/* Tipos compartilhados das colunas JSON                                        */
+/* -------------------------------------------------------------------------- */
+
+export type MealSlot =
+  | "cafe_da_manha"
+  | "lanche_manha"
+  | "almoco"
+  | "lanche_tarde"
+  | "pre_treino"
+  | "pos_treino"
+  | "jantar"
+  | "ceia";
+
+export type MealTimes = Record<MealSlot, { time: string; enabled: boolean }>;
+
+export type NotificationPrefs = {
+  agenda: boolean;
+  tasks: boolean;
+  gym: boolean;
+  gymMinutesBefore: number;
+  meals: boolean;
+  hydration: boolean;
+  hydrationIntervalMin: number;
+  sleep: boolean;
+  sleepMinutesBefore: number;
+  dailySummary: boolean;
+  checkin: boolean;
+};
+
+export type RecipeIngredient = {
+  /** Chave canônica usada no cruzamento com a despensa (ex.: "ovo", "banana"). */
+  key: string;
+  /** Texto exibido (ex.: "2 ovos"). */
+  name: string;
+  quantity?: string;
+  optional?: boolean;
+};
+
+export type RecipeSubstitution = { ingredient: string; options: string[] };
+
+export type AssistantActionView = {
+  id: string;
+  type: string;
+  summary: string;
+  status: "pendente" | "confirmada" | "cancelada" | "expirada" | "falhou";
+  items?: string[];
+  result?: string;
+};
+
+/* -------------------------------------------------------------------------- */
+/* Autenticação                                                                */
+/* -------------------------------------------------------------------------- */
+
+export const users = pgTable("users", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  name: text("name").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  passwordChangedAt: timestamp("password_changed_at", { withTimezone: true }),
+});
+
+export const sessions = pgTable(
+  "sessions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull().unique(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).defaultNow().notNull(),
+    userAgent: text("user_agent"),
+  },
+  (t) => [index("sessions_user_idx").on(t.userId)],
+);
+
+export const authAttempts = pgTable(
+  "auth_attempts",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    key: text("key").notNull(),
+    success: boolean("success").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("auth_attempts_key_idx").on(t.key, t.createdAt)],
+);
+
+/* -------------------------------------------------------------------------- */
+/* Perfil e preferências                                                       */
+/* -------------------------------------------------------------------------- */
+
+export const profiles = pgTable("profiles", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  timezone: text("timezone").notNull().default("America/Sao_Paulo"),
+  diveEvents: text("dive_events").array().notNull().default(sql`'{}'::text[]`),
+  club: text("club"),
+  coachName: text("coach_name"),
+  prepStartDate: date("prep_start_date", { mode: "string" }).notNull().default("2026-12-05"),
+  returnDate: date("return_date", { mode: "string" }),
+  returnTime: text("return_time").notNull().default("08:00"),
+  returnLabel: text("return_label").notNull().default("Retorno aos treinos na piscina"),
+  gymDays: integer("gym_days").array().notNull().default(sql`'{1,3,5}'::integer[]`),
+  gymTime: text("gym_time").notNull().default("16:00"),
+  gymDurationMin: integer("gym_duration_min").notNull().default(75),
+  wakeTime: text("wake_time").notNull().default("07:00"),
+  sleepTime: text("sleep_time").notNull().default("22:30"),
+  mealTimes: jsonb("meal_times").$type<MealTimes>().notNull(),
+  hydrationGoalMl: integer("hydration_goal_ml").notNull().default(2000),
+  dietaryPattern: text("dietary_pattern").notNull().default("onivoro"),
+  allergies: text("allergies").array().notNull().default(sql`'{}'::text[]`),
+  dislikes: text("dislikes").array().notNull().default(sql`'{}'::text[]`),
+  likes: text("likes").array().notNull().default(sql`'{}'::text[]`),
+  notificationPrefs: jsonb("notification_prefs").$type<NotificationPrefs>().notNull(),
+  aiEnabled: boolean("ai_enabled").notNull().default(true),
+  onboardedAt: timestamp("onboarded_at", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+/* -------------------------------------------------------------------------- */
+/* Organização pessoal                                                         */
+/* -------------------------------------------------------------------------- */
+
+export const tasks = pgTable(
+  "tasks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    notes: text("notes"),
+    dueDate: date("due_date", { mode: "string" }),
+    dueTime: text("due_time"),
+    priority: smallint("priority").notNull().default(2),
+    category: text("category").notNull().default("pessoal"),
+    repeat: text("repeat").notNull().default("none"),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    createdBy: text("created_by").notNull().default("usuario"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("tasks_user_idx").on(t.userId, t.completedAt, t.dueDate)],
+);
+
+export const events = pgTable(
+  "events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    category: text("category").notNull().default("pessoal"),
+    date: date("date", { mode: "string" }).notNull(),
+    startTime: text("start_time"),
+    endTime: text("end_time"),
+    allDay: boolean("all_day").notNull().default(false),
+    location: text("location"),
+    notes: text("notes"),
+    recurrence: text("recurrence").notNull().default("none"),
+    recurrenceDays: integer("recurrence_days").array().notNull().default(sql`'{}'::integer[]`),
+    recurrenceUntil: date("recurrence_until", { mode: "string" }),
+    exceptions: date("exceptions", { mode: "string" }).array().notNull().default(sql`'{}'::date[]`),
+    reminderMinutes: integer("reminder_minutes"),
+    syncGoogle: boolean("sync_google").notNull().default(false),
+    googleEventId: text("google_event_id"),
+    createdBy: text("created_by").notNull().default("usuario"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("events_user_date_idx").on(t.userId, t.date)],
+);
+
+export const habits = pgTable(
+  "habits",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    icon: text("icon").notNull().default("check"),
+    color: text("color").notNull().default("blue"),
+    targetDays: integer("target_days").array().notNull().default(sql`'{0,1,2,3,4,5,6}'::integer[]`),
+    sortOrder: integer("sort_order").notNull().default(0),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("habits_user_idx").on(t.userId)],
+);
+
+export const habitLogs = pgTable(
+  "habit_logs",
+  {
+    habitId: uuid("habit_id")
+      .notNull()
+      .references(() => habits.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    date: date("date", { mode: "string" }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.habitId, t.date] }), index("habit_logs_user_date_idx").on(t.userId, t.date)],
+);
+
+/* -------------------------------------------------------------------------- */
+/* Academia                                                                    */
+/* -------------------------------------------------------------------------- */
+
+export const exercises = pgTable(
+  "exercises",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** null = exercício da biblioteca do app (somente leitura). */
+    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+    slug: text("slug"),
+    name: text("name").notNull(),
+    muscleGroup: text("muscle_group").notNull(),
+    category: text("category").notNull(),
+    equipment: text("equipment").notNull().default("Peso corporal"),
+    instructions: text("instructions").notNull().default(""),
+    safetyTips: text("safety_tips").notNull().default(""),
+    divingBenefit: text("diving_benefit").notNull().default(""),
+    measure: text("measure").notNull().default("reps"),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("exercises_slug_idx").on(t.slug), index("exercises_user_idx").on(t.userId)],
+);
+
+export const workoutPlans = pgTable(
+  "workout_plans",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    focus: text("focus").notNull().default(""),
+    notes: text("notes").notNull().default(""),
+    weekdays: integer("weekdays").array().notNull().default(sql`'{}'::integer[]`),
+    color: text("color").notNull().default("blue"),
+    isActive: boolean("is_active").notNull().default(true),
+    sortOrder: integer("sort_order").notNull().default(0),
+    updatedBy: text("updated_by").notNull().default("atleta"),
+    updatedByName: text("updated_by_name"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("workout_plans_user_idx").on(t.userId)],
+);
+
+export const workoutPlanExercises = pgTable(
+  "workout_plan_exercises",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    planId: uuid("plan_id")
+      .notNull()
+      .references(() => workoutPlans.id, { onDelete: "cascade" }),
+    exerciseId: uuid("exercise_id")
+      .notNull()
+      .references(() => exercises.id, { onDelete: "restrict" }),
+    position: integer("position").notNull().default(0),
+    sets: integer("sets").notNull().default(3),
+    reps: text("reps").notNull().default("10"),
+    targetLoadKg: real("target_load_kg"),
+    restSeconds: integer("rest_seconds").notNull().default(90),
+    notes: text("notes").notNull().default(""),
+  },
+  (t) => [index("wpe_plan_idx").on(t.planId)],
+);
+
+export const workoutSessions = pgTable(
+  "workout_sessions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    planId: uuid("plan_id").references(() => workoutPlans.id, { onDelete: "set null" }),
+    planName: text("plan_name").notNull().default("Treino livre"),
+    date: date("date", { mode: "string" }).notNull(),
+    status: text("status").notNull().default("em_andamento"),
+    startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    perceivedEffort: smallint("perceived_effort"),
+    notes: text("notes"),
+  },
+  (t) => [index("workout_sessions_user_date_idx").on(t.userId, t.date)],
+);
+
+export const workoutSets = pgTable(
+  "workout_sets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => workoutSessions.id, { onDelete: "cascade" }),
+    exerciseId: uuid("exercise_id")
+      .notNull()
+      .references(() => exercises.id, { onDelete: "restrict" }),
+    position: integer("position").notNull().default(0),
+    setNumber: integer("set_number").notNull(),
+    targetReps: text("target_reps"),
+    reps: integer("reps"),
+    loadKg: real("load_kg"),
+    durationSec: integer("duration_sec"),
+    restSeconds: integer("rest_seconds").notNull().default(90),
+    completed: boolean("completed").notNull().default(false),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+  },
+  (t) => [index("workout_sets_session_idx").on(t.sessionId), index("workout_sets_exercise_idx").on(t.exerciseId)],
+);
+
+/* -------------------------------------------------------------------------- */
+/* Alimentação                                                                 */
+/* -------------------------------------------------------------------------- */
+
+export const recipes = pgTable(
+  "recipes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** null = receita da biblioteca do app. */
+    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+    slug: text("slug"),
+    title: text("title").notNull(),
+    description: text("description").notNull().default(""),
+    slots: text("slots").array().notNull().default(sql`'{}'::text[]`),
+    prepMinutes: integer("prep_minutes").notNull().default(15),
+    difficulty: text("difficulty").notNull().default("facil"),
+    servings: integer("servings").notNull().default(1),
+    ingredients: jsonb("ingredients").$type<RecipeIngredient[]>().notNull(),
+    steps: jsonb("steps").$type<string[]>().notNull(),
+    substitutions: jsonb("substitutions").$type<RecipeSubstitution[]>().notNull(),
+    tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
+    allergens: text("allergens").array().notNull().default(sql`'{}'::text[]`),
+    tips: text("tips").notNull().default(""),
+    source: text("source").notNull().default("app"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("recipes_slug_idx").on(t.slug), index("recipes_user_idx").on(t.userId)],
+);
+
+export const recipeFavorites = pgTable(
+  "recipe_favorites",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    recipeId: uuid("recipe_id")
+      .notNull()
+      .references(() => recipes.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.recipeId] })],
+);
+
+export const pantryItems = pgTable(
+  "pantry_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    normalized: text("normalized").notNull(),
+    category: text("category").notNull().default("outros"),
+    location: text("location").notNull().default("geladeira"),
+    quantity: text("quantity"),
+    expiresOn: date("expires_on", { mode: "string" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("pantry_user_name_idx").on(t.userId, t.normalized)],
+);
+
+export const shoppingItems = pgTable(
+  "shopping_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    normalized: text("normalized").notNull(),
+    quantity: text("quantity"),
+    category: text("category").notNull().default("outros"),
+    checked: boolean("checked").notNull().default(false),
+    sourceRecipeId: uuid("source_recipe_id").references(() => recipes.id, { onDelete: "set null" }),
+    sourceLabel: text("source_label"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("shopping_user_name_idx").on(t.userId, t.normalized)],
+);
+
+export const meals = pgTable(
+  "meals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    date: date("date", { mode: "string" }).notNull(),
+    slot: text("slot").notNull(),
+    title: text("title").notNull(),
+    recipeId: uuid("recipe_id").references(() => recipes.id, { onDelete: "set null" }),
+    notes: text("notes"),
+    status: text("status").notNull().default("planejada"),
+    createdBy: text("created_by").notNull().default("usuario"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("meals_user_date_idx").on(t.userId, t.date)],
+);
+
+/* -------------------------------------------------------------------------- */
+/* Evolução esportiva                                                          */
+/* -------------------------------------------------------------------------- */
+
+export const personalRecords = pgTable(
+  "personal_records",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    category: text("category").notNull().default("salto"),
+    name: text("name").notNull(),
+    value: real("value").notNull(),
+    unit: text("unit").notNull().default("pontos"),
+    betterDirection: text("better_direction").notNull().default("maior"),
+    date: date("date", { mode: "string" }).notNull(),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("prs_user_idx").on(t.userId, t.name)],
+);
+
+export const competitions = pgTable(
+  "competitions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    location: text("location"),
+    startDate: date("start_date", { mode: "string" }).notNull(),
+    endDate: date("end_date", { mode: "string" }),
+    level: text("level").notNull().default("estadual"),
+    status: text("status").notNull().default("planejada"),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("competitions_user_idx").on(t.userId, t.startDate)],
+);
+
+export const competitionResults = pgTable(
+  "competition_results",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    competitionId: uuid("competition_id")
+      .notNull()
+      .references(() => competitions.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    event: text("event").notNull(),
+    ageGroup: text("age_group"),
+    placement: integer("placement"),
+    totalScore: real("total_score"),
+    medal: text("medal"),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("results_competition_idx").on(t.competitionId), index("results_user_idx").on(t.userId)],
+);
+
+export const diveScores = pgTable(
+  "dive_scores",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    date: date("date", { mode: "string" }).notNull(),
+    context: text("context").notNull().default("treino"),
+    competitionId: uuid("competition_id").references(() => competitions.id, { onDelete: "set null" }),
+    event: text("event").notNull(),
+    diveCode: text("dive_code").notNull(),
+    difficulty: real("difficulty").notNull(),
+    judgeScores: real("judge_scores").array().notNull().default(sql`'{}'::real[]`),
+    totalScore: real("total_score").notNull(),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("dive_scores_user_idx").on(t.userId, t.date)],
+);
+
+export const goals = pgTable(
+  "goals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    description: text("description"),
+    category: text("category").notNull().default("esportiva"),
+    targetValue: real("target_value"),
+    currentValue: real("current_value"),
+    unit: text("unit"),
+    targetDate: date("target_date", { mode: "string" }),
+    status: text("status").notNull().default("ativa"),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("goals_user_idx").on(t.userId)],
+);
+
+export const qualifyingStandards = pgTable(
+  "qualifying_standards",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    competition: text("competition").notNull(),
+    event: text("event").notNull(),
+    ageGroup: text("age_group"),
+    requiredScore: real("required_score").notNull(),
+    validFrom: date("valid_from", { mode: "string" }),
+    deadline: date("deadline", { mode: "string" }),
+    source: text("source"),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("standards_user_idx").on(t.userId)],
+);
+
+export const journalEntries = pgTable(
+  "journal_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    date: date("date", { mode: "string" }).notNull(),
+    title: text("title"),
+    content: text("content").notNull(),
+    mood: smallint("mood"),
+    energy: smallint("energy"),
+    tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("journal_user_date_idx").on(t.userId, t.date)],
+);
+
+/* -------------------------------------------------------------------------- */
+/* Sono e recuperação                                                          */
+/* -------------------------------------------------------------------------- */
+
+export const sleepLogs = pgTable(
+  "sleep_logs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Data da manhã em que acordou. */
+    date: date("date", { mode: "string" }).notNull(),
+    bedtime: text("bedtime").notNull(),
+    wakeTime: text("wake_time").notNull(),
+    durationMin: integer("duration_min").notNull(),
+    quality: smallint("quality").notNull().default(3),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("sleep_user_date_idx").on(t.userId, t.date)],
+);
+
+export const hydrationLogs = pgTable(
+  "hydration_logs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    date: date("date", { mode: "string" }).notNull(),
+    amountMl: integer("amount_ml").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("hydration_user_date_idx").on(t.userId, t.date)],
+);
+
+export const wellnessCheckins = pgTable(
+  "wellness_checkins",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    date: date("date", { mode: "string" }).notNull(),
+    energy: smallint("energy").notNull(),
+    soreness: smallint("soreness").notNull(),
+    mood: smallint("mood").notNull(),
+    stress: smallint("stress").notNull(),
+    pain: boolean("pain").notNull().default(false),
+    painNotes: text("pain_notes"),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("checkin_user_date_idx").on(t.userId, t.date)],
+);
+
+export const restDays = pgTable(
+  "rest_days",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    date: date("date", { mode: "string" }).notNull(),
+    type: text("type").notNull().default("total"),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("rest_user_date_idx").on(t.userId, t.date)],
+);
+
+export const mobilityLogs = pgTable(
+  "mobility_logs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    date: date("date", { mode: "string" }).notNull(),
+    routineSlug: text("routine_slug").notNull(),
+    durationMin: integer("duration_min").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("mobility_user_date_idx").on(t.userId, t.date)],
+);
+
+/* -------------------------------------------------------------------------- */
+/* Notificações                                                                */
+/* -------------------------------------------------------------------------- */
+
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull().unique(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    userAgent: text("user_agent"),
+    failureCount: integer("failure_count").notNull().default(0),
+    lastSuccessAt: timestamp("last_success_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("push_user_idx").on(t.userId)],
+);
+
+export const notificationLog = pgTable(
+  "notification_log",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.key] })],
+);
+
+/* -------------------------------------------------------------------------- */
+/* Assistente com IA                                                           */
+/* -------------------------------------------------------------------------- */
+
+export const aiConversations = pgTable(
+  "ai_conversations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    title: text("title").notNull().default("Nova conversa"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("ai_conv_user_idx").on(t.userId, t.updatedAt)],
+);
+
+export const aiMessages = pgTable(
+  "ai_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references(() => aiConversations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    role: text("role").notNull(),
+    content: text("content").notNull(),
+    actions: jsonb("actions").$type<AssistantActionView[]>().notNull().default(sql`'[]'::jsonb`),
+    engine: text("engine"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("ai_msg_conv_idx").on(t.conversationId, t.createdAt)],
+);
+
+export const aiPendingActions = pgTable(
+  "ai_pending_actions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    conversationId: uuid("conversation_id").references(() => aiConversations.id, { onDelete: "cascade" }),
+    type: text("type").notNull(),
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+    summary: text("summary").notNull(),
+    status: text("status").notNull().default("pendente"),
+    result: text("result"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  },
+  (t) => [index("ai_actions_user_idx").on(t.userId, t.status)],
+);
+
+/* -------------------------------------------------------------------------- */
+/* Integrações e compartilhamento                                              */
+/* -------------------------------------------------------------------------- */
+
+export const googleAccounts = pgTable("google_accounts", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  email: text("email"),
+  refreshTokenEnc: text("refresh_token_enc").notNull(),
+  accessTokenEnc: text("access_token_enc"),
+  accessTokenExpiresAt: timestamp("access_token_expires_at", { withTimezone: true }),
+  calendarId: text("calendar_id").notNull().default("primary"),
+  showEvents: boolean("show_events").notNull().default(true),
+  connectedAt: timestamp("connected_at", { withTimezone: true }).defaultNow().notNull(),
+  lastError: text("last_error"),
+});
+
+export const shareLinks = pgTable(
+  "share_links",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull().unique(),
+    label: text("label").notNull(),
+    scope: text("scope").notNull().default("fichas"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("share_links_user_idx").on(t.userId)],
+);
+
+/* -------------------------------------------------------------------------- */
+/* Relações (API relacional do Drizzle)                                        */
+/* -------------------------------------------------------------------------- */
+
+export const workoutPlansRelations = relations(workoutPlans, ({ many }) => ({
+  items: many(workoutPlanExercises),
+}));
+
+export const workoutPlanExercisesRelations = relations(workoutPlanExercises, ({ one }) => ({
+  plan: one(workoutPlans, { fields: [workoutPlanExercises.planId], references: [workoutPlans.id] }),
+  exercise: one(exercises, { fields: [workoutPlanExercises.exerciseId], references: [exercises.id] }),
+}));
+
+export const workoutSessionsRelations = relations(workoutSessions, ({ many }) => ({
+  sets: many(workoutSets),
+}));
+
+export const workoutSetsRelations = relations(workoutSets, ({ one }) => ({
+  session: one(workoutSessions, { fields: [workoutSets.sessionId], references: [workoutSessions.id] }),
+  exercise: one(exercises, { fields: [workoutSets.exerciseId], references: [exercises.id] }),
+}));
+
+export const competitionsRelations = relations(competitions, ({ many }) => ({
+  results: many(competitionResults),
+}));
+
+export const competitionResultsRelations = relations(competitionResults, ({ one }) => ({
+  competition: one(competitions, {
+    fields: [competitionResults.competitionId],
+    references: [competitions.id],
+  }),
+}));
+
+export type Profile = typeof profiles.$inferSelect;
+export type Task = typeof tasks.$inferSelect;
+export type CalendarEvent = typeof events.$inferSelect;
+export type Habit = typeof habits.$inferSelect;
+export type Exercise = typeof exercises.$inferSelect;
+export type WorkoutPlan = typeof workoutPlans.$inferSelect;
+export type WorkoutPlanExercise = typeof workoutPlanExercises.$inferSelect;
+export type WorkoutSession = typeof workoutSessions.$inferSelect;
+export type WorkoutSet = typeof workoutSets.$inferSelect;
+export type Recipe = typeof recipes.$inferSelect;
+export type PantryItem = typeof pantryItems.$inferSelect;
+export type ShoppingItem = typeof shoppingItems.$inferSelect;
+export type Meal = typeof meals.$inferSelect;
+export type PersonalRecord = typeof personalRecords.$inferSelect;
+export type Competition = typeof competitions.$inferSelect;
+export type CompetitionResult = typeof competitionResults.$inferSelect;
+export type DiveScore = typeof diveScores.$inferSelect;
+export type Goal = typeof goals.$inferSelect;
+export type QualifyingStandard = typeof qualifyingStandards.$inferSelect;
+export type JournalEntry = typeof journalEntries.$inferSelect;
+export type SleepLog = typeof sleepLogs.$inferSelect;
+export type WellnessCheckin = typeof wellnessCheckins.$inferSelect;
+export type RestDay = typeof restDays.$inferSelect;

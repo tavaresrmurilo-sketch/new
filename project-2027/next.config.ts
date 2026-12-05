@@ -1,0 +1,49 @@
+import path from "node:path";
+import type { NextConfig } from "next";
+
+// Este app vive na pasta project-2027/ de um repositório que contém outros projetos
+// (cada um com seu próprio package-lock.json). Fixamos a raiz para o Turbopack não subir até a pasta pai.
+const projectRoot = path.resolve(__dirname);
+
+// Cabeçalhos de segurança aplicados a todas as respostas. A Content-Security-Policy com nonce
+// por requisição é aplicada em src/proxy.ts (precisa ser gerada a cada página).
+const securityHeaders = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()" },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+];
+
+const nextConfig: NextConfig = {
+  reactStrictMode: true,
+  turbopack: { root: projectRoot },
+  outputFileTracingRoot: projectRoot,
+  poweredByHeader: false,
+  devIndicators: false,
+  // Não gerar AGENTS.md automaticamente neste subprojeto.
+  agentRules: false,
+  serverExternalPackages: ["web-push"],
+  experimental: {
+    // Detecta quedas de conexão e reenvia navegações e Server Actions quando a rede volta
+    // (útil na academia, onde o sinal costuma oscilar).
+    useOffline: true,
+    agentUpgrade: false,
+  },
+  async headers() {
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Service-Worker-Allowed", value: "/" },
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+        ],
+      },
+    ];
+  },
+};
+
+export default nextConfig;
