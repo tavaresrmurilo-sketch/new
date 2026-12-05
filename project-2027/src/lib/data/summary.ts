@@ -44,23 +44,27 @@ function avg(values: number[]): number | null {
   return values.length === 0 ? null : values.reduce((a, b) => a + b, 0) / values.length;
 }
 
-/** Resumo de uma semana (segunda a domingo) calculado só com os registros do atleta. */
-export async function getWeeklySummary(userId: string, profile: Profile, anyDayInWeek: string, today: string): Promise<WeeklySummary> {
+/**
+ * Resumo de uma semana (segunda a domingo) calculado só com os registros do atleta.
+ * `cutoff` limita os dados considerados (ex.: hoje, ou o mesmo dia da semana passada para comparar).
+ */
+export async function getWeeklySummary(userId: string, profile: Profile, anyDayInWeek: string, cutoff: string): Promise<WeeklySummary> {
   const weekStart = startOfWeek(anyDayInWeek);
   const weekEnd = addDays(weekStart, 6);
-  const lastDay = today < weekEnd ? today : weekEnd;
+  const lastDay = cutoff < weekEnd ? cutoff : weekEnd;
   const elapsed = lastDay < weekStart ? [] : eachDay(weekStart, lastDay);
+  const dataEnd = lastDay < weekStart ? addDays(weekStart, -1) : lastDay;
 
   const [sessions, rests, sleeps, hydration, checkins, habitList, dives, journal, mobility, taskRow] = await Promise.all([
-    getSessionsBetween(userId, weekStart, weekEnd),
+    getSessionsBetween(userId, weekStart, dataEnd),
     getRestDaysBetween(userId, weekStart, weekEnd),
-    getSleepLogs(userId, weekStart, weekEnd),
-    getHydrationByDay(userId, weekStart, weekEnd),
-    getCheckinsBetween(userId, weekStart, weekEnd),
-    getHabitsWithLogs(userId, weekStart, weekEnd),
-    getDiveScores(userId, weekStart, weekEnd),
-    getJournalBetween(userId, weekStart, weekEnd),
-    getMobilityLogs(userId, weekStart, weekEnd),
+    getSleepLogs(userId, weekStart, dataEnd),
+    getHydrationByDay(userId, weekStart, dataEnd),
+    getCheckinsBetween(userId, weekStart, dataEnd),
+    getHabitsWithLogs(userId, weekStart, dataEnd),
+    getDiveScores(userId, weekStart, dataEnd),
+    getJournalBetween(userId, weekStart, dataEnd),
+    getMobilityLogs(userId, weekStart, dataEnd),
     db
       .select({ total: count() })
       .from(tasks)
@@ -69,7 +73,7 @@ export async function getWeeklySummary(userId: string, profile: Profile, anyDayI
           eq(tasks.userId, userId),
           isNotNull(tasks.completedAt),
           gte(tasks.completedAt, zonedToUtc(weekStart, "00:00", profile.timezone)),
-          lte(tasks.completedAt, zonedToUtc(addDays(weekEnd, 1), "00:00", profile.timezone)),
+          lte(tasks.completedAt, zonedToUtc(addDays(dataEnd, 1), "00:00", profile.timezone)),
         ),
       ),
   ]);
@@ -101,7 +105,7 @@ export async function getWeeklySummary(userId: string, profile: Profile, anyDayI
     weekStart,
     weekEnd,
     elapsedDays: elapsed.length,
-    complete: today > weekEnd,
+    complete: cutoff > weekEnd,
     sessionsDone: sessions.length,
     sessionsPlanned,
     setsDone: sessions.reduce((a, s) => a + s.summary.completedSets, 0),

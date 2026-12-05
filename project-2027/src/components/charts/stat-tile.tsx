@@ -35,15 +35,13 @@ export function StatTile({
         {unit && <span className="text-sm font-medium text-muted">{unit}</span>}
       </p>
       {delta && (
-        <p
-          className={cn(
-            "mt-2 flex items-center gap-1 text-[11px] font-semibold",
-            good === null ? "text-muted" : good ? "text-ok" : "text-danger",
-          )}
-        >
-          {delta.value === 0 ? <Minus className="size-3" aria-hidden /> : delta.value > 0 ? <ArrowUpRight className="size-3" aria-hidden /> : <ArrowDownRight className="size-3" aria-hidden />}
-          {delta.value > 0 ? "+" : delta.value < 0 ? "−" : ""}
-          {fmt(Math.abs(delta.value))} <span className="font-medium text-dim">{delta.label}</span>
+        <p className="mt-2 text-[11px] leading-tight">
+          <span className={cn("inline-flex items-center gap-0.5 font-semibold", good === null ? "text-muted" : good ? "text-ok" : "text-danger")}>
+            {delta.value === 0 ? <Minus className="size-3" aria-hidden /> : delta.value > 0 ? <ArrowUpRight className="size-3" aria-hidden /> : <ArrowDownRight className="size-3" aria-hidden />}
+            {delta.value > 0 ? "+" : delta.value < 0 ? "−" : ""}
+            {fmt(Math.abs(delta.value))}
+          </span>
+          <span className="block text-dim">{delta.label}</span>
         </p>
       )}
       {hint && <p className="mt-2 text-[11px] leading-snug text-dim">{hint}</p>}

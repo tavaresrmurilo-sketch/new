@@ -1,0 +1,46 @@
+"use client";
+
+import { ActionForm, SubmitButton } from "@/components/ui/action-form";
+import { ChipGroup, Field, Input, Textarea } from "@/components/ui/field";
+import { WEEKDAY_OPTIONS } from "@/lib/labels";
+import { createPlan, updatePlan } from "../actions";
+import { PLAN_COLOR_OPTIONS, planColor } from "./plan-color";
+
+export type PlanDefaults = { id?: string; name?: string; focus?: string; notes?: string; weekdays?: number[]; color?: string };
+
+export function PlanForm({ defaults }: { defaults?: PlanDefaults }) {
+  const editing = Boolean(defaults?.id);
+  return (
+    <ActionForm action={editing ? updatePlan : createPlan} className="space-y-4">
+      {editing && <input type="hidden" name="id" value={defaults!.id} />}
+      <Field label="Nome da ficha" htmlFor="plan-name">
+        <Input id="plan-name" name="name" defaultValue={defaults?.name} required maxLength={80} placeholder="Ex.: Ficha D — Pliometria" />
+      </Field>
+      <Field label="Foco (opcional)" htmlFor="plan-focus">
+        <Input id="plan-focus" name="focus" defaultValue={defaults?.focus} maxLength={160} placeholder="Ex.: Impulsão e aterrissagem" />
+      </Field>
+      <Field label="Dias da semana" hint="Em qual dia esta ficha costuma ser feita. Pode ficar sem dia.">
+        <ChipGroup name="weekdays" size="sm" options={WEEKDAY_OPTIONS} defaultValue={(defaults?.weekdays ?? []).map(String)} />
+      </Field>
+      <Field label="Cor">
+        <div className="flex flex-wrap gap-2">
+          {PLAN_COLOR_OPTIONS.map((c) => (
+            <label key={c.value} className="cursor-pointer" title={c.label}>
+              <input type="radio" name="color" value={c.value} defaultChecked={(defaults?.color ?? "blue") === c.value} className="peer sr-only" />
+              <span className="flex size-9 items-center justify-center rounded-full border-2 border-transparent peer-checked:border-white/80 peer-focus-visible:outline-2 peer-focus-visible:outline-accent">
+                <span className="size-6 rounded-full" style={{ background: planColor(c.value) }} />
+              </span>
+              <span className="sr-only">{c.label}</span>
+            </label>
+          ))}
+        </div>
+      </Field>
+      <Field label="Observações e orientações (opcional)" htmlFor="plan-notes">
+        <Textarea id="plan-notes" name="notes" defaultValue={defaults?.notes} rows={4} maxLength={3000} />
+      </Field>
+      <SubmitButton size="lg" className="w-full">
+        {editing ? "Salvar ficha" : "Criar ficha"}
+      </SubmitButton>
+    </ActionForm>
+  );
+}

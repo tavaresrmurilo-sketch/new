@@ -249,3 +249,7 @@ export function greeting(hour: number): string {
   if (hour >= 12 && hour < 18) return "Boa tarde";
   return "Boa noite";
 }
+
+export function capitalize(text: string): string {
+  return text.replace(/^./, (c) => c.toUpperCase());
+}

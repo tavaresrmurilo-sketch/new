@@ -172,8 +172,10 @@ export function SheetButton({
   className,
   ariaLabel,
   wide,
+  defaultOpen = false,
 }: {
   children: ReactNode;
+  defaultOpen?: boolean;
   label?: ReactNode;
   icon?: ReactNode;
   title: string;
@@ -184,7 +186,7 @@ export function SheetButton({
   ariaLabel?: string;
   wide?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const close = useCallback(() => setOpen(false), []);
   return (
     <>
