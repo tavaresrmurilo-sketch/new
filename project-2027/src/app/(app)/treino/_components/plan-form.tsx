@@ -1,6 +1,6 @@
 "use client";
 
-import { ActionForm, SubmitButton } from "@/components/ui/action-form";
+import { ActionForm, SubmitButton, type FormResult } from "@/components/ui/action-form";
 import { ChipGroup, Field, Input, Textarea } from "@/components/ui/field";
 import { WEEKDAY_OPTIONS } from "@/lib/labels";
 import { createPlan, updatePlan } from "../actions";
@@ -8,10 +8,11 @@ import { PLAN_COLOR_OPTIONS, planColor } from "./plan-color";
 
 export type PlanDefaults = { id?: string; name?: string; focus?: string; notes?: string; weekdays?: number[]; color?: string };
 
-export function PlanForm({ defaults }: { defaults?: PlanDefaults }) {
+/** Formulário de ficha. `action` substitui a ação padrão do atleta (usado no link do instrutor). */
+export function PlanForm({ defaults, action }: { defaults?: PlanDefaults; action?: (formData: FormData) => Promise<FormResult | void> }) {
   const editing = Boolean(defaults?.id);
   return (
-    <ActionForm action={editing ? updatePlan : createPlan} className="space-y-4">
+    <ActionForm action={action ?? (editing ? updatePlan : createPlan)} className="space-y-4">
       {editing && <input type="hidden" name="id" value={defaults!.id} />}
       <Field label="Nome da ficha" htmlFor="plan-name">
         <Input id="plan-name" name="name" defaultValue={defaults?.name} required maxLength={80} placeholder="Ex.: Ficha D — Pliometria" />

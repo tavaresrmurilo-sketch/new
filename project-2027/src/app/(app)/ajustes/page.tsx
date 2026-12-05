@@ -1,4 +1,4 @@
-import { Download, LogOut, MonitorSmartphone, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
+import { CalendarClock, CalendarDays, Download, Link2, LogOut, MonitorSmartphone, ShieldCheck, Sparkles, Trash2, TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { logoutAction } from "@/app/(auth)/actions";
@@ -10,13 +10,19 @@ import { PageHeader } from "@/components/ui/page-header";
 import { getSession } from "@/lib/auth/session";
 import { getContext } from "@/lib/context";
 import { db } from "@/lib/db";
-import { sessions } from "@/lib/db/schema";
+import { notificationLog, sessions } from "@/lib/db/schema";
 import { and, desc, eq, gt } from "drizzle-orm";
+import { countSubscriptions, vapidPublicKey } from "@/lib/push";
+import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
 import { assistantMode } from "@/lib/ai/engine";
-import { aiConfig } from "@/lib/env";
+import { aiConfig, cronSecret } from "@/lib/env";
 import { clearAssistantHistory } from "../assistente/actions";
-import { revokeOtherSessions, revokeSession, testAiConnection } from "./actions";
-import { AssistantForm, BasicsForm, DeleteAccountForm, FoodForm, PasswordForm, PreparationForm, RoutineForm } from "./_components/settings-forms";
+import { disconnectGoogleAction, revokeOtherSessions, revokeSession, revokeShareLink, testAiConnection } from "./actions";
+import { ShareLinkCreator } from "./_components/share-link-creator";
+import { PushControl } from "./_components/push-control";
+import { AssistantForm, BasicsForm, DeleteAccountForm, FoodForm, GoogleForm, NotificationPrefsForm, PasswordForm, PreparationForm, RoutineForm } from "./_components/settings-forms";
+import { getGoogleAccount, googleAvailable } from "@/lib/google";
+import { listActiveShareLinks, MAX_ACTIVE_LINKS } from "@/lib/share-links";
 
 export const metadata: Metadata = { title: "Ajustes" };
 
@@ -45,13 +51,26 @@ const NAV = [
   ["preparacao", "Preparação"],
   ["rotina", "Rotina"],
   ["alimentacao", "Alimentação"],
+  ["notificacoes", "Notificações"],
+  ["integracoes", "Integrações"],
+  ["instrutor", "Instrutor"],
   ["assistente", "Assistente"],
   ["seguranca", "Segurança"],
   ["dados", "Seus dados"],
   ["sobre", "Sobre"],
 ] as const;
 
-export default async function SettingsPage() {
+const GOOGLE_STATUS: Record<string, { tone: "ok" | "warn"; text: string }> = {
+  conectado: { tone: "ok", text: "Google Agenda conectado." },
+  cancelado: { tone: "warn", text: "Conexão cancelada no Google." },
+  sem_permissao: { tone: "warn", text: "O Google não liberou acesso contínuo. Tente conectar de novo e aceite todas as permissões." },
+  erro: { tone: "warn", text: "Não foi possível conectar ao Google. Tente novamente." },
+  indisponivel: { tone: "warn", text: "A integração com o Google ainda não foi configurada no servidor." },
+};
+
+export default async function SettingsPage({ searchParams }: PageProps<"/ajustes">) {
+  const sp = await searchParams;
+  const googleStatus = typeof sp.google === "string" ? GOOGLE_STATUS[sp.google] : undefined;
   const { user, profile } = await getContext();
   const current = await getSession();
   const devices = await db
@@ -60,6 +79,15 @@ export default async function SettingsPage() {
     .where(and(eq(sessions.userId, user.id), gt(sessions.expiresAt, new Date())))
     .orderBy(desc(sessions.lastSeenAt));
   const when = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: profile.timezone });
+  const [deviceCount, [lastReminder], google, links] = await Promise.all([
+    countSubscriptions(user.id),
+    db.select({ sentAt: notificationLog.sentAt }).from(notificationLog).where(eq(notificationLog.userId, user.id)).orderBy(desc(notificationLog.sentAt)).limit(1),
+    getGoogleAccount(user.id),
+    listActiveShareLinks(user.id),
+  ]);
+  const dateOnly = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: profile.timezone });
+  const publicKey = vapidPublicKey();
+  const schedulerReady = Boolean(cronSecret());
 
   return (
     <div className="max-w-3xl">
@@ -88,6 +116,101 @@ export default async function SettingsPage() {
 
         <Section id="alimentacao" title="Alimentação e hidratação" description="O app prioriza comida suficiente, variada e prática para quem treina e está em crescimento. Não há contagem de calorias, dietas restritivas ou metas de peso.">
           <FoodForm defaults={{ dietaryPattern: profile.dietaryPattern, allergies: profile.allergies, dislikes: profile.dislikes, likes: profile.likes, hydrationGoalMl: profile.hydrationGoalMl }} />
+        </Section>
+
+        <Section id="notificacoes" title="Notificações e lembretes" description="Lembretes no celular mesmo com o app fechado: refeições, academia, compromissos, tarefas, água e sono.">
+          <PushControl publicKey={publicKey} deviceCount={deviceCount} />
+          {publicKey && (
+            <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-dim">
+              <CalendarClock className="mt-0.5 size-3.5 shrink-0" />
+              <span>
+                {schedulerReady
+                  ? lastReminder
+                    ? `Último lembrete enviado em ${when.format(lastReminder.sentAt)}.`
+                    : "Nenhum lembrete enviado ainda. Eles saem no horário de cada item do seu dia."
+                  : "Para os lembretes saírem no horário, configure o CRON_SECRET e o agendador externo (passo a passo no README). Sem ele, só o resumo da manhã é enviado, uma vez por dia."}
+              </span>
+            </p>
+          )}
+          <div className="mt-6 border-t border-line pt-5">
+            <h3 className="mb-3 text-[15px] font-semibold text-fg">O que lembrar</h3>
+            <NotificationPrefsForm prefs={{ ...DEFAULT_NOTIFICATION_PREFS, ...profile.notificationPrefs }} />
+          </div>
+        </Section>
+
+        <Section id="integracoes" title="Integrações · Google Agenda" description="Opcional. Veja seus eventos do Google dentro do app e envie compromissos do app para o Google Agenda.">
+          {googleStatus && (
+            <p className={googleStatus.tone === "ok" ? "mb-4 rounded-2xl border border-ok/30 bg-ok/10 px-4 py-3 text-sm text-ok" : "mb-4 rounded-2xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-warn"} role="status">
+              {googleStatus.text}
+            </p>
+          )}
+          {google ? (
+            <div className="space-y-4">
+              <div className="flex items-start gap-3 rounded-2xl border border-line bg-surface-2 p-4">
+                <CalendarDays className="mt-0.5 size-4 shrink-0 text-ok" />
+                <div className="min-w-0 text-sm">
+                  <p className="font-semibold text-fg">Conectado{google.email ? ` como ${google.email}` : ""}</p>
+                  <p className="mt-0.5 text-muted">Desde {dateOnly.format(google.connectedAt)}. Para enviar um compromisso ao Google, ative “Enviar para o Google Agenda” ao criá-lo.</p>
+                  {google.lastError && (
+                    <p className="mt-2 flex items-start gap-1.5 text-warn">
+                      <TriangleAlert className="mt-0.5 size-3.5 shrink-0" /> {google.lastError}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <GoogleForm showEvents={google.showEvents} />
+              <div className="flex flex-wrap gap-2 border-t border-line pt-4">
+                {google.lastError && googleAvailable() && (
+                  <a href="/api/google/connect" className={buttonClasses("secondary", "sm")}>
+                    Conectar de novo
+                  </a>
+                )}
+                <ConfirmButton action={disconnectGoogleAction} variant="outline" confirmLabel="Desconectar?">
+                  Desconectar Google Agenda
+                </ConfirmButton>
+              </div>
+            </div>
+          ) : googleAvailable() ? (
+            <div className="space-y-3">
+              <a href="/api/google/connect" className={buttonClasses("secondary")}>
+                <CalendarDays className="size-4" /> Conectar Google Agenda
+              </a>
+              <p className="text-xs leading-relaxed text-dim">O app pede acesso só aos eventos da agenda. Os tokens ficam cifrados no banco e você pode desconectar quando quiser.</p>
+            </div>
+          ) : (
+            <div className="flex items-start gap-3 rounded-2xl border border-line bg-surface-2 p-4 text-sm">
+              <CalendarDays className="mt-0.5 size-4 shrink-0 text-muted" />
+              <div className="min-w-0">
+                <p className="font-semibold text-fg">Não configurado no servidor</p>
+                <p className="mt-0.5 leading-relaxed text-muted">
+                  Para ativar, crie um cliente OAuth no Google Cloud e cadastre <code className="rounded bg-surface-3 px-1 text-fg">GOOGLE_CLIENT_ID</code>, <code className="rounded bg-surface-3 px-1 text-fg">GOOGLE_CLIENT_SECRET</code> e <code className="rounded bg-surface-3 px-1 text-fg">APP_URL</code> na Vercel (passo a passo no README). O app funciona normalmente sem isso.
+                </p>
+              </div>
+            </div>
+          )}
+        </Section>
+
+        <Section id="instrutor" title="Acesso do instrutor" description="Gere um link para o instrutor da academia ver e ajustar suas fichas de treino, sem precisar de conta. Ele vê apenas fichas e histórico de treinos — nada de alimentação, agenda, sono ou conversas.">
+          {links.length > 0 && (
+            <ul className="mb-5 divide-y divide-line rounded-2xl border border-line">
+              {links.map((l) => (
+                <li key={l.id} className="flex items-center gap-3 px-4 py-3">
+                  <Link2 className="size-4 shrink-0 text-accent-bright" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-fg">{l.label}</p>
+                    <p className="text-xs text-dim">
+                      Válido até {dateOnly.format(l.expiresAt)} · {l.lastUsedAt ? `último acesso ${when.format(l.lastUsedAt)}` : "ainda não acessado"}
+                    </p>
+                  </div>
+                  <ConfirmButton action={revokeShareLink.bind(null, l.id)} size="sm" confirmLabel="Revogar?">
+                    Revogar
+                  </ConfirmButton>
+                </li>
+              ))}
+            </ul>
+          )}
+          <ShareLinkCreator disabled={links.length >= MAX_ACTIVE_LINKS} />
+          {links.length >= MAX_ACTIVE_LINKS && <p className="mt-2 text-xs text-warn">Limite de {MAX_ACTIVE_LINKS} links ativos. Revogue um para criar outro.</p>}
         </Section>
 
         <Section id="assistente" title="Assistente" description="O assistente responde com os seus dados do app e só cria ou altera algo depois que você confirma.">

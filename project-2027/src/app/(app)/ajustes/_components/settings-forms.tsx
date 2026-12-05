@@ -4,11 +4,11 @@ import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { ChipGroup, Field, Input, Segmented, Select, Textarea, Toggle } from "@/components/ui/field";
-import type { MealTimes } from "@/lib/db/schema";
+import type { MealTimes, NotificationPrefs } from "@/lib/db/schema";
 import { ALLERGEN_LABEL, DIET_LABEL } from "@/lib/nutrition/ingredients";
 import { MEAL_SLOTS, SLOT_LABEL } from "@/lib/nutrition/slots";
 import { DIVE_EVENTS } from "@/lib/profile-defaults";
-import { changePassword, deleteAccount, updateAssistant, updateBasics, updateFood, updatePreparation, updateRoutine } from "../actions";
+import { changePassword, deleteAccount, updateAssistant, updateBasics, updateFood, updateGooglePrefs, updateNotificationPrefs, updatePreparation, updateRoutine } from "../actions";
 
 const WEEKDAYS = [
   { value: "1", label: "Seg" },
@@ -241,6 +241,62 @@ export function AssistantForm({ aiEnabled, configured }: { aiEnabled: boolean; c
         />
       </div>
       <SubmitButton variant="secondary">Salvar preferência</SubmitButton>
+    </ActionForm>
+  );
+}
+
+function MinutesSelect({ name, label, value, options }: { name: string; label: string; value: number; options: number[] }) {
+  const list = options.includes(value) ? options : [...options, value].sort((a, b) => a - b);
+  return (
+    <label className="flex items-center justify-between gap-3 pb-3 pl-0 text-sm text-muted">
+      <span>{label}</span>
+      <span className="w-40 shrink-0">
+        <Select name={name} defaultValue={String(value)} className="h-10 text-sm">
+          {list.map((m) => (
+            <option key={m} value={m}>
+              {m === 0 ? "Na hora" : m < 60 ? `${m} min` : m % 60 === 0 ? `${m / 60} h` : `${Math.floor(m / 60)} h ${m % 60} min`}
+            </option>
+          ))}
+        </Select>
+      </span>
+    </label>
+  );
+}
+
+export function NotificationPrefsForm({ prefs }: { prefs: NotificationPrefs }) {
+  return (
+    <ActionForm action={updateNotificationPrefs} className="space-y-4">
+      <div className="divide-y divide-line rounded-2xl border border-line bg-surface-2 px-4">
+        <Toggle name="dailySummary" defaultChecked={prefs.dailySummary} label="Resumo da manhã" description="Logo depois do horário de acordar: treino, compromissos e tarefas do dia." />
+        <Toggle name="checkin" defaultChecked={prefs.checkin} label="Check-in de recuperação" description="30 min depois de acordar, se você ainda não registrou como está." />
+        <div>
+          <Toggle name="gym" defaultChecked={prefs.gym} label="Academia" description="Nos dias de treino, com o nome da ficha. Não avisa em dias de descanso." />
+          <MinutesSelect name="gymMinutesBefore" label="Avisar antes" value={prefs.gymMinutesBefore} options={[15, 30, 45, 60, 90, 120]} />
+        </div>
+        <Toggle name="meals" defaultChecked={prefs.meals} label="Refeições" description="No horário de cada refeição ativa na sua rotina, com o que estiver planejado." />
+        <Toggle name="agenda" defaultChecked={prefs.agenda} label="Compromissos" description="Com a antecedência escolhida em cada compromisso (padrão: 30 min)." />
+        <Toggle name="tasks" defaultChecked={prefs.tasks} label="Tarefas com horário" description="No horário marcado em cada tarefa." />
+        <div>
+          <Toggle name="hydration" defaultChecked={prefs.hydration} label="Água" description="Só quando você estiver abaixo do ritmo da sua meta diária." />
+          <MinutesSelect name="hydrationIntervalMin" label="No máximo a cada" value={prefs.hydrationIntervalMin} options={[60, 90, 120, 180, 240]} />
+        </div>
+        <div>
+          <Toggle name="sleep" defaultChecked={prefs.sleep} label="Hora de dormir" description="Para começar a desacelerar e proteger as suas horas de sono." />
+          <MinutesSelect name="sleepMinutesBefore" label="Avisar antes" value={prefs.sleepMinutesBefore} options={[0, 15, 30, 45, 60, 90, 120]} />
+        </div>
+      </div>
+      <SubmitButton variant="secondary">Salvar lembretes</SubmitButton>
+    </ActionForm>
+  );
+}
+
+export function GoogleForm({ showEvents }: { showEvents: boolean }) {
+  return (
+    <ActionForm action={updateGooglePrefs} className="space-y-3">
+      <div className="rounded-2xl border border-line bg-surface-2 px-4">
+        <Toggle name="showEvents" defaultChecked={showEvents} label="Mostrar eventos do Google na agenda" description="Somente leitura: aparecem no Hoje, na Agenda e nas respostas do assistente." />
+      </div>
+      <SubmitButton variant="secondary">Salvar</SubmitButton>
     </ActionForm>
   );
 }

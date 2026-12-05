@@ -90,7 +90,8 @@ export function vapidConfig(): { publicKey: string; privateKey: string; subject:
   const publicKey = read("VAPID_PUBLIC_KEY") ?? read("NEXT_PUBLIC_VAPID_PUBLIC_KEY");
   const privateKey = read("VAPID_PRIVATE_KEY");
   if (!publicKey || !privateKey) return null;
-  return { publicKey, privateKey, subject: read("VAPID_SUBJECT") ?? "mailto:admin@example.com" };
+  // O "subject" identifica quem envia para os serviços de push (URL https ou mailto:).
+  return { publicKey, privateKey, subject: read("VAPID_SUBJECT") ?? appUrl() ?? "https://project2027.vercel.app" };
 }
 
 export function cronSecret(): string | undefined {

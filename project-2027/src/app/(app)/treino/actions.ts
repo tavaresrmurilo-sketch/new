@@ -23,7 +23,7 @@ import {
   type Actor,
 } from "@/lib/training/plan-mutations";
 import { importTemplates } from "@/lib/training/service";
-import { formToObject, zIntIn, zOptionalNumber, zOptionalText, zUuid } from "@/lib/validation";
+import { formToObject, isUuid, zIntIn, zOptionalNumber, zOptionalText, zUuid } from "@/lib/validation";
 
 async function actor(): Promise<{ userId: string; actor: Actor }> {
   const { user } = await getContext();
@@ -240,6 +240,7 @@ export async function updatePlan(formData: FormData): Promise<ActionResult> {
 
 export async function togglePlanActive(planId: string, active: boolean): Promise<ActionResult> {
   const { userId } = await actor();
+  if (!isUuid(planId)) return fail("Ficha não encontrada.");
   if (!(await setPlanActiveFor(userId, planId, active))) return fail("Ficha não encontrada.");
   revalidateApp();
   return done(active ? "Ficha ativada." : "Ficha arquivada.");
@@ -247,6 +248,7 @@ export async function togglePlanActive(planId: string, active: boolean): Promise
 
 export async function deletePlan(planId: string): Promise<ActionResult> {
   const { userId } = await actor();
+  if (!isUuid(planId)) return fail("Ficha não encontrada.");
   if (!(await deletePlanFor(userId, planId))) return fail("Ficha não encontrada.");
   revalidateApp();
   redirect("/treino/fichas");
@@ -279,6 +281,7 @@ export async function updatePlanItem(formData: FormData): Promise<ActionResult> 
 
 export async function removePlanItem(itemId: string): Promise<ActionResult> {
   const { userId, actor: a } = await actor();
+  if (!isUuid(itemId)) return fail("Item não encontrado.");
   if (!(await removePlanItemFor(userId, a, itemId))) return fail("Item não encontrado.");
   revalidateApp();
   return done("Exercício removido da ficha.");
@@ -286,6 +289,7 @@ export async function removePlanItem(itemId: string): Promise<ActionResult> {
 
 export async function movePlanItem(itemId: string, direction: "up" | "down"): Promise<ActionResult> {
   const { userId, actor: a } = await actor();
+  if (!isUuid(itemId) || (direction !== "up" && direction !== "down")) return fail("Item não encontrado.");
   if (!(await movePlanItemFor(userId, a, itemId, direction))) return fail("Item não encontrado.");
   revalidateApp();
   return done();

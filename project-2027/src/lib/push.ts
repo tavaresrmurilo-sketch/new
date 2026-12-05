@@ -1,0 +1,81 @@
+import "server-only";
+import { and, eq, sql } from "drizzle-orm";
+import { sendNotification, setVapidDetails, type WebPushError } from "web-push";
+import { db } from "@/lib/db";
+import { pushSubscriptions } from "@/lib/db/schema";
+import { vapidConfig } from "@/lib/env";
+
+export type PushPayload = { title: string; body: string; url?: string; tag?: string };
+
+export function pushAvailable(): boolean {
+  return vapidConfig() !== null;
+}
+
+export function vapidPublicKey(): string | null {
+  return vapidConfig()?.publicKey ?? null;
+}
+
+let configuredKey: string | null = null;
+function configure(): boolean {
+  const cfg = vapidConfig();
+  if (!cfg) return false;
+  if (configuredKey !== cfg.publicKey) {
+    setVapidDetails(cfg.subject, cfg.publicKey, cfg.privateKey);
+    configuredKey = cfg.publicKey;
+  }
+  return true;
+}
+
+export type SubscriptionInput = { endpoint: string; keys: { p256dh: string; auth: string } };
+
+export async function saveSubscription(userId: string, sub: SubscriptionInput, userAgent: string | null, previousEndpoint?: string | null): Promise<void> {
+  if (previousEndpoint && previousEndpoint !== sub.endpoint) {
+    await db.delete(pushSubscriptions).where(and(eq(pushSubscriptions.endpoint, previousEndpoint), eq(pushSubscriptions.userId, userId)));
+  }
+  await db
+    .insert(pushSubscriptions)
+    .values({ userId, endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth, userAgent: userAgent?.slice(0, 300) ?? null })
+    .onConflictDoUpdate({
+      target: pushSubscriptions.endpoint,
+      set: { userId, p256dh: sub.keys.p256dh, auth: sub.keys.auth, userAgent: userAgent?.slice(0, 300) ?? null, failureCount: 0 },
+    });
+}
+
+export async function removeSubscription(userId: string, endpoint: string): Promise<void> {
+  await db.delete(pushSubscriptions).where(and(eq(pushSubscriptions.endpoint, endpoint), eq(pushSubscriptions.userId, userId)));
+}
+
+export async function countSubscriptions(userId: string): Promise<number> {
+  const [row] = await db.select({ n: sql<number>`count(*)::int` }).from(pushSubscriptions).where(eq(pushSubscriptions.userId, userId));
+  return row?.n ?? 0;
+}
+
+/**
+ * Envia a notificação para todos os aparelhos do atleta. Inscrições expiradas (404/410) são
+ * removidas; falhas repetidas também.
+ */
+export async function sendPush(userId: string, payload: PushPayload): Promise<{ sent: number; failed: number }> {
+  if (!configure()) return { sent: 0, failed: 0 };
+  const subs = await db.select().from(pushSubscriptions).where(eq(pushSubscriptions.userId, userId));
+  let sent = 0;
+  let failed = 0;
+  const body = JSON.stringify({ title: payload.title.slice(0, 120), body: payload.body.slice(0, 300), url: payload.url ?? "/hoje", tag: payload.tag });
+  await Promise.all(
+    subs.map(async (s) => {
+      try {
+        await sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body, { TTL: 3600, urgency: "normal" });
+        sent += 1;
+        await db.update(pushSubscriptions).set({ failureCount: 0, lastSuccessAt: new Date() }).where(eq(pushSubscriptions.id, s.id));
+      } catch (err) {
+        failed += 1;
+        const status = (err as WebPushError).statusCode;
+        if (status === 404 || status === 410 || s.failureCount >= 4) {
+          await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, s.id));
+        } else {
+          await db.update(pushSubscriptions).set({ failureCount: s.failureCount + 1 }).where(eq(pushSubscriptions.id, s.id));
+        }
+      }
+    }),
+  );
+  return { sent, failed };
+}

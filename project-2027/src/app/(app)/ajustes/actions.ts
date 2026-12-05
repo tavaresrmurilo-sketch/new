@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, isNull, ne } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { done, fail, parse, revalidateApp, type ActionResult } from "@/lib/actions";
@@ -11,12 +11,14 @@ import { pingAnthropic } from "@/lib/ai/anthropic";
 import { pingOpenAi } from "@/lib/ai/openai";
 import { getContext } from "@/lib/context";
 import { db } from "@/lib/db";
-import { profiles, sessions, users, type MealTimes } from "@/lib/db/schema";
+import { googleAccounts, profiles, sessions, shareLinks, users, type MealTimes, type NotificationPrefs } from "@/lib/db/schema";
 import { aiConfig } from "@/lib/env";
-import { disconnectGoogle } from "@/lib/google";
+import { disconnectGoogle, getGoogleAccount } from "@/lib/google";
 import { ALLERGEN_LABEL, DIET_LABEL } from "@/lib/nutrition/ingredients";
 import { MEAL_SLOTS } from "@/lib/nutrition/slots";
-import { DIVE_EVENTS, isValidTimezone } from "@/lib/profile-defaults";
+import { DEFAULT_NOTIFICATION_PREFS, DIVE_EVENTS, isValidTimezone } from "@/lib/profile-defaults";
+import { countSubscriptions, pushAvailable, sendPush } from "@/lib/push";
+import { hashShareToken, listActiveShareLinks, MAX_ACTIVE_LINKS, newShareToken } from "@/lib/share-links";
 import { checkbox, formToObject, splitList, zDate, zIntIn, zOptionalDate, zOptionalText, zTime, zUuid, zWeekdays } from "@/lib/validation";
 
 async function saveProfile(userId: string, values: Partial<typeof profiles.$inferInsert>): Promise<void> {
@@ -209,4 +211,100 @@ export async function testAiConnection(): Promise<ActionResult> {
   const result = config.provider === "openai" ? await pingOpenAi(config) : await pingAnthropic(config);
   if (!result.ok) return fail(`Falha na conexão: ${result.error}`);
   return done(`Conexão funcionando (${config.model}).`);
+}
+
+/* ------------------------------- Notificações ------------------------------ */
+
+const notificationSchema = z.object({
+  gymMinutesBefore: zIntIn(0, 180, "Antecedência da academia"),
+  hydrationIntervalMin: zIntIn(60, 240, "Intervalo da água"),
+  sleepMinutesBefore: zIntIn(0, 120, "Antecedência do sono"),
+});
+
+export async function updateNotificationPrefs(formData: FormData): Promise<ActionResult> {
+  const { user } = await getContext();
+  const parsed = parse(notificationSchema, formToObject(formData));
+  if (!parsed.ok) return fail(parsed.error);
+  const prefs: NotificationPrefs = {
+    ...DEFAULT_NOTIFICATION_PREFS,
+    ...parsed.data,
+    agenda: checkbox(formData, "agenda"),
+    tasks: checkbox(formData, "tasks"),
+    gym: checkbox(formData, "gym"),
+    meals: checkbox(formData, "meals"),
+    hydration: checkbox(formData, "hydration"),
+    sleep: checkbox(formData, "sleep"),
+    dailySummary: checkbox(formData, "dailySummary"),
+    checkin: checkbox(formData, "checkin"),
+  };
+  await saveProfile(user.id, { notificationPrefs: prefs });
+  return done("Lembretes atualizados.");
+}
+
+export async function sendTestNotification(): Promise<ActionResult> {
+  const { user } = await getContext();
+  if (!pushAvailable()) return fail("As notificações ainda não foram configuradas no servidor (chaves VAPID).");
+  if ((await countSubscriptions(user.id)) === 0) return fail("Ative as notificações neste aparelho primeiro.");
+  const key = `pushtest:${user.id}`;
+  if (await isRateLimited(key, 5, 10)) return fail("Muitos testes seguidos. Aguarde alguns minutos.");
+  await recordAttempt(key, false);
+  const result = await sendPush(user.id, { title: "PROJECT 2027", body: "Tudo certo: as notificações estão chegando neste aparelho.", url: "/ajustes#notificacoes", tag: "teste" });
+  if (result.sent === 0) return fail("Não foi possível entregar. Desative e ative de novo as notificações neste aparelho.");
+  return done(result.sent === 1 ? "Notificação enviada." : `Notificação enviada para ${result.sent} aparelhos.`);
+}
+
+/* ------------------------------ Google Agenda ------------------------------ */
+
+export async function updateGooglePrefs(formData: FormData): Promise<ActionResult> {
+  const { user } = await getContext();
+  if (!(await getGoogleAccount(user.id))) return fail("Conecte o Google Agenda primeiro.");
+  const showEvents = checkbox(formData, "showEvents");
+  await db.update(googleAccounts).set({ showEvents }).where(eq(googleAccounts.userId, user.id));
+  revalidateApp();
+  return done(showEvents ? "Eventos do Google aparecerão na agenda." : "Eventos do Google ocultos da agenda.");
+}
+
+export async function disconnectGoogleAction(): Promise<ActionResult> {
+  const { user } = await getContext();
+  await disconnectGoogle(user.id);
+  revalidateApp();
+  return done("Google Agenda desconectado.");
+}
+
+/* --------------------------------- Instrutor ------------------------------- */
+
+const shareSchema = z.object({
+  label: z.string().trim().min(2, { error: "Dê um nome ao link (ex.: nome do instrutor)." }).max(60, { error: "Nome muito longo." }),
+  days: z.enum(["7", "30", "90"], { error: "Escolha a validade." }),
+});
+
+export async function createShareLink(formData: FormData): Promise<ActionResult<{ token: string }>> {
+  const { user } = await getContext();
+  const parsed = parse(shareSchema, formToObject(formData));
+  if (!parsed.ok) return fail(parsed.error);
+  if ((await listActiveShareLinks(user.id)).length >= MAX_ACTIVE_LINKS) return fail(`Você já tem ${MAX_ACTIVE_LINKS} links ativos. Revogue um antes de criar outro.`);
+  const token = newShareToken();
+  await db.insert(shareLinks).values({
+    userId: user.id,
+    tokenHash: hashShareToken(token),
+    label: parsed.data.label,
+    scope: "fichas",
+    expiresAt: new Date(Date.now() + Number(parsed.data.days) * 86_400_000),
+  });
+  revalidateApp();
+  return done("Link criado. Copie e envie ao instrutor.", { token });
+}
+
+export async function revokeShareLink(id: string): Promise<ActionResult> {
+  const { user } = await getContext();
+  const parsed = parse(zUuid, id);
+  if (!parsed.ok) return fail(parsed.error);
+  const updated = await db
+    .update(shareLinks)
+    .set({ revokedAt: new Date() })
+    .where(and(eq(shareLinks.id, parsed.data), eq(shareLinks.userId, user.id), isNull(shareLinks.revokedAt)))
+    .returning({ id: shareLinks.id });
+  if (updated.length === 0) return fail("Link não encontrado.");
+  revalidateApp();
+  return done("Link revogado. Ele deixou de funcionar.");
 }
