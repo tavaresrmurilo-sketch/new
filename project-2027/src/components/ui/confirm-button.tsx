@@ -8,6 +8,18 @@ import { Spinner } from "./spinner";
 
 type Result = { ok: true; message?: string } | { ok: false; error: string } | void;
 
+/** Executa a ação mostrando o retorno; redirecionamentos do Next.js seguem adiante. */
+async function runAction(action: () => Promise<Result>) {
+  try {
+    const result = await action();
+    if (result && !result.ok) toast.error(result.error);
+    else if (result && result.ok && result.message) toast.success(result.message);
+  } catch (error) {
+    if (error && typeof error === "object" && "digest" in error) throw error;
+    toast.error("Não foi possível concluir. Verifique a conexão e tente novamente.");
+  }
+}
+
 /**
  * Botão de ação com confirmação em dois toques (sem pop-up): o primeiro toque pede
  * confirmação, o segundo executa. Ideal para excluir itens no celular.
@@ -51,11 +63,7 @@ export function ConfirmButton({
           return;
         }
         setArmed(false);
-        startTransition(async () => {
-          const result = await action();
-          if (result && !result.ok) toast.error(result.error);
-          else if (result && result.ok && result.message) toast.success(result.message);
-        });
+        startTransition(() => runAction(action));
       }}
       className={cn(buttonClasses(armed ? "danger" : variant, size, className))}
     >
@@ -90,11 +98,7 @@ export function ActionButton({
       title={title}
       disabled={pending}
       onClick={() =>
-        startTransition(async () => {
-          const result = await action();
-          if (result && !result.ok) toast.error(result.error);
-          else if (result && result.ok && result.message) toast.success(result.message);
-        })
+        startTransition(() => runAction(action))
       }
       className={buttonClasses(variant, size, className)}
     >

@@ -3,6 +3,7 @@
 import { CartesianGrid, Line, LineChart, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ChartTooltip } from "./chart-tooltip";
 import { DataTable } from "./data-table";
+import { formatLabel, formatValue, type LabelFormat, type ValueFormat } from "./formats";
 import { axisTick, CHART } from "./tokens";
 
 export type LineSeriesDef = { key: string; label: string };
@@ -11,10 +12,10 @@ export type LineSeriesDef = { key: string; label: string };
 export function LineSeries({
   data,
   xKey,
-  xFormat = (v) => v,
+  xFormat: xFormatName = "raw",
   series,
   height = 220,
-  format = (v) => String(v),
+  format: formatName = "decimal",
   unit,
   band,
   tableCaption,
@@ -22,15 +23,17 @@ export function LineSeries({
 }: {
   data: Array<Record<string, string | number | null>>;
   xKey: string;
-  xFormat?: (v: string) => string;
+  xFormat?: LabelFormat;
   series: LineSeriesDef[];
   height?: number;
-  format?: (v: number) => string;
+  format?: ValueFormat;
   unit?: string;
   band?: { from: number; to: number; label?: string };
   tableCaption: string;
   yDomain?: [number | "auto" | "dataMin", number | "auto" | "dataMax"];
 }) {
+  const format = (v: number) => formatValue(v, formatName);
+  const xFormat = (v: string) => formatLabel(v, xFormatName);
   const showDots = data.length <= 16;
   const last = data.length - 1;
   return (

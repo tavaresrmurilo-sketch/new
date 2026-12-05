@@ -1,0 +1,49 @@
+import { Plus } from "lucide-react";
+import type { Metadata } from "next";
+import { PageHeader } from "@/components/ui/page-header";
+import { SheetButton } from "@/components/ui/sheet";
+import { getContext } from "@/lib/context";
+import { getExerciseOptions, getPlansWithItems } from "@/lib/data/training";
+import { ExerciseForm } from "../_components/exercise-form";
+import { ExerciseLibrary } from "../_components/exercise-library";
+import { TreinoNav } from "../_components/treino-nav";
+
+export const metadata: Metadata = { title: "Exercícios" };
+
+export default async function ExercisesPage() {
+  const { user } = await getContext();
+  const [exercises, plans] = await Promise.all([getExerciseOptions(user.id), getPlansWithItems(user.id)]);
+  const usage = new Map<string, number>();
+  for (const plan of plans) for (const id of new Set(plan.items.map((i) => i.exerciseId))) usage.set(id, (usage.get(id) ?? 0) + 1);
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow="Treino"
+        title="Exercícios"
+        subtitle="Biblioteca pensada para saltos ornamentais: potência, core, ombros estáveis e mobilidade. Toque para ver a execução e os cuidados."
+        actions={
+          <SheetButton title="Novo exercício" label="Novo" icon={<Plus className="size-4" />} size="md">
+            <ExerciseForm />
+          </SheetButton>
+        }
+      />
+      <TreinoNav />
+      <ExerciseLibrary
+        items={exercises.map((e) => ({
+          id: e.id,
+          name: e.name,
+          muscleGroup: e.muscleGroup,
+          category: e.category,
+          equipment: e.equipment,
+          measure: e.measure,
+          instructions: e.instructions,
+          safetyTips: e.safetyTips,
+          divingBenefit: e.divingBenefit,
+          custom: Boolean(e.userId),
+          usedInPlans: usage.get(e.id) ?? 0,
+        }))}
+      />
+    </div>
+  );
+}

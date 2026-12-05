@@ -238,3 +238,47 @@ export async function getStrengthBests(userId: string): Promise<Array<{ exercise
   }
   return [...best.values()].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
 }
+
+export async function getExercisesByIds(userId: string, ids: string[]): Promise<Exercise[]> {
+  if (ids.length === 0) return [];
+  return db
+    .select()
+    .from(exercises)
+    .where(and(inArray(exercises.id, ids), or(isNull(exercises.userId), eq(exercises.userId, userId))));
+}
+
+export type HistoryExercise = {
+  exerciseId: string;
+  name: string;
+  measure: string;
+  sets: Array<{ setNumber: number; reps: number | null; loadKg: number | null; durationSec: number | null }>;
+};
+export type HistorySession = SessionListItem & { exercises: HistoryExercise[] };
+
+/** Treinos concluídos no período, com as séries feitas agrupadas por exercício. */
+export async function getHistory(userId: string, start: string, end: string): Promise<HistorySession[]> {
+  const sessions = await getSessionsBetween(userId, start, end, true);
+  if (sessions.length === 0) return [];
+  const rows = await db
+    .select({ set: workoutSets, name: exercises.name, measure: exercises.measure })
+    .from(workoutSets)
+    .innerJoin(exercises, eq(exercises.id, workoutSets.exerciseId))
+    .where(and(inArray(workoutSets.sessionId, sessions.map((s) => s.id)), eq(workoutSets.completed, true)))
+    .orderBy(asc(workoutSets.position), asc(workoutSets.setNumber));
+  return sessions.map((session) => {
+    const groups: HistoryExercise[] = [];
+    const byKey = new Map<string, HistoryExercise>();
+    for (const r of rows) {
+      if (r.set.sessionId !== session.id) continue;
+      const key = `${r.set.position}:${r.set.exerciseId}`;
+      let g = byKey.get(key);
+      if (!g) {
+        g = { exerciseId: r.set.exerciseId, name: r.name, measure: r.measure, sets: [] };
+        byKey.set(key, g);
+        groups.push(g);
+      }
+      g.sets.push({ setNumber: r.set.setNumber, reps: r.set.reps, loadKg: r.set.loadKg, durationSec: r.set.durationSec });
+    }
+    return { ...session, exercises: groups };
+  });
+}

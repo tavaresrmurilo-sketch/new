@@ -4,6 +4,7 @@ import { Bar, BarChart, CartesianGrid, Cell, ReferenceArea, ReferenceLine, Respo
 import { ChartTooltip } from "./chart-tooltip";
 import { axisTick, CHART } from "./tokens";
 import { DataTable } from "./data-table";
+import { formatValue, type ValueFormat } from "./formats";
 
 export type BarDatum = { label: string; value: number | null; full?: string; emphasis?: boolean };
 
@@ -12,7 +13,8 @@ export function BarSeries({
   data,
   height = 200,
   unit,
-  format = (v) => String(v),
+  format: formatName = "int",
+  axisFormat,
   band,
   line,
   emphasisMode = false,
@@ -22,13 +24,18 @@ export function BarSeries({
   data: BarDatum[];
   height?: number;
   unit?: string;
-  format?: (v: number) => string;
+  /** Formato dos valores no tooltip e na tabela. */
+  format?: ValueFormat;
+  /** Formato do eixo Y (padrão: o mesmo de `format`). */
+  axisFormat?: ValueFormat;
   band?: { from: number; to: number; label?: string };
   line?: { y: number; label?: string };
   emphasisMode?: boolean;
   tableCaption: string;
   yDomain?: [number, number | "auto"];
 }) {
+  const format = (v: number) => formatValue(v, formatName);
+  const formatAxis = (v: number) => formatValue(v, axisFormat ?? formatName);
   return (
     <div>
       <div style={{ height }} className="-ml-2">
@@ -37,7 +44,7 @@ export function BarSeries({
             <CartesianGrid vertical={false} stroke={CHART.grid} />
             {band && <ReferenceArea y1={band.from} y2={band.to} fill={CHART.band} stroke="none" ifOverflow="extendDomain" />}
             <XAxis dataKey="label" tick={axisTick} tickLine={false} axisLine={{ stroke: CHART.axis }} interval="preserveStartEnd" minTickGap={8} />
-            <YAxis tick={axisTick} tickLine={false} axisLine={false} width={40} allowDecimals={false} tickFormatter={(v: number) => format(v)} domain={yDomain ?? [0, "auto"]} />
+            <YAxis tick={axisTick} tickLine={false} axisLine={false} width={40} allowDecimals={false} tickFormatter={(v: number) => formatAxis(v)} domain={yDomain ?? [0, "auto"]} />
             {line && <ReferenceLine y={line.y} stroke={CHART.inkMuted} strokeDasharray="0" strokeWidth={1} ifOverflow="extendDomain" />}
             <Tooltip
               cursor={{ fill: "rgb(255 255 255 / 0.04)" }}

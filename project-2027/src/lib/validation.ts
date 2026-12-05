@@ -104,3 +104,7 @@ export function checkbox(formData: FormData, name: string): boolean {
   const v = formData.get(name);
   return v === "on" || v === "true" || v === "1";
 }
+
+export function isUuid(value: unknown): value is string {
+  return typeof value === "string" && zUuid.safeParse(value).success;
+}
