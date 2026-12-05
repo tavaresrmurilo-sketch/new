@@ -7,11 +7,13 @@ import { RegisterForm } from "../auth-forms";
 
 export const metadata: Metadata = { title: "Criar conta" };
 
-export default async function RegisterPage() {
+export default async function RegisterPage({ searchParams }: PageProps<"/cadastro">) {
   if (await getSession()) redirect("/hoje");
+  const deleted = (await searchParams).conta === "excluida";
   const state = await registrationState();
   return (
     <div>
+      {deleted && <p className="mb-6 rounded-2xl border border-line bg-surface px-4 py-3 text-sm text-muted">Conta excluída. Todos os dados foram apagados.</p>}
       <h1 className="num text-[40px] font-bold uppercase leading-none tracking-tight">
         {state === "first" ? "Vamos começar" : "Criar conta"}
       </h1>

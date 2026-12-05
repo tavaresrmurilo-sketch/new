@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Button } from "@/components/ui/button";
 import { ChipGroup, Field, Input, Segmented, Textarea, Toggle } from "@/components/ui/field";
@@ -9,6 +9,9 @@ import { cn } from "@/lib/cn";
 import { ALLERGEN_LABEL, DIET_LABEL } from "@/lib/nutrition/ingredients";
 import { DEFAULT_PREP_START, DIVE_EVENTS } from "@/lib/profile-defaults";
 import { completeOnboarding } from "./actions";
+
+const noSubscribe = () => () => {};
+const deviceTimezone = () => Intl.DateTimeFormat().resolvedOptions().timeZone ?? "";
 
 const STEPS = ["Você", "Preparação", "Rotina", "Alimentação", "Pronto"];
 const WEEKDAYS = [
@@ -23,15 +26,11 @@ const WEEKDAYS = [
 
 export function OnboardingWizard({ defaultName }: { defaultName: string }) {
   const [step, setStep] = useState(0);
-  const [timezone, setTimezone] = useState("");
-  const stepRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const timezone = useSyncExternalStore(noSubscribe, deviceTimezone, () => "");
 
-  useEffect(() => {
-    setTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone ?? "");
-  }, []);
 
   function next() {
-    const container = stepRefs.current[step];
+    const container = document.querySelector<HTMLDivElement>(`[data-onboarding-step="${step}"]`);
     if (container) {
       const fields = Array.from(container.querySelectorAll<HTMLInputElement>("input, select, textarea"));
       const invalid = fields.find((f) => !f.checkValidity());
@@ -65,7 +64,7 @@ export function OnboardingWizard({ defaultName }: { defaultName: string }) {
         </p>
       </div>
 
-      <Step index={0} step={step} refs={stepRefs} title="Quem é o atleta" subtitle="Isso personaliza a saudação, o painel e o assistente.">
+      <Step index={0} step={step} title="Quem é o atleta" subtitle="Isso personaliza a saudação, o painel e o assistente.">
         <Field label="Nome" htmlFor="name">
           <Input id="name" name="name" defaultValue={defaultName} required minLength={2} maxLength={60} />
         </Field>
@@ -85,7 +84,7 @@ export function OnboardingWizard({ defaultName }: { defaultName: string }) {
       <Step
         index={1}
         step={step}
-        refs={stepRefs}
+       
         title="Linha do tempo"
         subtitle="A contagem regressiva do painel usa a data de retorno. Se ainda não souber, defina depois em Ajustes."
       >
@@ -103,7 +102,7 @@ export function OnboardingWizard({ defaultName }: { defaultName: string }) {
       <Step
         index={2}
         step={step}
-        refs={stepRefs}
+       
         title="Sua rotina"
         subtitle="Horários base para lembretes, refeições e sugestões do dia. Tudo pode ser ajustado depois."
       >
@@ -135,7 +134,7 @@ export function OnboardingWizard({ defaultName }: { defaultName: string }) {
       <Step
         index={3}
         step={step}
-        refs={stepRefs}
+       
         title="Alimentação"
         subtitle="As sugestões priorizam comida suficiente, variada e prática para quem treina e está em crescimento."
       >
@@ -143,7 +142,7 @@ export function OnboardingWizard({ defaultName }: { defaultName: string }) {
           <Segmented
             name="dietaryPattern"
             defaultValue="onivoro"
-            options={Object.entries(DIET_LABEL).map(([value, label]) => ({ value, label }))}
+            options={Object.entries(DIET_LABEL).map(([value, label]) => ({ value, label: label.split(" (")[0] }))}
           />
         </Field>
         <Field label="Alergias ou intolerâncias" hint="Receitas com esses itens não serão sugeridas.">
@@ -157,7 +156,7 @@ export function OnboardingWizard({ defaultName }: { defaultName: string }) {
         </Field>
       </Step>
 
-      <Step index={4} step={step} refs={stepRefs} title="Tudo pronto" subtitle="Últimos detalhes para o app já começar útil.">
+      <Step index={4} step={step} title="Tudo pronto" subtitle="Últimos detalhes para o app já começar útil.">
         <div className="divide-y divide-line rounded-3xl border border-line bg-surface px-4">
           <Toggle
             name="importTemplates"
@@ -204,23 +203,19 @@ export function OnboardingWizard({ defaultName }: { defaultName: string }) {
 function Step({
   index,
   step,
-  refs,
   title,
   subtitle,
   children,
 }: {
   index: number;
   step: number;
-  refs: React.RefObject<Array<HTMLDivElement | null>>;
   title: string;
   subtitle: string;
   children: React.ReactNode;
 }) {
   return (
     <div
-      ref={(el) => {
-        refs.current[index] = el;
-      }}
+      data-onboarding-step={index}
       hidden={index !== step}
       className="animate-[stepIn_0.45s_var(--ease-out-expo)]"
     >
