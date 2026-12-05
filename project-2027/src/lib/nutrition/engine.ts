@@ -3,11 +3,23 @@ import {
   type Allergen,
   type DietaryPattern,
   ALLERGEN_LABEL,
+  detectAllergensInText,
   ingredientInfo,
   ingredientLabel,
   isDietCompatible,
+  normalizeText,
   resolveIngredientKey,
 } from "./ingredients";
+
+/** Chave de ingrediente fora do catálogo (receitas próprias e da IA): "x_" + texto normalizado. */
+export function customIngredientKey(name: string): string {
+  return `x_${normalizeText(name).replace(/ /g, "_").slice(0, 48)}`;
+}
+
+/** Alérgenos de um ingrediente: pelo catálogo ou, se ele não estiver lá, pelas palavras do nome. */
+function allergensOf(ing: { key: string; name: string }): Allergen[] {
+  return ingredientInfo(ing.key)?.allergens ?? detectAllergensInText(ing.name);
+}
 
 export type RecipeLike = {
   id: string;
@@ -47,7 +59,7 @@ export function pantryKeySet(names: string[]): Set<string> {
   const keys = new Set<string>();
   for (const name of names) {
     const key = resolveIngredientKey(name);
-    if (key) keys.add(key);
+    keys.add(key ?? customIngredientKey(name));
   }
   return keys;
 }
@@ -60,11 +72,13 @@ function isAvailable(key: string, pantry: Set<string>): boolean {
 export function recipeTraits(recipe: Pick<RecipeLike, "ingredients" | "prepMinutes">) {
   const required = recipe.ingredients.filter((i) => !i.optional).map((i) => i.key);
   const allergens = new Set<Allergen>();
-  for (const key of required) for (const a of ingredientInfo(key)?.allergens ?? []) allergens.add(a);
+  for (const ing of recipe.ingredients.filter((i) => !i.optional)) for (const a of allergensOf(ing)) allergens.add(a);
+  // Só afirmamos "vegetariano"/"vegano" quando todos os ingredientes estão no catálogo.
+  const allKnown = required.every((k) => ingredientInfo(k));
   return {
     allergens: [...allergens],
-    vegetarian: isDietCompatible(required, "vegetariano"),
-    vegan: isDietCompatible(required, "vegano"),
+    vegetarian: allKnown && isDietCompatible(required, "vegetariano"),
+    vegan: allKnown && isDietCompatible(required, "vegano"),
     glutenFree: !allergens.has("gluten"),
     lactoseFree: !allergens.has("lactose"),
     quick: recipe.prepMinutes <= 10,
@@ -81,8 +95,7 @@ export function evaluateRecipe(recipe: RecipeLike, pantry: Set<string>, profile:
   // Alergias: bloqueio rígido para ingredientes obrigatórios.
   const lactoseItems: string[] = [];
   for (const ing of required) {
-    const info = ingredientInfo(ing.key);
-    for (const allergen of info?.allergens ?? []) {
+    for (const allergen of allergensOf(ing)) {
       if (allergen === "lactose") {
         if (allergies.has("lactose") && !allergies.has("leite")) lactoseItems.push(ing.name.toLowerCase());
         continue;
@@ -92,14 +105,21 @@ export function evaluateRecipe(recipe: RecipeLike, pantry: Set<string>, profile:
       }
     }
   }
+  // Alergia não tem meio-termo: ingrediente opcional com alérgeno também bloqueia a receita
+  // (evita que o nome ou a foto da receita induzam ao consumo e reduz o risco de contaminação).
+  for (const ing of optional) {
+    for (const allergen of allergensOf(ing)) {
+      if (allergen === "lactose") {
+        if (allergies.has("lactose") && !allergies.has("leite")) lactoseItems.push(ing.name.toLowerCase());
+        continue;
+      }
+      if (HARD_ALLERGENS.includes(allergen) && allergies.has(allergen)) {
+        blockedReasons.push(`Contém ${ALLERGEN_LABEL[allergen].toLowerCase()} (${ing.name.toLowerCase()}, mesmo como opcional)`);
+      }
+    }
+  }
   if (lactoseItems.length > 0) {
     warnings.push(`Use versões sem lactose: ${[...new Set(lactoseItems)].join(", ")}.`);
-  }
-  for (const ing of optional) {
-    const hits = (ingredientInfo(ing.key)?.allergens ?? []).filter((a) => allergies.has(a) && a !== "lactose");
-    if (hits.length > 0) {
-      warnings.push(`Não use o opcional "${ing.name}" (${hits.map((h) => ALLERGEN_LABEL[h].toLowerCase()).join(", ")}).`);
-    }
   }
 
   // Padrão alimentar.
@@ -143,7 +163,7 @@ export function evaluateRecipe(recipe: RecipeLike, pantry: Set<string>, profile:
     haveCount: have.length,
     requiredCount: required.length,
     coverage,
-    missing: missingItems.map((m) => ({ key: m.key, name: ingredientLabel(m.key) })),
+    missing: missingItems.map((m) => ({ key: m.key, name: ingredientInfo(m.key) ? ingredientLabel(m.key) : m.name })),
     substitutionHints,
     score,
   };
@@ -214,3 +234,10 @@ export const TAG_LABEL: Record<string, string> = {
   microondas: "Micro-ondas",
   ia: "Criada pela IA",
 };
+
+/** Todos os alérgenos da receita, inclusive dos ingredientes opcionais (para exibição). */
+export function allRecipeAllergens(ingredients: RecipeLike["ingredients"]): Allergen[] {
+  const set = new Set<Allergen>();
+  for (const ing of ingredients) for (const a of allergensOf(ing)) set.add(a);
+  return [...set];
+}
