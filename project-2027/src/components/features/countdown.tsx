@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useNow } from "@/lib/client/timer";
 
 function parts(ms: number) {
   const clamped = Math.max(0, ms);
@@ -13,12 +13,7 @@ function parts(ms: number) {
 /** Contagem regressiva ao vivo até o retorno (o instante vem do servidor, no fuso do atleta). */
 export function Countdown({ targetIso, initialNowIso }: { targetIso: string; initialNowIso: string }) {
   const target = new Date(targetIso).getTime();
-  const [now, setNow] = useState(() => new Date(initialNowIso).getTime());
-  useEffect(() => {
-    setNow(Date.now());
-    const t = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(t);
-  }, []);
+  const now = useNow(new Date(initialNowIso).getTime(), 30_000);
   const { days, hours, minutes } = parts(target - now);
   const reached = target - now <= 0;
   if (reached) {

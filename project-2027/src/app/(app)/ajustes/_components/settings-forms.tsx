@@ -3,12 +3,12 @@
 import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
-import { ChipGroup, Field, Input, Segmented, Select, Textarea } from "@/components/ui/field";
+import { ChipGroup, Field, Input, Segmented, Select, Textarea, Toggle } from "@/components/ui/field";
 import type { MealTimes } from "@/lib/db/schema";
 import { ALLERGEN_LABEL, DIET_LABEL } from "@/lib/nutrition/ingredients";
 import { MEAL_SLOTS, SLOT_LABEL } from "@/lib/nutrition/slots";
 import { DIVE_EVENTS } from "@/lib/profile-defaults";
-import { changePassword, deleteAccount, updateBasics, updateFood, updatePreparation, updateRoutine } from "../actions";
+import { changePassword, deleteAccount, updateAssistant, updateBasics, updateFood, updatePreparation, updateRoutine } from "../actions";
 
 const WEEKDAYS = [
   { value: "1", label: "Seg" },
@@ -224,3 +224,23 @@ export function DeleteAccountForm() {
   );
 }
 
+
+export function AssistantForm({ aiEnabled, configured }: { aiEnabled: boolean; configured: boolean }) {
+  return (
+    <ActionForm action={updateAssistant} className="space-y-4">
+      <div className="rounded-2xl border border-line bg-surface-2 px-4">
+        <Toggle
+          name="aiEnabled"
+          defaultChecked={aiEnabled}
+          label="Usar IA nas respostas"
+          description={
+            configured
+              ? "Quando ativo, suas mensagens e os dados necessários para responder (agenda, treinos, refeições, sono) são enviados ao provedor de IA configurado. Desativado, o assistente usa só o modo básico, sem enviar nada."
+              : "Só tem efeito quando houver uma chave de IA configurada no servidor."
+          }
+        />
+      </div>
+      <SubmitButton variant="secondary">Salvar preferência</SubmitButton>
+    </ActionForm>
+  );
+}

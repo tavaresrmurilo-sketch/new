@@ -3,7 +3,7 @@
 import { Ellipsis, LogOut } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { cn } from "@/lib/cn";
 import { Sheet } from "@/components/ui/sheet";
 import { BOTTOM_ITEMS, isActive, NAV_ITEMS } from "./nav-items";
@@ -19,12 +19,12 @@ const EXTRA_LINKS = [
 
 export function BottomNav({ logout }: { logout: () => Promise<void> }) {
   const pathname = usePathname();
-  const [moreOpen, setMoreOpen] = useState(false);
+  // Guarda em qual página o painel foi aberto: ao navegar, ele fecha sem precisar de efeito.
+  const [openedAt, setOpenedAt] = useState<string | null>(null);
+  const moreOpen = openedAt === pathname;
   const primary = NAV_ITEMS.filter((i) => BOTTOM_ITEMS.includes(i.href));
   const others = NAV_ITEMS.filter((i) => !BOTTOM_ITEMS.includes(i.href));
   const moreActive = others.some((i) => isActive(pathname, i.href));
-
-  useEffect(() => setMoreOpen(false), [pathname]);
 
   return (
     <>
@@ -52,7 +52,7 @@ export function BottomNav({ logout }: { logout: () => Promise<void> }) {
           <li>
             <button
               type="button"
-              onClick={() => setMoreOpen(true)}
+              onClick={() => setOpenedAt(pathname)}
               className="relative flex h-full w-full flex-col items-center justify-center gap-1"
               aria-haspopup="dialog"
             >
@@ -63,7 +63,7 @@ export function BottomNav({ logout }: { logout: () => Promise<void> }) {
           </li>
         </ul>
       </nav>
-      <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title="Mais">
+      <Sheet open={moreOpen} onClose={() => setOpenedAt(null)} title="Mais">
         <div className="grid grid-cols-2 gap-3">
           {others.map(({ href, label, icon: Icon }) => (
             <Link

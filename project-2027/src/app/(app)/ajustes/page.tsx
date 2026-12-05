@@ -1,4 +1,4 @@
-import { Download, LogOut, MonitorSmartphone, ShieldCheck } from "lucide-react";
+import { Download, LogOut, MonitorSmartphone, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { logoutAction } from "@/app/(auth)/actions";
@@ -12,8 +12,11 @@ import { getContext } from "@/lib/context";
 import { db } from "@/lib/db";
 import { sessions } from "@/lib/db/schema";
 import { and, desc, eq, gt } from "drizzle-orm";
-import { revokeOtherSessions, revokeSession } from "./actions";
-import { BasicsForm, DeleteAccountForm, FoodForm, PasswordForm, PreparationForm, RoutineForm } from "./_components/settings-forms";
+import { assistantMode } from "@/lib/ai/engine";
+import { aiConfig } from "@/lib/env";
+import { clearAssistantHistory } from "../assistente/actions";
+import { revokeOtherSessions, revokeSession, testAiConnection } from "./actions";
+import { AssistantForm, BasicsForm, DeleteAccountForm, FoodForm, PasswordForm, PreparationForm, RoutineForm } from "./_components/settings-forms";
 
 export const metadata: Metadata = { title: "Ajustes" };
 
@@ -42,6 +45,7 @@ const NAV = [
   ["preparacao", "Preparação"],
   ["rotina", "Rotina"],
   ["alimentacao", "Alimentação"],
+  ["assistente", "Assistente"],
   ["seguranca", "Segurança"],
   ["dados", "Seus dados"],
   ["sobre", "Sobre"],
@@ -84,6 +88,54 @@ export default async function SettingsPage() {
 
         <Section id="alimentacao" title="Alimentação e hidratação" description="O app prioriza comida suficiente, variada e prática para quem treina e está em crescimento. Não há contagem de calorias, dietas restritivas ou metas de peso.">
           <FoodForm defaults={{ dietaryPattern: profile.dietaryPattern, allergies: profile.allergies, dislikes: profile.dislikes, likes: profile.likes, hydrationGoalMl: profile.hydrationGoalMl }} />
+        </Section>
+
+        <Section id="assistente" title="Assistente" description="O assistente responde com os seus dados do app e só cria ou altera algo depois que você confirma.">
+          {(() => {
+            const mode = assistantMode(profile);
+            const config = aiConfig();
+            return (
+              <div className="space-y-4">
+                <div className="flex items-start gap-3 rounded-2xl border border-line bg-surface-2 p-4">
+                  <span className={mode.mode === "ia" ? "mt-1 size-2.5 shrink-0 rounded-full bg-ok" : "mt-1 size-2.5 shrink-0 rounded-full bg-warn"} />
+                  <div className="min-w-0 text-sm">
+                    {mode.mode === "ia" ? (
+                      <>
+                        <p className="font-semibold text-fg">IA conectada</p>
+                        <p className="mt-0.5 text-muted">
+                          Provedor: {mode.provider === "anthropic" ? "Anthropic (Claude)" : "compatível com OpenAI"} · modelo {mode.model}
+                          {config?.provider === "anthropic" ? ` · esforço ${config.effort}` : ""}
+                        </p>
+                      </>
+                    ) : mode.reason === "desativado" ? (
+                      <>
+                        <p className="font-semibold text-fg">IA desativada por você</p>
+                        <p className="mt-0.5 text-muted">O assistente responde no modo básico, sem enviar dados para fora.</p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="font-semibold text-fg">Modo básico (sem chave de IA)</p>
+                        <p className="mt-0.5 leading-relaxed text-muted">
+                          O assistente já responde às perguntas principais com regras do app (refeição do momento, receitas com o que você tem, treino, agenda, organização do dia, resumo da semana) e cria tarefas e compromissos com confirmação. Para conversar livremente e gerar receitas novas, configure a variável <code className="rounded bg-surface-3 px-1 text-fg">AI_API_KEY</code> no servidor (passo a passo no README).
+                        </p>
+                      </>
+                    )}
+                  </div>
+                </div>
+                <AssistantForm aiEnabled={profile.aiEnabled} configured={Boolean(config)} />
+                <div className="flex flex-wrap gap-2 border-t border-line pt-4">
+                  {config && (
+                    <ActionButton action={testAiConnection} variant="outline">
+                      <Sparkles className="size-3.5" /> Testar conexão
+                    </ActionButton>
+                  )}
+                  <ConfirmButton action={clearAssistantHistory} variant="outline" confirmLabel="Apagar tudo?">
+                    <Trash2 className="size-3.5" /> Apagar histórico de conversas
+                  </ConfirmButton>
+                </div>
+              </div>
+            );
+          })()}
         </Section>
 
         <Section id="seguranca" title="Segurança">

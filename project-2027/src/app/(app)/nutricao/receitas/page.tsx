@@ -1,4 +1,4 @@
-import { Plus, Search, ShieldCheck } from "lucide-react";
+import { Plus, Search, ShieldCheck, Sparkles } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
@@ -6,16 +6,20 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { SheetButton } from "@/components/ui/sheet";
 import { cn } from "@/lib/cn";
+import { assistantMode } from "@/lib/ai/engine";
 import { getContext } from "@/lib/context";
 import { evaluateForUser, getFavoriteIds, getNutritionKit } from "@/lib/data/nutrition";
 import type { MealSlot } from "@/lib/db/schema";
-import { normalizeText } from "@/lib/nutrition/ingredients";
+import { ALLERGEN_LABEL, normalizeText, type Allergen } from "@/lib/nutrition/ingredients";
 import { isMealSlot, MEAL_SLOTS, SLOT_LABEL } from "@/lib/nutrition/slots";
 import { NutriNav } from "../_components/nutri-nav";
 import { RecipeCard } from "../_components/recipe-card";
+import { AiRecipeForm } from "../_components/ai-recipe-form";
 import { RecipeForm } from "../_components/recipe-form";
 
 export const metadata: Metadata = { title: "Receitas" };
+// A geração de receitas com IA (Server Action desta página) pode levar até ~1 min.
+export const maxDuration = 60;
 
 type Filters = { refeicao?: MealSlot; q?: string; tenho?: boolean; rapidas?: boolean; favoritas?: boolean; minhas?: boolean };
 
@@ -56,6 +60,8 @@ export default async function RecipesPage({ searchParams }: PageProps<"/nutricao
     minhas: sp.minhas === "1",
   };
   const { user, profile, today } = await getContext();
+  const aiAvailable = assistantMode(profile).mode === "ia";
+  const allergiesLabel = profile.allergies.length ? `alergias: ${profile.allergies.map((a) => ALLERGEN_LABEL[a as Allergen] ?? a).join(", ").toLowerCase()}` : "nenhuma alergia cadastrada";
   const [kit, favorites] = await Promise.all([getNutritionKit(user.id, profile, today), getFavoriteIds(user.id)]);
 
   const q = filters.q ? normalizeText(filters.q) : "";
@@ -87,9 +93,16 @@ export default async function RecipesPage({ searchParams }: PageProps<"/nutricao
         title="Receitas"
         subtitle="Práticas, variadas e pensadas para quem treina. A barra mostra quantos ingredientes você já tem."
         actions={
-          <SheetButton title="Nova receita" label="Nova" icon={<Plus className="size-4" />} wide>
-            <RecipeForm />
-          </SheetButton>
+          <>
+            {aiAvailable && (
+              <SheetButton title="Receitas com IA" description="Sugestões novas, feitas para o seu perfil." label="Criar com IA" icon={<Sparkles className="size-4" />} variant="soft">
+                <AiRecipeForm allergiesLabel={allergiesLabel} />
+              </SheetButton>
+            )}
+            <SheetButton title="Nova receita" label="Nova" icon={<Plus className="size-4" />} wide>
+              <RecipeForm />
+            </SheetButton>
+          </>
         }
       />
       <NutriNav />
@@ -169,6 +182,17 @@ export default async function RecipesPage({ searchParams }: PageProps<"/nutricao
         <p className="mt-6 flex items-start gap-2 text-xs leading-relaxed text-dim">
           <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-ok" />
           {blocked} {blocked === 1 ? "receita escondida" : "receitas escondidas"} por conter alérgenos que você cadastrou ou não combinar com o seu padrão alimentar.
+        </p>
+      )}
+      {!aiAvailable && (
+        <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-dim">
+          <Sparkles className="mt-0.5 size-3.5 shrink-0 text-accent" />
+          <span>
+            Receitas novas criadas por IA ficam disponíveis quando a IA estiver ativa.{" "}
+            <Link href="/ajustes#assistente" className="text-muted underline underline-offset-2 hover:text-fg">
+              Ver em Ajustes
+            </Link>
+          </span>
         </p>
       )}
     </div>

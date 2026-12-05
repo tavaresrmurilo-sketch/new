@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion, useDragControls, type PanInfo } from "framer-motion";
 import { X } from "lucide-react";
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/cn";
 import { buttonClasses, type ButtonSize, type ButtonVariant } from "./button";
@@ -13,16 +13,23 @@ export function useSheet() {
   return useContext(SheetContext);
 }
 
+const DESKTOP_QUERY = "(min-width: 640px)";
+
+function subscribeDesktop(onChange: () => void) {
+  const mq = window.matchMedia(DESKTOP_QUERY);
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+}
+
 function useIsDesktop() {
-  const [desktop, setDesktop] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia("(min-width: 640px)");
-    const update = () => setDesktop(mq.matches);
-    update();
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
-  }, []);
-  return desktop;
+  return useSyncExternalStore(subscribeDesktop, () => window.matchMedia(DESKTOP_QUERY).matches, () => false);
+}
+
+const noSubscribe = () => () => {};
+
+/** true só no navegador (o portal precisa do document). */
+function useIsClient() {
+  return useSyncExternalStore(noSubscribe, () => true, () => false);
 }
 
 /** Painel: sobe de baixo no celular (arraste para fechar) e vira diálogo central no computador. */
@@ -44,10 +51,8 @@ export function Sheet({
   const desktop = useIsDesktop();
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
-  const [mounted, setMounted] = useState(false);
+  const mounted = useIsClient();
   const dragControls = useDragControls();
-
-  useEffect(() => setMounted(true), []);
 
   useEffect(() => {
     if (!open) return;

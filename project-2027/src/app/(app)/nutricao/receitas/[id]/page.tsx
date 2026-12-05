@@ -87,6 +87,11 @@ export default async function RecipePage({ params }: PageProps<"/nutricao/receit
         </div>
       </header>
 
+      {recipe.source === "ia" && (
+        <p className="mb-4 rounded-2xl border border-line bg-surface px-4 py-3 text-xs leading-relaxed text-muted">
+          Receita criada por IA e verificada pelo app quanto às suas alergias e ao seu padrão alimentar. Confira os rótulos dos produtos antes de preparar e, em caso de dúvida, fale com seu nutricionista.
+        </p>
+      )}
       {!evaluation.allowed && (
         <div className="mb-4 flex gap-3 rounded-card border border-danger/40 bg-danger/10 p-4">
           <ShieldAlert className="mt-0.5 size-5 shrink-0 text-danger" />

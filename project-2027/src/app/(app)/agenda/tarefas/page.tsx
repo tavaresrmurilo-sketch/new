@@ -29,10 +29,15 @@ function toRow(t: Task): TaskRowData {
   };
 }
 
+/** Instante de corte para "concluídas na última semana" (fora do corpo do componente). */
+function weekAgo(): Date {
+  return new Date(Date.now() - 7 * 86_400_000);
+}
+
 export default async function TasksPage({ searchParams }: PageProps<"/agenda/tarefas">) {
   const { user, today } = await getContext();
   const params = await searchParams;
-  const [open, completed] = await Promise.all([getOpenTasks(user.id), getRecentCompletedTasks(user.id, new Date(Date.now() - 7 * 86_400_000))]);
+  const [open, completed] = await Promise.all([getOpenTasks(user.id), getRecentCompletedTasks(user.id, weekAgo())]);
   const in7 = addDays(today, 7);
   const groups: Array<{ title: string; items: Task[] }> = [
     { title: "Atrasadas", items: open.filter((t) => t.dueDate && t.dueDate < today) },

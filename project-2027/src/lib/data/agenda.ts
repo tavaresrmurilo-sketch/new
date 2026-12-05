@@ -54,7 +54,7 @@ export function expandEvents(list: CalendarEvent[], start: string, end: string):
 }
 
 /** Plano de treino previsto para o dia da semana (o primeiro ativo pela ordem). */
-export function planForWeekday(plans: WorkoutPlan[], weekday: number): WorkoutPlan | null {
+export function planForWeekday<T extends WorkoutPlan>(plans: T[], weekday: number): T | null {
   return plans.filter((p) => p.isActive && p.weekdays.includes(weekday)).sort((a, b) => a.sortOrder - b.sortOrder)[0] ?? null;
 }
 

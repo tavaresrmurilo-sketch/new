@@ -7,9 +7,12 @@ import { done, fail, parse, revalidateApp, type ActionResult } from "@/lib/actio
 import { hashPassword, passwordProblem, verifyPassword } from "@/lib/auth/password";
 import { isRateLimited, recordAttempt } from "@/lib/auth/rate-limit";
 import { destroyOtherSessions, destroySession, getSession, requireUser } from "@/lib/auth/session";
+import { pingAnthropic } from "@/lib/ai/anthropic";
+import { pingOpenAi } from "@/lib/ai/openai";
 import { getContext } from "@/lib/context";
 import { db } from "@/lib/db";
 import { profiles, sessions, users, type MealTimes } from "@/lib/db/schema";
+import { aiConfig } from "@/lib/env";
 import { disconnectGoogle } from "@/lib/google";
 import { ALLERGEN_LABEL, DIET_LABEL } from "@/lib/nutrition/ingredients";
 import { MEAL_SLOTS } from "@/lib/nutrition/slots";
@@ -185,4 +188,25 @@ export async function deleteAccount(formData: FormData): Promise<ActionResult> {
   // Todas as tabelas do usuário usam ON DELETE CASCADE.
   await db.delete(users).where(eq(users.id, user.id));
   redirect("/entrar?conta=excluida");
+}
+
+/* -------------------------------- Assistente ------------------------------- */
+
+export async function updateAssistant(formData: FormData): Promise<ActionResult> {
+  const { user } = await getContext();
+  const enabled = checkbox(formData, "aiEnabled");
+  await saveProfile(user.id, { aiEnabled: enabled });
+  return done(enabled ? "IA ativada no assistente." : "IA desativada: o assistente usará o modo básico.");
+}
+
+export async function testAiConnection(): Promise<ActionResult> {
+  const { user } = await getContext();
+  const config = aiConfig();
+  if (!config) return fail("Nenhuma chave de IA configurada no servidor.");
+  const key = `aitest:${user.id}`;
+  if (await isRateLimited(key, 5, 10)) return fail("Muitos testes seguidos. Aguarde alguns minutos.");
+  await recordAttempt(key, false);
+  const result = config.provider === "openai" ? await pingOpenAi(config) : await pingAnthropic(config);
+  if (!result.ok) return fail(`Falha na conexão: ${result.error}`);
+  return done(`Conexão funcionando (${config.model}).`);
 }

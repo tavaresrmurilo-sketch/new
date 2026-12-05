@@ -1,10 +1,14 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, count, eq, gte } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { done, fail, parse, revalidateApp, type ActionResult } from "@/lib/actions";
+import { assistantMode } from "@/lib/ai/engine";
+import { generateRecipeDrafts } from "@/lib/ai/nutrition";
+import { validateAiRecipe } from "@/lib/ai/recipe-validation";
 import { getContext } from "@/lib/context";
+import { getPantry } from "@/lib/data/nutrition";
 import { addDays } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { meals, pantryItems, recipeFavorites, recipes, shoppingItems, type MealSlot, type RecipeIngredient } from "@/lib/db/schema";
@@ -312,4 +316,62 @@ export async function planRecipeQuick(date: string, slot: string, recipeId: stri
   if (!result.ok) return fail(result.error);
   revalidateApp();
   return done(`${result.title} planejado.`);
+}
+
+/* ------------------------------ Receitas com IA ----------------------------- */
+
+const aiRecipeSchema = z.object({
+  slot: z.union([zSlot, z.literal("")]).optional(),
+  maxMinutes: z.union([z.literal(""), z.coerce.number().int().min(5).max(120)]).optional(),
+  request: zOptionalText(200),
+});
+
+export async function generateAiRecipes(formData: FormData): Promise<ActionResult<{ recipes: Array<{ id: string; title: string }>; rejected: number }>> {
+  const { user, profile } = await getContext();
+  if (assistantMode(profile).mode !== "ia") return fail("A IA não está disponível. Veja Ajustes › Assistente.");
+  const parsed = parse(aiRecipeSchema, formToObject(formData));
+  if (!parsed.ok) return fail(parsed.error);
+  const [recent] = await db
+    .select({ total: count() })
+    .from(recipes)
+    .where(and(eq(recipes.userId, user.id), eq(recipes.source, "ia"), gte(recipes.createdAt, new Date(Date.now() - 3_600_000))));
+  if ((recent?.total ?? 0) >= 15) return fail("Você já gerou muitas receitas na última hora. Tente mais tarde.");
+
+  const useHome = formData.get("useHome") === "on";
+  const pantry = useHome ? (await getPantry(user.id)).map((p) => p.name) : [];
+  let drafts;
+  try {
+    drafts = await generateRecipeDrafts(profile, {
+      slot: parsed.data.slot ? parsed.data.slot : null,
+      maxMinutes: typeof parsed.data.maxMinutes === "number" ? parsed.data.maxMinutes : null,
+      request: parsed.data.request ?? null,
+      pantry,
+      count: 3,
+    });
+  } catch (err) {
+    console.error("[receitas-ia]", err);
+    return fail(err instanceof Error ? err.message : "Não foi possível gerar receitas agora.");
+  }
+
+  const nutrition = { allergies: profile.allergies, dietaryPattern: profile.dietaryPattern, dislikes: profile.dislikes, likes: profile.likes };
+  const saved: Array<{ id: string; title: string }> = [];
+  let rejected = 0;
+  for (const draft of drafts.slice(0, 5)) {
+    const result = validateAiRecipe(draft, nutrition);
+    if (!result.ok) {
+      rejected += 1;
+      console.warn("[receitas-ia] receita descartada:", result.reason);
+      continue;
+    }
+    const r = result.recipe;
+    const [row] = await db
+      .insert(recipes)
+      .values({ userId: user.id, title: r.title, description: r.description, slots: r.slots, prepMinutes: r.prepMinutes, servings: r.servings, ingredients: r.ingredients, steps: r.steps, substitutions: r.substitutions, tags: r.tags, allergens: r.allergens, tips: r.tips, source: "ia" })
+      .returning({ id: recipes.id, title: recipes.title });
+    saved.push(row);
+  }
+  if (saved.length === 0) return fail("As receitas geradas não passaram na verificação de alergias e padrão alimentar. Tente outro pedido.");
+  revalidateApp();
+  const message = `${saved.length} ${saved.length === 1 ? "receita criada" : "receitas criadas"}${rejected ? ` (${rejected} descartada${rejected > 1 ? "s" : ""} pela verificação de segurança)` : ""}.`;
+  return done(message, { recipes: saved, rejected });
 }
