@@ -3,6 +3,9 @@ import { isValidDate, isValidTime } from "@/lib/dates";
 
 /** Esquemas reutilizáveis (Zod 4) com mensagens em português. */
 
+// Mensagens padrão do Zod também em português (para qualquer validação sem mensagem própria).
+z.config(z.locales.pt());
+
 export const zTime = z.string().trim().refine(isValidTime, { error: "Horário inválido (use HH:MM)." });
 export const zDate = z.string().trim().refine(isValidDate, { error: "Data inválida." });
 export const zOptionalTime = z
@@ -54,7 +57,9 @@ export const zIntIn = (min: number, max: number, label = "valor") =>
 
 export const zOptionalNumber = (min: number, max: number) =>
   z
-    .union([z.string(), z.number(), z.null(), z.undefined()])
+    .union([z.string(), z.number(), z.null()])
+    // .optional() fora da união: campo ausente no formulário (ex.: escala não marcada) vira null.
+    .optional()
     .transform((v, ctx) => {
       if (v === null || v === undefined || v === "") return null;
       const n = typeof v === "number" ? v : Number(String(v).replace(",", "."));
