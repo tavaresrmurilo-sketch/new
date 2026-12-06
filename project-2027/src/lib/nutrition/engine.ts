@@ -9,6 +9,7 @@ import {
   isDietCompatible,
   normalizeText,
   resolveIngredientKey,
+  violatesDiet,
 } from "./ingredients";
 
 /** Chave de ingrediente fora do catálogo (receitas próprias e da IA): "x_" + texto normalizado. */
@@ -19,6 +20,18 @@ export function customIngredientKey(name: string): string {
 /** Alérgenos de um ingrediente: pelo catálogo ou, se ele não estiver lá, pelas palavras do nome. */
 function allergensOf(ing: { key: string; name: string }): Allergen[] {
   return ingredientInfo(ing.key)?.allergens ?? detectAllergensInText(ing.name);
+}
+
+/**
+ * Remove opções de substituição com alérgenos do atleta ou fora do padrão alimentar
+ * (ex.: "pasta de amendoim" nunca aparece para quem tem alergia a amendoim).
+ */
+export function safeSubstitutions(substitutions: RecipeSubstitution[], profile: Pick<NutritionProfile, "allergies" | "dietaryPattern">): RecipeSubstitution[] {
+  const allergies = new Set(profile.allergies);
+  const diet = (profile.dietaryPattern || "onivoro") as DietaryPattern;
+  return substitutions
+    .map((s) => ({ ...s, options: s.options.filter((o) => !detectAllergensInText(o).some((a) => allergies.has(a)) && !violatesDiet(o, diet)) }))
+    .filter((s) => s.options.length > 0);
 }
 
 export type RecipeLike = {
@@ -145,7 +158,7 @@ export function evaluateRecipe(recipe: RecipeLike, pantry: Set<string>, profile:
     if (likedKeys.has(ing.key)) preference += 8;
   }
 
-  const substitutionHints = recipe.substitutions.filter((s) =>
+  const substitutionHints = safeSubstitutions(recipe.substitutions, profile).filter((s) =>
     missingItems.some((m) => {
       const key = resolveIngredientKey(s.ingredient);
       return key ? key === m.key : s.ingredient.toLowerCase().includes(m.name.toLowerCase().split(" ")[0]);

@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
+import { computeReminders, selectDue, type ReminderInput } from "@/lib/reminders";
+
+const input = (patch: Partial<ReminderInput> = {}): ReminderInput => ({
+  date: "2026-12-07",
+  prefs: { ...DEFAULT_NOTIFICATION_PREFS },
+  wakeTime: "07:00",
+  sleepTime: "22:30",
+  gymTime: "16:00",
+  gymDay: true,
+  restDay: false,
+  sessionDone: false,
+  planName: "Ficha A",
+  items: [
+    { kind: "refeicao", key: "meal:2026-12-07:almoco", title: "Almoço", start: "12:30", allDay: false, slot: "almoco", meta: "Arroz com frango" },
+    { kind: "refeicao", key: "meal:2026-12-07:jantar", title: "Jantar", start: "19:30", allDay: false, slot: "jantar", done: true },
+    { kind: "evento", key: "ev:1:2026-12-07", title: "Dentista", start: "10:00", allDay: false, sourceId: "e1", leadMinutes: 45, location: "Centro" },
+    { kind: "tarefa", key: "task:t1", title: "Estudar matemática", start: "15:00", allDay: false, sourceId: "t1" },
+    { kind: "competicao", key: "comp:c1:2026-12-07", title: "Torneio", start: null, allDay: true },
+  ],
+  untimedTaskCount: 2,
+  hydrationMl: 0,
+  hydrationGoalMl: 2000,
+  hasCheckin: false,
+  hasSleepLog: false,
+  ...patch,
+});
+
+const byKey = (list: ReturnType<typeof computeReminders>) => new Map(list.map((r) => [r.key, r]));
+
+describe("lembretes do dia", () => {
+  it("monta resumo, check-in, academia, refeições, compromissos, tarefas e sono nos horários certos", () => {
+    const r = byKey(computeReminders(input()));
+    expect(r.get("resumo:2026-12-07")?.at).toBe(7 * 60 + 5);
+    expect(r.get("resumo:2026-12-07")?.body).toBe("Hoje: academia às 16:00 (Ficha A), 2 compromissos, 3 tarefas.");
+    expect(r.get("checkin:2026-12-07")?.at).toBe(7 * 60 + 30);
+    expect(r.get("academia:2026-12-07")?.at).toBe(15 * 60); // 60 min antes
+    expect(r.get("refeicao:almoco:2026-12-07")?.body).toBe("Planejado: Arroz com frango.");
+    expect(r.has("refeicao:jantar:2026-12-07")).toBe(false); // já feita
+    expect(r.get("evento:e1:2026-12-07")?.at).toBe(10 * 60 - 45);
+    expect(r.get("tarefa:t1:2026-12-07")?.at).toBe(15 * 60);
+    expect(r.get("sono:2026-12-07")?.at).toBe(22 * 60); // 30 min antes de 22:30
+  });
+
+  it("não lembra da academia em dia de descanso nem depois do treino feito", () => {
+    expect(byKey(computeReminders(input({ restDay: true }))).has("academia:2026-12-07")).toBe(false);
+    expect(byKey(computeReminders(input({ sessionDone: true }))).has("academia:2026-12-07")).toBe(false);
+  });
+
+  it("respeita as preferências desligadas e o check-in já feito", () => {
+    const prefs = { ...DEFAULT_NOTIFICATION_PREFS, meals: false, hydration: false, sleep: false, tasks: false };
+    const keys = computeReminders(input({ prefs, hasCheckin: true })).map((r) => r.key);
+    expect(keys.some((k) => k.startsWith("refeicao:") || k.startsWith("agua:") || k.startsWith("sono:") || k.startsWith("tarefa:") || k.startsWith("checkin:"))).toBe(false);
+  });
+
+  it("água só quando estiver abaixo do ritmo da meta", () => {
+    const behind = computeReminders(input({ hydrationMl: 0 })).filter((r) => r.key.startsWith("agua:"));
+    expect(behind.length).toBeGreaterThan(3);
+    expect(behind[0].at).toBe(7 * 60 + 90);
+    expect(computeReminders(input({ hydrationMl: 2000 })).some((r) => r.key.startsWith("agua:"))).toBe(false);
+  });
+
+  it("nada antes de acordar ou depois de dormir", () => {
+    const list = computeReminders(input({ items: [{ kind: "tarefa", key: "task:x", title: "Madrugada", start: "05:00", allDay: false, sourceId: "x" }] }));
+    expect(list.some((r) => r.key.startsWith("tarefa:x"))).toBe(false);
+    expect(list.every((r) => r.at >= 7 * 60 && r.at <= 22 * 60 + 30)).toBe(true);
+  });
+
+  it("seleciona os que venceram dentro da janela de tolerância", () => {
+    const list = computeReminders(input());
+    const due = selectDue(list, 15 * 60 + 5, 20).map((r) => r.key);
+    expect(due).toContain("academia:2026-12-07");
+    expect(due).toContain("tarefa:t1:2026-12-07");
+    expect(due).not.toContain("resumo:2026-12-07");
+    expect(selectDue(list, 15 * 60 - 1, 20).map((r) => r.key)).not.toContain("academia:2026-12-07");
+  });
+});

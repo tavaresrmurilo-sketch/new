@@ -12,7 +12,7 @@ import { getRestDaysBetween, isGymDay } from "@/lib/data/agenda";
 import { evaluateForUser, getFavoriteIds, getNutritionKit, getRecipe } from "@/lib/data/nutrition";
 import { addDays } from "@/lib/dates";
 import type { MealSlot } from "@/lib/db/schema";
-import { allRecipeAllergens, TAG_LABEL } from "@/lib/nutrition/engine";
+import { allRecipeAllergens, safeSubstitutions, TAG_LABEL } from "@/lib/nutrition/engine";
 import { ALLERGEN_LABEL, ingredientInfo } from "@/lib/nutrition/ingredients";
 import { daySchedule, isMealSlot, MEAL_SLOTS, SLOT_LABEL } from "@/lib/nutrition/slots";
 import { isUuid } from "@/lib/validation";
@@ -45,6 +45,7 @@ export default async function RecipePage({ params }: PageProps<"/nutricao/receit
   const missingKeys = new Set(evaluation.missing.map((m) => m.key));
   const own = recipe.userId === user.id;
   const allergens = allRecipeAllergens(recipe.ingredients);
+  const substitutions = safeSubstitutions(recipe.substitutions, profile);
 
   // Refeição sugerida para planejar: a próxima de hoje que combine com a receita.
   const schedule = daySchedule(profile.mealTimes, isGymDay(profile, today, new Set(rest.map((r) => r.date))));
@@ -175,12 +176,12 @@ export default async function RecipePage({ params }: PageProps<"/nutricao/receit
           </CardBody>
         </Card>
 
-        {recipe.substitutions.length > 0 && (
+        {substitutions.length > 0 && (
           <Card>
             <CardHeader label="Substituições" title="Não tem algum item?" />
             <CardBody className="pt-2">
               <ul className="space-y-2.5">
-                {recipe.substitutions.map((s) => (
+                {substitutions.map((s) => (
                   <li key={s.ingredient} className="text-sm">
                     <span className="font-semibold text-fg">{s.ingredient}:</span> <span className="text-muted">{s.options.join(" · ")}</span>
                   </li>

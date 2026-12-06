@@ -1,6 +1,8 @@
 import type { MealSlot, RecipeIngredient, RecipeSubstitution } from "@/lib/db/schema";
 import { computeRecipeTags, customIngredientKey, evaluateRecipe, recipeTraits, type NutritionProfile } from "@/lib/nutrition/engine";
-import { ALLERGEN_LABEL, detectAllergensInText, normalizeText, resolveIngredientKey, type Allergen, type DietaryPattern } from "@/lib/nutrition/ingredients";
+import { ALLERGEN_LABEL, detectAllergensInText, normalizeText, resolveIngredientKey, violatesDiet, type Allergen, type DietaryPattern } from "@/lib/nutrition/ingredients";
+
+export { violatesDiet };
 import { MEAL_SLOTS } from "@/lib/nutrition/slots";
 
 /**
@@ -34,28 +36,8 @@ export type ValidatedRecipe = {
   allergens: string[];
 };
 
-const MEAT = ["carne", "frango", "bife", "porco", "suino", "lombo", "presunto", "bacon", "linguica", "salsicha", "peru", "mortadela", "salame", "calabresa", "costela", "picanha", "file mignon", "hamburguer", "almondega", "charque", "carne seca", "figado"];
-const FISH = ["peixe", "atum", "sardinha", "salmao", "tilapia", "merluza", "bacalhau", "pescada", "camarao", "lula", "polvo", "marisco", "anchova"];
-const ANIMAL_PRODUCTS = ["ovo", "ovos", "clara", "gema", "leite", "queijo", "iogurte", "requeijao", "manteiga", "creme de leite", "nata", "mel", "whey", "ricota", "cottage", "mussarela", "mucarela", "parmesao", "gelatina", "maionese", "leite condensado"];
-const PLANT_QUALIFIERS = ["vegetal", "vegetais", "vegano", "vegana", "de soja", "de aveia", "de amendoas", "de coco", "de arroz", "de castanha", "plant based"];
 /** Linguagem de dieta restritiva que não deve aparecer (atleta adolescente). */
 const DIET_TALK = /\b(caloria|calorias|kcal|deficit|emagrec|perder peso|perda de peso|secar|low carb|jejum|detox|light|diet\b|macros?|contagem)\b/;
-
-function hasWord(text: string, words: string[]): boolean {
-  const n = ` ${normalizeText(text)} `;
-  return words.some((w) => n.includes(` ${normalizeText(w)} `) || n.includes(` ${normalizeText(w)}s `));
-}
-
-/** Detecta origem animal em texto livre (para ingredientes fora do catálogo). */
-export function violatesDiet(text: string, diet: DietaryPattern): boolean {
-  if (diet === "onivoro") return false;
-  if (hasWord(text, MEAT)) return true;
-  if (diet === "pescetariano") return false;
-  if (hasWord(text, FISH)) return true;
-  if (diet === "vegetariano") return false;
-  if (hasWord(text, ANIMAL_PRODUCTS) && !hasWord(text, PLANT_QUALIFIERS)) return true;
-  return false;
-}
 
 function clamp(n: number, min: number, max: number, fallback: number) {
   return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : fallback;

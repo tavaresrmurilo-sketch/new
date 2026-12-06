@@ -85,11 +85,17 @@ export const INGREDIENTS: IngredientInfo[] = [
   { key: "atum", label: "Atum em lata", category: "proteinas", synonyms: ["atum", "atum em lata", "atum ralado", "atum solido"], allergens: ["peixe"], animal: "peixe" },
   { key: "sardinha", label: "Sardinha", category: "proteinas", synonyms: ["sardinha", "sardinha em lata"], allergens: ["peixe"], animal: "peixe" },
   { key: "camarao", label: "Camarão", category: "proteinas", synonyms: ["camarao", "camaroes"], allergens: ["frutos_do_mar"], animal: "frutos_do_mar" },
+  { key: "proteina_de_soja", label: "Proteína de soja", category: "proteinas", synonyms: ["proteina de soja", "proteina texturizada de soja", "carne de soja", "pts"], allergens: ["soja"] },
   { key: "tofu", label: "Tofu", category: "proteinas", synonyms: ["tofu"], allergens: ["soja"] },
   { key: "grao_de_bico", label: "Grão-de-bico", category: "graos", synonyms: ["grao de bico", "graodebico"] },
   { key: "lentilha", label: "Lentilha", category: "graos", synonyms: ["lentilha", "lentilhas"] },
   { key: "feijao", label: "Feijão", category: "graos", synonyms: ["feijao", "feijao carioca", "feijao preto", "feijao cozido", "feijao branco", "feijao fradinho"] },
   // Laticínios
+  { key: "leite_de_coco", label: "Leite de coco", category: "outros", synonyms: ["leite de coco"] },
+  { key: "bebida_de_aveia", label: "Bebida vegetal de aveia", category: "bebidas", synonyms: ["leite de aveia", "bebida de aveia", "bebida vegetal de aveia"], allergens: ["gluten"] },
+  { key: "bebida_de_soja", label: "Bebida vegetal de soja", category: "bebidas", synonyms: ["leite de soja", "bebida de soja", "bebida vegetal de soja"], allergens: ["soja"] },
+  { key: "bebida_de_amendoas", label: "Bebida vegetal de amêndoas", category: "bebidas", synonyms: ["leite de amendoas", "leite de amendoa", "bebida de amendoas", "leite de castanha", "leite de castanhas", "bebida vegetal de amendoas"], allergens: ["castanhas"] },
+  { key: "bebida_vegetal", label: "Bebida vegetal", category: "bebidas", synonyms: ["bebida vegetal", "leite vegetal"] },
   { key: "leite", label: "Leite", category: "laticinios", synonyms: ["leite", "leite integral", "leite desnatado", "leite semidesnatado", "leite sem lactose", "leite em po"], allergens: ["leite", "lactose"], animal: "laticinio" },
   { key: "iogurte", label: "Iogurte natural", category: "laticinios", synonyms: ["iogurte", "iogurte natural", "iogurte grego", "coalhada", "iogurte integral"], allergens: ["leite", "lactose"], animal: "laticinio" },
   { key: "queijo", label: "Queijo", category: "laticinios", synonyms: ["queijo", "mucarela", "mussarela", "queijo minas", "queijo prato", "queijo coalho", "parmesao", "ricota", "cottage", "queijo branco"], allergens: ["leite", "lactose"], animal: "laticinio" },
@@ -175,8 +181,8 @@ export function normalizeText(value: string): string {
 }
 
 function singular(word: string): string {
-  if (word.length > 4 && word.endsWith("oes")) return word.slice(0, -3) + "ao";
-  if (word.length > 4 && word.endsWith("aes")) return word.slice(0, -3) + "ao";
+  if (word.length >= 4 && word.endsWith("oes")) return word.slice(0, -3) + "ao";
+  if (word.length >= 4 && word.endsWith("aes")) return word.slice(0, -3) + "ao";
   if (word.length > 3 && word.endsWith("s") && !word.endsWith("ss")) return word.slice(0, -1);
   return word;
 }
@@ -253,11 +259,78 @@ export const ALLERGEN_KEYWORDS: Record<Allergen, string[]> = {
   gergelim: ["gergelim", "tahine", "tahini"],
 };
 
+const singularPhrase = (phrase: string) => phrase.split(" ").map(singular).join(" ");
+
+/** Indicam versão de origem vegetal quando vêm logo depois da palavra ("leite de coco", "queijo vegano"). */
+export const PLANT_QUALIFIERS = [
+  "vegetal",
+  "vegetais",
+  "vegano",
+  "vegana",
+  "veganos",
+  "veganas",
+  "plant based",
+  "de soja",
+  "de aveia",
+  "de amendoa",
+  "de amendoas",
+  "de coco",
+  "de arroz",
+  "de castanha",
+  "de castanhas",
+  "de caju",
+  "de amendoim",
+  "de grao de bico",
+  "de ervilha",
+  "de lentilha",
+  "de feijao",
+  "de cogumelo",
+  "de cogumelos",
+  "de jaca",
+  "de cacau",
+].map(normalizeText);
+const PLANT_QUALIFIERS_SINGULAR = PLANT_QUALIFIERS.map(singularPhrase);
+
+function positions(haystack: string, phrase: string): number[] {
+  const out: number[] = [];
+  const needle = ` ${phrase} `;
+  for (let i = haystack.indexOf(needle); i !== -1; i = haystack.indexOf(needle, i + 1)) out.push(i);
+  return out;
+}
+
+/**
+ * Indica se o texto cita alguma das palavras (também no plural ou singular). Com
+ * `skipPlantBased`, ignora citações seguidas de qualificador vegetal ("carne de soja").
+ */
+export function textMentions(text: string, words: string[], options: { skipPlantBased?: boolean } = {}): boolean {
+  const base = normalizeText(text);
+  const plain = ` ${base} `;
+  const singularized = ` ${singularPhrase(base)} `;
+  for (const word of words) {
+    const w = normalizeText(word);
+    const checks: Array<[string, string, string[]]> = [
+      [plain, w, PLANT_QUALIFIERS],
+      [plain, `${w}s`, PLANT_QUALIFIERS],
+      [singularized, singularPhrase(w), PLANT_QUALIFIERS_SINGULAR],
+    ];
+    for (const [haystack, phrase, qualifiers] of checks) {
+      for (const index of positions(haystack, phrase)) {
+        if (!options.skipPlantBased) return true;
+        const after = haystack.slice(index + phrase.length + 2);
+        if (!qualifiers.some((q) => after.startsWith(`${q} `))) return true;
+      }
+    }
+  }
+  return false;
+}
+
 export function detectAllergensInText(text: string): Allergen[] {
   const normalized = ` ${normalizeText(text)} `;
   const found: Allergen[] = [];
   for (const [allergen, words] of Object.entries(ALLERGEN_KEYWORDS) as Array<[Allergen, string[]]>) {
-    if (words.some((w) => normalized.includes(` ${normalizeText(w)} `) || normalized.includes(` ${normalizeText(w)}s `))) {
+    // "Leite de coco", "queijo vegano" etc. não são laticínios.
+    const plantAware = allergen === "leite" || allergen === "lactose";
+    if (textMentions(text, words, { skipPlantBased: plantAware })) {
       // "sem lactose" / "sem gluten" anulam a detecção correspondente. Leite sem lactose
       // continua tendo proteína do leite, por isso não anula o alérgeno "leite" (APLV).
       if (allergen === "lactose" && normalized.includes(" sem lactose ")) continue;
@@ -266,4 +339,19 @@ export function detectAllergensInText(text: string): Allergen[] {
     }
   }
   return found;
+}
+
+/* Origem animal em texto livre (ingredientes fora do catálogo, substituições, receitas da IA). */
+const MEAT_WORDS = ["carne", "frango", "bife", "porco", "suino", "lombo", "presunto", "bacon", "linguica", "salsicha", "peru", "mortadela", "salame", "calabresa", "costela", "picanha", "file mignon", "hamburguer", "almondega", "charque", "carne seca", "figado"];
+const FISH_WORDS = ["peixe", "atum", "sardinha", "salmao", "tilapia", "merluza", "bacalhau", "pescada", "camarao", "lula", "polvo", "marisco", "anchova"];
+const ANIMAL_PRODUCT_WORDS = ["ovo", "ovos", "clara", "gema", "leite", "queijo", "iogurte", "requeijao", "manteiga", "creme de leite", "nata", "mel", "whey", "ricota", "cottage", "mussarela", "mucarela", "parmesao", "gelatina", "maionese", "leite condensado"];
+/** Indica se o texto cita ingrediente de origem animal incompatível com o padrão alimentar. */
+export function violatesDiet(text: string, diet: DietaryPattern): boolean {
+  if (diet === "onivoro") return false;
+  const opts = { skipPlantBased: true };
+  if (textMentions(text, MEAT_WORDS, opts)) return true;
+  if (diet === "pescetariano") return false;
+  if (textMentions(text, FISH_WORDS, opts)) return true;
+  if (diet === "vegetariano") return false;
+  return textMentions(text, ANIMAL_PRODUCT_WORDS, opts);
 }

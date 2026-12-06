@@ -9,7 +9,7 @@ import { getActiveSession, getLastPerformance, getPlansWithItems, getSessionsBet
 import { addDays, diffDays, formatDateBr, isValidDate, startOfWeek, weekdayLong, weekdayOf } from "@/lib/dates";
 import type { MealSlot } from "@/lib/db/schema";
 import { EVENT_CATEGORIES, labelOf, TASK_CATEGORIES } from "@/lib/labels";
-import { evaluateRecipe, pantryKeySet } from "@/lib/nutrition/engine";
+import { evaluateRecipe, pantryKeySet, safeSubstitutions } from "@/lib/nutrition/engine";
 import { ALLERGEN_LABEL, type Allergen } from "@/lib/nutrition/ingredients";
 import { getPantry } from "@/lib/data/nutrition";
 import { daySchedule, MEAL_SLOTS, SLOT_LABEL, slotForNow } from "@/lib/nutrition/slots";
@@ -246,6 +246,7 @@ const verReceita = tool({
       likes: ctx.profile.likes,
     });
     const missing = new Set(e.missing.map((m) => m.key));
+    const safe = safeSubstitutions(recipe.substitutions, ctx.profile);
     return json({
       titulo: recipe.title,
       permitidaParaOAtleta: e.allowed,
@@ -254,7 +255,7 @@ const verReceita = tool({
       porcoes: recipe.servings,
       ingredientes: recipe.ingredients.map((i) => ({ nome: i.name, quantidade: i.quantity, opcional: i.optional || undefined, falta: missing.has(i.key) || undefined })),
       passos: recipe.steps,
-      substituicoes: recipe.substitutions.length ? recipe.substitutions : undefined,
+      substituicoes: safe.length ? safe : undefined,
       dicas: recipe.tips || undefined,
       alergenos: recipe.allergens.map((a) => ALLERGEN_LABEL[a as Allergen] ?? a),
       avisos: e.warnings.length ? e.warnings : undefined,

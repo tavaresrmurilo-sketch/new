@@ -1,0 +1,135 @@
+import { describe, expect, it } from "vitest";
+import { aggregateMissing, computeRecipeTags, evaluateRecipe, pantryKeySet, suggestRecipes, type NutritionProfile, type RecipeLike } from "@/lib/nutrition/engine";
+
+const profile = (patch: Partial<NutritionProfile> = {}): NutritionProfile => ({ allergies: [], dietaryPattern: "onivoro", dislikes: [], likes: [], ...patch });
+
+const vitamina: RecipeLike = {
+  id: "r1",
+  title: "Vitamina de banana com aveia",
+  slots: ["cafe_da_manha", "lanche_tarde"],
+  prepMinutes: 5,
+  ingredients: [
+    { key: "banana", name: "Banana" },
+    { key: "leite", name: "Leite" },
+    { key: "aveia", name: "Aveia" },
+    { key: "amendoim", name: "Pasta de amendoim", optional: true },
+  ],
+  substitutions: [{ ingredient: "Leite", options: ["bebida vegetal de aveia"] }],
+  tags: [],
+};
+
+const omelete: RecipeLike = {
+  id: "r2",
+  title: "Omelete com queijo",
+  slots: ["jantar"],
+  prepMinutes: 12,
+  ingredients: [
+    { key: "ovo", name: "Ovos" },
+    { key: "queijo", name: "Queijo" },
+  ],
+  substitutions: [],
+  tags: [],
+};
+
+const frango: RecipeLike = {
+  id: "r3",
+  title: "Arroz com frango",
+  slots: ["almoco", "jantar"],
+  prepMinutes: 30,
+  ingredients: [
+    { key: "arroz", name: "Arroz" },
+    { key: "frango", name: "Frango" },
+  ],
+  substitutions: [],
+  tags: [],
+};
+
+describe("avaliação de receitas", () => {
+  it("bloqueia alérgeno mesmo quando o ingrediente é opcional", () => {
+    const r = evaluateRecipe(vitamina, new Set(), profile({ allergies: ["amendoim"] }));
+    expect(r.allowed).toBe(false);
+    expect(r.blockedReasons.join(" ")).toMatch(/amendoim/i);
+  });
+
+  it("intolerância à lactose avisa para usar versões sem lactose, sem bloquear", () => {
+    const r = evaluateRecipe(vitamina, new Set(), profile({ allergies: ["lactose"] }));
+    expect(r.allowed).toBe(true);
+    expect(r.warnings.join(" ")).toMatch(/sem lactose/i);
+  });
+
+  it("alergia à proteína do leite bloqueia", () => {
+    expect(evaluateRecipe(vitamina, new Set(), profile({ allergies: ["leite"] })).allowed).toBe(false);
+  });
+
+  it("respeita o padrão alimentar", () => {
+    expect(evaluateRecipe(frango, new Set(), profile({ dietaryPattern: "vegetariano" })).allowed).toBe(false);
+    expect(evaluateRecipe(omelete, new Set(), profile({ dietaryPattern: "vegetariano" })).allowed).toBe(true);
+    expect(evaluateRecipe(omelete, new Set(), profile({ dietaryPattern: "vegano" })).allowed).toBe(false);
+  });
+
+  it("calcula o que já tem em casa e o que falta", () => {
+    const pantry = pantryKeySet(["bananas", "leite integral"]);
+    const r = evaluateRecipe(vitamina, pantry, profile());
+    expect(r.requiredCount).toBe(3);
+    expect(r.haveCount).toBe(2);
+    expect(r.missing.map((m) => m.key)).toEqual(["aveia"]);
+    expect(r.coverage).toBeCloseTo(2 / 3);
+  });
+
+  it("ingrediente que não gosta baixa a pontuação e gera aviso", () => {
+    const neutral = evaluateRecipe(frango, new Set(), profile());
+    const disliked = evaluateRecipe(frango, new Set(), profile({ dislikes: ["frango"] }));
+    expect(disliked.score).toBeLessThan(neutral.score);
+    expect(disliked.warnings.join(" ")).toMatch(/não gosta/);
+  });
+});
+
+describe("sugestões", () => {
+  it("filtra por refeição, alergia e 'só com o que tenho'", () => {
+    const pantry = pantryKeySet(["ovos", "queijo", "arroz"]);
+    const all = suggestRecipes({ recipes: [vitamina, omelete, frango], pantry, profile: profile({ allergies: ["amendoim"] }) });
+    expect(all.map((e) => e.recipe.id)).not.toContain("r1");
+    const dinner = suggestRecipes({ recipes: [vitamina, omelete, frango], pantry, profile: profile(), slot: "jantar", onlyWithPantry: true });
+    expect(dinner[0].recipe.id).toBe("r2"); // tem tudo
+    expect(dinner.map((e) => e.recipe.id)).toContain("r3"); // falta só 1 item
+  });
+
+  it("junta os itens que faltam sem repetir (lista de compras)", () => {
+    const evals = [vitamina, frango].map((r) => evaluateRecipe(r, new Set(), profile()));
+    const missing = aggregateMissing(evals);
+    expect(missing.map((m) => m.key).sort()).toEqual(["arroz", "aveia", "banana", "frango", "leite"].sort());
+  });
+
+  it("calcula etiquetas a partir dos ingredientes", () => {
+    const tags = computeRecipeTags({ ingredients: frango.ingredients, prepMinutes: 30 });
+    expect(tags).toContain("sem_gluten");
+    expect(tags).toContain("sem_lactose");
+    expect(tags).not.toContain("vegetariano");
+    expect(computeRecipeTags({ ingredients: vitamina.ingredients, prepMinutes: 5 })).toContain("rapido");
+  });
+});
+
+describe("substituições seguras", () => {
+  it("remove opções com alérgeno do atleta ou fora do padrão alimentar", async () => {
+    const { safeSubstitutions } = await import("@/lib/nutrition/engine");
+    const subs = [
+      { ingredient: "Leite", options: ["Bebida vegetal", "Água + 1 colher de pasta de amendoim", "Iogurte + água"] },
+      { ingredient: "Carne moída", options: ["Frango moído", "Lentilha"] },
+      { ingredient: "Mel", options: ["Pasta de amendoim"] },
+    ];
+    expect(safeSubstitutions(subs, { allergies: ["amendoim"], dietaryPattern: "vegetariano" })).toEqual([
+      { ingredient: "Leite", options: ["Bebida vegetal", "Iogurte + água"] },
+      { ingredient: "Carne moída", options: ["Lentilha"] },
+    ]);
+  });
+
+  it("dicas de substituição na avaliação também são filtradas", () => {
+    const r = evaluateRecipe(
+      { ...vitamina, substitutions: [{ ingredient: "Aveia", options: ["Granola", "Amendoim triturado"] }] },
+      new Set(["banana", "leite"]),
+      profile({ allergies: ["gluten"] }),
+    );
+    // receita bloqueada por glúten (aveia), mas as dicas nunca trazem alérgenos
+    expect(r.substitutionHints.flatMap((s) => s.options)).not.toContain("Granola");
+  });
+});
