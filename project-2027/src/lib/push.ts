@@ -7,6 +7,8 @@ import { vapidConfig } from "@/lib/env";
 
 export type PushPayload = { title: string; body: string; url?: string; tag?: string };
 
+const MAX_CONSECUTIVE_FAILURES = 20;
+
 export function pushAvailable(): boolean {
   return vapidConfig() !== null;
 }
@@ -52,7 +54,7 @@ export async function countSubscriptions(userId: string): Promise<number> {
 
 /**
  * Envia a notificação para todos os aparelhos do atleta. Inscrições expiradas (404/410) são
- * removidas; falhas repetidas também.
+ * removidas na hora; outras falhas só depois de muitas tentativas seguidas sem sucesso.
  */
 export async function sendPush(userId: string, payload: PushPayload): Promise<{ sent: number; failed: number }> {
   if (!configure()) return { sent: 0, failed: 0 };
@@ -69,7 +71,8 @@ export async function sendPush(userId: string, payload: PushPayload): Promise<{ 
       } catch (err) {
         failed += 1;
         const status = (err as WebPushError).statusCode;
-        if (status === 404 || status === 410 || s.failureCount >= 4) {
+        // 404/410: inscrição encerrada pelo navegador. Outras falhas contam como temporárias até um limite.
+        if (status === 404 || status === 410 || s.failureCount + 1 >= MAX_CONSECUTIVE_FAILURES) {
           await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, s.id));
         } else {
           await db.update(pushSubscriptions).set({ failureCount: s.failureCount + 1 }).where(eq(pushSubscriptions.id, s.id));

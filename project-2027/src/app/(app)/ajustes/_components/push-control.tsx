@@ -57,6 +57,8 @@ async function registration(): Promise<ServiceWorkerRegistration> {
   return navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" });
 }
 
+const PUSH_TIMEOUT = "O serviço de notificações do navegador não respondeu. Verifique a internet e tente de novo (no Android, confira se o Chrome está atualizado).";
+
 function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
   return Promise.race([promise, new Promise<T>((_, reject) => setTimeout(() => reject(new Error(message)), ms))]);
 }
@@ -64,9 +66,27 @@ function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promi
 function friendlyError(error: unknown): string {
   if (error instanceof DOMException) {
     if (error.name === "NotAllowedError") return "Permissão negada. Libere as notificações nas configurações do navegador.";
-    if (error.name === "AbortError") return "O serviço de notificações do navegador não respondeu. Tente de novo em instantes (no Android, confira se o Chrome está atualizado).";
+    if (error.name === "AbortError") return PUSH_TIMEOUT;
   }
   return error instanceof Error && error.message ? error.message : "Não foi possível ativar as notificações.";
+}
+
+/**
+ * Garante uma inscrição feita com a chave VAPID atual. Se as chaves do servidor mudaram,
+ * refaz a inscrição (a permissão já concedida continua valendo) e informa o endereço antigo.
+ */
+async function ensureSubscription(reg: ServiceWorkerRegistration, publicKey: string): Promise<{ sub: PushSubscription; previous?: string }> {
+  const key = keyToBytes(publicKey);
+  const subscribe = () => withTimeout(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }), 20_000, PUSH_TIMEOUT);
+  const existing = await reg.pushManager.getSubscription();
+  if (existing) {
+    const current = existing.options.applicationServerKey ? new Uint8Array(existing.options.applicationServerKey) : null;
+    const same = current !== null && current.length === key.length && current.every((b, i) => b === key[i]);
+    if (same) return { sub: existing };
+    await existing.unsubscribe();
+    return { sub: await subscribe(), previous: existing.endpoint };
+  }
+  return { sub: await subscribe() };
 }
 
 async function saveOnServer(subscription: PushSubscription, previousEndpoint?: string): Promise<void> {
@@ -96,9 +116,18 @@ export function PushControl({ publicKey, deviceCount }: { publicKey: string | nu
       const reg = await navigator.serviceWorker.getRegistration("/");
       const sub = await reg?.pushManager.getSubscription();
       if (cancelled) return;
-      setSubscribed(Boolean(sub) && currentPermission() === "granted");
-      // Mantém o servidor em dia (a inscrição pode ter sido removida após falhas de entrega).
-      if (sub && currentPermission() === "granted") await saveOnServer(sub).catch(() => {});
+      const active = Boolean(reg && sub) && currentPermission() === "granted";
+      setSubscribed(active);
+      // Mantém o servidor em dia: refaz a inscrição se as chaves mudaram e reenvia o endereço
+      // (ele pode ter sido removido depois de falhas de entrega).
+      if (active && reg) {
+        try {
+          const fresh = await ensureSubscription(reg, publicKey);
+          await saveOnServer(fresh.sub, fresh.previous);
+        } catch {
+          // sem rede agora: tenta de novo na próxima visita
+        }
+      }
     })().catch(() => setSubscribed(false));
     return () => {
       cancelled = true;
@@ -116,19 +145,7 @@ export function PushControl({ publicKey, deviceCount }: { publicKey: string | nu
         }
         const reg = await registration();
         await withTimeout(navigator.serviceWorker.ready, 15_000, "O app ainda está terminando a instalação. Recarregue a página e tente de novo.");
-        const key = keyToBytes(publicKey);
-        let sub = await reg.pushManager.getSubscription();
-        let previous: string | undefined;
-        if (sub && sub.options.applicationServerKey) {
-          const current = new Uint8Array(sub.options.applicationServerKey);
-          const same = current.length === key.length && current.every((b, i) => b === key[i]);
-          if (!same) {
-            previous = sub.endpoint;
-            await sub.unsubscribe();
-            sub = null;
-          }
-        }
-        sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+        const { sub, previous } = await ensureSubscription(reg, publicKey);
         await saveOnServer(sub, previous);
         setSubscribed(true);
         toast.success("Notificações ativadas neste aparelho.");

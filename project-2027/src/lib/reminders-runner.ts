@@ -64,6 +64,10 @@ async function deliver(userId: string, r: Reminder): Promise<number> {
   const claimed = await db.insert(notificationLog).values({ userId, key: r.key }).onConflictDoNothing().returning({ key: notificationLog.key });
   if (claimed.length === 0) return 0;
   const result = await sendPush(userId, { title: r.title, body: r.body, url: r.url, tag: r.tag });
+  // Nenhum aparelho recebeu por falha temporária: libera para nova tentativa na próxima execução.
+  if (result.sent === 0 && result.failed > 0) {
+    await db.delete(notificationLog).where(and(eq(notificationLog.userId, userId), eq(notificationLog.key, r.key)));
+  }
   return result.sent;
 }
 
