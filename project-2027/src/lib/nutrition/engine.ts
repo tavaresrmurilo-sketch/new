@@ -17,9 +17,15 @@ export function customIngredientKey(name: string): string {
   return `x_${normalizeText(name).replace(/ /g, "_").slice(0, 48)}`;
 }
 
-/** Alérgenos de um ingrediente: pelo catálogo ou, se ele não estiver lá, pelas palavras do nome. */
+/**
+ * Alérgenos de um ingrediente: os do catálogo somados aos citados no nome. Assim um item
+ * cadastrado como "mel" mas escrito "mel ou pasta de amendoim" também é bloqueado.
+ */
 function allergensOf(ing: { key: string; name: string }): Allergen[] {
-  return ingredientInfo(ing.key)?.allergens ?? detectAllergensInText(ing.name);
+  const fromName = detectAllergensInText(ing.name);
+  const info = ingredientInfo(ing.key);
+  if (!info) return fromName;
+  return [...new Set([...(info.allergens ?? []), ...fromName])];
 }
 
 /**

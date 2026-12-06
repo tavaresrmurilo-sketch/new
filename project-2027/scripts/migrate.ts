@@ -14,8 +14,7 @@ import { migrate as migratePg } from "drizzle-orm/node-postgres/migrator";
 import { Pool as PgPool } from "pg";
 import ws from "ws";
 import * as schema from "../src/lib/db/schema";
-import { allergensOfKeys } from "../src/lib/nutrition/ingredients";
-import { computeRecipeTags } from "../src/lib/nutrition/engine";
+import { computeRecipeTags, recipeTraits } from "../src/lib/nutrition/engine";
 import { RECIPE_LIBRARY } from "../src/lib/nutrition/recipe-library";
 import { EXERCISE_LIBRARY } from "../src/lib/training/exercise-library";
 
@@ -79,7 +78,6 @@ async function main() {
 
   // Biblioteca de receitas (user_id = null).
   for (const r of RECIPE_LIBRARY) {
-    const requiredKeys = r.ingredients.filter((i) => !i.optional).map((i) => i.key);
     await db
       .insert(schema.recipes)
       .values({
@@ -95,7 +93,7 @@ async function main() {
         steps: r.steps,
         substitutions: r.substitutions,
         tags: computeRecipeTags(r, r.tags),
-        allergens: allergensOfKeys(requiredKeys),
+        allergens: recipeTraits(r).allergens,
         tips: r.tips,
         source: "app",
       })

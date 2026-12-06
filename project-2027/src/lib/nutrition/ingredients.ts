@@ -221,12 +221,6 @@ export function categoryForText(text: string): PantryCategory {
   return (key && BY_KEY.get(key)?.category) || "outros";
 }
 
-export function allergensOfKeys(keys: string[]): Allergen[] {
-  const set = new Set<Allergen>();
-  for (const key of keys) for (const a of BY_KEY.get(key)?.allergens ?? []) set.add(a);
-  return [...set];
-}
-
 /** Indica se a lista de ingredientes é compatível com o padrão alimentar escolhido. */
 export function isDietCompatible(keys: string[], diet: DietaryPattern): boolean {
   const animals = keys.map((k) => BY_KEY.get(k)?.animal).filter(Boolean) as Animal[];
@@ -302,8 +296,17 @@ function positions(haystack: string, phrase: string): number[] {
  * Indica se o texto cita alguma das palavras (também no plural ou singular). Com
  * `skipPlantBased`, ignora citações seguidas de qualificador vegetal ("carne de soja").
  */
+/** Expressões que citam um alimento sem ser comida (ex.: "papel-manteiga"). */
+const NON_FOOD_PHRASES = ["papel manteiga"];
+
+function stripNonFood(normalized: string): string {
+  let out = ` ${normalized} `;
+  for (const phrase of NON_FOOD_PHRASES) out = out.split(` ${phrase} `).join(" ");
+  return out.trim();
+}
+
 export function textMentions(text: string, words: string[], options: { skipPlantBased?: boolean } = {}): boolean {
-  const base = normalizeText(text);
+  const base = stripNonFood(normalizeText(text));
   const plain = ` ${base} `;
   const singularized = ` ${singularPhrase(base)} `;
   for (const word of words) {
