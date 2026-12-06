@@ -10,3 +10,12 @@ export async function registrationState(): Promise<"first" | "code" | "closed"> 
   if ((row?.total ?? 0) === 0) return "first";
   return signupCode() ? "code" : "closed";
 }
+
+/**
+ * Exige o código de convite? Sempre que o cadastro estiver no modo "code" e também na
+ * primeira conta quando SIGNUP_CODE já estiver definido (assim ninguém "pega" a conta
+ * principal entre o primeiro deploy e o seu primeiro acesso).
+ */
+export function signupNeedsCode(state: "first" | "code" | "closed"): boolean {
+  return state === "code" || (state === "first" && Boolean(signupCode()));
+}

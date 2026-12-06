@@ -40,7 +40,6 @@ export default async function AssistantPage({ searchParams }: PageProps<"/assist
           </SheetButton>
         </div>
         <AssistantChat
-          key={c ?? "nova"}
           conversationId={c}
           initialMessages={messages}
           suggestions={ASSISTANT_SUGGESTIONS}

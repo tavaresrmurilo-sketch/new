@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { hashPassword, passwordProblem, verifyPassword } from "@/lib/auth/password";
 import { decrypt, encrypt, hashToken, safeEqual } from "@/lib/crypto";
 import { hashShareToken, newShareToken, resolveShareLink } from "@/lib/share-links";
+import { isPushServiceEndpoint } from "@/lib/push-endpoints";
 
 describe("senhas", () => {
   it("hash scrypt confere a senha certa e recusa a errada", async () => {
@@ -65,5 +66,35 @@ describe("autorização dos crons", () => {
     expect(cronAuthorized(req("Bearer errado"))).toBe("denied");
     expect(cronAuthorized(req("segredo-de-teste-123"))).toBe("denied");
     expect(cronAuthorized(req("Bearer segredo-de-teste-123"))).toBe("ok");
+  });
+});
+
+describe("endereços de notificação push", () => {
+  it("aceita os serviços de push dos navegadores", () => {
+    for (const endpoint of [
+      "https://fcm.googleapis.com/fcm/send/abc123",
+      "https://fcm.googleapis.com/wp/abc123",
+      "https://android.googleapis.com/gcm/send/abc",
+      "https://web.push.apple.com/QGq2abc",
+      "https://updates.push.services.mozilla.com/wpush/v2/gAAAA",
+      "https://wns2-bl2p.notify.windows.com/w/?token=BQYAAA",
+    ]) {
+      expect(isPushServiceEndpoint(endpoint), endpoint).toBe(true);
+    }
+  });
+
+  it("recusa qualquer outro endereço", () => {
+    for (const endpoint of [
+      "http://fcm.googleapis.com/fcm/send/abc",
+      "https://fcm.googleapis.com.evil.example/x",
+      "https://evil.example/fcm.googleapis.com",
+      "https://localhost:8443/push",
+      "https://user:pass@fcm.googleapis.com/x",
+      "https://fcm.googleapis.com:8443/x",
+      "https://169.254.169.254/latest",
+      "não é endereço",
+    ]) {
+      expect(isPushServiceEndpoint(endpoint), endpoint).toBe(false);
+    }
   });
 });

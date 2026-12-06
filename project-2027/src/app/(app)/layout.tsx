@@ -1,7 +1,9 @@
 import { AssistantFab } from "@/components/shell/assistant-fab";
 import { BottomNav } from "@/components/shell/bottom-nav";
+import { PushSync } from "@/components/shell/push-sync";
 import { Sidebar } from "@/components/shell/sidebar";
 import { requireProfile } from "@/lib/auth/session";
+import { vapidConfig } from "@/lib/env";
 import { logoutAction } from "../(auth)/actions";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -16,6 +18,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </div>
       <AssistantFab />
       <BottomNav logout={logoutAction} />
+      <PushSync publicKey={vapidConfig()?.publicKey ?? null} />
     </div>
   );
 }

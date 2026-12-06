@@ -15,9 +15,22 @@ async function ask(page: Page, text: string) {
 test.describe("Assistente (modo básico, sem chave de IA)", () => {
   test("responde sobre o treino e cria tarefa somente após confirmação", async ({ page }) => {
     await page.goto("/assistente");
+    // Atrasa a atualização da página que acontece depois da primeira resposta, para digitar
+    // enquanto ela chega: o texto não pode sumir quando a conversa ganha endereço próprio.
+    await page.route(/\/assistente\?c=/, async (route) => {
+      if (route.request().headers()["rsc"]) await new Promise((resolve) => setTimeout(resolve, 1500));
+      await route.continue();
+    });
 
     const workout = await ask(page, "Qual é meu treino de hoje?");
     await expect(workout).toContainText(/treino|descanso|academia/i);
+    await expect(page).toHaveURL(/\/assistente\?c=[0-9a-f-]{36}/);
+    const conversationId = new URL(page.url()).searchParams.get("c");
+    await page.locator("#assistant-input").fill("O que posso comer agora?");
+    await expect(page.locator(`a[href="/assistente?c=${conversationId}"]`).first()).toBeAttached();
+    await expect(page.locator("#assistant-input")).toHaveValue("O que posso comer agora?");
+    await expect(page.locator("ol[aria-live] > li")).toHaveCount(2);
+    await page.unroute(/\/assistente\?c=/);
 
     const food = await ask(page, "O que posso comer agora?");
     await expect(food).not.toContainText(/amendoim/i);

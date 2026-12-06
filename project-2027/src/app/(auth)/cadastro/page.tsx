@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth/session";
-import { registrationState } from "@/lib/auth/registration";
+import { registrationState, signupNeedsCode } from "@/lib/auth/registration";
 import { RegisterForm } from "../auth-forms";
 
 export const metadata: Metadata = { title: "Criar conta" };
@@ -11,6 +11,7 @@ export default async function RegisterPage({ searchParams }: PageProps<"/cadastr
   if (await getSession()) redirect("/hoje");
   const deleted = (await searchParams).conta === "excluida";
   const state = await registrationState();
+  const needsCode = signupNeedsCode(state);
   return (
     <div>
       {deleted && <p className="mb-6 rounded-2xl border border-line bg-surface px-4 py-3 text-sm text-muted">Conta excluída. Todos os dados foram apagados.</p>}
@@ -19,7 +20,9 @@ export default async function RegisterPage({ searchParams }: PageProps<"/cadastr
       </h1>
       <p className="mt-3 text-[15px] leading-relaxed text-muted">
         {state === "first"
-          ? "Crie a conta principal do app. Depois disso o cadastro fica fechado (ou protegido por código de convite)."
+          ? needsCode
+            ? "Crie a conta principal do app com o código de convite definido em SIGNUP_CODE."
+            : "Crie a conta principal do app. Depois disso o cadastro fica fechado (ou protegido por código de convite)."
           : state === "code"
             ? "O cadastro neste app exige um código de convite."
             : "O cadastro está fechado neste app."}
@@ -31,7 +34,7 @@ export default async function RegisterPage({ searchParams }: PageProps<"/cadastr
         </p>
       ) : (
         <div className="mt-8">
-          <RegisterForm needsCode={state === "code"} />
+          <RegisterForm needsCode={needsCode} />
         </div>
       )}
       {state !== "first" && (

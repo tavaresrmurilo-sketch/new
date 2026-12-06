@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ActionButton } from "@/components/ui/confirm-button";
 import { Spinner } from "@/components/ui/spinner";
+import { ensureSubscription, PUSH_TIMEOUT, saveOnServer, withTimeout } from "@/lib/push-client";
 import { sendTestNotification } from "../actions";
 
 type Support = "verificando" | "ok" | "sem_suporte" | "ios_instalar" | "dev";
@@ -43,24 +44,10 @@ function currentPermission(): NotificationPermission {
   return "Notification" in window ? Notification.permission : "denied";
 }
 
-function keyToBytes(base64url: string): Uint8Array<ArrayBuffer> {
-  const padded = `${base64url}${"=".repeat((4 - (base64url.length % 4)) % 4)}`.replace(/-/g, "+").replace(/_/g, "/");
-  const raw = atob(padded);
-  const bytes = new Uint8Array(new ArrayBuffer(raw.length));
-  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-  return bytes;
-}
-
 async function registration(): Promise<ServiceWorkerRegistration> {
   const existing = await navigator.serviceWorker.getRegistration("/");
   if (existing) return existing;
   return navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" });
-}
-
-const PUSH_TIMEOUT = "O serviço de notificações do navegador não respondeu. Verifique a internet e tente de novo (no Android, confira se o Chrome está atualizado).";
-
-function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
-  return Promise.race([promise, new Promise<T>((_, reject) => setTimeout(() => reject(new Error(message)), ms))]);
 }
 
 function friendlyError(error: unknown): string {
@@ -69,36 +56,6 @@ function friendlyError(error: unknown): string {
     if (error.name === "AbortError") return PUSH_TIMEOUT;
   }
   return error instanceof Error && error.message ? error.message : "Não foi possível ativar as notificações.";
-}
-
-/**
- * Garante uma inscrição feita com a chave VAPID atual. Se as chaves do servidor mudaram,
- * refaz a inscrição (a permissão já concedida continua valendo) e informa o endereço antigo.
- */
-async function ensureSubscription(reg: ServiceWorkerRegistration, publicKey: string): Promise<{ sub: PushSubscription; previous?: string }> {
-  const key = keyToBytes(publicKey);
-  const subscribe = () => withTimeout(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }), 20_000, PUSH_TIMEOUT);
-  const existing = await reg.pushManager.getSubscription();
-  if (existing) {
-    const current = existing.options.applicationServerKey ? new Uint8Array(existing.options.applicationServerKey) : null;
-    const same = current !== null && current.length === key.length && current.every((b, i) => b === key[i]);
-    if (same) return { sub: existing };
-    await existing.unsubscribe();
-    return { sub: await subscribe(), previous: existing.endpoint };
-  }
-  return { sub: await subscribe() };
-}
-
-async function saveOnServer(subscription: PushSubscription, previousEndpoint?: string): Promise<void> {
-  const response = await fetch("/api/push/subscription", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ subscription: subscription.toJSON(), previousEndpoint }),
-  });
-  if (!response.ok) {
-    const data = (await response.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(data?.error ?? "Não foi possível salvar a inscrição.");
-  }
 }
 
 /** Ativa, testa e desativa as notificações push neste aparelho. */

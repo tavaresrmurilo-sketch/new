@@ -2,11 +2,12 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSession } from "@/lib/auth/session";
 import { pushAvailable, removeSubscription, saveSubscription } from "@/lib/push";
+import { isPushServiceEndpoint } from "@/lib/push-endpoints";
 
 export const dynamic = "force-dynamic";
 
 const subscriptionSchema = z.object({
-  endpoint: z.string().url().max(1000).startsWith("https://"),
+  endpoint: z.string().max(1000).refine(isPushServiceEndpoint, { error: "Serviço de notificações não reconhecido." }),
   keys: z.object({ p256dh: z.string().min(10).max(200), auth: z.string().min(8).max(100) }),
 });
 
@@ -28,7 +29,10 @@ export async function POST(request: Request) {
   if (!pushAvailable()) return NextResponse.json({ error: "Notificações não configuradas no servidor." }, { status: 503 });
   const body = (await request.json().catch(() => null)) as { subscription?: unknown; previousEndpoint?: unknown } | null;
   const parsed = subscriptionSchema.safeParse(body?.subscription);
-  if (!parsed.success) return NextResponse.json({ error: "Inscrição inválida." }, { status: 400 });
+  if (!parsed.success) {
+    const endpointIssue = parsed.error.issues.some((issue) => issue.path[0] === "endpoint");
+    return NextResponse.json({ error: endpointIssue ? "Serviço de notificações não reconhecido." : "Inscrição inválida." }, { status: 400 });
+  }
   const previous = typeof body?.previousEndpoint === "string" ? body.previousEndpoint : null;
   await saveSubscription(session.user.id, parsed.data, request.headers.get("user-agent"), previous);
   return NextResponse.json({ ok: true });

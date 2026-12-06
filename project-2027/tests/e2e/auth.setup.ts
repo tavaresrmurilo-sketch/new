@@ -8,11 +8,18 @@ setup("cria a conta principal, conclui o onboarding e chega ao painel", async ({
   await page.goto("/hoje");
   await expect(page).toHaveURL(/\/cadastro/);
   await expect(page.getByRole("heading", { name: "Vamos começar" })).toBeVisible();
-  await expect(page.locator("#code")).toHaveCount(0);
+  // Com SIGNUP_CODE definido, até a conta principal exige o código de convite.
+  await expect(page.locator("#code")).toBeVisible();
 
-  // Senha fraca é recusada.
   await page.fill("#name", athlete.name);
   await page.fill("#email", athlete.email);
+  await page.fill("#password", athlete.password);
+  await page.fill("#code", "codigo-errado");
+  await page.locator("button[type=submit]").click();
+  await expect(page.getByText("Código de convite inválido.")).toBeVisible();
+
+  // Senha fraca é recusada.
+  await page.fill("#code", E2E.signupCode);
   await page.fill("#password", "123");
   await page.locator("button[type=submit]").click();
   await expect(page).toHaveURL(/\/cadastro/);

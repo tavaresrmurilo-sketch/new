@@ -171,6 +171,28 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [activity, setActivity] = useState<string | null>(null);
+  // Troca de conversa pelo histórico (ou "nova conversa"): recomeça o chat. Quando a própria
+  // conversa recém-criada aparece na URL (?c=...), nada muda — o texto que está sendo digitado
+  // e as mensagens na tela continuam onde estão.
+  const [shownConversation, setShownConversation] = useState(initialConversationId);
+  const [epoch, setEpoch] = useState(0);
+  if (initialConversationId !== shownConversation) {
+    setShownConversation(initialConversationId);
+    if (initialConversationId !== conversationId) {
+      setConversationId(initialConversationId);
+      setMessages(initialMessages);
+      setInput("");
+      setActivity(null);
+      setStreaming(false);
+      setEpoch((e) => e + 1);
+    }
+  }
+  // Resposta que ainda estava chegando quando outra conversa foi aberta: continua sendo
+  // salva na conversa dela, mas não aparece na conversa nova.
+  const epochRef = useRef(epoch);
+  useEffect(() => {
+    epochRef.current = epoch;
+  }, [epoch]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const sentInitial = useRef(false);
   const stickToBottom = useRef(true);
@@ -215,6 +237,8 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
     ]);
 
     let currentId = conversationId;
+    const myEpoch = epochRef.current;
+    const live = () => epochRef.current === myEpoch;
     try {
       const res = await fetch("/api/assistant", {
         method: "POST",
@@ -262,6 +286,7 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
       for (;;) {
         const { value, done } = await reader.read();
         if (done) break;
+        if (!live()) continue; // só termina de receber; a resposta fica salva na conversa antiga
         buffer += decoder.decode(value, { stream: true });
         let index: number;
         while ((index = buffer.indexOf("\n\n")) >= 0) {
@@ -270,16 +295,20 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
           handle(block);
         }
       }
+      if (!live()) return;
       if (!finished) throw new Error("A conexão caiu antes do fim da resposta.");
       router.refresh();
     } catch (err) {
+      if (!live()) return;
       const message = err instanceof Error ? err.message : "Não foi possível responder agora.";
       patchLast((m) => ({ ...m, pending: false, content: m.content ? `${m.content}\n\n_${message}_` : `_${message}_` }));
       toast.error(message);
     } finally {
-      setStreaming(false);
-      setActivity(null);
-      textareaRef.current?.focus();
+      if (live()) {
+        setStreaming(false);
+        setActivity(null);
+        textareaRef.current?.focus();
+      }
     }
   }
 

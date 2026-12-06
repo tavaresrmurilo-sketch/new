@@ -6,7 +6,7 @@ import { z } from "zod";
 import { fail, type ActionResult } from "@/lib/actions";
 import { DUMMY_HASH, hashPassword, passwordProblem, verifyPassword } from "@/lib/auth/password";
 import { clientIp, isRateLimited, recordAttempt } from "@/lib/auth/rate-limit";
-import { registrationState } from "@/lib/auth/registration";
+import { registrationState, signupNeedsCode } from "@/lib/auth/registration";
 import { createSession, destroySession } from "@/lib/auth/session";
 import { safeEqual } from "@/lib/crypto";
 import { db } from "@/lib/db";
@@ -70,7 +70,7 @@ export async function registerAction(formData: FormData): Promise<ActionResult> 
 
   const state = await registrationState();
   if (state === "closed") return fail("O cadastro está fechado neste app.");
-  if (state === "code") {
+  if (signupNeedsCode(state)) {
     const expected = signupCode() ?? "";
     if (!code || !safeEqual(code, expected)) {
       await recordAttempt(`signup-ip:${ip}`, false);
