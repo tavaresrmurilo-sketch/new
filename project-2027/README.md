@@ -33,10 +33,10 @@ Você precisa de: conta no GitHub (o código já está no repositório), conta n
 
 Escolha **um** dos caminhos:
 
-- **Pela Vercel (mais simples):** depois de criar o projeto (passo 2), abra **Storage → Create Database → Neon**, conecte ao projeto e marque o ambiente *Production*. A Vercel cria a variável `DATABASE_URL` sozinha.
+- **Pela Vercel (mais simples):** depois de criar o projeto (passo 2), abra **Storage → Create Database → Neon**, conecte ao projeto e marque o ambiente *Production*. A Vercel cria a variável `DATABASE_URL` sozinha (confira em **Settings → Environment Variables**).
 - **Direto na Neon:** crie um projeto (região mais próxima, por exemplo São Paulo), clique em **Connect** e copie a *connection string* (`postgresql://...neon.tech/neondb?sslmode=require...`). Ela será a `DATABASE_URL`.
 
-As tabelas são criadas automaticamente a cada deploy (`npm run vercel-build` aplica as migrations antes do build). Para menos latência, use nas funções da Vercel a mesma região do banco (**Settings → Functions → Function Region**).
+As tabelas são criadas automaticamente a cada deploy: o `vercel.json` manda a Vercel rodar `npm run vercel-build`, que aplica as migrations antes do build. Para menos latência, use nas funções da Vercel a mesma região do banco (**Settings → Functions → Function Region**).
 
 ### 2. Projeto na Vercel
 
