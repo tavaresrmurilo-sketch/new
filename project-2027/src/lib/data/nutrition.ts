@@ -1,0 +1,131 @@
+import "server-only";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, or } from "drizzle-orm";
+import { addDays } from "@/lib/dates";
+import { db } from "@/lib/db";
+import { meals, pantryItems, recipeFavorites, recipes, shoppingItems, type MealSlot, type Profile, type Recipe } from "@/lib/db/schema";
+import { evaluateRecipe, pantryKeySet, suggestRecipes, type NutritionProfile, type RecipeEvaluation, type RecipeLike } from "@/lib/nutrition/engine";
+
+export function nutritionProfile(profile: Profile): NutritionProfile {
+  return {
+    allergies: profile.allergies,
+    dietaryPattern: profile.dietaryPattern,
+    dislikes: profile.dislikes,
+    likes: profile.likes,
+  };
+}
+
+export function toRecipeLike(r: Recipe): RecipeLike {
+  return {
+    id: r.id,
+    title: r.title,
+    description: r.description,
+    slots: r.slots,
+    prepMinutes: r.prepMinutes,
+    ingredients: r.ingredients,
+    substitutions: r.substitutions,
+    tags: r.tags,
+    source: r.source,
+  };
+}
+
+export async function getPantry(userId: string) {
+  return db.select().from(pantryItems).where(eq(pantryItems.userId, userId)).orderBy(asc(pantryItems.category), asc(pantryItems.name));
+}
+
+export async function getRecipes(userId: string): Promise<Recipe[]> {
+  return db
+    .select()
+    .from(recipes)
+    .where(or(isNull(recipes.userId), eq(recipes.userId, userId)))
+    .orderBy(asc(recipes.title));
+}
+
+export async function getRecipe(userId: string, id: string): Promise<Recipe | null> {
+  const [row] = await db
+    .select()
+    .from(recipes)
+    .where(and(eq(recipes.id, id), or(isNull(recipes.userId), eq(recipes.userId, userId))))
+    .limit(1);
+  return row ?? null;
+}
+
+export async function getFavoriteIds(userId: string): Promise<Set<string>> {
+  const rows = await db.select({ id: recipeFavorites.recipeId }).from(recipeFavorites).where(eq(recipeFavorites.userId, userId));
+  return new Set(rows.map((r) => r.id));
+}
+
+export async function getMealsBetween(userId: string, start: string, end: string) {
+  return db
+    .select()
+    .from(meals)
+    .where(and(eq(meals.userId, userId), gte(meals.date, start), lte(meals.date, end)))
+    .orderBy(asc(meals.date), asc(meals.createdAt));
+}
+
+export async function getRecentRecipeIds(userId: string, today: string, days = 4): Promise<string[]> {
+  const rows = await db
+    .select({ recipeId: meals.recipeId })
+    .from(meals)
+    .where(and(eq(meals.userId, userId), gte(meals.date, addDays(today, -days)), lte(meals.date, today)));
+  return rows.map((r) => r.recipeId).filter((id): id is string => Boolean(id));
+}
+
+export async function getShoppingList(userId: string) {
+  return db
+    .select()
+    .from(shoppingItems)
+    .where(eq(shoppingItems.userId, userId))
+    .orderBy(asc(shoppingItems.checked), asc(shoppingItems.category), asc(shoppingItems.name));
+}
+
+export type NutritionKit = {
+  recipes: Recipe[];
+  recipeLikes: RecipeLike[];
+  pantry: Set<string>;
+  pantryNames: string[];
+  profile: NutritionProfile;
+  recent: string[];
+};
+
+/** Tudo o que o motor de sugestões precisa, em uma ida ao banco. */
+export async function getNutritionKit(userId: string, profile: Profile, today: string): Promise<NutritionKit> {
+  const [recipeRows, pantryRows, recent] = await Promise.all([getRecipes(userId), getPantry(userId), getRecentRecipeIds(userId, today)]);
+  const pantryNames = pantryRows.map((p) => p.name);
+  return {
+    recipes: recipeRows,
+    recipeLikes: recipeRows.map(toRecipeLike),
+    pantry: pantryKeySet(pantryNames),
+    pantryNames,
+    profile: nutritionProfile(profile),
+    recent,
+  };
+}
+
+export function suggestForSlot(kit: NutritionKit, slot: MealSlot, options: { limit?: number; onlyWithPantry?: boolean; maxPrepMinutes?: number } = {}): RecipeEvaluation[] {
+  return suggestRecipes({
+    recipes: kit.recipeLikes,
+    pantry: kit.pantry,
+    profile: kit.profile,
+    slot,
+    recentRecipeIds: kit.recent,
+    limit: options.limit ?? 3,
+    onlyWithPantry: options.onlyWithPantry,
+    maxPrepMinutes: options.maxPrepMinutes,
+  });
+}
+
+export function evaluateForUser(kit: NutritionKit, recipe: Recipe): RecipeEvaluation {
+  return evaluateRecipe(toRecipeLike(recipe), kit.pantry, kit.profile);
+}
+
+export async function getRecipesByIds(userId: string, ids: string[]): Promise<Recipe[]> {
+  if (ids.length === 0) return [];
+  return db
+    .select()
+    .from(recipes)
+    .where(and(inArray(recipes.id, ids), or(isNull(recipes.userId), eq(recipes.userId, userId))));
+}
+
+export async function getUserRecipes(userId: string): Promise<Recipe[]> {
+  return db.select().from(recipes).where(eq(recipes.userId, userId)).orderBy(desc(recipes.createdAt));
+}

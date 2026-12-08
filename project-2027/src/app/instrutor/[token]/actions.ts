@@ -1,0 +1,99 @@
+"use server";
+
+import { done, fail, parse, revalidateApp, type ActionResult } from "@/lib/actions";
+import {
+  addPlanItemFor,
+  createPlanFor,
+  movePlanItemFor,
+  planItemSchema,
+  planSchema,
+  removePlanItemFor,
+  updatePlanFor,
+  updatePlanItemFor,
+  type Actor,
+} from "@/lib/training/plan-mutations";
+import { resolveShareLink } from "@/lib/share-links";
+import { formToObject, zUuid } from "@/lib/validation";
+
+/**
+ * Ações do link do instrutor. O token vem ligado a cada ação (bind no servidor) e é
+ * conferido de novo a cada chamada: link revogado ou vencido para de funcionar na hora.
+ */
+
+const EXPIRED = "Este link expirou ou foi revogado. Peça um novo ao atleta.";
+
+async function access(token: string): Promise<{ userId: string; actor: Actor } | null> {
+  if (typeof token !== "string") return null;
+  const link = await resolveShareLink(token);
+  return link ? { userId: link.userId, actor: { kind: "instrutor", name: link.label } } : null;
+}
+
+export async function instructorCreatePlan(token: string, formData: FormData): Promise<ActionResult> {
+  const a = await access(token);
+  if (!a) return fail(EXPIRED);
+  const parsed = parse(planSchema, formToObject(formData, ["weekdays"]));
+  if (!parsed.ok) return fail(parsed.error);
+  await createPlanFor(a.userId, a.actor, parsed.data);
+  revalidateApp();
+  return done("Ficha criada.");
+}
+
+export async function instructorUpdatePlan(token: string, formData: FormData): Promise<ActionResult> {
+  const a = await access(token);
+  if (!a) return fail(EXPIRED);
+  const id = parse(zUuid, formData.get("id"));
+  if (!id.ok) return fail(id.error);
+  const parsed = parse(planSchema, formToObject(formData, ["weekdays"]));
+  if (!parsed.ok) return fail(parsed.error);
+  if (!(await updatePlanFor(a.userId, a.actor, id.data, parsed.data))) return fail("Ficha não encontrada.");
+  revalidateApp();
+  return done("Ficha atualizada.");
+}
+
+export async function instructorAddItem(token: string, formData: FormData): Promise<ActionResult> {
+  const a = await access(token);
+  if (!a) return fail(EXPIRED);
+  const planId = parse(zUuid, formData.get("planId"));
+  const exerciseId = parse(zUuid, formData.get("exerciseId"));
+  if (!planId.ok) return fail(planId.error);
+  if (!exerciseId.ok) return fail("Escolha um exercício.");
+  const parsed = parse(planItemSchema, formToObject(formData));
+  if (!parsed.ok) return fail(parsed.error);
+  const result = await addPlanItemFor(a.userId, a.actor, planId.data, exerciseId.data, parsed.data);
+  if (result !== "ok") return fail(result === "plan" ? "Ficha não encontrada." : "Exercício não encontrado.");
+  revalidateApp();
+  return done("Exercício adicionado à ficha.");
+}
+
+export async function instructorUpdateItem(token: string, formData: FormData): Promise<ActionResult> {
+  const a = await access(token);
+  if (!a) return fail(EXPIRED);
+  const id = parse(zUuid, formData.get("id"));
+  if (!id.ok) return fail(id.error);
+  const parsed = parse(planItemSchema, formToObject(formData));
+  if (!parsed.ok) return fail(parsed.error);
+  if (!(await updatePlanItemFor(a.userId, a.actor, id.data, parsed.data))) return fail("Item não encontrado.");
+  revalidateApp();
+  return done("Exercício atualizado.");
+}
+
+export async function instructorRemoveItem(token: string, itemId: string): Promise<ActionResult> {
+  const a = await access(token);
+  if (!a) return fail(EXPIRED);
+  const id = parse(zUuid, itemId);
+  if (!id.ok) return fail(id.error);
+  if (!(await removePlanItemFor(a.userId, a.actor, id.data))) return fail("Item não encontrado.");
+  revalidateApp();
+  return done("Exercício removido da ficha.");
+}
+
+export async function instructorMoveItem(token: string, itemId: string, direction: "up" | "down"): Promise<ActionResult> {
+  const a = await access(token);
+  if (!a) return fail(EXPIRED);
+  const id = parse(zUuid, itemId);
+  if (!id.ok) return fail(id.error);
+  if (direction !== "up" && direction !== "down") return fail("Direção inválida.");
+  if (!(await movePlanItemFor(a.userId, a.actor, id.data, direction))) return fail("Item não encontrado.");
+  revalidateApp();
+  return done();
+}

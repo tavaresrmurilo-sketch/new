@@ -1,0 +1,311 @@
+import { Check, ChevronLeft, ChevronRight, Clock, Dumbbell, ShoppingBasket, Sparkles, Undo2, X } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Badge } from "@/components/ui/badge";
+import { buttonClasses, LinkButton } from "@/components/ui/button";
+import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { ActionButton, ConfirmButton } from "@/components/ui/confirm-button";
+import { PageHeader } from "@/components/ui/page-header";
+import { SheetButton } from "@/components/ui/sheet";
+import { cn } from "@/lib/cn";
+import { getContext } from "@/lib/context";
+import { getRestDaysBetween, isGymDay } from "@/lib/data/agenda";
+import { getFavoriteIds, getMealsBetween, getNutritionKit, getShoppingList, suggestForSlot } from "@/lib/data/nutrition";
+import { addDays, capitalize, formatDateLong, isValidDate, relativeDayLabel, weekdayOf, weekdayShort } from "@/lib/dates";
+import type { MealSlot } from "@/lib/db/schema";
+import { daySchedule, MEAL_SLOTS, nextMeal, SLOT_LABEL, timeToMinutes } from "@/lib/nutrition/slots";
+import { deleteMeal, planRecipeQuick, setMealStatus } from "./actions";
+import { NutriNav } from "./_components/nutri-nav";
+import { PlanMealForm } from "./_components/plan-meal-form";
+import { RecipeCard } from "./_components/recipe-card";
+
+export const metadata: Metadata = { title: "Alimentação" };
+
+export default async function NutritionPage({ searchParams }: PageProps<"/nutricao">) {
+  const sp = await searchParams;
+  const { user, profile, today, now } = await getContext();
+  const minDate = addDays(today, -30);
+  const maxDate = addDays(today, 60);
+  const requested = typeof sp.d === "string" && isValidDate(sp.d) ? sp.d : today;
+  const day = requested < minDate || requested > maxDate ? today : requested;
+  const windowStart = addDays(day, -3) < minDate ? minDate : addDays(day, -3);
+  const windowDays = Array.from({ length: 7 }, (_, i) => addDays(windowStart, i));
+
+  const [restRows, dayMeals, kit, shopping, favorites] = await Promise.all([
+    getRestDaysBetween(user.id, windowStart, addDays(windowStart, 6)),
+    getMealsBetween(user.id, day, day),
+    getNutritionKit(user.id, profile, today),
+    getShoppingList(user.id),
+    getFavoriteIds(user.id),
+  ]);
+  const restDates = new Set(restRows.map((r) => r.date));
+  const gymDay = isGymDay(profile, day, restDates);
+  const schedule = daySchedule(profile.mealTimes, gymDay);
+  const isToday = day === today;
+  const upcoming = isToday ? nextMeal(schedule, now.minutes) : null;
+
+  // Refeições do horário do perfil + qualquer refeição planejada fora dele.
+  const slotsShown: Array<{ slot: MealSlot; time: string | null }> = schedule.map((s) => ({ slot: s.slot, time: s.time }));
+  for (const meal of dayMeals) {
+    if (!slotsShown.some((s) => s.slot === meal.slot)) {
+      const cfg = profile.mealTimes[meal.slot as MealSlot];
+      slotsShown.push({ slot: meal.slot as MealSlot, time: cfg?.time ?? null });
+    }
+  }
+  slotsShown.sort((a, b) => (a.time ? timeToMinutes(a.time) : 9999) - (b.time ? timeToMinutes(b.time) : 9999));
+
+  const used = new Set<string>();
+  const suggestions = new Map<MealSlot, ReturnType<typeof suggestForSlot>[number]>();
+  for (const { slot } of slotsShown) {
+    if (dayMeals.some((m) => m.slot === slot)) continue;
+    const pick = suggestForSlot(kit, slot, { limit: 6 }).find((e) => !used.has(e.recipe.id));
+    if (pick) {
+      suggestions.set(slot, pick);
+      used.add(pick.recipe.id);
+    }
+  }
+  const canMakeNow = kit.pantry.size > 0 ? suggestForSlotAny(kit) : [];
+  const doneCount = dayMeals.filter((m) => m.status === "feita").length;
+  const pendingShopping = shopping.filter((s) => !s.checked).length;
+  const prevDay = addDays(day, -1);
+  const nextDay = addDays(day, 1);
+
+  return (
+    <div>
+      <PageHeader eyebrow="Nutrição" title="Alimentação" subtitle="Comida de verdade, suficiente e variada para crescer, treinar e se recuperar bem." />
+      <NutriNav />
+
+      <div className="mb-4 flex items-center gap-2">
+        {prevDay >= minDate ? (
+          <Link href={`/nutricao?d=${prevDay}`} className={buttonClasses("ghost", "icon-sm")} aria-label="Dia anterior">
+            <ChevronLeft className="size-4" />
+          </Link>
+        ) : (
+          <span className="size-9" />
+        )}
+        <ol className="no-scrollbar grid flex-1 grid-cols-7 gap-1.5">
+          {windowDays.map((d) => {
+            const selected = d === day;
+            const gym = isGymDay(profile, d, restDates);
+            return (
+              <li key={d}>
+                <Link
+                  href={`/nutricao?d=${d}`}
+                  aria-current={selected ? "date" : undefined}
+                  className={cn(
+                    "flex flex-col items-center rounded-2xl border py-2 transition-colors",
+                    selected ? "border-accent bg-accent text-white" : "border-line bg-surface text-muted hover:border-line-strong",
+                  )}
+                >
+                  <span className={cn("text-[10px] font-semibold uppercase tracking-wider", selected ? "text-white/80" : d === today ? "text-accent-bright" : "text-dim")}>
+                    {d === today ? "Hoje" : weekdayShort(weekdayOf(d))}
+                  </span>
+                  <span className="num text-xl font-bold leading-tight">{Number(d.slice(8, 10))}</span>
+                  <span className={cn("mt-0.5 size-1 rounded-full", gym ? (selected ? "bg-white" : "bg-accent") : "bg-transparent")} aria-label={gym ? "dia de academia" : undefined} />
+                </Link>
+              </li>
+            );
+          })}
+        </ol>
+        {nextDay <= maxDate ? (
+          <Link href={`/nutricao?d=${nextDay}`} className={buttonClasses("ghost", "icon-sm")} aria-label="Próximo dia">
+            <ChevronRight className="size-4" />
+          </Link>
+        ) : (
+          <span className="size-9" />
+        )}
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-12">
+        <div className="space-y-4 lg:col-span-8">
+          <Card>
+            <CardBody className="pt-5">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-[15px] font-semibold text-fg">
+                    {relativeDayLabel(day, today)} · {capitalize(formatDateLong(day))}
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted">
+                    {gymDay ? "Dia de academia: pré e pós-treino incluídos" : restDates.has(day) ? "Dia de descanso" : "Sem academia"} · {doneCount} de {slotsShown.length} refeições feitas
+                  </p>
+                </div>
+                <SheetButton title="Registrar refeição" label="Registrar" variant="secondary" size="sm">
+                  <PlanMealForm date={day} slot={upcoming?.slot ?? slotsShown[0]?.slot ?? "almoco"} slots={MEAL_SLOTS} minDate={minDate} maxDate={maxDate} mode={day <= today ? "feita" : "planejada"} />
+                </SheetButton>
+              </div>
+
+              <ol className="relative space-y-2">
+                {slotsShown.map(({ slot, time }) => {
+                  const slotMeals = dayMeals.filter((m) => m.slot === slot);
+                  const suggestion = suggestions.get(slot);
+                  const isNext = upcoming?.slot === slot;
+                  const allDone = slotMeals.length > 0 && slotMeals.every((m) => m.status !== "planejada");
+                  return (
+                    <li key={slot} className={cn("rounded-2xl border p-3.5 sm:p-4", isNext ? "border-accent-line bg-accent-soft/40" : "border-line bg-surface-2/50")}>
+                      <div className="flex items-center gap-3">
+                        <span className={cn("num w-12 shrink-0 text-lg font-bold tabular-nums", allDone ? "text-dim" : "text-fg")}>{time ?? "—"}</span>
+                        <p className={cn("flex-1 text-[15px] font-semibold", allDone ? "text-muted" : "text-fg")}>
+                          {SLOT_LABEL[slot]}
+                          {(slot === "pre_treino" || slot === "pos_treino") && <Dumbbell className="ml-1.5 inline size-3.5 text-accent-bright" aria-label="ligado ao treino" />}
+                        </p>
+                        {isNext && <Badge tone="accent">{upcoming && Math.abs(upcoming.minutes - now.minutes) <= 45 ? "Agora" : "Próxima"}</Badge>}
+                        {allDone && <Check className="size-4 text-ok" aria-label="concluída" />}
+                      </div>
+
+                      {slotMeals.length > 0 ? (
+                        <ul className="mt-2.5 space-y-2 pl-0 sm:pl-[60px]">
+                          {slotMeals.map((meal) => (
+                            <li key={meal.id} className="flex items-center gap-2">
+                              <div className="min-w-0 flex-1">
+                                {meal.recipeId ? (
+                                  <Link href={`/nutricao/receitas/${meal.recipeId}`} className={cn("text-[14px] hover:underline", meal.status === "pulada" ? "text-dim line-through" : "text-fg")}>
+                                    {meal.title}
+                                  </Link>
+                                ) : (
+                                  <p className={cn("text-[14px]", meal.status === "pulada" ? "text-dim line-through" : "text-fg")}>{meal.title}</p>
+                                )}
+                                <p className="text-[11px] text-dim">
+                                  {meal.status === "feita" ? "Feita" : meal.status === "pulada" ? "Pulada" : "Planejada"}
+                                  {meal.createdBy === "assistente" ? " · pelo assistente" : ""}
+                                  {meal.notes ? ` · ${meal.notes}` : ""}
+                                </p>
+                              </div>
+                              {meal.status === "planejada" ? (
+                                <>
+                                  <ActionButton action={setMealStatus.bind(null, meal.id, "feita")} variant="soft" size="sm" ariaLabel={`Marcar ${meal.title} como feita`}>
+                                    <Check className="size-3.5" /> Feita
+                                  </ActionButton>
+                                  <ActionButton action={setMealStatus.bind(null, meal.id, "pulada")} variant="ghost" size="sm">
+                                    Pular
+                                  </ActionButton>
+                                </>
+                              ) : (
+                                <ActionButton action={setMealStatus.bind(null, meal.id, "planejada")} variant="ghost" size="icon-sm" ariaLabel="Desfazer" title="Desfazer">
+                                  <Undo2 className="size-4" />
+                                </ActionButton>
+                              )}
+                              <ConfirmButton action={deleteMeal.bind(null, meal.id)} size="icon-sm" confirmLabel="Remover?" ariaLabel={`Remover ${meal.title}`}>
+                                <X className="size-4" />
+                              </ConfirmButton>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : suggestion ? (
+                        <div className="mt-2.5 flex flex-wrap items-center gap-2 sm:pl-[60px]">
+                          <Link href={`/nutricao/receitas/${suggestion.recipe.id}`} className="min-w-0 flex-1 basis-56">
+                            <p className="text-[11px] font-semibold uppercase tracking-wider text-accent-bright">Sugestão</p>
+                            <p className="truncate text-[14px] font-medium text-fg hover:underline">{suggestion.recipe.title}</p>
+                            <p className="text-[11px] text-dim">
+                              <Clock className="mr-0.5 inline size-3" /> {suggestion.recipe.prepMinutes} min ·{" "}
+                              {suggestion.missing.length === 0 ? "tem tudo em casa" : `falta ${suggestion.missing.slice(0, 2).map((m) => m.name.toLowerCase()).join(", ")}${suggestion.missing.length > 2 ? "…" : ""}`}
+                            </p>
+                          </Link>
+                          <div className="flex gap-1.5">
+                            <ActionButton action={planRecipeQuick.bind(null, day, slot, suggestion.recipe.id)} variant="secondary" size="sm">
+                              Planejar
+                            </ActionButton>
+                            <LinkButton href={`/nutricao/receitas?refeicao=${slot}`} variant="ghost" size="sm">
+                              Outras
+                            </LinkButton>
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="mt-2 text-xs text-dim sm:pl-[60px]">Sem sugestão compatível. Veja as receitas ou registre o que comeu.</p>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+              {slotsShown.length === 0 && <p className="py-6 text-center text-sm text-muted">Nenhum horário de refeição ativo. Ajuste em Agenda › Rotina.</p>}
+            </CardBody>
+          </Card>
+
+          {gymDay && (
+            <Card>
+              <CardHeader label="Dia de treino" title="Combustível para a academia" icon={<Dumbbell className="size-3.5" />} />
+              <CardBody>
+                <ul className="space-y-3 text-sm leading-relaxed text-muted">
+                  <li>
+                    <span className="font-semibold text-fg">Pré-treino (1 a 2 h antes):</span> algo leve e fácil de digerir, com carboidrato e um pouco de proteína — pão com ovo, banana com iogurte, tapioca com queijo.
+                  </li>
+                  <li>
+                    <span className="font-semibold text-fg">Pós-treino (até 2 h depois):</span> refeição completa com carboidrato, proteína e vegetais para recuperar e crescer.
+                  </li>
+                  <li>
+                    <span className="font-semibold text-fg">Água:</span> beba antes, durante e depois. Leve a garrafa para a academia.
+                  </li>
+                </ul>
+                <p className="mt-4 text-xs text-dim">Orientações gerais. Quantidades e ajustes individuais devem ser definidos com nutricionista.</p>
+              </CardBody>
+            </Card>
+          )}
+        </div>
+
+        <div className="space-y-4 lg:col-span-4">
+          <Card>
+            <CardHeader label="Com o que você tem" title="Dá para preparar" href="/nutricao/geladeira" hrefLabel="Geladeira" />
+            <CardBody>
+              {kit.pantry.size === 0 ? (
+                <div className="py-2">
+                  <p className="text-sm text-muted">Cadastre os alimentos que tem em casa para ver o que dá para preparar.</p>
+                  <LinkButton href="/nutricao/geladeira" variant="secondary" size="sm" className="mt-3">
+                    Cadastrar alimentos
+                  </LinkButton>
+                </div>
+              ) : canMakeNow.length === 0 ? (
+                <p className="text-sm text-muted">Nenhuma receita fecha com os itens atuais. Veja o que falta em Receitas.</p>
+              ) : (
+                <ul className="space-y-2.5">
+                  {canMakeNow.map((e) => (
+                    <li key={e.recipe.id}>
+                      <RecipeCard evaluation={e} favorite={favorites.has(e.recipe.id)} compact />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardBody>
+          </Card>
+
+          <Link href="/nutricao/compras" className="flex items-center gap-3 rounded-card border border-line bg-surface p-4 transition-colors hover:border-line-strong">
+            <span className="flex size-10 items-center justify-center rounded-2xl bg-surface-3 text-accent-bright">
+              <ShoppingBasket className="size-5" />
+            </span>
+            <span className="flex-1">
+              <span className="block text-[15px] font-semibold text-fg">Lista de compras</span>
+              <span className="block text-xs text-muted">{pendingShopping === 0 ? "Nada pendente" : `${pendingShopping} ${pendingShopping === 1 ? "item pendente" : "itens pendentes"}`}</span>
+            </span>
+            <ChevronRight className="size-4 text-dim" />
+          </Link>
+
+          <Link
+            href={`/assistente?q=${encodeURIComponent("O que posso comer agora?")}`}
+            className="flex items-center gap-3 rounded-card border border-accent-line bg-accent-soft/50 p-4 transition-colors hover:bg-accent-soft"
+          >
+            <span className="flex size-10 items-center justify-center rounded-2xl bg-accent text-white">
+              <Sparkles className="size-5" />
+            </span>
+            <span className="flex-1">
+              <span className="block text-[15px] font-semibold text-fg">O que posso comer agora?</span>
+              <span className="block text-xs text-muted">Pergunte ao assistente</span>
+            </span>
+            <ChevronRight className="size-4 text-dim" />
+          </Link>
+
+          <p className="px-1 text-xs leading-relaxed text-dim">
+            O PROJECT 2027 sugere refeições a partir do que você tem e das suas preferências. Ele não conta calorias nem substitui o acompanhamento de um nutricionista.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Receitas que dá para fazer agora (no máximo 1 item faltando), de qualquer refeição. */
+function suggestForSlotAny(kit: Awaited<ReturnType<typeof getNutritionKit>>) {
+  const seen = new Set<string>();
+  const all = MEAL_SLOTS.flatMap((slot) => suggestForSlot(kit, slot, { limit: 4, onlyWithPantry: true }));
+  return all
+    .filter((e) => (seen.has(e.recipe.id) ? false : (seen.add(e.recipe.id), true)))
+    .sort((a, b) => a.missing.length - b.missing.length || b.coverage - a.coverage)
+    .slice(0, 3);
+}

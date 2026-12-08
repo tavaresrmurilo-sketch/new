@@ -1,0 +1,60 @@
+import { History } from "lucide-react";
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { SheetButton } from "@/components/ui/sheet";
+import { assistantMode, getConversationMessages, listConversations } from "@/lib/ai/engine";
+import { ASSISTANT_SUGGESTIONS } from "@/lib/ai/labels";
+import { getContext } from "@/lib/context";
+import { relativeDayLabel, zonedNow } from "@/lib/dates";
+import { AssistantChat } from "./assistant-chat";
+import { ConversationList, type ConversationItem } from "./conversation-list";
+
+export const metadata: Metadata = { title: "Assistente" };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export default async function AssistantPage({ searchParams }: PageProps<"/assistente">) {
+  const params = await searchParams;
+  const c = typeof params.c === "string" && UUID.test(params.c) ? params.c : null;
+  const q = typeof params.q === "string" ? params.q.slice(0, 500).trim() : "";
+  const { user, profile, today, tz } = await getContext();
+
+  const conversations = await listConversations(user.id);
+  if (c && !conversations.some((x) => x.id === c)) redirect("/assistente");
+  const messages = c ? await getConversationMessages(user.id, c) : [];
+  const mode = assistantMode(profile);
+  const modeLabel = mode.mode === "ia" ? "IA conectada" : mode.reason === "desativado" ? "IA desativada · modo básico" : "Modo básico";
+
+  const items: ConversationItem[] = conversations.map((x) => {
+    const local = zonedNow(tz, x.updatedAt);
+    return { id: x.id, title: x.title, when: `${relativeDayLabel(local.date, today)} · ${local.time}` };
+  });
+
+  return (
+    <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_260px] lg:gap-8">
+      <div className="min-w-0">
+        <div className="mb-2 flex items-center justify-between gap-3 lg:hidden">
+          <p className="label-caps">Assistente</p>
+          <SheetButton title="Conversas" label="Histórico" icon={<History className="size-4" />} variant="ghost" size="sm">
+            <ConversationList items={items} activeId={c} />
+          </SheetButton>
+        </div>
+        <AssistantChat
+          conversationId={c}
+          initialMessages={messages}
+          suggestions={ASSISTANT_SUGGESTIONS}
+          initialQuery={!c && q ? q : null}
+          modeLabel={modeLabel}
+          basic={mode.mode !== "ia"}
+          firstName={user.name.split(" ")[0] ?? user.name}
+        />
+      </div>
+      <aside className="hidden lg:block">
+        <div className="sticky top-10">
+          <p className="label-caps mb-3">Conversas</p>
+          <ConversationList items={items} activeId={c} />
+        </div>
+      </aside>
+    </div>
+  );
+}

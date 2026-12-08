@@ -1,0 +1,41 @@
+import { timingSafeEqual } from "node:crypto";
+import { NextResponse, type NextRequest } from "next/server";
+import { getSession } from "@/lib/auth/session";
+import { connectGoogleAccount } from "@/lib/google";
+
+export const dynamic = "force-dynamic";
+
+const STATE_COOKIE = "p27_google_state";
+
+function sameValue(a: string, b: string): boolean {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+}
+
+/** Retorno do Google após a autorização: confere o "state" e guarda os tokens cifrados. */
+export async function GET(request: NextRequest) {
+  const back = (status: string) => {
+    const response = NextResponse.redirect(new URL(`/ajustes?google=${status}#integracoes`, request.url));
+    response.cookies.set(STATE_COOKIE, "", { path: "/api/google", maxAge: 0 });
+    return response;
+  };
+  const session = await getSession();
+  if (!session) return NextResponse.redirect(new URL("/entrar?next=/ajustes", request.url));
+
+  const params = request.nextUrl.searchParams;
+  if (params.get("error")) return back("cancelado");
+  const code = params.get("code");
+  const state = params.get("state");
+  const cookie = request.cookies.get(STATE_COOKIE)?.value ?? "";
+  if (!code || !state || !cookie || !sameValue(cookie, `${state}.${session.user.id}`)) return back("erro");
+
+  try {
+    await connectGoogleAccount(session.user.id, code);
+    return back("conectado");
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "";
+    console.error("[google] falha ao conectar", reason);
+    return back(reason === "google_no_refresh_token" ? "sem_permissao" : "erro");
+  }
+}

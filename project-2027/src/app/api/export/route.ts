@@ -1,0 +1,110 @@
+import { eq, inArray } from "drizzle-orm";
+import { NextResponse } from "next/server";
+import { getSession, getProfile } from "@/lib/auth/session";
+import { zonedNow } from "@/lib/dates";
+import { db } from "@/lib/db";
+import * as t from "@/lib/db/schema";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * Exporta todos os dados do atleta em JSON (portabilidade, LGPD art. 18).
+ * Não inclui segredos: senha, sessões, tokens do Google, chaves de notificação.
+ */
+export async function GET() {
+  const session = await getSession();
+  if (!session) return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+  const userId = session.user.id;
+  const profile = await getProfile(userId);
+
+  const [
+    tasks,
+    events,
+    habits,
+    habitLogs,
+    exercises,
+    plans,
+    sessions,
+    recipes,
+    favorites,
+    pantry,
+    shopping,
+    meals,
+    records,
+    competitions,
+    results,
+    dives,
+    goals,
+    standards,
+    journal,
+    sleep,
+    hydration,
+    checkins,
+    restDays,
+    mobility,
+    conversations,
+    messages,
+    shareLinks,
+  ] = await Promise.all([
+    db.select().from(t.tasks).where(eq(t.tasks.userId, userId)),
+    db.select().from(t.events).where(eq(t.events.userId, userId)),
+    db.select().from(t.habits).where(eq(t.habits.userId, userId)),
+    db.select().from(t.habitLogs).where(eq(t.habitLogs.userId, userId)),
+    db.select().from(t.exercises).where(eq(t.exercises.userId, userId)),
+    db.select().from(t.workoutPlans).where(eq(t.workoutPlans.userId, userId)),
+    db.select().from(t.workoutSessions).where(eq(t.workoutSessions.userId, userId)),
+    db.select().from(t.recipes).where(eq(t.recipes.userId, userId)),
+    db.select().from(t.recipeFavorites).where(eq(t.recipeFavorites.userId, userId)),
+    db.select().from(t.pantryItems).where(eq(t.pantryItems.userId, userId)),
+    db.select().from(t.shoppingItems).where(eq(t.shoppingItems.userId, userId)),
+    db.select().from(t.meals).where(eq(t.meals.userId, userId)),
+    db.select().from(t.personalRecords).where(eq(t.personalRecords.userId, userId)),
+    db.select().from(t.competitions).where(eq(t.competitions.userId, userId)),
+    db.select().from(t.competitionResults).where(eq(t.competitionResults.userId, userId)),
+    db.select().from(t.diveScores).where(eq(t.diveScores.userId, userId)),
+    db.select().from(t.goals).where(eq(t.goals.userId, userId)),
+    db.select().from(t.qualifyingStandards).where(eq(t.qualifyingStandards.userId, userId)),
+    db.select().from(t.journalEntries).where(eq(t.journalEntries.userId, userId)),
+    db.select().from(t.sleepLogs).where(eq(t.sleepLogs.userId, userId)),
+    db.select().from(t.hydrationLogs).where(eq(t.hydrationLogs.userId, userId)),
+    db.select().from(t.wellnessCheckins).where(eq(t.wellnessCheckins.userId, userId)),
+    db.select().from(t.restDays).where(eq(t.restDays.userId, userId)),
+    db.select().from(t.mobilityLogs).where(eq(t.mobilityLogs.userId, userId)),
+    db.select().from(t.aiConversations).where(eq(t.aiConversations.userId, userId)),
+    db.select().from(t.aiMessages).where(eq(t.aiMessages.userId, userId)),
+    db
+      .select({ id: t.shareLinks.id, label: t.shareLinks.label, createdAt: t.shareLinks.createdAt, expiresAt: t.shareLinks.expiresAt, revokedAt: t.shareLinks.revokedAt })
+      .from(t.shareLinks)
+      .where(eq(t.shareLinks.userId, userId)),
+  ]);
+
+  const planIds = plans.map((p) => p.id);
+  const sessionIds = sessions.map((s) => s.id);
+  const [planItems, sets] = await Promise.all([
+    planIds.length ? db.select().from(t.workoutPlanExercises).where(inArray(t.workoutPlanExercises.planId, planIds)) : [],
+    sessionIds.length ? db.select().from(t.workoutSets).where(inArray(t.workoutSets.sessionId, sessionIds)) : [],
+  ]);
+
+  const tz = profile?.timezone ?? "America/Sao_Paulo";
+  const today = zonedNow(tz).date;
+  const payload = {
+    app: "PROJECT 2027",
+    exportedAt: new Date().toISOString(),
+    user: { name: session.user.name, email: session.user.email },
+    profile,
+    agenda: { tasks, events, habits, habitLogs },
+    training: { customExercises: exercises, plans, planItems, sessions, sets },
+    nutrition: { recipes, favorites, pantry, shopping, meals },
+    sports: { competitions, results, dives, records, goals, standards, journal },
+    recovery: { sleep, hydration, checkins, restDays, mobility },
+    assistant: { conversations, messages },
+    instructorLinks: shareLinks,
+  };
+  return new NextResponse(JSON.stringify(payload, null, 2), {
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Content-Disposition": `attachment; filename="project-2027-dados-${today}.json"`,
+      "Cache-Control": "no-store",
+    },
+  });
+}

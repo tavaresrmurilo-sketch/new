@@ -1,0 +1,114 @@
+import { and, eq } from "drizzle-orm";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { getProfile, getSession } from "@/lib/auth/session";
+import { isAssistantRateLimited, loadHistory, runAssistantTurn } from "@/lib/ai/engine";
+import { TOOL_LABEL } from "@/lib/ai/labels";
+import { zonedNow } from "@/lib/dates";
+import { db } from "@/lib/db";
+import { aiConversations, aiMessages } from "@/lib/db/schema";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+const bodySchema = z.object({
+  conversationId: z.string().uuid().optional(),
+  message: z.string().trim().min(1, { error: "Escreva uma mensagem." }).max(2000, { error: "Mensagem longa demais (máx. 2000 caracteres)." }),
+});
+
+function titleFrom(message: string): string {
+  const clean = message.replace(/\s+/g, " ").trim();
+  return clean.length > 60 ? `${clean.slice(0, 57).trimEnd()}…` : clean;
+}
+
+/**
+ * Conversa com o assistente via Server-Sent Events:
+ * conversation → (text | tool | action)* → done | error.
+ */
+export async function POST(request: Request) {
+  const session = await getSession();
+  if (!session) return NextResponse.json({ error: "Sessão expirada. Entre novamente." }, { status: 401 });
+  const profile = await getProfile(session.user.id);
+  if (!profile) return NextResponse.json({ error: "Conclua a configuração inicial." }, { status: 409 });
+
+  const parsed = bodySchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Requisição inválida." }, { status: 400 });
+  const { message } = parsed.data;
+  const userId = session.user.id;
+
+  if (await isAssistantRateLimited(userId)) {
+    return NextResponse.json({ error: "Muitas mensagens em pouco tempo. Aguarde alguns minutos." }, { status: 429 });
+  }
+
+  let conversationId = parsed.data.conversationId;
+  let title: string;
+  if (conversationId) {
+    const [conv] = await db
+      .select({ id: aiConversations.id, title: aiConversations.title })
+      .from(aiConversations)
+      .where(and(eq(aiConversations.id, conversationId), eq(aiConversations.userId, userId)))
+      .limit(1);
+    if (!conv) return NextResponse.json({ error: "Conversa não encontrada." }, { status: 404 });
+    title = conv.title;
+  } else {
+    title = titleFrom(message);
+    const [conv] = await db.insert(aiConversations).values({ userId, title }).returning({ id: aiConversations.id });
+    conversationId = conv.id;
+  }
+
+  const history = await loadHistory(userId, conversationId);
+  await db.insert(aiMessages).values({ conversationId, userId, role: "user", content: message });
+
+  const now = zonedNow(profile.timezone);
+  const ctx = { userId, userName: session.user.name, profile, now, today: now.date, conversationId };
+  const encoder = new TextEncoder();
+  const convId = conversationId;
+
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      let open = true;
+      const send = (event: string, data: unknown) => {
+        if (!open) return;
+        try {
+          controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+        } catch {
+          // O navegador fechou a conexão; a resposta continua sendo gerada e salva.
+          open = false;
+        }
+      };
+      send("conversation", { id: convId, title });
+      try {
+        const result = await runAssistantTurn(ctx, history, message, {
+          onText: (delta) => send("text", { delta }),
+          onTool: (name) => send("tool", { name, label: TOOL_LABEL[name] ?? "Consultando seus dados" }),
+          onAction: (action) => send("action", action),
+        });
+        const [saved] = await db
+          .insert(aiMessages)
+          .values({ conversationId: convId, userId, role: "assistant", content: result.text, actions: result.actions, engine: result.engine })
+          .returning({ id: aiMessages.id });
+        await db.update(aiConversations).set({ updatedAt: new Date() }).where(eq(aiConversations.id, convId));
+        send("done", { messageId: saved.id, engine: result.engine });
+      } catch (err) {
+        console.error("[assistente] erro ao responder", err);
+        send("error", { message: "Não foi possível responder agora. Tente novamente em instantes." });
+      } finally {
+        if (open) {
+          try {
+            controller.close();
+          } catch {
+            // já fechado
+          }
+        }
+      }
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      "X-Accel-Buffering": "no",
+    },
+  });
+}

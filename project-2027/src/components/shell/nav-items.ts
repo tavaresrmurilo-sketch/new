@@ -1,0 +1,31 @@
+import {
+  CalendarDays,
+  Dumbbell,
+  House,
+  MessageCircle,
+  Moon,
+  Settings,
+  Trophy,
+  UtensilsCrossed,
+  type LucideIcon,
+} from "lucide-react";
+
+export type NavItem = { href: string; label: string; icon: LucideIcon };
+
+export const NAV_ITEMS: NavItem[] = [
+  { href: "/hoje", label: "Hoje", icon: House },
+  { href: "/agenda", label: "Agenda", icon: CalendarDays },
+  { href: "/treino", label: "Treino", icon: Dumbbell },
+  { href: "/nutricao", label: "Nutrição", icon: UtensilsCrossed },
+  { href: "/evolucao", label: "Evolução", icon: Trophy },
+  { href: "/recuperacao", label: "Recuperação", icon: Moon },
+  { href: "/assistente", label: "Assistente", icon: MessageCircle },
+  { href: "/ajustes", label: "Ajustes", icon: Settings },
+];
+
+/** Itens fixos da barra inferior no celular (o restante fica em "Mais"). */
+export const BOTTOM_ITEMS = ["/hoje", "/treino", "/nutricao", "/agenda"];
+
+export function isActive(pathname: string, href: string): boolean {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
