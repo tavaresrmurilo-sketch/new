@@ -67,12 +67,46 @@ describe("lembretes do dia", () => {
     expect(list.every((r) => r.at >= 7 * 60 && r.at <= 22 * 60 + 30)).toBe(true);
   });
 
-  it("seleciona os que venceram dentro da janela de tolerância", () => {
+  it("seleciona os lembretes dentro da janela (até 8 min antes, até 20 min depois)", () => {
     const list = computeReminders(input());
-    const due = selectDue(list, 15 * 60 + 5, 20).map((r) => r.key);
+    const due = selectDue(list, 15 * 60 + 5).map((r) => r.key);
     expect(due).toContain("academia:2026-12-07");
     expect(due).toContain("tarefa:t1:2026-12-07");
     expect(due).not.toContain("resumo:2026-12-07");
-    expect(selectDue(list, 15 * 60 - 1, 20).map((r) => r.key)).not.toContain("academia:2026-12-07");
+    // 15:00 entra a partir das 14:52 e fica na janela até 15:19.
+    expect(selectDue(list, 14 * 60 + 51).map((r) => r.key)).not.toContain("academia:2026-12-07");
+    expect(selectDue(list, 14 * 60 + 52).map((r) => r.key)).toContain("academia:2026-12-07");
+    expect(selectDue(list, 15 * 60 + 19).map((r) => r.key)).toContain("academia:2026-12-07");
+    expect(selectDue(list, 15 * 60 + 20).map((r) => r.key)).not.toContain("academia:2026-12-07");
+  });
+
+  it("agendador a cada 15 min (07, 22, 37, 52): todo lembrete sai, no máximo 8 min antes ou 7 min depois", () => {
+    const list = computeReminders(
+      input({
+        sleepTime: "23:59",
+        items: [
+          { kind: "tarefa", key: "task:a", title: "Cedo", start: "07:01", allDay: false, sourceId: "a" },
+          { kind: "tarefa", key: "task:b", title: "Meio", start: "12:44", allDay: false, sourceId: "b" },
+          { kind: "tarefa", key: "task:c", title: "Tarde da noite", start: "23:59", allDay: false, sourceId: "c" },
+        ],
+      }),
+    );
+    expect(list.length).toBeGreaterThan(5);
+    const runs: number[] = [];
+    for (let h = 0; h < 24; h++) for (const m of [7, 22, 37, 52]) runs.push(h * 60 + m);
+    const sent = new Map<string, number>();
+    for (const now of runs) for (const r of selectDue(list, now)) if (!sent.has(r.key)) sent.set(r.key, now);
+    for (const r of list) {
+      const at = sent.get(r.key);
+      expect(at, r.key).toBeDefined();
+      expect(at! - r.at, r.key).toBeGreaterThanOrEqual(-8);
+      expect(at! - r.at, r.key).toBeLessThanOrEqual(7);
+    }
+  });
+
+  it("textos de compromisso usam horário absoluto (podem sair alguns minutos antes)", () => {
+    const list = computeReminders(input({ items: [{ kind: "evento", key: "ev:z", title: "Avaliação", start: "18:00", allDay: false, sourceId: "z", leadMinutes: 0 }] }));
+    const ev = list.find((r) => r.key.startsWith("evento:z"));
+    expect(ev?.body).toBe("Começa às 18:00");
   });
 });

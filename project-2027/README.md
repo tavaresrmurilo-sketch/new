@@ -33,10 +33,12 @@ Você precisa de: conta no GitHub (o código já está no repositório), conta n
 
 Escolha **um** dos caminhos:
 
-- **Pela Vercel (mais simples):** depois de criar o projeto (passo 2), abra **Storage → Create Database → Neon**, conecte ao projeto e marque o ambiente *Production*. A Vercel cria a variável `DATABASE_URL` sozinha (confira em **Settings → Environment Variables**).
+- **Pela Vercel (mais simples; é como a produção está configurada):** depois de criar o projeto (passo 2), abra **Storage → Create Database → Neon**, plano **Free**, região **São Paulo (gru1)** e **desligue "Managed Better Auth"** (ele faz consultas periódicas que impedem o banco de "dormir" e gastam a cota gratuita). Conecte ao projeto marcando **só o ambiente *Production*** (assim deploys de prévia não mexem no banco real). A Vercel cria `DATABASE_URL` (com pool de conexões) e `DATABASE_URL_UNPOOLED` (conexão direta, usada nas migrations).
 - **Direto na Neon:** crie um projeto (região mais próxima, por exemplo São Paulo), clique em **Connect** e copie a *connection string* (`postgresql://...neon.tech/neondb?sslmode=require...`). Ela será a `DATABASE_URL`.
 
-As tabelas são criadas automaticamente a cada deploy: o `vercel.json` manda a Vercel rodar `npm run vercel-build`, que aplica as migrations antes do build. Para menos latência, use nas funções da Vercel a mesma região do banco (**Settings → Functions → Function Region**).
+As tabelas são criadas automaticamente a cada deploy: o `vercel.json` manda a Vercel rodar `npm run vercel-build`, que aplica as migrations antes do build. Para menos latência, use nas funções da Vercel a mesma região do banco (**Settings → Functions → Function Region**; em produção: `gru1`, São Paulo).
+
+**Cota gratuita da Neon:** 100 CU-horas por projeto por mês. O banco "dorme" depois de 5 minutos sem uso e acorda sozinho no próximo acesso (meio segundo a alguns segundos). Com compute fixo em 0,25 CU, ele pode ficar acordado até ~400 h por mês. O agendador de lembretes a cada 15 minutos usa cerca de 60 CU-horas (o banco fica acordado ~5 min a cada execução); o uso do app soma o resto. Agendar a cada 5 minutos manteria o banco acordado 24 h por dia (~180 CU-horas) e ele seria suspenso até o mês seguinte. Consumo do mês: Neon Console → projeto → **Monitoring/Usage**.
 
 ### 2. Projeto na Vercel
 
@@ -55,13 +57,21 @@ As tabelas são criadas automaticamente a cada deploy: o `vercel.json` manda a V
 
 ### 3. Primeiro acesso
 
-1. Abra o endereço do projeto (por exemplo `https://project-2027.vercel.app`). Na primeira vez aparece **Vamos começar**: crie a conta principal (com o `SIGNUP_CODE`, se você definiu).
+1. Abra o endereço do projeto (em produção: `https://project-2027-app.vercel.app`). Na primeira vez aparece **Vamos começar**: crie a conta principal (com o `SIGNUP_CODE`, se você definiu).
 2. Responda o onboarding: atleta e provas, datas da preparação, rotina e dias de academia, alimentação e alergias. Ele pode importar fichas iniciais de treino e hábitos.
 3. Depois disso o cadastro fica fechado (ou exige o `SIGNUP_CODE`).
 
-### 4. Instalar no Android
+### 4. Instalar no celular
 
-No Chrome, abra o app, toque no menu **⋮ → Instalar app** (ou **Adicionar à tela inicial**). Ele abre em tela cheia, com atalhos para Hoje, Treino, Assistente e Recuperação, e mostra uma tela própria quando estiver sem internet. No iPhone: **Compartilhar → Adicionar à Tela de Início** (iOS 16.4 ou mais novo para notificações).
+**iPhone (iOS 16.4 ou mais novo):**
+1. Abra o endereço do app no **Safari** (outros navegadores do iPhone também têm a opção, mas o Safari é o caminho mais garantido).
+2. Toque em **Compartilhar** (quadrado com seta) → **Adicionar à Tela de Início** → **Adicionar**.
+3. Abra o PROJECT 2027 **pelo ícone da Tela de Início** (é ele que pode receber notificações) e entre na sua conta.
+4. **Ajustes → Notificações → Ativar notificações neste aparelho** → **Permitir** → **Enviar teste**.
+
+**Android:** no Chrome, menu **⋮ → Instalar app** (ou **Adicionar à tela inicial**).
+
+Instalado, ele abre em tela cheia, com atalhos para Hoje, Treino, Assistente e Recuperação (no Android, segurando o ícone), e mostra uma tela própria quando estiver sem internet.
 
 > **Mudou alguma variável na Vercel?** Ela só vale depois de um novo deploy: **Deployments → ⋯ → Redeploy**.
 
@@ -69,17 +79,32 @@ No Chrome, abra o app, toque no menu **⋮ → Instalar app** (ou **Adicionar à
 
 Tudo abaixo é opcional. Sem a configuração, o app continua funcionando e mostra em **Ajustes** o que falta, sem botões de enfeite.
 
-### Assistente com IA (Anthropic)
+### Assistente com IA
 
-1. Entre no [Claude Console](https://console.anthropic.com), adicione créditos em **Billing** e crie uma chave em **API Keys**.
-2. Na Vercel, crie `ANTHROPIC_API_KEY` com a chave e faça Redeploy.
-3. No app: **Ajustes → Assistente → Testar conexão**.
+O assistente e as receitas com IA funcionam com dois tipos de provedor. A produção usa o **Google Gemini (gratuito)**.
 
-Opcionais: `AI_MODEL` (padrão `claude-opus-5-5`; `claude-sonnet-5-5` ou `claude-haiku-5-5` custam menos) e `AI_EFFORT` (`low` por padrão; `medium` ou `high` dão respostas mais elaboradas, porém mais lentas e caras).
+**Google Gemini (gratuito, com limites diários):**
+1. Em [Google AI Studio → API keys](https://aistudio.google.com/apikey), com uma conta Google de adulto, crie uma chave. Não ative faturamento no projeto (assim fica na camada gratuita).
+2. Na Vercel (Production), crie:
 
-O assistente envia ao provedor só o necessário para responder (sua pergunta e os dados do app que ele consultar, como agenda, treinos e refeições). E-mail e senha nunca são enviados. Dá para desligar a IA em **Ajustes → Assistente**: ele volta ao modo básico, sem enviar nada para fora.
+   | Variável | Valor |
+   |---|---|
+   | `AI_PROVIDER` | `openai` (o Gemini é usado pelo endpoint compatível com OpenAI) |
+   | `AI_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai` |
+   | `AI_MODEL` | `gemini-3.5-flash` |
+   | `AI_FALLBACK_MODEL` | `gemini-3.5-flash-lite` (usado quando o principal está sobrecarregado ou no limite) |
+   | `AI_REASONING_EFFORT` | `low` (respostas mais rápidas e econômicas) |
+   | `AI_API_KEY` | a chave (marque como *Sensitive*) |
 
-**Outro provedor compatível com a API da OpenAI:** defina `AI_PROVIDER=openai`, `AI_API_KEY`, `AI_MODEL` (obrigatório) e, se não for a própria OpenAI, `AI_BASE_URL` (ex.: o endereço `/v1` do provedor).
+3. Redeploy e, no app, **Ajustes → Assistente → Testar conexão**.
+
+Na camada gratuita, o Google pode usar as conversas para melhorar os produtos dele (inclusive com revisão humana). Evite escrever no assistente dados que você não quer compartilhar; o app só envia a pergunta e os dados que o assistente consultar (agenda, treinos, refeições), nunca e-mail ou senha.
+
+**Anthropic (Claude, pago por uso):** crie uma chave no [Claude Console](https://console.anthropic.com) (com créditos em **Billing**), defina `ANTHROPIC_API_KEY` e remova `AI_PROVIDER`/`AI_BASE_URL`. Opcionais: `AI_MODEL` (padrão `claude-opus-5-5`; `claude-haiku-5-5` custa bem menos) e `AI_EFFORT` (`low` por padrão).
+
+**Outro provedor compatível com a API da OpenAI:** `AI_PROVIDER=openai`, `AI_API_KEY`, `AI_MODEL` (obrigatório) e `AI_BASE_URL` (o endereço `/v1` do provedor).
+
+Dá para desligar a IA em **Ajustes → Assistente**: ele volta ao modo básico, sem enviar nada para fora.
 
 ### Notificações push
 
@@ -91,12 +116,12 @@ Gere as chaves uma vez só. Se precisar trocá-las, cada aparelho que já tinha 
 
 ### Lembretes no horário (agendador)
 
-As notificações de refeições, academia, compromissos, tarefas, água e sono saem quando um agendador chama o app a cada 5 minutos. O plano gratuito da Vercel só permite agendamentos diários, por isso use um serviço externo gratuito:
+As notificações de refeições, academia, compromissos, tarefas, água e sono saem quando um agendador chama o app **a cada 15 minutos**, 24 h por dia: cada lembrete sai na execução mais próxima do horário (no máximo ~8 minutos antes ou ~7 depois; os textos usam horário absoluto, como "Começa às 16:00"). O plano gratuito da Vercel só permite agendamentos diários, por isso é usado um serviço externo gratuito. Não use intervalo menor: veja a cota da Neon no passo 1.
 
 1. Gere um segredo (`npm run secret` ou `openssl rand -hex 32`) e crie `CRON_SECRET` na Vercel. Faça Redeploy.
 2. Em [cron-job.org](https://cron-job.org), crie uma conta e um **cronjob**:
    - **URL:** `https://SEU-ENDERECO/api/cron/reminders`
-   - **Execution schedule:** a cada 5 minutos
+   - **Execution schedule:** *Custom* → minutos **7, 22, 37 e 52**, todas as horas, todos os dias (fuso America/Sao_Paulo). Evitar o minuto 0 foge do horário de pico do serviço.
    - **Advanced → Headers:** nome `Authorization`, valor `Bearer SEU_CRON_SECRET`
 3. Clique em **Test run**: a resposta deve ser `200` com `{"ok":true,...}`.
 
@@ -132,7 +157,8 @@ Modelo comentado: [`.env.example`](./.env.example).
 
 | Variável | Obrigatória | Para quê |
 |---|---|---|
-| `DATABASE_URL` | sim | PostgreSQL (Neon na nuvem; qualquer Postgres no computador). |
+| `DATABASE_URL` | sim | PostgreSQL (Neon na nuvem, de preferência a URL com pool; qualquer Postgres no computador). |
+| `DATABASE_URL_UNPOOLED` | não | Conexão direta, usada só nas migrations (a integração Neon da Vercel cria sozinha). |
 | `APP_SECRET` | sim | 32+ caracteres. Cifra os tokens do Google e protege valores internos. Não troque depois de conectar o Google. |
 | `SIGNUP_CODE` | recomendada | Código de convite para criar contas (inclusive a primeira, se definido antes). |
 | `APP_URL` | para Google com domínio próprio | Endereço público, sem barra no final. Na Vercel, o domínio de produção é usado se ela faltar. |
@@ -141,6 +167,8 @@ Modelo comentado: [`.env.example`](./.env.example).
 | `AI_MODEL` | não (sim com `openai`) | Modelo. Padrão: `claude-opus-5-5`. |
 | `AI_EFFORT` | não | `low` (padrão), `medium`, `high`, `xhigh`, `max`. Só Anthropic. |
 | `AI_BASE_URL` | não | Endereço alternativo da API (proxy ou provedor compatível). |
+| `AI_FALLBACK_MODEL` | não | Só com `openai`: modelo reserva quando o principal responde 429/5xx. |
+| `AI_REASONING_EFFORT` | não | Só com `openai`: valor de `reasoning_effort` (ex.: `low`), se o provedor aceitar. |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | para notificações | Par gerado com `npm run vapid`. |
 | `VAPID_SUBJECT` | não | `mailto:` ou `https://` do remetente. Padrão: `APP_URL`. |
 | `CRON_SECRET` | para lembretes | Protege `/api/cron/*`. Enviado como `Authorization: Bearer ...`. |
@@ -189,7 +217,7 @@ project-2027/
 └── tests/                   unit/ (Vitest) e e2e/ (Playwright)
 ```
 
-Tecnologias: Next.js 16 (App Router, Server Actions), React 19, TypeScript, Tailwind CSS 4, Framer Motion, Recharts, Drizzle ORM com Neon PostgreSQL, SDK oficial da Anthropic e Web Push.
+Tecnologias: Next.js 16 (App Router, Server Actions), React 19, TypeScript, Tailwind CSS 4, Framer Motion, Recharts, Drizzle ORM com PostgreSQL (Neon em produção, driver node-postgres), SDK oficial da Anthropic e Web Push.
 
 ## Segurança e privacidade
 
@@ -209,6 +237,8 @@ Tecnologias: Next.js 16 (App Router, Server Actions), React 19, TypeScript, Tail
 | "Notificações não configuradas no servidor" | Faltam `VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY` (ou o Redeploy depois de criá-las). |
 | "Notificações bloqueadas neste navegador" | Libere em Configurações do Android → Apps → Chrome (ou PROJECT 2027) → Notificações, ou no cadeado ao lado do endereço. |
 | Lembretes não chegam | Veja o histórico do cronjob no cron-job.org: `401` = `CRON_SECRET` diferente; `503` = `CRON_SECRET` não definido na Vercel. Confira também se o lembrete está ligado em **Ajustes → Notificações**. |
+| App fora do ar perto do fim do mês, com erro de banco | A cota gratuita da Neon (100 CU-horas) acabou: confira o consumo no Neon Console. Não reduza o intervalo do agendador abaixo de 15 minutos. |
+| Assistente diz "Limite de uso da API atingido" | A cota diária gratuita do Gemini acabou; volta sozinha no dia seguinte (o app tenta o modelo reserva antes de desistir). |
 | Google: `redirect_uri_mismatch` | O URI no Google Cloud precisa ser exatamente `APP_URL` + `/api/google/callback` (mesmo domínio, `https`, sem barra extra). |
 | Google desconecta toda semana | O app do Google Cloud está em modo *Teste*: mude para **Em produção** (veja [Google Agenda](#google-agenda)). |
 | Assistente em "modo básico" | Falta a chave de IA (ou a IA foi desligada em **Ajustes → Assistente**). Use **Testar conexão** para ver o erro do provedor. |

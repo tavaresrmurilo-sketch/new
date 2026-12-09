@@ -6,6 +6,7 @@ import type { MealSlot, Profile } from "@/lib/db/schema";
 import { aiConfig, type AiConfig } from "@/lib/env";
 import { ALLERGEN_LABEL, DIET_LABEL, type Allergen, type DietaryPattern } from "@/lib/nutrition/ingredients";
 import { MEAL_SLOTS, SLOT_LABEL } from "@/lib/nutrition/slots";
+import { requestChat } from "./openai";
 import type { RawAiRecipe } from "./recipe-validation";
 
 /** Formato pedido ao modelo (sem restrições numéricas: os limites são aplicados na validação). */
@@ -79,27 +80,44 @@ async function viaAnthropic(config: AiConfig, profile: Profile, req: RecipeReque
 }
 
 async function viaOpenAi(config: AiConfig, profile: Profile, req: RecipeRequest): Promise<RawAiRecipe[]> {
-  const res = await fetch(`${config.baseUrl}/chat/completions`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${config.apiKey}` },
-    body: JSON.stringify({
-      model: config.model,
-      max_tokens: 6000,
-      response_format: { type: "json_object" },
-      messages: [
-        {
-          role: "system",
-          content: `${RECIPE_SYSTEM}\n\nResponda somente com JSON no formato {"recipes":[{"title":"","description":"","prepMinutes":0,"servings":1,"slots":["almoco"],"ingredients":[{"name":"","quantity":"","optional":false}],"steps":[""],"substitutions":[{"ingredient":"","options":[""]}],"tips":""}]}. Valores de slots: ${MEAL_SLOTS.join(", ")}.`,
-        },
-        { role: "user", content: describe(profile, req) },
-      ],
-    }),
-    signal: AbortSignal.timeout(110_000),
-  });
-  if (!res.ok) throw new Error(res.status === 401 || res.status === 403 ? "A chave da API foi recusada." : `A IA respondeu com erro ${res.status}.`);
-  const body = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
+  const schema = z.toJSONSchema(RecipesOutput) as Record<string, unknown>;
+  delete schema.$schema;
+  const base = {
+    max_tokens: 12000,
+    messages: [
+      {
+        role: "system",
+        content: `${RECIPE_SYSTEM}\n\nResponda somente com JSON no formato {"recipes":[{"title":"","description":"","prepMinutes":0,"servings":1,"slots":["almoco"],"ingredients":[{"name":"","quantity":"","optional":false}],"steps":[""],"substitutions":[{"ingredient":"","options":[""]}],"tips":""}]}. Valores de slots: ${MEAL_SLOTS.join(", ")}.`,
+      },
+      { role: "user", content: describe(profile, req) },
+    ],
+  };
+  const state = { model: config.model };
+  // Saída estruturada (o provedor garante o formato); sem suporte a ela, modo JSON simples.
+  let res = await requestChat(
+    config,
+    state,
+    { ...base, response_format: { type: "json_schema", json_schema: { name: "receitas", strict: true, schema } } },
+    { allowSwitch: true, timeoutMs: 110_000 },
+  );
+  if (res.status === 400) {
+    await res.body?.cancel().catch(() => undefined);
+    res = await requestChat(config, state, { ...base, response_format: { type: "json_object" } }, { allowSwitch: false, timeoutMs: 110_000 });
+  }
+  if (!res.ok) {
+    if (res.status === 401 || res.status === 403) throw new Error("A chave da API foi recusada.");
+    if (res.status === 429) throw new Error("Limite de uso da IA atingido. Tente mais tarde.");
+    throw new Error(`A IA respondeu com erro ${res.status}.`);
+  }
+  const body = (await res.json()) as { choices?: Array<{ message?: { content?: string | null } }> };
   const text = body.choices?.[0]?.message?.content ?? "";
-  const parsed = RecipesOutput.safeParse(JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)));
+  let data: unknown;
+  try {
+    data = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+  } catch {
+    throw new Error("A IA não devolveu receitas no formato esperado.");
+  }
+  const parsed = RecipesOutput.safeParse(data);
   if (!parsed.success) throw new Error("A IA não devolveu receitas no formato esperado.");
   return parsed.data.recipes;
 }
