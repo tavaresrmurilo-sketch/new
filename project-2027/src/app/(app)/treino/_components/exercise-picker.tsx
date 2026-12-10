@@ -40,7 +40,7 @@ export function ExercisePicker({ options, name = "exerciseId", onPick }: { optio
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Buscar exercício"
-          className="h-11 w-full rounded-2xl border border-line bg-surface-2 pl-10 pr-4 text-[15px] text-fg placeholder:text-dim focus:border-accent focus:outline-none"
+          className="h-11 w-full rounded-2xl border border-line bg-surface-2 pl-10 pr-4 text-base text-fg placeholder:text-dim focus:border-accent focus:outline-none"
           aria-label="Buscar exercício"
         />
       </div>

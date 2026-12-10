@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures";
+import { E2E } from "./env";
 
 test.describe("App instalável (PWA)", () => {
   test("manifesto com ícones, atalhos e abertura em tela cheia", async ({ request }) => {
@@ -31,9 +32,30 @@ test.describe("App instalável (PWA)", () => {
 
   test("ajustes mostram o estado real das notificações e integrações", async ({ page }) => {
     await page.goto("/ajustes#notificacoes");
-    // Sem chaves VAPID no servidor de testes: o app explica como configurar em vez de fingir que funciona.
-    await expect(page.getByText("Notificações não configuradas no servidor")).toBeVisible();
-    await expect(page.locator("#integracoes").getByText(/Não configurado no servidor/)).toBeVisible();
+    const push = page.locator("#notificacoes");
+    if (E2E.expect.push) {
+      // Chaves VAPID no servidor: o aparelho pode ativar (ou o navegador bloqueou), nunca "não configuradas".
+      await expect(push.getByText(/Ativar notificações neste aparelho|Desativadas neste aparelho|Notificações bloqueadas neste navegador|Ativas neste aparelho/).first()).toBeVisible();
+      await expect(push.getByText("Notificações não configuradas no servidor")).toHaveCount(0);
+    } else {
+      // Sem chaves VAPID no servidor de testes: o app explica como configurar em vez de fingir que funciona.
+      await expect(push.getByText("Notificações não configuradas no servidor")).toBeVisible();
+    }
+
+    const google = page.locator("#integracoes");
+    if (E2E.expect.google) {
+      await expect(google.getByRole("link", { name: "Conectar Google Agenda" })).toBeVisible();
+      // O botão leva ao consentimento do Google pedindo só a agenda e voltando para este app.
+      const res = await page.request.get("/api/google/connect", { maxRedirects: 0 });
+      expect([302, 303, 307]).toContain(res.status());
+      const target = new URL(res.headers()["location"]);
+      expect(target.origin).toBe("https://accounts.google.com");
+      expect(target.searchParams.get("redirect_uri")).toBe(`${E2E.baseURL}/api/google/callback`);
+      expect(target.searchParams.get("scope")).toContain("calendar");
+      expect(target.searchParams.get("state")).toBeTruthy();
+    } else {
+      await expect(google.getByText(/Não configurado no servidor/)).toBeVisible();
+    }
   });
 
   test("exportação dos dados em JSON", async ({ page }) => {

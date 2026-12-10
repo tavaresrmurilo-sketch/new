@@ -35,7 +35,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           ))}
         </ul>
       </section>
-      <main className="flex min-h-dvh flex-col justify-center px-5 py-10 sm:px-10">
+      <main className="flex min-h-dvh flex-col justify-center px-5 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-[calc(2.5rem+env(safe-area-inset-top))] sm:px-10">
         <div className="mx-auto w-full max-w-[400px]">
           <div className="mb-10 flex items-center gap-3 lg:hidden">
             <LogoMark className="size-10" />

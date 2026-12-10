@@ -34,7 +34,7 @@ export function ParamSelect({
           next.set(param, e.target.value);
           startTransition(() => router.replace(`${pathname}?${next.toString()}`, { scroll: false }));
         }}
-        className="h-11 w-full appearance-none rounded-2xl border border-line bg-surface-2 pl-4 pr-10 text-[15px] font-medium text-fg focus:border-accent focus:outline-none"
+        className="h-11 w-full appearance-none rounded-2xl border border-line bg-surface-2 pl-4 pr-10 text-base font-medium text-fg focus:border-accent focus:outline-none"
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>

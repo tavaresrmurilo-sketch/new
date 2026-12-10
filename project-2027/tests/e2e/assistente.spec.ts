@@ -1,18 +1,21 @@
 import type { Page } from "@playwright/test";
+import { E2E } from "./env";
 import { expect, test } from "./fixtures";
 
 /** Envia uma mensagem e espera a resposta do assistente terminar. */
-async function ask(page: Page, text: string) {
+async function ask(page: Page, text: string, timeout = 30_000) {
   const items = page.locator("ol[aria-live] > li");
   const before = await items.count();
   await page.locator("#assistant-input").fill(text);
   await page.keyboard.press("Enter");
-  await expect(items).toHaveCount(before + 2, { timeout: 30_000 });
-  await expect(page.locator("#assistant-input")).not.toHaveAttribute("placeholder", /^Respondendo/);
+  await expect(items).toHaveCount(before + 2, { timeout });
+  await expect(page.locator("#assistant-input")).not.toHaveAttribute("placeholder", /^Respondendo/, { timeout: timeout * 2 });
   return items.last();
 }
 
 test.describe("Assistente (modo básico, sem chave de IA)", () => {
+  test.skip(E2E.expect.ai, "o servidor testado tem IA configurada");
+
   test("responde sobre o treino e cria tarefa somente após confirmação", async ({ page }) => {
     await page.goto("/assistente");
     // Atrasa a atualização da página que acontece depois da primeira resposta, para digitar
@@ -49,5 +52,47 @@ test.describe("Assistente (modo básico, sem chave de IA)", () => {
 
     await page.goto("/agenda/tarefas");
     await expect(page.getByText(/Estudar matemática/i).first()).toBeVisible();
+  });
+});
+
+test.describe("Assistente com IA real", () => {
+  test.skip(!E2E.expect.ai, "defina E2E_EXPECT_AI=1 quando o servidor testado tiver a chave de IA");
+
+  test("conexão, consulta com os dados do app, confirmação antes de criar e receitas sem alérgenos", async ({ page }) => {
+    test.setTimeout(420_000);
+
+    await page.goto("/ajustes#assistente");
+    await expect(page.getByText("IA conectada")).toBeVisible();
+    await page.getByRole("button", { name: "Testar conexão" }).click();
+    await expect(page.getByText(/Conexão funcionando/)).toBeVisible({ timeout: 60_000 });
+
+    await page.goto("/assistente");
+    const consult = await ask(page, "Qual é meu treino de hoje e o que tenho na agenda amanhã?", 90_000);
+    await expect(consult).not.toContainText(/Não consegui|indisponível|limite/i);
+
+    const proposal = await ask(page, "Crie uma tarefa para amanhã às 10h: comprar sapatilha nova.", 90_000);
+    await expect(proposal.getByRole("button", { name: "Confirmar" })).toBeVisible();
+    // Nada é criado antes de confirmar (conferido em outra aba)
+    const other = await page.context().newPage();
+    await other.goto("/agenda/tarefas");
+    await expect(other.getByText(/sapatilha/i)).toHaveCount(0);
+    await other.close();
+    await proposal.getByRole("button", { name: "Confirmar" }).click();
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible();
+    await page.goto("/agenda/tarefas");
+    await expect(page.getByText(/sapatilha/i).first()).toBeVisible();
+
+    await page.goto("/assistente");
+    const food = await ask(page, "Me sugira um lanche pós-treino com o que costuma ter em casa.", 90_000);
+    await expect(food).not.toContainText(/amendoim/i);
+
+    await page.goto("/nutricao/receitas");
+    await page.getByRole("button", { name: "Criar com IA" }).click();
+    await page.fill("#ai-request", "lanche pós-treino com banana");
+    await page.getByRole("button", { name: "Gerar 3 receitas" }).click();
+    const toast = page.locator("[data-sonner-toast]").first();
+    await expect(toast).toBeVisible({ timeout: 150_000 });
+    // Receitas com alérgenos do atleta são descartadas no servidor antes de salvar (recipe-validation).
+    await expect(toast).toContainText(/receitas? criadas?/i);
   });
 });

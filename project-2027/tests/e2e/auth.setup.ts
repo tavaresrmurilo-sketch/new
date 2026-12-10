@@ -6,8 +6,15 @@ const { athlete } = E2E;
 setup("cria a conta principal, conclui o onboarding e chega ao painel", async ({ page }) => {
   // Sem sessão, rotas internas levam ao login — e, sem nenhuma conta, ao cadastro da conta principal.
   await page.goto("/hoje");
-  await expect(page).toHaveURL(/\/cadastro/);
-  await expect(page.getByRole("heading", { name: "Vamos começar" })).toBeVisible();
+  if (E2E.remote) {
+    // No app publicado a conta do atleta pode já existir: o teste cria uma conta própria.
+    await expect(page).toHaveURL(/\/(cadastro|entrar)/);
+    if (!page.url().includes("/cadastro")) await page.goto("/cadastro");
+    await expect(page.getByRole("heading", { name: /^(Vamos começar|Criar conta)$/ })).toBeVisible();
+  } else {
+    await expect(page).toHaveURL(/\/cadastro/);
+    await expect(page.getByRole("heading", { name: "Vamos começar" })).toBeVisible();
+  }
   // Com SIGNUP_CODE definido, até a conta principal exige o código de convite.
   await expect(page.locator("#code")).toBeVisible();
 

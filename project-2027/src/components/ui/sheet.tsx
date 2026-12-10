@@ -155,7 +155,7 @@ export function Sheet({
               </button>
             </div>
             <SheetContext.Provider value={{ close: onClose }}>
-              <div className="safe-bottom overflow-y-auto overscroll-contain px-6 pb-6 pt-3">{children}</div>
+              <div className="overflow-y-auto overscroll-contain px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-3">{children}</div>
             </SheetContext.Provider>
           </motion.div>
         </div>

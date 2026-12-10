@@ -58,7 +58,7 @@ export function ExerciseLibrary({ items }: { items: LibraryItem[] }) {
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Buscar por nome ou equipamento"
           aria-label="Buscar exercício"
-          className="h-12 w-full rounded-2xl border border-line bg-surface pl-11 pr-4 text-[15px] text-fg placeholder:text-dim focus:border-accent focus:outline-none"
+          className="h-12 w-full rounded-2xl border border-line bg-surface pl-11 pr-4 text-base text-fg placeholder:text-dim focus:border-accent focus:outline-none"
         />
       </div>
       <div className="no-scrollbar -mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">

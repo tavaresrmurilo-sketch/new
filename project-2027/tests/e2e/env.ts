@@ -1,25 +1,49 @@
 import path from "node:path";
 
-/** Configuração compartilhada pelos testes ponta a ponta (sem segredos reais). */
+/**
+ * Configuração compartilhada pelos testes ponta a ponta.
+ *
+ * Modo local (padrão): sobe `next start` com um banco de testes descartável e chaves falsas.
+ * Modo remoto: com E2E_BASE_URL (ex.: a URL de produção), os testes rodam contra o app publicado
+ * usando uma conta de teste própria, que é EXCLUÍDA no final (conta.teardown.ts). Nesse modo,
+ * E2E_SIGNUP_CODE e E2E_CRON_SECRET precisam ter os valores reais do servidor, e as variáveis
+ * E2E_EXPECT_* dizem quais integrações devem estar configuradas lá — o teste confere o estado real.
+ */
 const port = Number(process.env.E2E_PORT ?? 3300);
+const remoteUrl = process.env.E2E_BASE_URL?.trim().replace(/\/+$/, "") || undefined;
+const flag = (name: string) => process.env[name] === "1" || process.env[name] === "true";
+// No modo remoto, cada execução usa um e-mail novo. Definido aqui (no processo principal),
+// vale também para os processos dos testes, que herdam as variáveis de ambiente.
+if (remoteUrl && !process.env.E2E_EMAIL) process.env.E2E_EMAIL = `atleta.e2e.${Date.now().toString(36)}@example.com`;
 
 export const E2E = {
   port,
-  baseURL: `http://localhost:${port}`,
+  remote: Boolean(remoteUrl),
+  baseURL: remoteUrl ?? `http://localhost:${port}`,
   databaseUrl: process.env.E2E_DATABASE_URL ?? "postgresql://p27:p27@localhost:5432/project2027_test",
   timezone: "America/Sao_Paulo",
-  signupCode: "convite-e2e",
-  cronSecret: "e2e-cron-secret-0123456789abcdef",
+  signupCode: process.env.E2E_SIGNUP_CODE ?? "convite-e2e",
+  cronSecret: process.env.E2E_CRON_SECRET ?? "e2e-cron-secret-0123456789abcdef",
+  /** Integrações que o servidor testado deve ter configuradas (no modo local, nenhuma). */
+  expect: {
+    push: flag("E2E_EXPECT_PUSH"),
+    google: flag("E2E_EXPECT_GOOGLE"),
+    ai: flag("E2E_EXPECT_AI"),
+  },
   // Sessão do atleta salva pelo auth.setup.ts (fora do git).
   storageState: path.resolve(process.cwd(), "tests/e2e/.auth/atleta.json"),
   athlete: {
     name: "Rafa Teste",
-    email: "atleta.e2e@example.com",
-    password: "saltos-2027-ok",
+    email: process.env.E2E_EMAIL ?? "atleta.e2e@example.com",
+    password: process.env.E2E_PASSWORD ?? "saltos-2027-ok",
     club: "Clube Aquático Teste",
     coach: "Prof. Marina",
   },
 };
+
+if (E2E.remote && (!process.env.E2E_SIGNUP_CODE || !process.env.E2E_CRON_SECRET)) {
+  throw new Error("Modo remoto: defina E2E_SIGNUP_CODE e E2E_CRON_SECRET com os valores do servidor testado.");
+}
 
 /** Data de hoje (AAAA-MM-DD) no fuso usado pelo navegador dos testes. */
 export function todayInTestZone(offsetDays = 0): string {
