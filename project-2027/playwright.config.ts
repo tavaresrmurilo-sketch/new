@@ -12,6 +12,9 @@ import { E2E } from "./tests/e2e/env";
  * outros dados — cria uma conta de teste, usa e a exclui no final. Veja tests/e2e/env.ts.
  */
 const athleteSession = { storageState: E2E.storageState };
+// Atrás de um proxy HTTPS (variável HTTPS_PROXY), as requisições que os testes fazem fora do
+// navegador (`request`, `page.request`) também precisam passar por ele no modo remoto.
+const proxyServer = process.env.HTTPS_PROXY || process.env.https_proxy;
 const iphone = { ...devices["iPhone 13 Pro Max"], browserName: "chromium" as const };
 
 export default defineConfig({
@@ -30,6 +33,7 @@ export default defineConfig({
     timezoneId: E2E.timezone,
     trace: "off",
     screenshot: "only-on-failure",
+    ...(E2E.remote && proxyServer ? { proxy: { server: proxyServer } } : {}),
   },
   projects: [
     // Cria a conta de teste; no fim de tudo, "cleanup" a exclui (e confere que sumiu).

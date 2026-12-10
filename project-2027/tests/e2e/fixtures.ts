@@ -1,4 +1,4 @@
-import { test as base, expect } from "@playwright/test";
+import { test as base, expect, type Page, type Request } from "@playwright/test";
 
 /**
  * `test` com uma verificação automática: qualquer erro não tratado na página
@@ -15,5 +15,54 @@ export const test = base.extend<{ failOnPageError: void }>({
     { auto: true },
   ],
 });
+
+/**
+ * Executa `trigger` e espera o servidor terminar todas as ações (Server Actions) que ele disparar
+ * — um clique pode disparar mais de uma, como salvar o campo que perdeu o foco e depois a série.
+ * A tela muda na hora (atualização otimista); recarregar antes das respostas mostraria o estado
+ * anterior, algo que só aparece com a latência de um servidor de verdade.
+ */
+export async function serverAction(page: Page, trigger: () => Promise<unknown>): Promise<void> {
+  const pending = new Set<Request>();
+  const problems: string[] = [];
+  let started = 0;
+  const isAction = (req: Request) => req.method() === "POST" && Boolean(req.headers()["next-action"]);
+  const onRequest = (req: Request) => {
+    if (!isAction(req)) return;
+    pending.add(req);
+    started++;
+  };
+  const onFinished = async (req: Request) => {
+    if (!pending.has(req)) return;
+    const status = (await req.response())?.status();
+    if (status !== 200) problems.push(`HTTP ${status}`);
+    pending.delete(req);
+  };
+  const onFailed = (req: Request) => {
+    if (pending.delete(req)) problems.push(req.failure()?.errorText ?? "falhou");
+  };
+  page.on("request", onRequest);
+  page.on("requestfinished", onFinished);
+  page.on("requestfailed", onFailed);
+  try {
+    await trigger();
+    const deadline = Date.now() + 30_000;
+    let quietSince = 0;
+    while (Date.now() < deadline) {
+      if (started > 0 && pending.size === 0) {
+        quietSince ||= Date.now();
+        if (Date.now() - quietSince >= 500) break;
+      } else quietSince = 0;
+      await page.waitForTimeout(50);
+    }
+    expect(started, "a ação não chegou ao servidor").toBeGreaterThan(0);
+    expect(pending.size, "ação ainda sem resposta do servidor").toBe(0);
+    expect(problems, "respostas das ações no servidor").toEqual([]);
+  } finally {
+    page.off("request", onRequest);
+    page.off("requestfinished", onFinished);
+    page.off("requestfailed", onFailed);
+  }
+}
 
 export { expect };

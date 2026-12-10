@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, serverAction, test } from "./fixtures";
 import { todayInTestZone } from "./env";
 
 test.describe("Organização pessoal", () => {
@@ -17,8 +17,9 @@ test.describe("Organização pessoal", () => {
     await page.goto("/hoje");
     const check = page.getByRole("checkbox", { name: `Concluir: ${title}` });
     await expect(check).toBeVisible();
-    await check.click();
-    await expect(page.getByRole("checkbox", { name: `Reabrir: ${title}` })).toHaveAttribute("aria-checked", "true");
+    await serverAction(page, () => check.click());
+    // Concluída, sai das pendências do painel (que lista só o que falta fazer).
+    await expect(page.getByRole("checkbox", { name: `Concluir: ${title}` })).toHaveCount(0);
 
     // Continua concluída depois de recarregar
     await page.goto("/agenda/tarefas");

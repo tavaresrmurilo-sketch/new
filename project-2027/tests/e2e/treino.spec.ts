@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, serverAction, test } from "./fixtures";
 
 test.describe("Academia", () => {
   test("registra um treino da ficha com séries, descanso e esforço percebido", async ({ page }) => {
@@ -16,7 +16,7 @@ test.describe("Academia", () => {
     const row = page.locator('input[id^="load-"]').first().locator("xpath=ancestor::li[1]");
     await row.locator('input[id^="load-"]').fill("12,5");
     await row.locator('input[id^="reps-"]').fill("10");
-    await row.getByRole("button", { name: /como feita/ }).click();
+    await serverAction(page, () => row.getByRole("button", { name: /como feita/ }).click());
     await expect(row.getByRole("button", { name: /Desmarcar série/ })).toHaveAttribute("aria-pressed", "true");
     // Cronômetro de descanso inicia sozinho
     await expect(page.locator("[role=timer]")).toBeVisible();

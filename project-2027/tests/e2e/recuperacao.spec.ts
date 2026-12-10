@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, serverAction, test } from "./fixtures";
 
 test.describe("Sono e recuperação", () => {
   test("check-in de prontidão e registro de água", async ({ page }) => {
@@ -12,7 +12,7 @@ test.describe("Sono e recuperação", () => {
     await expect(dialog).toBeHidden();
     await expect(page.getByRole("button", { name: "Fazer check-in" })).toHaveCount(0);
 
-    await page.getByRole("button", { name: /500 ml/ }).first().click();
+    await serverAction(page, () => page.getByRole("button", { name: /500 ml/ }).first().click());
     await expect(page.getByText("0,5", { exact: true }).first()).toBeVisible();
     await page.reload();
     await expect(page.getByText("0,5", { exact: true }).first()).toBeVisible();
