@@ -1,5 +1,5 @@
 import { devices } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { expect, serverAction, test } from "./fixtures";
 import { E2E } from "./env";
 
 test.describe("Link do instrutor", () => {
@@ -37,7 +37,7 @@ test.describe("Link do instrutor", () => {
     // Revogar
     await page.goto("/ajustes#instrutor");
     await section.getByRole("button", { name: "Revogar" }).first().click();
-    await section.getByRole("button", { name: "Revogar?" }).first().click();
+    await serverAction(page, () => section.getByRole("button", { name: "Revogar?" }).first().click());
     await expect(section.getByRole("button", { name: "Revogar" })).toHaveCount(0);
 
     await ip.reload();

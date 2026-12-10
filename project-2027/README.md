@@ -124,6 +124,7 @@ As notificações de refeições, academia, compromissos, tarefas, água e sono 
    - **Execution schedule:** *Custom* → minutos **7, 22, 37 e 52**, todas as horas, todos os dias (fuso America/Sao_Paulo). Evitar o minuto 0 foge do horário de pico do serviço.
    - **Advanced → Headers:** nome `Authorization`, valor `Bearer SEU_CRON_SECRET`
 3. Clique em **Test run**: a resposta deve ser `200` com `{"ok":true,...}`.
+4. Em **Notifications**, ative o aviso de falhas: você recebe um e-mail se o app parar de responder. Em **History**, cada execução mostra o código (`200`) e a resposta: `due` é quantos lembretes estavam no horário e `sent`, quantas notificações foram entregues aos aparelhos (um lembrete já enviado não sai de novo).
 
 Além disso, o `vercel.json` já agenda na própria Vercel a rotina diária `/api/cron/daily` (11:00 UTC, 8h em Brasília): limpeza de registros antigos e o resumo da manhã. A Vercel envia o `CRON_SECRET` sozinha nessa chamada. Em **Ajustes → Notificações** aparece quando saiu o último lembrete; você escolhe quais lembretes quer e com quanta antecedência.
 
