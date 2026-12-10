@@ -71,7 +71,7 @@ async function deliver(userId: string, r: Reminder): Promise<number> {
   return result.sent;
 }
 
-/** Executado a cada poucos minutos por um agendador externo (ver README). */
+/** Executado a cada 15 minutos por um agendador externo (ver README). */
 export async function runReminders(now = new Date()): Promise<{ users: number; due: number; sent: number }> {
   const users = await usersWithDevices();
   let due = 0;
@@ -79,7 +79,7 @@ export async function runReminders(now = new Date()): Promise<{ users: number; d
   for (const profile of users) {
     try {
       const { reminders, nowMinutes } = await remindersFor(profile, now);
-      for (const r of selectDue(reminders, nowMinutes, 20)) {
+      for (const r of selectDue(reminders, nowMinutes)) {
         due += 1;
         sent += await deliver(profile.userId, r);
       }

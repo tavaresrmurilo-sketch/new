@@ -54,6 +54,10 @@ export type AiConfig = {
   model: string;
   baseUrl?: string;
   effort: "low" | "medium" | "high" | "xhigh" | "max";
+  /** Só no modo compatível com OpenAI: modelo reserva quando o principal está sobrecarregado. */
+  fallbackModel?: string;
+  /** Só no modo compatível com OpenAI: valor de "reasoning_effort" (ex.: low), se definido. */
+  reasoningEffort?: string;
 };
 
 /** Configuração da IA ou null quando nenhuma chave foi definida (o app usa o motor local). */
@@ -69,6 +73,8 @@ export function aiConfig(): AiConfig | null {
       model,
       baseUrl: (read("AI_BASE_URL") ?? "https://api.openai.com/v1").replace(/\/$/, ""),
       effort: "low",
+      fallbackModel: read("AI_FALLBACK_MODEL"),
+      reasoningEffort: read("AI_REASONING_EFFORT")?.toLowerCase(),
     };
   }
   const apiKey = read("AI_API_KEY") ?? read("ANTHROPIC_API_KEY");
@@ -91,7 +97,7 @@ export function vapidConfig(): { publicKey: string; privateKey: string; subject:
   const privateKey = read("VAPID_PRIVATE_KEY");
   if (!publicKey || !privateKey) return null;
   // O "subject" identifica quem envia para os serviços de push (URL https ou mailto:).
-  return { publicKey, privateKey, subject: read("VAPID_SUBJECT") ?? appUrl() ?? "https://project2027.vercel.app" };
+  return { publicKey, privateKey, subject: read("VAPID_SUBJECT") ?? appUrl() ?? "https://project-2027-app.vercel.app" };
 }
 
 export function cronSecret(): string | undefined {

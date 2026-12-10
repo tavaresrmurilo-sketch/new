@@ -117,7 +117,7 @@ export function computeReminders(input: ReminderInput): Reminder[] {
         key: `evento:${item.sourceId ?? item.key}:${date}`,
         at: start - lead,
         title: item.title,
-        body: `${lead > 0 ? `Começa às ${item.start}` : `Agora, ${item.start}`}${item.location ? ` · ${item.location}` : ""}`,
+        body: `Começa às ${item.start}${item.location ? ` · ${item.location}` : ""}`,
         url: `/agenda?d=${date}`,
         tag: `evento-${item.sourceId ?? item.key}`,
       });
@@ -177,9 +177,18 @@ export function computeReminders(input: ReminderInput): Reminder[] {
   return out.sort((a, b) => a.at - b.at);
 }
 
-/** Lembretes que venceram até agora, com tolerância para atrasos do agendador. */
-export function selectDue(reminders: Reminder[], nowMinutes: number, windowMinutes = 20): Reminder[] {
-  return reminders.filter((r) => r.at <= nowMinutes && r.at > nowMinutes - windowMinutes);
+/**
+ * Janela de envio. O agendador roda a cada 15 minutos (o plano gratuito da Neon não comporta
+ * execuções mais frequentes 24 h por dia): cada lembrete sai na execução mais próxima do
+ * horário, até `early` minutos antes ou até `late` minutos depois — tolerância para atrasos ou
+ * para uma execução perdida. O registro de envios garante que cada um sai uma única vez, e os
+ * textos usam horários absolutos ("Começa às 16:00"), corretos mesmo saindo alguns minutos antes.
+ */
+export const REMINDER_WINDOW = { early: 8, late: 20 } as const;
+
+/** Lembretes a enviar agora (ver REMINDER_WINDOW). */
+export function selectDue(reminders: Reminder[], nowMinutes: number, window: { early: number; late: number } = REMINDER_WINDOW): Reminder[] {
+  return reminders.filter((r) => r.at <= nowMinutes + window.early && r.at > nowMinutes - window.late);
 }
 
 export function describeAt(r: Reminder): string {

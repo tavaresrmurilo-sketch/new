@@ -72,7 +72,8 @@ export async function registerAction(formData: FormData): Promise<ActionResult> 
   if (state === "closed") return fail("O cadastro está fechado neste app.");
   if (signupNeedsCode(state)) {
     const expected = signupCode() ?? "";
-    if (!code || !safeEqual(code, expected)) {
+    // Sem diferenciar maiúsculas: o teclado do celular costuma pôr a primeira letra maiúscula.
+    if (!code || !safeEqual(code.trim().toLowerCase(), expected.trim().toLowerCase())) {
       await recordAttempt(`signup-ip:${ip}`, false);
       return fail("Código de convite inválido.");
     }

@@ -18,8 +18,10 @@ setup("cria a conta principal, conclui o onboarding e chega ao painel", async ({
   await page.locator("button[type=submit]").click();
   await expect(page.getByText("Código de convite inválido.")).toBeVisible();
 
-  // Senha fraca é recusada.
-  await page.fill("#code", E2E.signupCode);
+  // Código com maiúscula no início e espaços (como o teclado do celular costuma digitar) vale;
+  // senha fraca é recusada.
+  await expect(page.locator("#code")).toHaveAttribute("autocapitalize", "none");
+  await page.fill("#code", ` ${E2E.signupCode.charAt(0).toUpperCase()}${E2E.signupCode.slice(1)} `);
   await page.fill("#password", "123");
   await page.locator("button[type=submit]").click();
   await expect(page).toHaveURL(/\/cadastro/);

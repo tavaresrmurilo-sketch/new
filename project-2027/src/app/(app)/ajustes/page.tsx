@@ -127,7 +127,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
                 {schedulerReady
                   ? lastReminder
                     ? `Último lembrete enviado em ${when.format(lastReminder.sentAt)}.`
-                    : "Nenhum lembrete enviado ainda. Eles saem no horário de cada item do seu dia (o agendador externo precisa chamar o app a cada 5 minutos; veja o README)."
+                    : "Nenhum lembrete enviado ainda. Eles saem no horário de cada item do seu dia (o agendador externo chama o app a cada 15 minutos; veja o README)."
                   : "Os lembretes ainda não estão agendados: defina CRON_SECRET na Vercel e configure o agendador externo (passo a passo no README). Sem o CRON_SECRET, nenhum lembrete é enviado."}
               </span>
             </p>

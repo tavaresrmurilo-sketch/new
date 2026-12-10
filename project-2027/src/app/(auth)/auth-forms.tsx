@@ -54,7 +54,7 @@ export function RegisterForm({ needsCode }: { needsCode: boolean }) {
       </Field>
       {needsCode && (
         <Field label="Código de convite" htmlFor="code" hint="Definido pelo dono do app na variável SIGNUP_CODE.">
-          <Input id="code" name="code" required autoComplete="off" />
+          <Input id="code" name="code" required autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
         </Field>
       )}
       <SubmitButton size="lg" className="mt-2 w-full">

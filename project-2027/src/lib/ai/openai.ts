@@ -3,6 +3,7 @@ import type { AssistantActionView } from "@/lib/db/schema";
 import type { AiConfig } from "@/lib/env";
 import { AiTurnError } from "./anthropic";
 import { buildContextBlock, SYSTEM_PROMPT } from "./prompt";
+import { addToolCallDelta, finishedToolCalls, isRetryableStatus, sseData, type ToolCallDelta, type ToolCallSlot } from "./openai-stream";
 import { ASSISTANT_TOOLS, runTool, toolJsonSchema } from "./tools";
 import type { ChatTurn, StreamCallbacks, ToolContext } from "./types";
 
@@ -11,7 +12,7 @@ import type { ChatTurn, StreamCallbacks, ToolContext } from "./types";
  * via AI_PROVIDER=openai). Implementado com fetch + SSE, sem dependências extras.
  */
 
-type OpenAiToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
+type OpenAiToolCall = { id: string; type: "function"; function: { name: string; arguments: string }; extra_content?: unknown };
 type OpenAiMessage =
   | { role: "system" | "user"; content: string }
   | { role: "assistant"; content: string | null; tool_calls?: OpenAiToolCall[] }
@@ -26,23 +27,37 @@ function errorFor(status: number, body: string, emittedText: boolean): AiTurnErr
   return new AiTurnError("unavailable", `HTTP ${status}: ${body.slice(0, 200)}`, emittedText);
 }
 
-async function* sseData(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
-  const reader = body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    let index: number;
-    while ((index = buffer.indexOf("\n")) >= 0) {
-      const line = buffer.slice(0, index).trim();
-      buffer = buffer.slice(index + 1);
-      if (line.startsWith("data:")) yield line.slice(5).trim();
-    }
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function postChat(config: AiConfig, model: string, body: Record<string, unknown>, timeoutMs: number): Promise<Response> {
+  return fetch(`${config.baseUrl}/chat/completions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${config.apiKey}` },
+    body: JSON.stringify({ model, ...body, ...(config.reasoningEffort ? { reasoning_effort: config.reasoningEffort } : {}) }),
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+}
+
+/**
+ * Pedido com uma nova tentativa em caso de sobrecarga ou limite (429/5xx). Enquanto nenhuma
+ * ferramenta rodou, pode trocar para o modelo reserva (AI_FALLBACK_MODEL); depois disso repete
+ * o mesmo modelo, porque as assinaturas de raciocínio pertencem ao modelo que as gerou.
+ */
+export async function requestChat(
+  config: AiConfig,
+  state: { model: string },
+  body: Record<string, unknown>,
+  opts: { allowSwitch: boolean; timeoutMs: number },
+): Promise<Response> {
+  const first = await postChat(config, state.model, body, opts.timeoutMs);
+  if (first.ok || !isRetryableStatus(first.status)) return first;
+  await first.body?.cancel().catch(() => undefined);
+  if (opts.allowSwitch && config.fallbackModel && config.fallbackModel !== state.model) {
+    state.model = config.fallbackModel;
+  } else {
+    await sleep(1500);
   }
-  const rest = buffer.trim();
-  if (rest.startsWith("data:")) yield rest.slice(5).trim();
+  return postChat(config, state.model, body, opts.timeoutMs);
 }
 
 export async function runOpenAiTurn(
@@ -75,26 +90,22 @@ export async function runOpenAiTurn(
     cb.onText(delta);
   };
 
+  const state = { model: config.model };
   for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
     let res: Response;
     try {
-      res = await fetch(`${config.baseUrl}/chat/completions`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${config.apiKey}` },
-        body: JSON.stringify({ model: config.model, stream: true, messages, tools, max_tokens: 4000 }),
-        signal: AbortSignal.timeout(90_000),
-      });
+      res = await requestChat(config, state, { stream: true, messages, tools, max_tokens: 8000 }, { allowSwitch: round === 0, timeoutMs: 90_000 });
     } catch (err) {
       throw new AiTurnError("unavailable", err instanceof Error ? err.message : String(err), text.length > 0);
     }
     if (!res.ok || !res.body) throw errorFor(res.status, await res.text().catch(() => ""), text.length > 0);
 
-    const calls: Array<{ id: string; name: string; args: string }> = [];
+    const calls: ToolCallSlot[] = [];
     let roundText = "";
     let finish: string | null = null;
     for await (const data of sseData(res.body)) {
       if (data === "[DONE]") break;
-      let chunk: { choices?: Array<{ delta?: { content?: string | null; tool_calls?: Array<{ index: number; id?: string; function?: { name?: string; arguments?: string } }> }; finish_reason?: string | null }> };
+      let chunk: { choices?: Array<{ delta?: { content?: string | null; tool_calls?: ToolCallDelta[] }; finish_reason?: string | null }> };
       try {
         chunk = JSON.parse(data);
       } catch {
@@ -106,16 +117,11 @@ export async function runOpenAiTurn(
         roundText += choice.delta.content;
         emit(choice.delta.content);
       }
-      for (const tc of choice.delta?.tool_calls ?? []) {
-        const slot = (calls[tc.index] ??= { id: "", name: "", args: "" });
-        if (tc.id) slot.id = tc.id;
-        if (tc.function?.name) slot.name += tc.function.name;
-        if (tc.function?.arguments) slot.args += tc.function.arguments;
-      }
+      for (const tc of choice.delta?.tool_calls ?? []) addToolCallDelta(calls, tc);
       if (choice.finish_reason) finish = choice.finish_reason;
     }
 
-    const validCalls = calls.filter((c) => c && c.name);
+    const validCalls = finishedToolCalls(calls, round);
     if (finish === "content_filter") {
       if (!text.trim()) emit("Não posso ajudar com isso. Posso ajudar com treino, alimentação, rotina, sono e evolução nos saltos.");
       break;
@@ -133,9 +139,14 @@ export async function runOpenAiTurn(
     messages.push({
       role: "assistant",
       content: roundText || null,
-      tool_calls: validCalls.map((c, i) => ({ id: c.id || `call_${round}_${i}`, type: "function", function: { name: c.name, arguments: c.args || "{}" } })),
+      tool_calls: validCalls.map((c) => ({
+        id: c.id,
+        type: "function",
+        function: { name: c.name, arguments: c.args || "{}" },
+        ...(c.extra !== undefined ? { extra_content: c.extra } : {}),
+      })),
     });
-    for (const [i, c] of validCalls.entries()) {
+    for (const c of validCalls) {
       cb.onTool?.(c.name);
       let input: unknown;
       let content: string;
@@ -154,7 +165,7 @@ export async function runOpenAiTurn(
           cb.onAction?.(outcome.action);
         }
       }
-      messages.push({ role: "tool", tool_call_id: c.id || `call_${round}_${i}`, content });
+      messages.push({ role: "tool", tool_call_id: c.id, content });
     }
     pendingBreak = true;
   }
@@ -164,12 +175,12 @@ export async function runOpenAiTurn(
 
 export async function pingOpenAi(config: AiConfig): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
-    const res = await fetch(`${config.baseUrl}/chat/completions`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${config.apiKey}` },
-      body: JSON.stringify({ model: config.model, max_tokens: 16, messages: [{ role: "user", content: "Responda apenas: ok" }] }),
-      signal: AbortSignal.timeout(30_000),
-    });
+    const res = await requestChat(
+      config,
+      { model: config.model },
+      { max_tokens: 64, messages: [{ role: "user", content: "Responda apenas: ok" }] },
+      { allowSwitch: true, timeoutMs: 30_000 },
+    );
     if (res.ok) return { ok: true };
     const e = errorFor(res.status, await res.text().catch(() => ""), false);
     return { ok: false, error: e.kind === "auth" ? "Chave recusada pela API." : e.message };
