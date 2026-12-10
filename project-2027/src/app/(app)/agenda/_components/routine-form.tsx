@@ -61,7 +61,7 @@ export function RoutineForm({
                 defaultValue={defaults.mealTimes[slot]?.time}
                 required
                 aria-label={`Horário: ${SLOT_LABEL[slot]}`}
-                className="h-10 rounded-xl border border-line bg-surface-3 px-3 text-sm text-fg focus:border-accent focus:outline-none"
+                className="h-10 rounded-xl border border-line bg-surface-3 px-3 text-base text-fg focus:border-accent focus:outline-none"
               />
             </li>
           ))}

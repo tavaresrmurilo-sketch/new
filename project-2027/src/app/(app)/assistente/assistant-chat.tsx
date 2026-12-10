@@ -428,7 +428,7 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
             rows={1}
             maxLength={2000}
             placeholder={streaming ? "Respondendo…" : "Pergunte ou peça algo…"}
-            className="max-h-40 min-h-[44px] flex-1 resize-none bg-transparent py-2.5 text-[15px] leading-relaxed text-fg placeholder:text-dim focus:outline-none"
+            className="max-h-40 min-h-[44px] flex-1 resize-none bg-transparent py-2.5 text-base leading-relaxed text-fg placeholder:text-dim focus:outline-none"
           />
           <button
             type="submit"

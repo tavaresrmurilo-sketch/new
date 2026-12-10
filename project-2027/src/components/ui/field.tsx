@@ -2,7 +2,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 const control =
-  "w-full rounded-2xl border border-line bg-surface-2 px-4 text-[15px] text-fg placeholder:text-dim transition-colors duration-150 hover:border-line-strong focus:border-accent focus:bg-surface-3 focus:outline-none disabled:opacity-50";
+  "w-full rounded-2xl border border-line bg-surface-2 px-4 text-base text-fg placeholder:text-dim transition-colors duration-150 hover:border-line-strong focus:border-accent focus:bg-surface-3 focus:outline-none disabled:opacity-50";
 
 export function Label({ className, ...props }: ComponentProps<"label">) {
   return <label className={cn("mb-1.5 block text-[13px] font-medium text-muted", className)} {...props} />;

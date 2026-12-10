@@ -44,7 +44,7 @@ export function ShareLinkCreator({ disabled }: { disabled: boolean }) {
           value={url}
           aria-label="Link do instrutor"
           onFocus={(e) => e.currentTarget.select()}
-          className="mt-3 h-11 w-full rounded-xl border border-line bg-surface px-3 font-mono text-xs text-fg focus:border-accent focus:outline-none"
+          className="mt-3 h-11 w-full rounded-xl border border-line bg-surface px-3 font-mono text-base text-fg focus:border-accent focus:outline-none"
         />
         <div className="mt-3 flex flex-wrap gap-2">
           <Button size="sm" onClick={copy}>

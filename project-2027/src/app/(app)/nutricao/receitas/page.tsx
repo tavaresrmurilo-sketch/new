@@ -120,7 +120,7 @@ export default async function RecipesPage({ searchParams }: PageProps<"/nutricao
           defaultValue={filters.q}
           placeholder="Buscar por nome ou ingrediente"
           aria-label="Buscar receitas"
-          className="h-12 w-full rounded-2xl border border-line bg-surface pl-11 pr-4 text-[15px] text-fg placeholder:text-dim focus:border-accent focus:outline-none"
+          className="h-12 w-full rounded-2xl border border-line bg-surface pl-11 pr-4 text-base text-fg placeholder:text-dim focus:border-accent focus:outline-none"
         />
       </form>
 

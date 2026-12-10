@@ -11,7 +11,7 @@ export default async function OnboardingPage() {
   const profile = await getProfile(user.id);
   if (profile?.onboardedAt) redirect("/hoje");
   return (
-    <div className="app-backdrop min-h-dvh px-5 pb-16 pt-8 sm:px-8">
+    <div className="app-backdrop min-h-dvh px-5 pb-[calc(4rem+env(safe-area-inset-bottom))] pt-[calc(2rem+env(safe-area-inset-top))] sm:px-8">
       <div className="mx-auto max-w-xl">
         <div className="mb-10 flex items-center gap-3">
           <LogoMark className="size-10" />

@@ -194,11 +194,25 @@ O service worker (modo offline e notificações) só roda na versão de produç�
 | `npm run lint` | ESLint |
 | `npm run typecheck` | Tipos do TypeScript (inclui as rotas do Next.js) |
 | `npm test` | Testes unitários (Vitest): datas, recorrência, refeições, alergias, receitas, notas de saltos, prontidão, lembretes, segurança |
-| `npm run test:e2e` | Build de produção + testes ponta a ponta no navegador (Playwright, perfil Android) |
+| `npm run test:e2e` | Build de produção + testes ponta a ponta no navegador (Playwright: Android e iPhone 13 Pro Max) |
+| `npm run test:e2e:remoto` | Os mesmos testes contra o app publicado, com uma conta de teste que é excluída no final (veja abaixo) |
 | `npm run check` | lint + tipos + unitários + build |
 | `npm run db:generate` | Gera uma migration depois de mudar `src/lib/db/schema.ts` |
 
-**Testes ponta a ponta:** precisam de um PostgreSQL local e do navegador do Playwright (`npx playwright install chromium` na primeira vez). Usam o banco de `E2E_DATABASE_URL` (padrão `postgresql://p27:p27@localhost:5432/project2027_test`), que é **apagado e recriado** a cada execução; por segurança, o nome precisa terminar em `_test`. Eles percorrem cadastro e onboarding, agenda, treino, geladeira, receitas e alergias, lista de compras, recuperação, evolução, assistente com confirmação, link do instrutor, segurança das rotas, cron, PWA e exportação. Qualquer erro de JavaScript na página reprova o teste.
+**Testes ponta a ponta:** precisam de um PostgreSQL local e do navegador do Playwright (`npx playwright install chromium` na primeira vez). Usam o banco de `E2E_DATABASE_URL` (padrão `postgresql://p27:p27@localhost:5432/project2027_test`), que é **apagado e recriado** a cada execução; por segurança, o nome precisa terminar em `_test`. Eles percorrem cadastro e onboarding, agenda, treino, geladeira, receitas e alergias, lista de compras, recuperação, evolução, assistente com confirmação, link do instrutor, segurança das rotas, cron, PWA, exportação e exclusão da conta (sempre no final). Qualquer erro de JavaScript na página reprova o teste.
+
+O perfil **iPhone 13 Pro Max** usa a tela, o toque e o navegador do iPhone emulados no Chromium, com as áreas seguras reais do aparelho (entalhe e barra de início). Ele confere o que o Safari lê para instalar o app (ícone 180 × 180, manifesto, abertura em tela cheia), que nenhuma tela role para o lado, que o conteúdo não fique sob a barra de status nem o menu sob a barra de início, que os campos tenham fonte de 16 px ou mais (abaixo disso o Safari dá zoom ao tocar) e as orientações de notificação no Safari e no app instalado. A instalação de verdade só dá para fazer no próprio aparelho.
+
+**Contra o app publicado** (nada é apagado além da conta de teste que o próprio teste cria):
+
+```bash
+E2E_BASE_URL=https://project-2027-app.vercel.app \
+E2E_SIGNUP_CODE='valor do SIGNUP_CODE' E2E_CRON_SECRET='valor do CRON_SECRET' \
+E2E_EXPECT_PUSH=1 E2E_EXPECT_AI=1 E2E_EXPECT_GOOGLE=1 \
+npm run test:e2e:remoto
+```
+
+`E2E_EXPECT_*` dizem quais integrações devem estar configuradas no servidor (deixe de fora as que ainda não estão): o teste confere o estado real e, com `E2E_EXPECT_AI=1`, conversa com a IA de verdade e gera receitas. Cada execução cria uma conta nova (`atleta.e2e.…@example.com`), usa o app como um atleta e a exclui pela tela de Ajustes no final, mesmo se algum teste falhar.
 
 ### Estrutura
 

@@ -136,7 +136,7 @@ export function RoutineForm({
                 defaultValue={defaults.mealTimes[slot]?.time ?? "12:00"}
                 required
                 aria-label={`Horário: ${SLOT_LABEL[slot]}`}
-                className="num h-10 w-28 rounded-xl border border-line bg-surface px-3 text-center text-[15px] text-fg focus:border-accent focus:outline-none"
+                className="num h-10 w-28 rounded-xl border border-line bg-surface px-3 text-center text-base text-fg focus:border-accent focus:outline-none"
               />
             </label>
           ))}
@@ -251,7 +251,7 @@ function MinutesSelect({ name, label, value, options }: { name: string; label: s
     <label className="flex items-center justify-between gap-3 pb-3 pl-0 text-sm text-muted">
       <span>{label}</span>
       <span className="w-40 shrink-0">
-        <Select name={name} defaultValue={String(value)} className="h-10 text-sm">
+        <Select name={name} defaultValue={String(value)} className="h-10">
           {list.map((m) => (
             <option key={m} value={m}>
               {m === 0 ? "Na hora" : m < 60 ? `${m} min` : m % 60 === 0 ? `${m / 60} h` : `${Math.floor(m / 60)} h ${m % 60} min`}
