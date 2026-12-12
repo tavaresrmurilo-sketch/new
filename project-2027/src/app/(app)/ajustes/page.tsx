@@ -10,17 +10,40 @@ import { PageHeader } from "@/components/ui/page-header";
 import { getSession } from "@/lib/auth/session";
 import { getContext } from "@/lib/context";
 import { db } from "@/lib/db";
-import { notificationLog, sessions } from "@/lib/db/schema";
+import { notificationLog, oauthAccounts, sessions, users } from "@/lib/db/schema";
 import { and, desc, eq, gt } from "drizzle-orm";
 import { countSubscriptions, vapidPublicKey } from "@/lib/push";
 import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
 import { assistantMode } from "@/lib/ai/engine";
 import { aiConfig, aiPaidTier, cronSecret } from "@/lib/env";
 import { clearAssistantHistory } from "../assistente/actions";
-import { disconnectGoogleAction, revokeOtherSessions, revokeSession, revokeShareLink, testAiConnection } from "./actions";
+import {
+  disconnectGoogleAction,
+  logoutEverywhere,
+  resendVerificationEmail,
+  revokeOtherSessions,
+  revokeSession,
+  revokeShareLink,
+  testAiConnection,
+  unlinkGoogleLogin,
+} from "./actions";
 import { ShareLinkCreator } from "./_components/share-link-creator";
 import { PushControl } from "./_components/push-control";
-import { AssistantForm, BasicsForm, DeleteAccountForm, FoodForm, GoalsForm, GoogleForm, MilestoneForm, NotificationPrefsForm, PasswordForm, RoutineForm } from "./_components/settings-forms";
+import {
+  AssistantForm,
+  BasicsForm,
+  DeleteAccountForm,
+  FoodForm,
+  GoalsForm,
+  GoogleForm,
+  GuardianEmailForm,
+  MilestoneForm,
+  NotificationPrefsForm,
+  PasswordForm,
+  RoutineForm,
+} from "./_components/settings-forms";
+import { googleLoginAvailable } from "@/lib/auth/google-login";
+import { emailAvailable } from "@/lib/email/send";
 import { ADULT_AGE } from "@/lib/profile-options";
 import { getGoogleAccount, googleAvailable } from "@/lib/google";
 import { listActiveShareLinks, MAX_ACTIVE_LINKS } from "@/lib/share-links";
@@ -84,20 +107,31 @@ const GOOGLE_STATUS: Record<string, { tone: "ok" | "warn"; text: string }> = {
 export default async function SettingsPage({ searchParams }: PageProps<"/ajustes">) {
   const sp = await searchParams;
   const googleStatus = typeof sp.google === "string" ? GOOGLE_STATUS[sp.google] : undefined;
+  const googleLoginStatus =
+    sp.google_login === "vinculado"
+      ? { tone: "ok" as const, text: "Conta Google vinculada. Agora você pode entrar com o Google." }
+      : sp.google_login === "em_uso"
+        ? { tone: "warn" as const, text: "Esta conta Google já está vinculada a outra conta do PROJECT 2027." }
+        : undefined;
   const { user, profile, age, today } = await getContext();
   const current = await getSession();
   const devices = await db
-    .select({ id: sessions.id, userAgent: sessions.userAgent, lastSeenAt: sessions.lastSeenAt, createdAt: sessions.createdAt })
+    .select({ id: sessions.id, userAgent: sessions.userAgent, lastSeenAt: sessions.lastSeenAt, createdAt: sessions.createdAt, method: sessions.method })
     .from(sessions)
     .where(and(eq(sessions.userId, user.id), gt(sessions.expiresAt, new Date())))
     .orderBy(desc(sessions.lastSeenAt));
   const when = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: profile.timezone });
-  const [deviceCount, [lastReminder], google, links] = await Promise.all([
+  const [deviceCount, [lastReminder], google, links, [account], linkedLogins] = await Promise.all([
     countSubscriptions(user.id),
     db.select({ sentAt: notificationLog.sentAt }).from(notificationLog).where(eq(notificationLog.userId, user.id)).orderBy(desc(notificationLog.sentAt)).limit(1),
     getGoogleAccount(user.id),
     listActiveShareLinks(user.id),
+    db.select({ guardianEmail: users.guardianEmail, guardianConfirmedAt: users.guardianConfirmedAt, emailVerifiedAt: users.emailVerifiedAt }).from(users).where(eq(users.id, user.id)).limit(1),
+    db.select({ provider: oauthAccounts.provider, email: oauthAccounts.email, createdAt: oauthAccounts.createdAt }).from(oauthAccounts).where(eq(oauthAccounts.userId, user.id)),
   ]);
+  const mailOn = emailAvailable();
+  const googleLink = linkedLogins.find((l) => l.provider === "google");
+  const minor = age !== null && age < ADULT_AGE;
   const dateOnly = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: profile.timezone });
   const publicKey = vapidPublicKey();
   const schedulerReady = Boolean(cronSecret());
@@ -106,6 +140,11 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
     <div className="max-w-3xl">
       <PageHeader eyebrow="Configurações" title="Ajustes" subtitle="Seu perfil, objetivos, rotina, preferências e segurança da conta." />
 
+      {googleLoginStatus && (
+        <p className="mb-5 rounded-2xl border border-line bg-surface px-4 py-3 text-sm" role="status">
+          <Badge tone={googleLoginStatus.tone}>{googleLoginStatus.tone === "ok" ? "Pronto" : "Atenção"}</Badge> <span className="ml-1 text-muted">{googleLoginStatus.text}</span>
+        </p>
+      )}
       <nav aria-label="Seções dos ajustes" className="no-scrollbar -mx-4 mb-5 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
         {NAV.map(([id, label]) => (
           <a key={id} href={`#${id}`} className="shrink-0 rounded-full border border-line bg-surface px-3.5 py-1.5 text-[13px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg">
@@ -117,6 +156,41 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
       <div className="space-y-4">
         <Section id="perfil" title="Perfil">
           <BasicsForm defaults={{ name: user.name, email: user.email, birthDate: user.birthDate, timezone: profile.timezone }} />
+          {(mailOn || account?.emailVerifiedAt) && (
+            <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-line pt-5">
+              {account?.emailVerifiedAt ? (
+                <Badge tone="ok">
+                  <ShieldCheck className="size-3.5" /> E-mail confirmado em {dateOnly.format(account.emailVerifiedAt)}
+                </Badge>
+              ) : (
+                <>
+                  <Badge tone="warn">E-mail não confirmado</Badge>
+                  <ActionButton action={resendVerificationEmail} variant="secondary" size="sm">
+                    Enviar link de confirmação
+                  </ActionButton>
+                </>
+              )}
+            </div>
+          )}
+          {minor && (
+            <div id="responsavel" className="mt-6 border-t border-line pt-5">
+              <h3 className="text-[15px] font-semibold text-fg">Autorização do responsável</h3>
+              {account?.guardianConfirmedAt ? (
+                <p className="mt-2 text-sm text-muted">
+                  <Badge tone="ok">Confirmada em {dateOnly.format(account.guardianConfirmedAt)}</Badge>
+                </p>
+              ) : mailOn ? (
+                <div className="mt-2 space-y-3">
+                  <p className="text-sm leading-relaxed text-muted">
+                    {account?.guardianEmail ? "Aguardando a confirmação da pessoa responsável pelo link enviado por e-mail." : "Informe o e-mail do seu pai, mãe ou responsável para confirmar a autorização."}
+                  </p>
+                  <GuardianEmailForm current={account?.guardianEmail ?? null} />
+                </div>
+              ) : (
+                <p className="mt-2 text-sm leading-relaxed text-muted">Você declarou no cadastro que seu responsável está ciente e de acordo com o uso do app.</p>
+              )}
+            </div>
+          )}
         </Section>
 
         <Section id="objetivos" title="Objetivos e atividade física" description="Personalizam o painel, as sugestões de refeição, os planos de treino e o assistente.">
@@ -303,7 +377,31 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
         </Section>
 
         <Section id="seguranca" title="Segurança">
-          <PasswordForm />
+          <PasswordForm passwordSet={user.passwordSet} />
+          {(googleLoginAvailable() || googleLink) && (
+            <div className="mt-8 border-t border-line pt-6">
+              <h3 className="text-[15px] font-semibold text-fg">Entrar com Google</h3>
+              {googleLink ? (
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line px-4 py-3">
+                  <p className="text-sm text-muted">
+                    Vinculado a <strong className="text-fg">{googleLink.email}</strong> desde {dateOnly.format(googleLink.createdAt)}
+                  </p>
+                  {user.passwordSet && (
+                    <ConfirmButton action={unlinkGoogleLogin} size="sm" confirmLabel="Desvincular?">
+                      Desvincular
+                    </ConfirmButton>
+                  )}
+                </div>
+              ) : (
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-sm text-muted">Use sua conta Google para entrar sem digitar a senha.</p>
+                  <a href="/api/auth/google?next=%2Fajustes%23seguranca" className={buttonClasses("secondary", "sm")}>
+                    Vincular conta Google
+                  </a>
+                </div>
+              )}
+            </div>
+          )}
           <div className="mt-8 border-t border-line pt-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h3 className="flex items-center gap-2 text-[15px] font-semibold text-fg">
@@ -322,6 +420,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
                     <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-fg">
                       {deviceName(d.userAgent)}
                       {d.id === current?.sessionId && <Badge tone="ok">Este aparelho</Badge>}
+                      {d.method !== "senha" && <Badge>{d.method === "google" ? "Google" : "Link do e-mail"}</Badge>}
                     </p>
                     <p className="text-xs text-dim">
                       Último acesso {when.format(d.lastSeenAt)} · entrou em {when.format(d.createdAt)}
@@ -335,11 +434,18 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
                 </li>
               ))}
             </ul>
-            <form action={logoutAction} className="mt-4">
-              <Button type="submit" variant="secondary">
-                <LogOut className="size-4" /> Sair deste aparelho
-              </Button>
-            </form>
+            <div className="mt-4 flex flex-wrap gap-3">
+              <form action={logoutAction}>
+                <Button type="submit" variant="secondary">
+                  <LogOut className="size-4" /> Sair deste aparelho
+                </Button>
+              </form>
+              <form action={logoutEverywhere}>
+                <Button type="submit" variant="ghost">
+                  Sair de todos os aparelhos
+                </Button>
+              </form>
+            </div>
           </div>
         </Section>
 
@@ -350,7 +456,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
           <details className="group mt-6 rounded-2xl border border-danger/30 bg-danger/5">
             <summary className="cursor-pointer list-none px-4 py-3 text-sm font-semibold text-danger marker:content-none">Excluir conta</summary>
             <div className="border-t border-danger/20 px-4 pb-4 pt-3">
-              <DeleteAccountForm />
+              <DeleteAccountForm passwordSet={user.passwordSet} />
             </div>
           </details>
         </Section>

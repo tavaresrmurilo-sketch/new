@@ -3,7 +3,19 @@ import { NextResponse, type NextRequest } from "next/server";
 const SESSION_COOKIE = "p27_session";
 
 /** Rotas acessíveis sem login. */
-const PUBLIC_PREFIXES = ["/entrar", "/cadastro", "/offline", "/instrutor", "/privacidade", "/termos"];
+const PUBLIC_PREFIXES = [
+  "/entrar",
+  "/cadastro",
+  "/offline",
+  "/instrutor",
+  "/privacidade",
+  "/termos",
+  "/recuperar-senha",
+  "/redefinir-senha",
+  "/verificar-email",
+  "/confirme-seu-email",
+  "/responsavel",
+];
 
 function isPublic(pathname: string): boolean {
   return PUBLIC_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));

@@ -1,0 +1,33 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { maskEmail, readPendingEmail } from "@/lib/auth/pending-email";
+import { ResendPendingForm } from "../auth-forms";
+
+export const metadata: Metadata = { title: "Confirme seu e-mail", robots: { index: false } };
+
+export default async function CheckInboxPage() {
+  const email = await readPendingEmail();
+  return (
+    <div>
+      <h1 className="num text-[40px] font-bold uppercase leading-none tracking-tight">Confira seu e-mail</h1>
+      <p className="mt-3 text-base leading-relaxed text-muted">
+        Enviamos um link para {email ? <strong className="text-fg">{maskEmail(email)}</strong> : "o seu e-mail"}. Abra o link para confirmar o endereço e continuar. Ele vale por 24 horas.
+      </p>
+      <ul className="mt-6 space-y-2 rounded-2xl border border-line bg-surface px-4 py-4 text-sm leading-relaxed text-muted">
+        <li>• Não chegou em alguns minutos? Confira as pastas de spam e promoções.</li>
+        <li>• Se este e-mail já tiver uma conta, você recebe um aviso com o caminho para entrar ou criar uma nova senha.</li>
+      </ul>
+      {email && (
+        <div className="mt-6">
+          <ResendPendingForm />
+        </div>
+      )}
+      <p className="mt-8 text-center text-sm text-muted">
+        Digitou errado?{" "}
+        <Link href="/cadastro" className="font-semibold text-accent-bright hover:underline">
+          Usar outro e-mail
+        </Link>
+      </p>
+    </div>
+  );
+}

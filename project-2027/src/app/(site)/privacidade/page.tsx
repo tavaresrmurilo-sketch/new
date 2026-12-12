@@ -13,7 +13,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="Política de Privacidade"
-      updated="11 de dezembro de 2026"
+      updated="12 de dezembro de 2026"
       intro={
         <p>
           Esta política explica quais dados o PROJECT 2027 coleta, para que eles servem, com quem são compartilhados e como você controla tudo isso, em linha com a Lei
@@ -25,7 +25,9 @@ export default function PrivacyPage() {
       <LegalSection title="1. Dados que coletamos">
         <ul>
           <li>
-            <strong>Cadastro:</strong> nome, e-mail, data de nascimento e senha (guardada apenas como hash scrypt — ninguém consegue lê-la).
+            <strong>Cadastro:</strong> nome, e-mail, data de nascimento e senha (guardada apenas como hash scrypt — ninguém consegue lê-la). Se você entrar com o
+            Google, recebemos do Google apenas seu nome, e-mail e um identificador da conta. Para menores de 18 anos, também o e-mail do responsável legal, usado
+            só para pedir a autorização dele.
           </li>
           <li>
             <strong>Perfil e rotina:</strong> objetivos, nível de experiência, local e dias de treino, atividades preferidas, horários de sono, refeições e treino,
@@ -39,8 +41,9 @@ export default function PrivacyPage() {
             <strong>Organização:</strong> compromissos, tarefas e, se você conectar, eventos do Google Agenda.
           </li>
           <li>
-            <strong>Dados técnicos:</strong> cookie de sessão, inscrições de notificação do aparelho e registros de tentativas de acesso e cadastro (com o endereço IP
-            transformado em um código irreversível), usados para segurança e proteção contra abuso.
+            <strong>Dados técnicos:</strong> cookie de sessão, aparelho e navegador de cada sessão (para você ver e desconectar aparelhos), inscrições de notificação
+            do aparelho e registros de tentativas de acesso, cadastro e envio de e-mails (com o endereço IP e o e-mail transformados em códigos irreversíveis),
+            usados para segurança e proteção contra abuso.
           </li>
         </ul>
       </LegalSection>
@@ -76,7 +79,8 @@ export default function PrivacyPage() {
       <LegalSection title="4. Crianças e adolescentes">
         <p>
           O PROJECT 2027 é destinado a pessoas a partir de 13 anos. Entre 13 e 17 anos, o cadastro exige a confirmação de que o responsável legal está ciente e de
-          acordo, e o app aplica regras de proteção: nada de dietas restritivas, contagem de calorias, metas de emagrecimento ou comentários sobre peso e forma do
+          acordo; quando o envio de e-mails está ativo, o próprio responsável recebe um link para autorizar — e, se não autorizar, a conta e todos os dados são
+          excluídos na hora. O app aplica regras de proteção: nada de dietas restritivas, contagem de calorias, metas de emagrecimento ou comentários sobre peso e forma do
           corpo; sono e treinos seguem referências da faixa etária; e o assistente com provedor externo de IA fica indisponível. O tratamento sempre considera o melhor
           interesse do adolescente (art. 14 da LGPD).
         </p>
@@ -108,7 +112,11 @@ export default function PrivacyPage() {
             forma criptografada.
           </li>
           <li>
-            <strong>Google</strong> — somente se você conectar o Google Agenda ou ativar o assistente com o Gemini.
+            <strong>Google</strong> — somente se você entrar com o Google, conectar o Google Agenda ou ativar o assistente com o Gemini.
+          </li>
+          <li>
+            <strong>Serviço de envio de e-mails</strong> (Brevo ou Resend, conforme a configuração) — apenas seu e-mail e o conteúdo das mensagens de conta
+            (confirmação de e-mail, nova senha, aviso de alteração de senha e pedido de autorização do responsável). Nenhum dado de saúde vai por e-mail.
           </li>
         </ul>
         <p>
@@ -123,6 +131,11 @@ export default function PrivacyPage() {
           <li>Senhas com hash scrypt; credenciais do Google Agenda criptografadas com AES-256-GCM.</li>
           <li>Cada registro pertence a uma única conta e todas as consultas são filtradas pela conta conectada: uma pessoa não acessa os dados de outra.</li>
           <li>Limites de tentativas, proteção contra robôs e bloqueio de e-mails descartáveis no cadastro.</li>
+          <li>
+            Confirmação de e-mail e links de uso único com validade curta (confirmação: 24 horas; nova senha: 1 hora), guardados apenas como hash. A troca de
+            senha desconecta todos os aparelhos. Com o envio de e-mails ativo, o cadastro não revela se um e-mail já tem conta.
+          </li>
+          <li>Em Ajustes › Segurança você vê os aparelhos conectados e pode desconectar cada um ou todos de uma vez.</li>
         </ul>
       </LegalSection>
 
@@ -130,6 +143,8 @@ export default function PrivacyPage() {
         <ul>
           <li>Dados da conta: enquanto ela existir. Ao apagar a conta, todos os dados são excluídos na hora.</li>
           <li>Registros de tentativas de acesso: até 2 dias. Registro de notificações enviadas: até 7 dias. Sessões: até expirarem.</li>
+          <li>Links enviados por e-mail: apagados 1 dia depois de usados ou vencidos. Registro de e-mails enviados (sem o endereço em texto): até 90 dias.</li>
+          <li>Cadastros que exigem confirmação de e-mail e não são confirmados em 7 dias são apagados.</li>
           <li>Cópias de segurança do provedor de banco de dados são sobrescritas automaticamente em curto prazo.</li>
         </ul>
       </LegalSection>

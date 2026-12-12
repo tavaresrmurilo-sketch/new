@@ -1,4 +1,4 @@
-import { count, eq, like } from "drizzle-orm";
+import { count, eq, gte, like } from "drizzle-orm";
 import { afterEach, describe, expect, it } from "vitest";
 import { loginAction, registerAction } from "@/app/(auth)/actions";
 import { SESSION_COOKIE } from "@/lib/auth/session";
@@ -96,7 +96,8 @@ describe("proteção contra cadastros abusivos", () => {
   });
 
   it("limite global de contas novas por hora (SIGNUP_HOURLY_LIMIT)", async () => {
-    const [row] = await db.select({ total: count() }).from(users);
+    // Mesmo critério da regra: contas criadas na última hora.
+    const [row] = await db.select({ total: count() }).from(users).where(gte(users.createdAt, new Date(Date.now() - 3_600_000)));
     process.env.SIGNUP_HOURLY_LIMIT = String(row!.total);
     expect(await attempt({})).toMatchObject({ ok: false, error: expect.stringMatching(/Muitos cadastros neste momento/) });
     process.env.SIGNUP_HOURLY_LIMIT = String(row!.total + 1);

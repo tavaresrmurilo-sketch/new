@@ -1,0 +1,23 @@
+import type { APIRequestContext } from "@playwright/test";
+import { E2E } from "./env";
+
+/**
+ * Lê a caixa de saída de testes do servidor (só e-mails para example.com, com o segredo
+ * E2E_OUTBOX_SECRET) e devolve o link mais recente que contém `path`.
+ */
+export async function linkFromInbox(request: APIRequestContext, to: string, path: string, timeoutMs = 20_000): Promise<string> {
+  if (!E2E.outboxSecret) throw new Error("Defina E2E_OUTBOX_SECRET para ler os e-mails de teste do servidor.");
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const res = await request.get(`/api/test/outbox?to=${encodeURIComponent(to)}`, { headers: { authorization: `Bearer ${E2E.outboxSecret}` } });
+    if (res.ok()) {
+      const { emails } = (await res.json()) as { emails: Array<{ text?: string }> };
+      for (const email of emails) {
+        const match = new RegExp(`https?://[^\\s]+${path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\?token=[A-Za-z0-9_-]+`).exec(email.text ?? "");
+        if (match) return new URL(match[0]).pathname + new URL(match[0]).search;
+      }
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error(`Nenhum e-mail com ${path} para ${to}`);
+}

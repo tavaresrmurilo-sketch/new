@@ -1,11 +1,12 @@
 import "server-only";
-import { and, count, eq, inArray, isNotNull, lt } from "drizzle-orm";
+import { and, count, eq, inArray, isNotNull, isNull, lt } from "drizzle-orm";
 import { getEventsBetween, getDayAgenda } from "@/lib/data/agenda";
 import { getHabitsWithLogs } from "@/lib/data/habits";
 import { getHydrationTotal, getReadiness } from "@/lib/data/recovery";
 import { timeToMinutes, zonedNow } from "@/lib/dates";
 import { db } from "@/lib/db";
-import { authAttempts, mobilityLogs, notificationLog, profiles, pushSubscriptions, sessions, users, type MealSlot, type Profile } from "@/lib/db/schema";
+import { authAttempts, emailLog, mobilityLogs, notificationLog, profiles, pushSubscriptions, sessions, users, type MealSlot, type Profile } from "@/lib/db/schema";
+import { purgeEmailTokens } from "@/lib/auth/email-tokens";
 import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
 import { ageGroupOf, ageOn, sleepRange } from "@/lib/profile-options";
 import { sendPush } from "@/lib/push";
@@ -155,11 +156,19 @@ export async function runMorningDigest(now = new Date()): Promise<number> {
 
 /** Limpeza diária de registros temporários. */
 export async function dailyCleanup(now = new Date()): Promise<void> {
+  const dayAgo = new Date(now.getTime() - 86_400_000);
   const weekAgo = new Date(now.getTime() - 7 * 86_400_000);
   const twoDaysAgo = new Date(now.getTime() - 2 * 86_400_000);
+  const quarterAgo = new Date(now.getTime() - 90 * 86_400_000);
   await Promise.all([
     db.delete(notificationLog).where(lt(notificationLog.sentAt, weekAgo)),
     db.delete(sessions).where(lt(sessions.expiresAt, now)),
     db.delete(authAttempts).where(and(lt(authAttempts.createdAt, twoDaysAgo))),
+    purgeEmailTokens(now),
+    // Caixa de saída de testes some em 1 dia; o registro de envios, em 90 dias.
+    db.delete(emailLog).where(and(eq(emailLog.provider, "teste"), lt(emailLog.createdAt, dayAgo))),
+    db.delete(emailLog).where(lt(emailLog.createdAt, quarterAgo)),
+    // Cadastros que exigiam confirmação e não foram confirmados em 7 dias liberam o e-mail.
+    db.delete(users).where(and(eq(users.verificationRequired, true), isNull(users.emailVerifiedAt), lt(users.createdAt, weekAgo))),
   ]);
 }

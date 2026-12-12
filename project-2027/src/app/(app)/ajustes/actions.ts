@@ -6,12 +6,15 @@ import { z } from "zod";
 import { done, fail, parse, revalidateApp, type ActionResult } from "@/lib/actions";
 import { hashPassword, passwordProblem, verifyPassword } from "@/lib/auth/password";
 import { isRateLimited, recordAttempt } from "@/lib/auth/rate-limit";
-import { destroyOtherSessions, destroySession, getSession, requireUser } from "@/lib/auth/session";
+import { sendGuardianRequest, sendVerification } from "@/lib/auth/account-email";
+import { destroyAllSessions, destroyOtherSessions, destroySession, getSession, requireUser } from "@/lib/auth/session";
+import { isDisposableEmail } from "@/lib/auth/disposable-domains";
+import { emailAvailable } from "@/lib/email/send";
 import { pingAnthropic } from "@/lib/ai/anthropic";
 import { pingOpenAi } from "@/lib/ai/openai";
 import { getContext } from "@/lib/context";
 import { db } from "@/lib/db";
-import { googleAccounts, profiles, sessions, shareLinks, users, type MealTimes, type NotificationPrefs } from "@/lib/db/schema";
+import { googleAccounts, oauthAccounts, profiles, sessions, shareLinks, users, type MealTimes, type NotificationPrefs } from "@/lib/db/schema";
 import { aiConfig } from "@/lib/env";
 import { disconnectGoogle, getGoogleAccount } from "@/lib/google";
 import { ALLERGEN_LABEL, DIET_LABEL } from "@/lib/nutrition/ingredients";
@@ -20,7 +23,8 @@ import { DEFAULT_NOTIFICATION_PREFS, isValidTimezone } from "@/lib/profile-defau
 import { ACTIVITIES, ADULT_AGE, ageOn, isLevel, isPlace, sanitizeGoals } from "@/lib/profile-options";
 import { countSubscriptions, pushAvailable, sendPush } from "@/lib/push";
 import { hashShareToken, listActiveShareLinks, MAX_ACTIVE_LINKS, newShareToken } from "@/lib/share-links";
-import { checkbox, formToObject, splitList, zIntIn, zOptionalDate, zOptionalText, zTime, zUuid, zWeekdays } from "@/lib/validation";
+import { zonedNow } from "@/lib/dates";
+import { checkbox, formToObject, splitList, zEmail, zIntIn, zOptionalDate, zOptionalText, zTime, zUuid, zWeekdays } from "@/lib/validation";
 
 async function saveProfile(userId: string, values: Partial<typeof profiles.$inferInsert>): Promise<void> {
   await db
@@ -143,7 +147,7 @@ export async function updateFood(formData: FormData): Promise<ActionResult> {
 /* -------------------------------- Segurança ------------------------------- */
 
 const passwordSchema = z.object({
-  current: z.string().min(1, { error: "Informe a senha atual." }).max(128),
+  current: z.string().max(128).optional().default(""),
   next: z.string().max(128),
   confirm: z.string().max(128),
 });
@@ -155,18 +159,23 @@ export async function changePassword(formData: FormData): Promise<ActionResult> 
   if (!parsed.ok) return fail(parsed.error);
   const key = `password:${session.user.id}`;
   if (await isRateLimited(key, 5, 15)) return fail("Muitas tentativas. Aguarde 15 minutos.");
-  const [row] = await db.select({ passwordHash: users.passwordHash }).from(users).where(eq(users.id, session.user.id)).limit(1);
-  if (!row || !(await verifyPassword(parsed.data.current, row.passwordHash))) {
-    await recordAttempt(key, false);
-    return fail("Senha atual incorreta.");
+  const [row] = await db.select({ passwordHash: users.passwordHash, passwordSet: users.passwordSet }).from(users).where(eq(users.id, session.user.id)).limit(1);
+  if (!row) redirect("/entrar");
+  // Conta criada pelo Google ainda sem senha: pode criar uma sem informar a "atual".
+  if (row.passwordSet) {
+    if (!parsed.data.current) return fail("Informe a senha atual.");
+    if (!(await verifyPassword(parsed.data.current, row.passwordHash))) {
+      await recordAttempt(key, false);
+      return fail("Senha atual incorreta.");
+    }
   }
   const problem = passwordProblem(parsed.data.next);
   if (problem) return fail(problem);
   if (parsed.data.next !== parsed.data.confirm) return fail("A confirmação não confere com a nova senha.");
-  if (parsed.data.next === parsed.data.current) return fail("A nova senha precisa ser diferente da atual.");
+  if (row.passwordSet && parsed.data.next === parsed.data.current) return fail("A nova senha precisa ser diferente da atual.");
   await db
     .update(users)
-    .set({ passwordHash: await hashPassword(parsed.data.next), passwordChangedAt: new Date() })
+    .set({ passwordHash: await hashPassword(parsed.data.next), passwordSet: true, passwordChangedAt: new Date() })
     .where(eq(users.id, session.user.id));
   await recordAttempt(key, true);
   const ended = await destroyOtherSessions(session.user.id, session.sessionId);
@@ -185,6 +194,72 @@ export async function revokeSession(id: string): Promise<ActionResult> {
   return done("Aparelho desconectado.");
 }
 
+/** Encerra a sessão em todos os aparelhos, inclusive neste. */
+export async function logoutEverywhere(): Promise<void> {
+  const session = await getSession();
+  if (!session) redirect("/entrar");
+  await destroyAllSessions(session.user.id);
+  redirect("/entrar");
+}
+
+export async function unlinkGoogleLogin(): Promise<ActionResult> {
+  const session = await getSession();
+  if (!session) redirect("/entrar");
+  if (!session.user.passwordSet) return fail("Crie uma senha antes de desvincular o Google, para não perder o acesso à conta.");
+  await db.delete(oauthAccounts).where(and(eq(oauthAccounts.userId, session.user.id), eq(oauthAccounts.provider, "google")));
+  revalidateApp();
+  return done("Conta Google desvinculada. Entre com e-mail e senha.");
+}
+
+/* ----------------------------- E-mail e responsável ---------------------------- */
+
+export async function resendVerificationEmail(): Promise<ActionResult> {
+  const session = await getSession();
+  if (!session) redirect("/entrar");
+  if (!emailAvailable()) return fail("O envio de e-mails não está disponível no momento.");
+  if (session.user.emailVerified) return done("Seu e-mail já está confirmado.");
+  const result = await sendVerification({ id: session.user.id, email: session.user.email, name: session.user.name });
+  if (!result.ok) {
+    return fail(result.reason === "rate_limited" ? "Você já pediu vários links. Aguarde uma hora e tente de novo." : "Não foi possível enviar agora. Tente mais tarde.");
+  }
+  return done("Link enviado. Confira seu e-mail (e a caixa de spam).");
+}
+
+const guardianEmailSchema = z.object({ guardianEmail: z.string().trim().max(200).optional() });
+
+/** Reenvia (ou corrige o destino de) o pedido de autorização ao responsável. */
+export async function resendGuardianEmail(formData: FormData): Promise<ActionResult> {
+  const session = await getSession();
+  if (!session) redirect("/entrar");
+  if (!emailAvailable()) return fail("O envio de e-mails não está disponível no momento.");
+  const [account] = await db
+    .select({ birthDate: users.birthDate, guardianEmail: users.guardianEmail, guardianConfirmedAt: users.guardianConfirmedAt })
+    .from(users)
+    .where(eq(users.id, session.user.id))
+    .limit(1);
+  const age = ageOn(account?.birthDate, zonedNow("America/Sao_Paulo").date);
+  if (!account || age === null || age >= ADULT_AGE) return fail("A autorização do responsável é só para menores de 18 anos.");
+  if (account.guardianConfirmedAt) return done("A autorização do responsável já foi confirmada.");
+  const parsed = parse(guardianEmailSchema, formToObject(formData));
+  if (!parsed.ok) return fail(parsed.error);
+  let target = account.guardianEmail;
+  if (parsed.data.guardianEmail) {
+    const email = zEmail.safeParse(parsed.data.guardianEmail);
+    if (!email.success) return fail("Informe um e-mail válido do responsável.");
+    if (email.data === session.user.email) return fail("O e-mail do responsável precisa ser diferente do seu.");
+    if (isDisposableEmail(email.data)) return fail("Use um e-mail válido do responsável. E-mails temporários não são aceitos.");
+    target = email.data;
+    await db.update(users).set({ guardianEmail: target }).where(eq(users.id, session.user.id));
+  }
+  if (!target) return fail("Informe o e-mail do seu pai, mãe ou responsável.");
+  const result = await sendGuardianRequest({ id: session.user.id, name: session.user.name }, target);
+  revalidateApp();
+  if (!result.ok) {
+    return fail(result.reason === "rate_limited" ? "Muitos envios para este e-mail. Aguarde uma hora." : "Não foi possível enviar agora. Tente mais tarde.");
+  }
+  return done("Pedido enviado ao responsável.");
+}
+
 export async function revokeOtherSessions(): Promise<ActionResult> {
   const session = await getSession();
   if (!session) redirect("/entrar");
@@ -200,13 +275,23 @@ export async function deleteAccount(formData: FormData): Promise<ActionResult> {
   const password = formData.get("password");
   const confirmation = String(formData.get("confirmation") ?? "").trim().toUpperCase();
   if (confirmation !== "EXCLUIR") return fail("Digite EXCLUIR para confirmar.");
-  if (typeof password !== "string" || !password) return fail("Informe sua senha.");
   const key = `delete:${user.id}`;
   if (await isRateLimited(key, 5, 15)) return fail("Muitas tentativas. Aguarde 15 minutos.");
-  const [row] = await db.select({ passwordHash: users.passwordHash }).from(users).where(eq(users.id, user.id)).limit(1);
-  if (!row || !(await verifyPassword(password, row.passwordHash))) {
-    await recordAttempt(key, false);
-    return fail("Senha incorreta.");
+  const [row] = await db.select({ passwordHash: users.passwordHash, passwordSet: users.passwordSet, email: users.email }).from(users).where(eq(users.id, user.id)).limit(1);
+  if (!row) redirect("/entrar");
+  if (row.passwordSet) {
+    if (typeof password !== "string" || !password) return fail("Informe sua senha.");
+    if (!(await verifyPassword(password, row.passwordHash))) {
+      await recordAttempt(key, false);
+      return fail("Senha incorreta.");
+    }
+  } else {
+    // Conta do Google sem senha: confirma digitando o e-mail da conta.
+    const typed = String(formData.get("email") ?? "").trim().toLowerCase();
+    if (typed !== row.email) {
+      await recordAttempt(key, false);
+      return fail("Digite o e-mail da conta para confirmar.");
+    }
   }
   // Revoga o acesso ao Google Agenda antes de apagar (se estiver conectado).
   await disconnectGoogle(user.id).catch(() => {});

@@ -26,6 +26,8 @@ export const E2E = {
   /** Só para servidores em modo convite (SIGNUP_MODE=convite); o padrão é cadastro aberto. */
   signupCode: process.env.E2E_SIGNUP_CODE ?? "",
   cronSecret: process.env.E2E_CRON_SECRET ?? "e2e-cron-secret-0123456789abcdef",
+  /** Segredo da caixa de saída de testes (e-mails para example.com). No modo remoto, o do servidor. */
+  outboxSecret: process.env.E2E_OUTBOX_SECRET ?? (remoteUrl ? "" : "e2e-caixa-de-saida-0123456789abcdef"),
   /** Integrações que o servidor testado deve ter configuradas (no modo local, nenhuma). */
   expect: {
     push: flag("E2E_EXPECT_PUSH"),

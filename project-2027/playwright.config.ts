@@ -69,6 +69,11 @@ export default defineConfig({
           // Cadastro aberto ao público (sem código de convite), como em produção.
           SIGNUP_MODE: "aberto",
           SIGNUP_CODE: "",
+          // Envio de e-mails ligado: e-mails para example.com ficam na caixa de saída de testes.
+          EMAIL_PROVIDER: "brevo",
+          BREVO_API_KEY: "e2e-chave-falsa",
+          EMAIL_FROM: "PROJECT 2027 <no-reply@example.com>",
+          E2E_OUTBOX_SECRET: E2E.outboxSecret,
           CRON_SECRET: E2E.cronSecret,
           // Sem chaves externas: o assistente roda no modo básico e as integrações ficam desligadas.
           AI_API_KEY: "",
