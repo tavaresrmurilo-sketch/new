@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, useSyncExternalStore } from "react";
+import { queuedOfflineMl, subscribeWaterQueue } from "@/lib/client/water-queue";
 
 /**
  * Copo que enche conforme a água do dia, com uma onda suave na superfície. A altura anima ao
@@ -43,4 +44,14 @@ export function WaterGlass({ ratio, label, size = 160 }: { ratio: number; label:
       <path d="M30 30 L36 170" style={{ stroke: "rgb(255 255 255 / 0.12)" }} strokeWidth="5" strokeLinecap="round" />
     </svg>
   );
+}
+
+const liters = (ml: number) => (ml / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+
+/** Copo da tela de hidratação: inclui a água registrada sem internet que ainda vai sincronizar. */
+export function LiveWaterGlass({ total, goal, size }: { total: number; goal: number; size?: number }) {
+  const queued = useSyncExternalStore(subscribeWaterQueue, () => queuedOfflineMl(), () => 0);
+  const value = total + queued;
+  const ratio = goal > 0 ? value / goal : 0;
+  return <WaterGlass ratio={ratio} size={size} label={`Copo ${Math.round(ratio * 100)}% cheio: ${liters(value)} de ${liters(goal)} litros hoje`} />;
 }

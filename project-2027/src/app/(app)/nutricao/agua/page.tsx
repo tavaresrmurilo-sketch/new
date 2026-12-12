@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BarSeries, type BarDatum } from "@/components/charts/bar-series";
 import { StatTile } from "@/components/charts/stat-tile";
-import { WaterGlass } from "@/components/features/water-glass";
+import { LiveWaterGlass } from "@/components/features/water-glass";
 import { WaterTracker } from "@/components/features/water-tracker";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/ui/confirm-button";
@@ -43,10 +43,10 @@ export default async function WaterPage() {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <Card className="lg:col-span-7">
-          <CardHeader label="Hoje" title={`${liters(total)} de ${liters(goal)} L`} icon={<Droplet className="size-3.5" />} />
+          <CardHeader label="Hoje" title={`Meta: ${liters(goal)} L`} icon={<Droplet className="size-3.5" />} />
           <CardBody>
             <div className="grid items-center gap-5 sm:grid-cols-[auto_1fr]">
-              <WaterGlass ratio={goal > 0 ? total / goal : 0} label={`Copo ${Math.round(goal > 0 ? (total / goal) * 100 : 0)}% cheio: ${liters(total)} de ${liters(goal)} litros hoje`} size={190} />
+              <LiveWaterGlass total={total} goal={goal} size={190} />
               <div>
                 <WaterTracker total={total} goal={goal} containers={profile.waterContainers} />
                 <div className="mt-4">
