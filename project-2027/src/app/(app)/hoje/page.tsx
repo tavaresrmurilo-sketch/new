@@ -350,7 +350,7 @@ export default async function TodayPage() {
         <Card className="lg:col-span-5">
           <CardHeader label="Meta de hidratação" icon={<Droplet className="size-3.5" />} href="/recuperacao" hrefLabel="Histórico" />
           <CardBody>
-            <WaterTracker total={water} goal={profile.hydrationGoalMl} />
+            <WaterTracker total={water} goal={profile.hydrationGoalMl} containers={profile.waterContainers} />
           </CardBody>
         </Card>
 

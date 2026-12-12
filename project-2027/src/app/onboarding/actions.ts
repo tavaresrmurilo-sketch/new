@@ -3,6 +3,7 @@
 import { count, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { waterGoalRange } from "@/lib/hydration";
 import { fail, type ActionResult } from "@/lib/actions";
 import { requireUser } from "@/lib/auth/session";
 import { minutesToTime, timeToMinutes, zonedNow } from "@/lib/dates";
@@ -33,7 +34,7 @@ const schema = z.object({
   allergies: z.array(z.enum(Object.keys(ALLERGEN_LABEL) as [string, ...string[]])).max(10),
   dislikes: z.string().max(600).optional(),
   likes: z.string().max(600).optional(),
-  hydrationGoalMl: zIntIn(500, 6000, "Meta de hidratação"),
+  hydrationGoalMl: zIntIn(1000, 4000, "Meta de hidratação"),
   timezone: z.string().max(60).optional(),
 });
 
@@ -82,6 +83,8 @@ export async function completeOnboarding(formData: FormData): Promise<ActionResu
 
   const goals = sanitizeGoals(data.goals, age);
   if (goals.length === 0) return fail("Escolha pelo menos um objetivo.");
+  const waterRange = waterGoalRange(age);
+  if (data.hydrationGoalMl > waterRange.max) return fail(`Para a sua idade, a meta de água vai até ${waterRange.max} ml por dia.`);
   if (data.gymDays.length === 0) return fail("Escolha pelo menos um dia de treino.");
 
   const values = {

@@ -253,8 +253,8 @@ export function OnboardingWizard({ account, defaults }: { account: OnboardingAcc
               name="hydrationGoalMl"
               type="number"
               inputMode="numeric"
-              min={500}
-              max={6000}
+              min={1000}
+              max={4000}
               step={100}
               defaultValue={defaults?.hydrationGoalMl ?? defaultHydrationGoal(group)}
               required

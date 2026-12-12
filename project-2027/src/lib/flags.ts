@@ -10,6 +10,8 @@ export const FLAGS = {
   link_profissional: { label: "Link do profissional", description: "Criar links para personal trainers editarem fichas.", default: true },
   google_agenda: { label: "Google Agenda", description: "Conectar e sincronizar com o Google Agenda.", default: true },
   cadastro: { label: "Novos cadastros", description: "Permite criar contas novas (com senha ou Google).", default: true },
+  codigo_barras: { label: "Código de barras", description: "Consultar produtos pelo código de barras no Open Food Facts.", default: true },
+  foto_alimentos: { label: "Alimentos por foto", description: "Estimar alimentos de uma foto com o provedor de IA (quando configurado).", default: true },
 } as const;
 
 export type FlagKey = keyof typeof FLAGS;

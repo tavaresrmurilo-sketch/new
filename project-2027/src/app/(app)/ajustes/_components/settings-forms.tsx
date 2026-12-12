@@ -208,7 +208,7 @@ export function FoodForm({
         <Textarea id="s-likes" name="likes" rows={2} maxLength={600} defaultValue={defaults.likes.join(", ")} />
       </Field>
       <Field label="Meta diária de água (ml)" htmlFor="s-water" hint="Referência ajustável. Em dias quentes e de treino, beba mais; com orientação médica, siga o seu profissional.">
-        <Input id="s-water" name="hydrationGoalMl" type="number" inputMode="numeric" min={500} max={6000} step={100} defaultValue={defaults.hydrationGoalMl} required />
+        <Input id="s-water" name="hydrationGoalMl" type="number" inputMode="numeric" min={1000} max={4000} step={100} defaultValue={defaults.hydrationGoalMl} required />
       </Field>
       <SubmitButton>Salvar alimentação</SubmitButton>
     </ActionForm>

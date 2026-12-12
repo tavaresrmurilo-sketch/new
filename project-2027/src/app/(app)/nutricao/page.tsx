@@ -1,4 +1,4 @@
-import { CalendarRange, Check, ChevronLeft, ChevronRight, Clock, Droplet, Dumbbell, ShoppingBasket, Sparkles, Undo2, X } from "lucide-react";
+import { CalendarRange, Check, ChevronLeft, ChevronRight, Clock, Droplet, Dumbbell, NotebookPen, Plus, ShoppingBasket, Sparkles, Undo2, X } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -11,12 +11,17 @@ import { WaterTracker } from "@/components/features/water-tracker";
 import { cn } from "@/lib/cn";
 import { getContext } from "@/lib/context";
 import { getRestDaysBetween, isGymDay } from "@/lib/data/agenda";
-import { getFavoriteIds, getMealsBetween, getNutritionKit, getShoppingList, suggestForSlot } from "@/lib/data/nutrition";
+import { getFavoriteIds, getFoodEntriesBetween, getMealsBetween, getNutritionKit, getShoppingList, suggestForSlot } from "@/lib/data/nutrition";
 import { getHydrationTotal } from "@/lib/data/recovery";
 import { addDays, capitalize, formatDateLong, isValidDate, relativeDayLabel, weekdayOf, weekdayShort } from "@/lib/dates";
 import type { MealSlot } from "@/lib/db/schema";
 import { daySchedule, MEAL_SLOTS, nextMeal, SLOT_LABEL, timeToMinutes } from "@/lib/nutrition/slots";
+import { photoBlocker } from "@/lib/nutrition/photo-access";
+import { isMinorOrUnknown } from "@/lib/profile-options";
 import { deleteMeal, generateShoppingFromPlan, planRecipeQuick, planWeek, setMealStatus } from "./actions";
+import { deleteFoodEntry } from "./diary-actions";
+import { DiarySummary } from "./_components/diary-summary";
+import { FoodLogger } from "./_components/food-logger";
 import { NutriNav } from "./_components/nutri-nav";
 import { PlanMealForm } from "./_components/plan-meal-form";
 import { RecipeCard } from "./_components/recipe-card";
@@ -25,7 +30,7 @@ export const metadata: Metadata = { title: "Alimentação" };
 
 export default async function NutritionPage({ searchParams }: PageProps<"/nutricao">) {
   const sp = await searchParams;
-  const { user, profile, today, now } = await getContext();
+  const { user, profile, today, now, age } = await getContext();
   const minDate = addDays(today, -30);
   const maxDate = addDays(today, 60);
   const requested = typeof sp.d === "string" && isValidDate(sp.d) ? sp.d : today;
@@ -33,7 +38,7 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
   const windowStart = addDays(day, -3) < minDate ? minDate : addDays(day, -3);
   const windowDays = Array.from({ length: 7 }, (_, i) => addDays(windowStart, i));
 
-  const [restRows, dayMeals, kit, shopping, favorites, weekMeals, waterToday] = await Promise.all([
+  const [restRows, dayMeals, kit, shopping, favorites, weekMeals, waterToday, entries, blocked] = await Promise.all([
     getRestDaysBetween(user.id, windowStart, addDays(windowStart, 6)),
     getMealsBetween(user.id, day, day),
     getNutritionKit(user.id, profile, today),
@@ -41,7 +46,12 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
     getFavoriteIds(user.id),
     getMealsBetween(user.id, today, addDays(today, 6)),
     getHydrationTotal(user.id, today),
+    getFoodEntriesBetween(user.id, day, day),
+    photoBlocker(profile, age),
   ]);
+  const minor = isMinorOrUnknown(age);
+  // Diário alimentar: hoje e os 30 dias anteriores (o futuro é planejamento).
+  const canLog = day <= today && day >= addDays(today, -30);
   const weekPlanned = weekMeals.filter((m) => m.status === "planejada").length;
   const weekWithRecipe = weekMeals.filter((m) => m.status === "planejada" && m.recipeId).length;
   const weekDaysCovered = new Set(weekMeals.map((m) => m.date)).size;
@@ -53,7 +63,7 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
 
   // Refeições do horário do perfil + qualquer refeição planejada fora dele.
   const slotsShown: Array<{ slot: MealSlot; time: string | null }> = schedule.map((s) => ({ slot: s.slot, time: s.time }));
-  for (const meal of dayMeals) {
+  for (const meal of [...dayMeals, ...entries]) {
     if (!slotsShown.some((s) => s.slot === meal.slot)) {
       const cfg = profile.mealTimes[meal.slot as MealSlot];
       slotsShown.push({ slot: meal.slot as MealSlot, time: cfg?.time ?? null });
@@ -64,7 +74,7 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
   const used = new Set<string>();
   const suggestions = new Map<MealSlot, ReturnType<typeof suggestForSlot>[number]>();
   for (const { slot } of slotsShown) {
-    if (dayMeals.some((m) => m.slot === slot)) continue;
+    if (dayMeals.some((m) => m.slot === slot) || entries.some((e) => e.slot === slot)) continue;
     const pick = suggestForSlot(kit, slot, { limit: 6 }).find((e) => !used.has(e.recipe.id));
     if (pick) {
       suggestions.set(slot, pick);
@@ -136,14 +146,22 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
                     {gymDay ? "Dia de treino: pré e pós-treino incluídos" : restDates.has(day) ? "Dia de descanso" : "Sem treino marcado"} · {doneCount} de {slotsShown.length} refeições feitas
                   </p>
                 </div>
-                <SheetButton title="Registrar refeição" label="Registrar" variant="secondary" size="sm">
-                  <PlanMealForm date={day} slot={upcoming?.slot ?? slotsShown[0]?.slot ?? "almoco"} slots={MEAL_SLOTS} minDate={minDate} maxDate={maxDate} mode={day <= today ? "feita" : "planejada"} />
-                </SheetButton>
+                <div className="flex gap-2">
+                  {canLog && (
+                    <SheetButton title="Adicionar alimento" label="Alimento" icon={<Plus className="size-3.5" />} variant="primary" size="sm">
+                      <FoodLogger date={day} slot={upcoming?.slot ?? slotsShown[0]?.slot ?? "almoco"} slots={MEAL_SLOTS} minor={minor} photoBlocked={blocked} />
+                    </SheetButton>
+                  )}
+                  <SheetButton title="Registrar refeição" label="Refeição" variant="secondary" size="sm">
+                    <PlanMealForm date={day} slot={upcoming?.slot ?? slotsShown[0]?.slot ?? "almoco"} slots={MEAL_SLOTS} minDate={minDate} maxDate={maxDate} mode={day <= today ? "feita" : "planejada"} />
+                  </SheetButton>
+                </div>
               </div>
 
               <ol className="relative space-y-2">
                 {slotsShown.map(({ slot, time }) => {
                   const slotMeals = dayMeals.filter((m) => m.slot === slot);
+                  const slotEntries = entries.filter((e) => e.slot === slot);
                   const suggestion = suggestions.get(slot);
                   const isNext = upcoming?.slot === slot;
                   const allDone = slotMeals.length > 0 && slotMeals.every((m) => m.status !== "planejada");
@@ -157,7 +175,35 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
                         </p>
                         {isNext && <Badge tone="accent">{upcoming && Math.abs(upcoming.minutes - now.minutes) <= 45 ? "Agora" : "Próxima"}</Badge>}
                         {allDone && <Check className="size-4 text-ok" aria-label="concluída" />}
+                        {canLog && (
+                          <SheetButton title="Adicionar alimento" ariaLabel={`Adicionar alimento em ${SLOT_LABEL[slot]}`} icon={<Plus className="size-4" />} variant="ghost" size="icon-sm">
+                            <FoodLogger date={day} slot={slot} slots={MEAL_SLOTS} minor={minor} photoBlocked={blocked} />
+                          </SheetButton>
+                        )}
                       </div>
+                      {slotEntries.length > 0 && (
+                        <ul className="mt-2.5 space-y-1.5 pl-0 sm:pl-[60px]" aria-label={`Alimentos registrados em ${SLOT_LABEL[slot]}`}>
+                          {slotEntries.map((entry) => (
+                            <li key={entry.id} className="flex items-center gap-2">
+                              <NotebookPen className="size-3.5 shrink-0 text-dim" aria-hidden />
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-[14px] text-fg">
+                                  {entry.name}
+                                  {entry.brand ? <span className="text-muted"> · {entry.brand}</span> : null}
+                                </p>
+                                <p className="text-[11px] text-dim">
+                                  {[entry.portionLabel, !minor && entry.kcal !== null ? `≈ ${Math.round(entry.kcal).toLocaleString("pt-BR")} kcal` : null, entry.estimated && entry.source !== "foto" ? "estimativa" : null]
+                                    .filter(Boolean)
+                                    .join(" · ")}
+                                </p>
+                              </div>
+                              <ConfirmButton action={deleteFoodEntry.bind(null, entry.id)} size="icon-sm" confirmLabel="Remover?" ariaLabel={`Remover ${entry.name}`}>
+                                <X className="size-4" />
+                              </ConfirmButton>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
 
                       {slotMeals.length > 0 ? (
                         <ul className="mt-2.5 space-y-2 pl-0 sm:pl-[60px]">
@@ -197,7 +243,7 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
                             </li>
                           ))}
                         </ul>
-                      ) : suggestion ? (
+                      ) : slotEntries.length > 0 ? null : suggestion ? (
                         <div className="mt-2.5 flex flex-wrap items-center gap-2 sm:pl-[60px]">
                           <Link href={`/nutricao/receitas/${suggestion.recipe.id}`} className="min-w-0 flex-1 basis-56">
                             <p className="text-[11px] font-semibold uppercase tracking-wider text-accent-bright">Sugestão</p>
@@ -272,10 +318,12 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
             </CardBody>
           </Card>
 
+          <DiarySummary entries={entries} minor={minor} dayLabel={relativeDayLabel(day, today)} />
+
           <Card>
-            <CardHeader label="Hoje" title="Hidratação" icon={<Droplet className="size-3.5" />} href="/recuperacao" hrefLabel="Histórico" />
+            <CardHeader label="Hoje" title="Hidratação" icon={<Droplet className="size-3.5" />} href="/nutricao/agua" hrefLabel="Histórico" />
             <CardBody>
-              <WaterTracker total={waterToday} goal={profile.hydrationGoalMl} />
+              <WaterTracker total={waterToday} goal={profile.hydrationGoalMl} containers={profile.waterContainers} />
             </CardBody>
           </Card>
 

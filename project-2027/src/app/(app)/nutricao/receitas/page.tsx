@@ -8,7 +8,8 @@ import { SheetButton } from "@/components/ui/sheet";
 import { cn } from "@/lib/cn";
 import { assistantMode } from "@/lib/ai/engine";
 import { getContext } from "@/lib/context";
-import { evaluateForUser, getFavoriteIds, getNutritionKit } from "@/lib/data/nutrition";
+import { evaluateForUser, getFavoriteIds, getNutritionKit, toRecipeLike } from "@/lib/data/nutrition";
+import { recipeTraits } from "@/lib/nutrition/engine";
 import type { MealSlot } from "@/lib/db/schema";
 import { ALLERGEN_LABEL, normalizeText, type Allergen } from "@/lib/nutrition/ingredients";
 import { isMealSlot, MEAL_SLOTS, SLOT_LABEL } from "@/lib/nutrition/slots";
@@ -21,17 +22,16 @@ export const metadata: Metadata = { title: "Receitas" };
 // A geração de receitas com IA (Server Action desta página) pode levar até ~1 min.
 export const maxDuration = 60;
 
-type Filters = { refeicao?: MealSlot; q?: string; tenho?: boolean; rapidas?: boolean; favoritas?: boolean; minhas?: boolean };
+type Filters = { refeicao?: MealSlot; q?: string; tenho?: boolean; rapidas?: boolean; favoritas?: boolean; minhas?: boolean; vegetariano?: boolean; vegano?: boolean; acessivel?: boolean };
+
+const FLAG_KEYS = ["tenho", "rapidas", "favoritas", "minhas", "vegetariano", "vegano", "acessivel"] as const;
 
 function hrefWith(filters: Filters, patch: Partial<Filters>): string {
   const next = { ...filters, ...patch };
   const params = new URLSearchParams();
   if (next.refeicao) params.set("refeicao", next.refeicao);
   if (next.q) params.set("q", next.q);
-  if (next.tenho) params.set("tenho", "1");
-  if (next.rapidas) params.set("rapidas", "1");
-  if (next.favoritas) params.set("favoritas", "1");
-  if (next.minhas) params.set("minhas", "1");
+  for (const key of FLAG_KEYS) if (next[key]) params.set(key, "1");
   const qs = params.toString();
   return `/nutricao/receitas${qs ? `?${qs}` : ""}`;
 }
@@ -58,6 +58,9 @@ export default async function RecipesPage({ searchParams }: PageProps<"/nutricao
     rapidas: sp.rapidas === "1",
     favoritas: sp.favoritas === "1",
     minhas: sp.minhas === "1",
+    vegetariano: sp.vegetariano === "1",
+    vegano: sp.vegano === "1",
+    acessivel: sp.acessivel === "1",
   };
   const { user, profile, today, age } = await getContext();
   const aiAvailable = assistantMode(profile, age).mode === "ia";
@@ -78,13 +81,19 @@ export default async function RecipesPage({ searchParams }: PageProps<"/nutricao
       if (filters.favoritas && !favorites.has(row.id)) return false;
       if (filters.minhas && !row.userId) return false;
       if (filters.tenho && evaluation.missing.length > 1) return false;
+      if (filters.vegetariano || filters.vegano || filters.acessivel) {
+        const traits = recipeTraits(toRecipeLike(row));
+        if (filters.vegetariano && !traits.vegetarian) return false;
+        if (filters.vegano && !traits.vegan) return false;
+        if (filters.acessivel && !traits.budget) return false;
+      }
       if (q && !normalizeText(`${row.title} ${row.description} ${row.ingredients.map((i) => i.name).join(" ")}`).includes(q)) return false;
       return true;
     })
     .map(({ evaluation }) => evaluation)
     .sort((a, b) => (filters.tenho ? a.missing.length - b.missing.length : 0) || b.score - a.score || a.recipe.title.localeCompare(b.recipe.title, "pt-BR"));
 
-  const anyFilter = Boolean(filters.refeicao || filters.q || filters.tenho || filters.rapidas || filters.favoritas || filters.minhas);
+  const anyFilter = Boolean(filters.refeicao || filters.q || FLAG_KEYS.some((k) => filters[k]));
 
   return (
     <div>
@@ -109,10 +118,9 @@ export default async function RecipesPage({ searchParams }: PageProps<"/nutricao
 
       <form action="/nutricao/receitas" method="get" className="relative mb-3" role="search">
         {filters.refeicao && <input type="hidden" name="refeicao" value={filters.refeicao} />}
-        {filters.tenho && <input type="hidden" name="tenho" value="1" />}
-        {filters.rapidas && <input type="hidden" name="rapidas" value="1" />}
-        {filters.favoritas && <input type="hidden" name="favoritas" value="1" />}
-        {filters.minhas && <input type="hidden" name="minhas" value="1" />}
+        {FLAG_KEYS.filter((k) => filters[k]).map((k) => (
+          <input key={k} type="hidden" name={k} value="1" />
+        ))}
         <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-dim" />
         <input
           type="search"
@@ -136,6 +144,15 @@ export default async function RecipesPage({ searchParams }: PageProps<"/nutricao
         </Chip>
         <Chip href={hrefWith(filters, { minhas: !filters.minhas })} active={Boolean(filters.minhas)}>
           Minhas
+        </Chip>
+        <Chip href={hrefWith(filters, { acessivel: !filters.acessivel })} active={Boolean(filters.acessivel)}>
+          Acessíveis
+        </Chip>
+        <Chip href={hrefWith(filters, { vegetariano: !filters.vegetariano })} active={Boolean(filters.vegetariano)}>
+          Vegetarianas
+        </Chip>
+        <Chip href={hrefWith(filters, { vegano: !filters.vegano })} active={Boolean(filters.vegano)}>
+          Veganas
         </Chip>
       </div>
       <div className="no-scrollbar -mx-4 mb-5 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">

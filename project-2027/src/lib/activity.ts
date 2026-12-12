@@ -29,6 +29,7 @@ export async function recordActivity(userId: string, now = new Date()): Promise<
 export const FEATURES = {
   plano_semana: "Planejar a semana (refeições)",
   refeicao: "Registrar ou planejar refeição",
+  diario_alimentar: "Diário alimentar (alimentos)",
   receita: "Criar receita",
   receitas_ia: "Receitas com IA",
   agua: "Registrar água",

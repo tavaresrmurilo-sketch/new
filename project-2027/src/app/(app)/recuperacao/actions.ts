@@ -1,13 +1,14 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { trackFeature } from "@/lib/activity";
 import { done, fail, parse, revalidateApp, type ActionResult } from "@/lib/actions";
 import { getContext } from "@/lib/context";
 import { isValidDate, sleepDurationMinutes } from "@/lib/dates";
 import { db } from "@/lib/db";
-import { hydrationLogs, mobilityLogs, restDays, sleepLogs, wellnessCheckins } from "@/lib/db/schema";
+import { hydrationLogs, mobilityLogs, profiles, restDays, sleepLogs, wellnessCheckins } from "@/lib/db/schema";
+import { sanitizeContainers, waterGoalRange } from "@/lib/hydration";
 import { findRoutine } from "@/lib/recovery/mobility";
 import { checkbox, formToObject, zDate, zIntIn, zOptionalText, zTime, zUuid } from "@/lib/validation";
 
@@ -25,6 +26,36 @@ export async function addWaterForm(formData: FormData): Promise<ActionResult> {
   const parsed = parse(zIntIn(50, 2000, "Quantidade"), formData.get("amount"));
   if (!parsed.ok) return fail(parsed.error);
   return addWater(parsed.data);
+}
+
+/** Desfaz o último registro de água de hoje (toque errado no botão). */
+export async function undoLastWater(): Promise<ActionResult> {
+  const { user, today } = await getContext();
+  const [last] = await db
+    .select({ id: hydrationLogs.id, amountMl: hydrationLogs.amountMl })
+    .from(hydrationLogs)
+    .where(and(eq(hydrationLogs.userId, user.id), eq(hydrationLogs.date, today)))
+    .orderBy(desc(hydrationLogs.createdAt))
+    .limit(1);
+  if (!last) return fail("Nenhum registro de hoje para desfazer.");
+  await db.delete(hydrationLogs).where(and(eq(hydrationLogs.id, last.id), eq(hydrationLogs.userId, user.id)));
+  revalidateApp();
+  return done(`${last.amountMl} ml removidos.`);
+}
+
+/** Meta diária (dentro da faixa segura para a idade) e recipientes do registro rápido. */
+export async function saveWaterSettings(formData: FormData): Promise<ActionResult> {
+  const { user, age } = await getContext();
+  const range = waterGoalRange(age);
+  const goal = parse(zIntIn(range.min, range.max, "Meta diária"), formData.get("goal"));
+  if (!goal.ok) return fail(`${goal.error} Use entre ${range.min} e ${range.max} ml.`);
+  const labels = formData.getAll("label").map(String);
+  const mls = formData.getAll("ml").map(String);
+  const containers = sanitizeContainers(labels.map((label, i) => ({ label, ml: mls[i] })));
+  if (containers.length === 0) return fail("Cadastre pelo menos um recipiente (nome e ml entre 50 e 2000).");
+  await db.update(profiles).set({ hydrationGoalMl: goal.data, waterContainers: containers, updatedAt: new Date() }).where(eq(profiles.userId, user.id));
+  revalidateApp();
+  return done("Hidratação atualizada.");
 }
 
 export async function deleteWater(id: string): Promise<ActionResult> {

@@ -197,3 +197,21 @@
     transform: none;
   }
 }
+
+/* Onda da água no copo de hidratação (desligada com "reduzir movimento"). */
+@keyframes water-wave {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(140px);
+  }
+}
+.water-wave {
+  animation: water-wave 3.2s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .water-wave {
+    animation: none;
+  }
+}
