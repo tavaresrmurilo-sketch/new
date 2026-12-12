@@ -15,7 +15,7 @@ import { deleteGoal, setGoalStatus } from "../actions";
 import { EvoNav } from "../_components/evo-nav";
 import { GoalForm, GoalProgressForm } from "../_components/forms";
 
-export const metadata: Metadata = { title: "Metas 2027" };
+export const metadata: Metadata = { title: "Metas" };
 
 const fmt = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 
@@ -30,8 +30,8 @@ export default async function GoalsPage() {
     <div>
       <PageHeader
         eyebrow="Evolução"
-        title="Metas 2027"
-        subtitle="Metas claras, com prazo e medida, ajudam a transformar a preparação em resultado. Combine as principais com seu técnico."
+        title="Metas"
+        subtitle="Metas claras, com prazo e medida, transformam intenção em hábito. Comece pequeno e ajuste quando precisar."
         actions={
           <SheetButton title="Nova meta" label="Nova" icon={<Plus className="size-4" />}>
             <GoalForm />
@@ -59,8 +59,8 @@ export default async function GoalsPage() {
         <Card>
           <EmptyState
             icon={<Target />}
-            title="Defina suas metas para 2027"
-            description="Ex.: medalha no Campeonato Brasileiro, nota mínima numa lista de saltos, índice para uma competição internacional, 8 h de sono por noite."
+            title="Defina suas primeiras metas"
+            description="Ex.: treinar 3 vezes por semana, beber 2 litros de água por dia, correr 5 km sem parar, dormir antes das 23 h."
           />
         </Card>
       )}

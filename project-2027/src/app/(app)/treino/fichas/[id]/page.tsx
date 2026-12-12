@@ -56,7 +56,7 @@ export default async function PlanPage({ params }: PageProps<"/treino/fichas/[id
         {!plan.isActive && <Badge tone="warn">Arquivada</Badge>}
         <span className="text-[11px] text-dim">
           Atualizada em {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: tz }).format(plan.updatedAt)}
-          {plan.updatedBy === "instrutor" ? ` pelo instrutor${plan.updatedByName ? ` ${plan.updatedByName}` : ""}` : ""}
+          {plan.updatedBy === "instrutor" ? ` pelo profissional${plan.updatedByName ? ` ${plan.updatedByName}` : ""}` : ""}
         </span>
       </div>
 

@@ -15,12 +15,13 @@ import { and, desc, eq, gt } from "drizzle-orm";
 import { countSubscriptions, vapidPublicKey } from "@/lib/push";
 import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
 import { assistantMode } from "@/lib/ai/engine";
-import { aiConfig, cronSecret } from "@/lib/env";
+import { aiConfig, aiPaidTier, cronSecret } from "@/lib/env";
 import { clearAssistantHistory } from "../assistente/actions";
 import { disconnectGoogleAction, revokeOtherSessions, revokeSession, revokeShareLink, testAiConnection } from "./actions";
 import { ShareLinkCreator } from "./_components/share-link-creator";
 import { PushControl } from "./_components/push-control";
-import { AssistantForm, BasicsForm, DeleteAccountForm, FoodForm, GoogleForm, NotificationPrefsForm, PasswordForm, PreparationForm, RoutineForm } from "./_components/settings-forms";
+import { AssistantForm, BasicsForm, DeleteAccountForm, FoodForm, GoalsForm, GoogleForm, MilestoneForm, NotificationPrefsForm, PasswordForm, RoutineForm } from "./_components/settings-forms";
+import { ADULT_AGE } from "@/lib/profile-options";
 import { getGoogleAccount, googleAvailable } from "@/lib/google";
 import { listActiveShareLinks, MAX_ACTIVE_LINKS } from "@/lib/share-links";
 
@@ -48,17 +49,29 @@ function deviceName(ua: string | null): string {
 
 const NAV = [
   ["perfil", "Perfil"],
-  ["preparacao", "Preparação"],
+  ["objetivos", "Objetivos"],
   ["rotina", "Rotina"],
   ["alimentacao", "Alimentação"],
-  ["notificacoes", "Notificações"],
+  ["notificacoes", "Lembretes"],
+  ["marco", "Marco pessoal"],
   ["integracoes", "Integrações"],
-  ["instrutor", "Instrutor"],
+  ["profissional", "Profissional"],
   ["assistente", "Assistente"],
   ["seguranca", "Segurança"],
   ["dados", "Seus dados"],
   ["sobre", "Sobre"],
 ] as const;
+
+/** Aviso sobre o tratamento de dados pelo provedor de IA (Google Gemini no plano gratuito). */
+function aiProviderNote(config: ReturnType<typeof aiConfig>): string | null {
+  if (!config) return null;
+  const gemini = config.provider === "openai" && (config.baseUrl ?? "").includes("generativelanguage.googleapis.com");
+  const provider = gemini ? "Google Gemini" : config.provider === "anthropic" ? "Anthropic (Claude)" : "o provedor configurado";
+  if (gemini && !aiPaidTier()) {
+    return `Provedor atual: ${provider}, no plano gratuito. Nesse plano, o Google pode usar o conteúdo enviado para melhorar os próprios serviços, inclusive com revisão humana. Por isso o app não envia seu nome nem seu e-mail. Não escreva no chat dados que você não queira compartilhar.`;
+  }
+  return `Provedor atual: ${provider}. O conteúdo é processado conforme os termos do provedor; o app não envia seu nome nem seu e-mail.`;
+}
 
 const GOOGLE_STATUS: Record<string, { tone: "ok" | "warn"; text: string }> = {
   conectado: { tone: "ok", text: "Google Agenda conectado." },
@@ -71,7 +84,7 @@ const GOOGLE_STATUS: Record<string, { tone: "ok" | "warn"; text: string }> = {
 export default async function SettingsPage({ searchParams }: PageProps<"/ajustes">) {
   const sp = await searchParams;
   const googleStatus = typeof sp.google === "string" ? GOOGLE_STATUS[sp.google] : undefined;
-  const { user, profile } = await getContext();
+  const { user, profile, age, today } = await getContext();
   const current = await getSession();
   const devices = await db
     .select({ id: sessions.id, userAgent: sessions.userAgent, lastSeenAt: sessions.lastSeenAt, createdAt: sessions.createdAt })
@@ -91,7 +104,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
 
   return (
     <div className="max-w-3xl">
-      <PageHeader eyebrow="Configurações" title="Ajustes" subtitle="Seu perfil, rotina, preferências e segurança da conta." />
+      <PageHeader eyebrow="Configurações" title="Ajustes" subtitle="Seu perfil, objetivos, rotina, preferências e segurança da conta." />
 
       <nav aria-label="Seções dos ajustes" className="no-scrollbar -mx-4 mb-5 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
         {NAV.map(([id, label]) => (
@@ -103,22 +116,33 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
 
       <div className="space-y-4">
         <Section id="perfil" title="Perfil">
-          <BasicsForm defaults={{ name: user.name, email: user.email, club: profile.club, coachName: profile.coachName, diveEvents: profile.diveEvents, timezone: profile.timezone }} />
+          <BasicsForm defaults={{ name: user.name, email: user.email, birthDate: user.birthDate, timezone: profile.timezone }} />
         </Section>
 
-        <Section id="preparacao" title="Preparação e contagem regressiva" description="O painel mostra o dia da preparação e quanto falta para o retorno.">
-          <PreparationForm defaults={{ prepStartDate: profile.prepStartDate, returnDate: profile.returnDate, returnTime: profile.returnTime, returnLabel: profile.returnLabel }} />
+        <Section id="objetivos" title="Objetivos e atividade física" description="Personalizam o painel, as sugestões de refeição, os planos de treino e o assistente.">
+          <GoalsForm
+            age={age}
+            defaults={{ goals: profile.goals, experienceLevel: profile.experienceLevel, trainingPlace: profile.trainingPlace, activities: profile.activities, limitations: profile.limitations }}
+          />
         </Section>
 
         <Section id="rotina" title="Rotina" description="Horários usados na agenda, nas sugestões de refeição e nos lembretes.">
           <RoutineForm defaults={{ wakeTime: profile.wakeTime, sleepTime: profile.sleepTime, gymDays: profile.gymDays, gymTime: profile.gymTime, gymDurationMin: profile.gymDurationMin, mealTimes: profile.mealTimes }} />
         </Section>
 
-        <Section id="alimentacao" title="Alimentação e hidratação" description="O app prioriza comida suficiente, variada e prática para quem treina e está em crescimento. Não há contagem de calorias, dietas restritivas ou metas de peso.">
+        <Section
+          id="alimentacao"
+          title="Alimentação e hidratação"
+          description={
+            age !== null && age < ADULT_AGE
+              ? "Para a sua idade, o app prioriza comida suficiente, variada e prática para crescer com saúde. Não há contagem de calorias, dietas restritivas ou metas de peso."
+              : "O app prioriza comida de verdade, variada e prática. Não há contagem de calorias nem dietas restritivas."
+          }
+        >
           <FoodForm defaults={{ dietaryPattern: profile.dietaryPattern, allergies: profile.allergies, dislikes: profile.dislikes, likes: profile.likes, hydrationGoalMl: profile.hydrationGoalMl }} />
         </Section>
 
-        <Section id="notificacoes" title="Notificações e lembretes" description="Lembretes no celular mesmo com o app fechado: refeições, academia, compromissos, tarefas, água e sono.">
+        <Section id="notificacoes" title="Notificações e lembretes" description="Lembretes no celular mesmo com o app fechado: água, refeições, treino, alongamento, hábitos, compromissos e sono.">
           <PushControl publicKey={publicKey} deviceCount={deviceCount} />
           {publicKey && (
             <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-dim">
@@ -136,6 +160,10 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
             <h3 className="mb-3 text-[15px] font-semibold text-fg">O que lembrar</h3>
             <NotificationPrefsForm prefs={{ ...DEFAULT_NOTIFICATION_PREFS, ...profile.notificationPrefs }} />
           </div>
+        </Section>
+
+        <Section id="marco" title="Marco pessoal" description="Opcional: uma data importante para você (uma prova, uma viagem, o fim do primeiro mês). O painel mostra a contagem regressiva.">
+          <MilestoneForm today={today} defaults={{ returnDate: profile.returnDate, returnTime: profile.returnTime, returnLabel: profile.returnLabel }} />
         </Section>
 
         <Section id="integracoes" title="Integrações · Google Agenda" description="Opcional. Veja seus eventos do Google dentro do app e envie compromissos do app para o Google Agenda.">
@@ -190,7 +218,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
           )}
         </Section>
 
-        <Section id="instrutor" title="Acesso do instrutor" description="Gere um link para o instrutor da academia ver e ajustar suas fichas de treino, sem precisar de conta. Ele vê apenas fichas e histórico de treinos — nada de alimentação, agenda, sono ou conversas.">
+        <Section id="profissional" title="Acesso do profissional" description="Gere um link para o seu personal trainer ou professor ver e ajustar suas fichas de treino, sem precisar de conta. Ele vê apenas fichas e histórico de treinos — nada de alimentação, agenda, sono ou conversas.">
           {links.length > 0 && (
             <ul className="mb-5 divide-y divide-line rounded-2xl border border-line">
               {links.map((l) => (
@@ -215,7 +243,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
 
         <Section id="assistente" title="Assistente" description="O assistente responde com os seus dados do app e só cria ou altera algo depois que você confirma.">
           {(() => {
-            const mode = assistantMode(profile);
+            const mode = assistantMode(profile, age);
             const config = aiConfig();
             return (
               <div className="space-y-4">
@@ -230,10 +258,17 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
                           {config?.provider === "anthropic" ? ` · esforço ${config.effort}` : ""}
                         </p>
                       </>
-                    ) : mode.reason === "desativado" ? (
+                    ) : mode.reason === "desativado" || mode.reason === "sem_consentimento" ? (
                       <>
-                        <p className="font-semibold text-fg">IA desativada por você</p>
+                        <p className="font-semibold text-fg">{mode.reason === "desativado" ? "IA desativada por você" : "IA disponível, aguardando sua autorização"}</p>
                         <p className="mt-0.5 text-muted">O assistente responde no modo básico, sem enviar dados para fora.</p>
+                      </>
+                    ) : mode.reason === "idade" ? (
+                      <>
+                        <p className="font-semibold text-fg">Modo básico</p>
+                        <p className="mt-0.5 leading-relaxed text-muted">
+                          A IA externa fica disponível a partir de 18 anos. O modo básico responde sobre refeições, receitas, treino, agenda, hidratação e organização do dia com os seus dados, sem enviar nada para fora do app.
+                        </p>
                       </>
                     ) : (
                       <>
@@ -245,9 +280,15 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
                     )}
                   </div>
                 </div>
-                <AssistantForm aiEnabled={profile.aiEnabled} configured={Boolean(config)} />
+                <AssistantForm
+                  aiEnabled={profile.aiEnabled}
+                  configured={Boolean(config)}
+                  consented={Boolean(profile.aiConsentAt)}
+                  adult={age !== null && age >= ADULT_AGE}
+                  providerNote={aiProviderNote(config)}
+                />
                 <div className="flex flex-wrap gap-2 border-t border-line pt-4">
-                  {config && (
+                  {config && mode.mode === "ia" && (
                     <ActionButton action={testAiConnection} variant="outline">
                       <Sparkles className="size-3.5" /> Testar conexão
                     </ActionButton>
@@ -302,7 +343,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
           </div>
         </Section>
 
-        <Section id="dados" title="Seus dados" description="Os dados ficam no seu banco de dados, protegidos por senha. Você pode levar tudo com você ou apagar a conta quando quiser.">
+        <Section id="dados" title="Seus dados" description="Seus dados ficam protegidos por senha e isolados da conta de outras pessoas. Você pode levar tudo com você ou apagar a conta quando quiser.">
           <a href="/api/export" className={buttonClasses("secondary")} download>
             <Download className="size-4" /> Baixar meus dados (JSON)
           </a>
@@ -319,16 +360,26 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
             <li className="flex gap-3">
               <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent-bright" />
               <span>
-                O app organiza a rotina e registra a evolução, mas <strong className="text-fg">não substitui</strong> técnico, preparador físico, nutricionista, médico ou fisioterapeuta. Treinos de força devem ter supervisão profissional.
+                O app organiza a rotina e acompanha sua evolução, mas <strong className="text-fg">não substitui</strong> médicos, nutricionistas, profissionais de educação física ou fisioterapeutas. Em caso de dor, sintomas ou condição de saúde, procure um profissional.
               </span>
             </li>
             <li className="flex gap-3">
               <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent-bright" />
-              <span>A alimentação é pensada para um atleta adolescente: refeições suficientes e variadas, sem dietas, jejum, contagem de calorias ou metas de emagrecimento.</span>
+              <span>As sugestões de alimentação priorizam comida de verdade, variada e suficiente, sem dietas restritivas, jejum ou contagem de calorias. Para menores de 18 anos, não há metas de peso.</span>
             </li>
             <li className="flex gap-3">
               <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent-bright" />
-              <span>Índices, graus de dificuldade e notas são sempre os que você cadastra a partir de fontes oficiais — o app não inventa números.</span>
+              <span>
+                Leia os{" "}
+                <a href="/termos" className="font-semibold text-accent-bright hover:underline">
+                  Termos de Uso
+                </a>{" "}
+                e a{" "}
+                <a href="/privacidade" className="font-semibold text-accent-bright hover:underline">
+                  Política de Privacidade
+                </a>
+                .
+              </span>
             </li>
           </ul>
         </Section>

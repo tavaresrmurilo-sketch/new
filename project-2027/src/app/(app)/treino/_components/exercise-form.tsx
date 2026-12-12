@@ -9,7 +9,7 @@ export function ExerciseForm() {
   return (
     <ActionForm action={createExercise} resetOnSuccess className="space-y-4">
       <Field label="Nome" htmlFor="exf-name">
-        <Input id="exf-name" name="name" required minLength={2} maxLength={80} placeholder="Ex.: Salto no caixote lateral" />
+        <Input id="exf-name" name="name" required minLength={2} maxLength={80} placeholder="Ex.: Agachamento sumô com halter" />
       </Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Grupo" htmlFor="exf-group">
@@ -46,7 +46,7 @@ export function ExerciseForm() {
         />
       </div>
       <Field label="Como executar (opcional)" htmlFor="exf-inst">
-        <Textarea id="exf-inst" name="instructions" rows={3} maxLength={2000} placeholder="Passo a passo combinado com o instrutor" />
+        <Textarea id="exf-inst" name="instructions" rows={3} maxLength={2000} placeholder="Passo a passo da execução" />
       </Field>
       <Field label="Cuidados (opcional)" htmlFor="exf-safe">
         <Textarea id="exf-safe" name="safetyTips" rows={2} maxLength={1000} />

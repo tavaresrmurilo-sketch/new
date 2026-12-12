@@ -7,7 +7,7 @@ import { MEAL_SLOTS } from "@/lib/nutrition/slots";
 
 /**
  * Validação das receitas criadas pela IA antes de salvar. Independe da IA: mesmo que o modelo
- * erre, nada com alérgeno do atleta, fora do padrão alimentar ou com metas de dieta é gravado.
+ * erre, nada com alérgeno da pessoa, fora do padrão alimentar ou com metas de dieta é gravado.
  */
 
 export type RawAiRecipe = {
@@ -36,7 +36,7 @@ export type ValidatedRecipe = {
   allergens: string[];
 };
 
-/** Linguagem de dieta restritiva que não deve aparecer (atleta adolescente). */
+/** Linguagem de dieta restritiva que não deve aparecer nas receitas (política para todas as idades). */
 const DIET_TALK = /\b(caloria|calorias|kcal|deficit|emagrec|perder peso|perda de peso|secar|low carb|jejum|detox|light|diet\b|macros?|contagem)\b/;
 
 function clamp(n: number, min: number, max: number, fallback: number) {
@@ -78,7 +78,7 @@ export function validateAiRecipe(raw: RawAiRecipe, profile: NutritionProfile): {
   );
   if (!evaluation.allowed) return { ok: false, reason: evaluation.blockedReasons.join("; ") };
 
-  // 2) Texto livre: título, descrição, ingredientes e passos não podem citar alérgenos do atleta.
+  // 2) Texto livre: título, descrição, ingredientes e passos não podem citar alérgenos da pessoa.
   const coreText = [title, description, ...ingredients.map((i) => `${i.name} ${i.quantity ?? ""}`), ...steps].join(" \n ");
   const found = detectAllergensInText(coreText).filter((a) => allergies.has(a) && a !== "lactose");
   if (found.length > 0) return { ok: false, reason: `menciona ${found.map((a) => ALLERGEN_LABEL[a].toLowerCase()).join(", ")}` };

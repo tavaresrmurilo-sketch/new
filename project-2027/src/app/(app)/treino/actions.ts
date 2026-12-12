@@ -22,7 +22,8 @@ import {
   updatePlanItemFor,
   type Actor,
 } from "@/lib/training/plan-mutations";
-import { importTemplates } from "@/lib/training/service";
+import { importTemplateSet } from "@/lib/training/service";
+import { findTemplateSet, templateSetFor } from "@/lib/training/templates";
 import { formToObject, isUuid, zIntIn, zOptionalNumber, zOptionalText, zUuid } from "@/lib/validation";
 
 async function actor(): Promise<{ userId: string; actor: Actor }> {
@@ -69,6 +70,7 @@ export async function startSession(planId?: string | null): Promise<ActionResult
 }
 
 async function ownedSession(userId: string, sessionId: string) {
+  if (!isUuid(sessionId)) return null;
   const [row] = await db
     .select()
     .from(workoutSessions)
@@ -78,6 +80,7 @@ async function ownedSession(userId: string, sessionId: string) {
 }
 
 async function ownedSet(userId: string, setId: string) {
+  if (!isUuid(setId)) return null;
   const [row] = await db
     .select({ set: workoutSets, sessionStatus: workoutSessions.status })
     .from(workoutSets)
@@ -120,6 +123,7 @@ export async function addSet(sessionId: string, exerciseId: string): Promise<Act
   const { userId } = await actor();
   const session = await ownedSession(userId, sessionId);
   if (!session) return fail("Treino não encontrado.");
+  if (!isUuid(exerciseId)) return fail("Exercício não está neste treino.");
   const existing = await db
     .select()
     .from(workoutSets)
@@ -295,11 +299,15 @@ export async function movePlanItem(itemId: string, direction: "up" | "down"): Pr
   return done();
 }
 
-export async function importSuggestedPlans(): Promise<ActionResult> {
+/** Cria as fichas de um plano pronto (ou do recomendado para o local e o nível do perfil). */
+export async function importSuggestedPlans(setKey?: string | null): Promise<ActionResult> {
   const { user, profile } = await getContext();
-  const count = await importTemplates(user.id, profile.gymDays);
+  const set =
+    (typeof setKey === "string" && setKey ? findTemplateSet(setKey) : null) ??
+    templateSetFor(profile.trainingPlace, profile.experienceLevel);
+  const count = await importTemplateSet(user.id, set, profile.gymDays);
   revalidateApp();
-  return done(`${count} fichas sugeridas criadas. Defina as cargas com seu instrutor.`);
+  return done(`${count} ${count === 1 ? "ficha criada" : "fichas criadas"} (${set.name}). Ajuste as cargas ao seu ritmo.`);
 }
 
 /* -------------------------------- Exercícios ------------------------------ */
@@ -325,6 +333,7 @@ export async function createExercise(formData: FormData): Promise<ActionResult> 
 
 export async function archiveExercise(id: string): Promise<ActionResult> {
   const { userId } = await actor();
+  if (!isUuid(id)) return fail("Exercício não encontrado.");
   const updated = await db
     .update(exercises)
     .set({ archivedAt: new Date() })
@@ -337,6 +346,7 @@ export async function archiveExercise(id: string): Promise<ActionResult> {
 
 export async function reorderPlans(ids: string[]): Promise<ActionResult> {
   const { userId } = await actor();
+  if (!Array.isArray(ids) || ids.length > 200 || !ids.every(isUuid)) return fail("Ordem inválida.");
   for (const [index, id] of ids.entries()) {
     await db.update(workoutPlans).set({ sortOrder: index }).where(and(eq(workoutPlans.id, id), eq(workoutPlans.userId, userId)));
   }

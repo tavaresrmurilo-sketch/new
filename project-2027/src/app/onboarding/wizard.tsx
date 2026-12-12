@@ -1,19 +1,37 @@
 "use client";
 
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import { useState, useSyncExternalStore } from "react";
+import Link from "next/link";
+import { useState, useSyncExternalStore, type ChangeEvent } from "react";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Button } from "@/components/ui/button";
-import { ChipGroup, Field, Input, Segmented, Textarea, Toggle } from "@/components/ui/field";
+import { Checkbox, ChipGroup, Field, Input, Segmented, Textarea, Toggle } from "@/components/ui/field";
 import { cn } from "@/lib/cn";
 import { ALLERGEN_LABEL, DIET_LABEL } from "@/lib/nutrition/ingredients";
-import { DEFAULT_PREP_START, DIVE_EVENTS } from "@/lib/profile-defaults";
+import {
+  ACTIVITIES,
+  ADULT_AGE,
+  ageGroupOf,
+  ageOn,
+  defaultHydrationGoal,
+  goalsForAge,
+  LEVELS,
+  MAX_GOALS,
+  PLACES,
+  sleepRange,
+  starterHabits,
+} from "@/lib/profile-options";
+import { templateSetFor } from "@/lib/training/templates";
 import { completeOnboarding } from "./actions";
 
 const noSubscribe = () => () => {};
 const deviceTimezone = () => Intl.DateTimeFormat().resolvedOptions().timeZone ?? "";
+const deviceToday = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
 
-const STEPS = ["Você", "Preparação", "Rotina", "Alimentação", "Pronto"];
+const STEPS = ["Você", "Atividade", "Rotina", "Alimentação", "Pronto"];
 const WEEKDAYS = [
   { value: "1", label: "Seg" },
   { value: "2", label: "Ter" },
@@ -24,10 +42,40 @@ const WEEKDAYS = [
   { value: "0", label: "Dom" },
 ];
 
-export function OnboardingWizard({ defaultName }: { defaultName: string }) {
+export type OnboardingAccount = {
+  name: string;
+  birthDate: string | null;
+  needsConsents: boolean;
+  guardianConsented: boolean;
+};
+
+export function OnboardingWizard({ account }: { account: OnboardingAccount }) {
   const [step, setStep] = useState(0);
   const timezone = useSyncExternalStore(noSubscribe, deviceTimezone, () => "");
+  const today = useSyncExternalStore(noSubscribe, deviceToday, () => "");
+  const [birthDate, setBirthDate] = useState(account.birthDate ?? "");
+  const [goals, setGoals] = useState<string[]>([]);
+  const [place, setPlace] = useState("academia");
+  const [level, setLevel] = useState("iniciante");
 
+  const age = today ? ageOn(birthDate, today) : null;
+  const group = ageGroupOf(age);
+  const minor = age !== null && age < ADULT_AGE;
+  const goalOptions = goalsForAge(age);
+  const sleep = sleepRange(group);
+  const set = templateSetFor(place, level);
+  const habits = starterHabits(goals);
+
+  // Acompanha as escolhas que mudam os textos das etapas seguintes (sem controlar o formulário inteiro).
+  function onFormChange(event: ChangeEvent<HTMLDivElement>) {
+    const target = event.target as unknown as HTMLInputElement;
+    if (target.name === "trainingPlace") setPlace(target.value);
+    if (target.name === "experienceLevel") setLevel(target.value);
+    if (target.name === "goals") {
+      const checked = Array.from(document.querySelectorAll<HTMLInputElement>('input[name="goals"]:checked')).map((i) => i.value);
+      setGoals(checked);
+    }
+  }
 
   function next() {
     const container = document.querySelector<HTMLDivElement>(`[data-onboarding-step="${step}"]`);
@@ -38,9 +86,13 @@ export function OnboardingWizard({ defaultName }: { defaultName: string }) {
         invalid.reportValidity();
         return;
       }
-      if (step === 2 && !container.querySelector('input[name="gymDays"]:checked')) {
-        window.alert("Escolha pelo menos um dia de academia.");
-        return;
+      if (step === 0) {
+        const chosen = container.querySelectorAll('input[name="goals"]:checked').length;
+        if (chosen === 0) return window.alert("Escolha pelo menos um objetivo.");
+        if (chosen > MAX_GOALS) return window.alert(`Escolha no máximo ${MAX_GOALS} objetivos para começar com foco.`);
+      }
+      if (step === 1 && !container.querySelector('input[name="gymDays"]:checked')) {
+        return window.alert("Escolha pelo menos um dia de treino.");
       }
     }
     setStep((s) => Math.min(s + 1, STEPS.length - 1));
@@ -50,135 +102,177 @@ export function OnboardingWizard({ defaultName }: { defaultName: string }) {
   return (
     <ActionForm action={completeOnboarding}>
       <input type="hidden" name="timezone" value={timezone} />
-      <div className="mb-8">
-        <div className="flex gap-1.5" aria-hidden>
-          {STEPS.map((s, i) => (
-            <span
-              key={s}
-              className={cn("h-1 flex-1 rounded-full transition-colors duration-500", i <= step ? "bg-accent" : "bg-surface-3")}
+      <div onChange={onFormChange}>
+        <div className="mb-8">
+          <div className="flex gap-1.5" aria-hidden>
+            {STEPS.map((s, i) => (
+              <span key={s} className={cn("h-1 flex-1 rounded-full transition-colors duration-500", i <= step ? "bg-accent" : "bg-surface-3")} />
+            ))}
+          </div>
+          <p className="label-caps mt-4">
+            Etapa {step + 1} de {STEPS.length} · {STEPS[step]}
+          </p>
+        </div>
+
+        <Step index={0} step={step} title="Sobre você" subtitle="Seus objetivos personalizam o painel, os treinos, as receitas e os lembretes.">
+          <Field label="Nome" htmlFor="name">
+            <Input id="name" name="name" defaultValue={account.name} required minLength={2} maxLength={60} autoComplete="given-name" />
+          </Field>
+          {!account.birthDate && (
+            <Field label="Data de nascimento" htmlFor="birthDate" hint="Usada para adaptar as recomendações à sua idade.">
+              <Input
+                id="birthDate"
+                name="birthDate"
+                type="date"
+                required
+                min="1900-01-01"
+                max={today || undefined}
+                value={birthDate}
+                onChange={(e) => setBirthDate(e.target.value)}
+              />
+            </Field>
+          )}
+          <Field label={`Seus objetivos (até ${MAX_GOALS})`} hint={minor ? "Para menores de 18 anos, o foco é saúde, energia e bons hábitos — sem metas de peso." : undefined}>
+            <ChipGroup name="goals" options={goalOptions} size="sm" />
+          </Field>
+          <Field label="Experiência com atividade física">
+            <div className="grid gap-2">
+              {LEVELS.map((l) => (
+                <label key={l.value} className="cursor-pointer">
+                  <input type="radio" name="experienceLevel" value={l.value} defaultChecked={l.value === "iniciante"} className="peer sr-only" required />
+                  <span className="flex min-h-14 flex-col justify-center rounded-2xl border border-line bg-surface-2 px-4 py-2.5 transition-colors peer-checked:border-accent-line peer-checked:bg-accent-soft peer-focus-visible:outline-2 peer-focus-visible:outline-accent">
+                    <span className="text-[15px] font-semibold text-fg">{l.label}</span>
+                    <span className="text-xs text-muted">{l.description}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </Field>
+        </Step>
+
+        <Step index={1} step={step} title="Atividade física" subtitle="Onde, quando e como você gosta de se movimentar. Tudo pode ser ajustado depois.">
+          <Field label="Onde você vai treinar">
+            <ChipGroup name="trainingPlace" type="radio" options={PLACES} defaultValue={["academia"]} />
+          </Field>
+          <Field label="Atividades de que você gosta (opcional)">
+            <ChipGroup name="activities" size="sm" options={ACTIVITIES} />
+          </Field>
+          <Field label="Dias de treino" hint="Os outros dias ficam para descanso e recuperação.">
+            <ChipGroup name="gymDays" options={WEEKDAYS} defaultValue={["1", "3", "5"]} />
+          </Field>
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Horário do treino" htmlFor="gymTime">
+              <Input id="gymTime" name="gymTime" type="time" defaultValue="18:00" required />
+            </Field>
+            <Field label="Duração (min)" htmlFor="gymDurationMin">
+              <Input id="gymDurationMin" name="gymDurationMin" type="number" inputMode="numeric" min={10} max={240} defaultValue={50} required />
+            </Field>
+          </div>
+          <Field
+            label="Limitações ou cuidados (opcional)"
+            htmlFor="limitations"
+            hint="Ex.: dor no joelho, pressão alta, gestação. Com qualquer condição de saúde, converse com um profissional antes de começar."
+          >
+            <Textarea id="limitations" name="limitations" rows={2} maxLength={300} />
+          </Field>
+        </Step>
+
+        <Step index={2} step={step} title="Sua rotina" subtitle="Horários base para os lembretes de água, refeições, treino, alongamento e sono.">
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Acordar" htmlFor="wakeTime">
+              <Input id="wakeTime" name="wakeTime" type="time" defaultValue="07:00" required />
+            </Field>
+            <Field label="Dormir" htmlFor="sleepTime">
+              <Input id="sleepTime" name="sleepTime" type="time" defaultValue="23:00" required />
+            </Field>
+          </div>
+          <p className="-mt-1 text-xs leading-relaxed text-dim">Referência de sono para a sua idade: {sleep.text}.</p>
+        </Step>
+
+        <Step index={3} step={step} title="Alimentação" subtitle="Sugestões com comida de verdade, variada e prática — sem dietas restritivas.">
+          <Field label="Padrão alimentar">
+            <Segmented
+              name="dietaryPattern"
+              defaultValue="onivoro"
+              options={Object.entries(DIET_LABEL).map(([value, label]) => ({ value, label: label.split(" (")[0] }))}
             />
-          ))}
-        </div>
-        <p className="label-caps mt-4">
-          Etapa {step + 1} de {STEPS.length} · {STEPS[step]}
-        </p>
+          </Field>
+          <Field label="Alergias ou intolerâncias" hint="Receitas com esses itens não serão sugeridas.">
+            <ChipGroup name="allergies" size="sm" options={Object.entries(ALLERGEN_LABEL).map(([value, label]) => ({ value, label }))} />
+          </Field>
+          <Field label="Alimentos que você não come ou não gosta" htmlFor="dislikes" hint="Separe por vírgula. Ex.: beterraba, berinjela">
+            <Textarea id="dislikes" name="dislikes" rows={2} maxLength={600} />
+          </Field>
+          <Field label="Alimentos favoritos" htmlFor="likes" hint="Ganham prioridade nas sugestões.">
+            <Textarea id="likes" name="likes" rows={2} maxLength={600} />
+          </Field>
+        </Step>
+
+        <Step index={4} step={step} title="Tudo pronto" subtitle="Últimos detalhes para o app já começar útil.">
+          <div className="divide-y divide-line rounded-3xl border border-line bg-surface px-4">
+            <Toggle name="importTemplates" defaultChecked label="Criar plano de treino sugerido" description={`${set.name}: ${set.description} Sem cargas definidas — ajuste ao seu ritmo.`} />
+            <Toggle
+              name="createHabits"
+              defaultChecked
+              label="Criar hábitos iniciais"
+              description={`${habits.map((h) => h.name).join(", ")}. Edite quando quiser.`}
+            />
+          </div>
+          <Field label="Meta diária de água (ml)" htmlFor="hydrationGoalMl" hint="Referência ajustável. Em dias quentes ou de treino, beba mais.">
+            <Input
+              key={group ?? "sem-idade"}
+              id="hydrationGoalMl"
+              name="hydrationGoalMl"
+              type="number"
+              inputMode="numeric"
+              min={500}
+              max={6000}
+              step={100}
+              defaultValue={defaultHydrationGoal(group)}
+              required
+            />
+          </Field>
+          {(account.needsConsents || (minor && !account.guardianConsented)) && (
+            <div className="space-y-1 rounded-2xl border border-line bg-surface px-4 py-3">
+              {account.needsConsents && (
+                <>
+                  <Checkbox
+                    id="acceptTerms"
+                    name="acceptTerms"
+                    required
+                    label={
+                      <>
+                        Li e aceito os{" "}
+                        <Link href="/termos" target="_blank" className="font-semibold text-accent-bright hover:underline">
+                          Termos de Uso
+                        </Link>{" "}
+                        e a{" "}
+                        <Link href="/privacidade" target="_blank" className="font-semibold text-accent-bright hover:underline">
+                          Política de Privacidade
+                        </Link>
+                        .
+                      </>
+                    }
+                  />
+                  <Checkbox id="healthConsent" name="healthConsent" required label="Autorizo o uso dos meus dados de saúde só para personalizar o app." />
+                </>
+              )}
+              {minor && !account.guardianConsented && (
+                <Checkbox
+                  id="guardianConsent"
+                  name="guardianConsent"
+                  required
+                  label="Tenho menos de 18 anos e meu responsável legal está ciente e de acordo com o uso do app."
+                />
+              )}
+            </div>
+          )}
+          <p className="rounded-2xl border border-line bg-surface-2 p-4 text-xs leading-relaxed text-muted">
+            O PROJECT 2027 organiza sua rotina e acompanha sua evolução. Ele não substitui a orientação de médicos, nutricionistas ou
+            profissionais de educação física. Em caso de dor, sintomas ou condição de saúde, procure um profissional.
+          </p>
+        </Step>
       </div>
-
-      <Step index={0} step={step} title="Quem é o atleta" subtitle="Isso personaliza a saudação, o painel e o assistente.">
-        <Field label="Nome" htmlFor="name">
-          <Input id="name" name="name" defaultValue={defaultName} required minLength={2} maxLength={60} />
-        </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Clube (opcional)" htmlFor="club">
-            <Input id="club" name="club" maxLength={80} />
-          </Field>
-          <Field label="Técnico (opcional)" htmlFor="coachName">
-            <Input id="coachName" name="coachName" maxLength={80} />
-          </Field>
-        </div>
-        <Field label="Provas que você salta">
-          <ChipGroup name="diveEvents" options={DIVE_EVENTS.map((e) => ({ value: e.value, label: e.label }))} />
-        </Field>
-      </Step>
-
-      <Step
-        index={1}
-        step={step}
-       
-        title="Linha do tempo"
-        subtitle="A contagem regressiva do painel usa a data de retorno. Se ainda não souber, defina depois em Ajustes."
-      >
-        <Field label="Início da preparação" htmlFor="prepStartDate">
-          <Input id="prepStartDate" name="prepStartDate" type="date" defaultValue={DEFAULT_PREP_START} required />
-        </Field>
-        <Field label="Retorno aos treinos na piscina (opcional)" htmlFor="returnDate">
-          <Input id="returnDate" name="returnDate" type="date" min="2026-12-05" />
-        </Field>
-        <Field label="Nome do marco" htmlFor="returnLabel" hint="Aparece na contagem regressiva.">
-          <Input id="returnLabel" name="returnLabel" defaultValue="Retorno aos treinos na piscina" maxLength={80} />
-        </Field>
-      </Step>
-
-      <Step
-        index={2}
-        step={step}
-       
-        title="Sua rotina"
-        subtitle="Horários base para lembretes, refeições e sugestões do dia. Tudo pode ser ajustado depois."
-      >
-        <div className="grid grid-cols-2 gap-4">
-          <Field label="Acordar" htmlFor="wakeTime">
-            <Input id="wakeTime" name="wakeTime" type="time" defaultValue="07:00" required />
-          </Field>
-          <Field label="Dormir" htmlFor="sleepTime">
-            <Input id="sleepTime" name="sleepTime" type="time" defaultValue="22:30" required />
-          </Field>
-        </div>
-        <p className="-mt-1 text-xs leading-relaxed text-dim">
-          Referência para adolescentes de 13 a 18 anos: 8 a 10 horas de sono por noite (Academia Americana de Medicina do
-          Sono).
-        </p>
-        <Field label="Dias de academia">
-          <ChipGroup name="gymDays" options={WEEKDAYS} defaultValue={["1", "3", "5"]} />
-        </Field>
-        <div className="grid grid-cols-2 gap-4">
-          <Field label="Horário da academia" htmlFor="gymTime">
-            <Input id="gymTime" name="gymTime" type="time" defaultValue="16:00" required />
-          </Field>
-          <Field label="Duração (min)" htmlFor="gymDurationMin">
-            <Input id="gymDurationMin" name="gymDurationMin" type="number" inputMode="numeric" min={20} max={240} defaultValue={75} required />
-          </Field>
-        </div>
-      </Step>
-
-      <Step
-        index={3}
-        step={step}
-       
-        title="Alimentação"
-        subtitle="As sugestões priorizam comida suficiente, variada e prática para quem treina e está em crescimento."
-      >
-        <Field label="Padrão alimentar">
-          <Segmented
-            name="dietaryPattern"
-            defaultValue="onivoro"
-            options={Object.entries(DIET_LABEL).map(([value, label]) => ({ value, label: label.split(" (")[0] }))}
-          />
-        </Field>
-        <Field label="Alergias ou intolerâncias" hint="Receitas com esses itens não serão sugeridas.">
-          <ChipGroup name="allergies" size="sm" options={Object.entries(ALLERGEN_LABEL).map(([value, label]) => ({ value, label }))} />
-        </Field>
-        <Field label="Alimentos que você não gosta" htmlFor="dislikes" hint="Separe por vírgula. Ex.: beterraba, berinjela">
-          <Textarea id="dislikes" name="dislikes" rows={2} maxLength={600} />
-        </Field>
-        <Field label="Alimentos favoritos" htmlFor="likes" hint="Ganham prioridade nas sugestões.">
-          <Textarea id="likes" name="likes" rows={2} maxLength={600} />
-        </Field>
-      </Step>
-
-      <Step index={4} step={step} title="Tudo pronto" subtitle="Últimos detalhes para o app já começar útil.">
-        <div className="divide-y divide-line rounded-3xl border border-line bg-surface px-4">
-          <Toggle
-            name="importTemplates"
-            defaultChecked
-            label="Criar fichas de academia sugeridas"
-            description="Três fichas (A, B e C) com foco em saltos ornamentais, sem cargas definidas — ajuste com seu instrutor."
-          />
-          <Toggle
-            name="createHabits"
-            defaultChecked
-            label="Criar hábitos iniciais"
-            description="Mobilidade, visualização dos saltos, horário de sono e café da manhã. Edite quando quiser."
-          />
-        </div>
-        <Field label="Meta diária de água (ml)" htmlFor="hydrationGoalMl" hint="Valor de referência ajustável. Combine com seu nutricionista.">
-          <Input id="hydrationGoalMl" name="hydrationGoalMl" type="number" inputMode="numeric" min={500} max={6000} step={100} defaultValue={2000} required />
-        </Field>
-        <p className="rounded-2xl border border-line bg-surface-2 p-4 text-xs leading-relaxed text-muted">
-          O PROJECT 2027 organiza sua rotina e registra sua evolução. Ele não substitui o acompanhamento do seu técnico,
-          instrutor, nutricionista ou médico. Em caso de dor, pare e procure um profissional.
-        </p>
-      </Step>
 
       <div className="mt-10 flex items-center justify-between gap-3">
         {step > 0 ? (
@@ -193,34 +287,18 @@ export function OnboardingWizard({ defaultName }: { defaultName: string }) {
             Continuar <ArrowRight className="size-4" />
           </Button>
         ) : (
-          <SubmitButton size="lg">Começar a preparação</SubmitButton>
+          <SubmitButton size="lg">Começar</SubmitButton>
         )}
       </div>
     </ActionForm>
   );
 }
 
-function Step({
-  index,
-  step,
-  title,
-  subtitle,
-  children,
-}: {
-  index: number;
-  step: number;
-  title: string;
-  subtitle: string;
-  children: React.ReactNode;
-}) {
+function Step({ index, step, title, subtitle, children }: { index: number; step: number; title: string; subtitle: string; children: React.ReactNode }) {
   return (
-    <div
-      data-onboarding-step={index}
-      hidden={index !== step}
-      className="animate-[stepIn_0.45s_var(--ease-out-expo)]"
-    >
+    <div data-onboarding-step={index} hidden={index !== step} className="animate-[stepIn_0.45s_var(--ease-out-expo)]">
       <h1 className="num text-[38px] font-bold uppercase leading-none tracking-tight">{title}</h1>
-      <p className="mt-3 text-[15px] leading-relaxed text-muted">{subtitle}</p>
+      <p className="mt-3 text-base leading-relaxed text-muted">{subtitle}</p>
       <div className="mt-8 space-y-5">{children}</div>
     </div>
   );

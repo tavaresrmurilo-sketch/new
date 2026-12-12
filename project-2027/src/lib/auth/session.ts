@@ -11,7 +11,7 @@ export const SESSION_COOKIE = "p27_session";
 const SESSION_DAYS = 30;
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 180;
 
-export type SessionUser = { id: string; email: string; name: string };
+export type SessionUser = { id: string; email: string; name: string; birthDate: string | null };
 
 export async function createSession(userId: string): Promise<void> {
   const token = randomToken(32);
@@ -45,6 +45,7 @@ export const getSession = cache(async (): Promise<{ sessionId: string; user: Ses
       id: users.id,
       email: users.email,
       name: users.name,
+      birthDate: users.birthDate,
     })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
@@ -58,7 +59,7 @@ export const getSession = cache(async (): Promise<{ sessionId: string; user: Ses
       .set({ lastSeenAt: new Date(), expiresAt: new Date(Date.now() + SESSION_DAYS * 86_400_000) })
       .where(eq(sessions.id, row.sessionId));
   }
-  return { sessionId: row.sessionId, user: { id: row.id, email: row.email, name: row.name } };
+  return { sessionId: row.sessionId, user: { id: row.id, email: row.email, name: row.name, birthDate: row.birthDate } };
 });
 
 export async function requireUser(): Promise<SessionUser> {

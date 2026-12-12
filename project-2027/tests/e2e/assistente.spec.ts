@@ -70,17 +70,17 @@ test.describe("Assistente com IA real", () => {
     const consult = await ask(page, "Qual é meu treino de hoje e o que tenho na agenda amanhã?", 90_000);
     await expect(consult).not.toContainText(/Não consegui|indisponível|limite/i);
 
-    const proposal = await ask(page, "Crie uma tarefa para amanhã às 10h: comprar sapatilha nova.", 90_000);
+    const proposal = await ask(page, "Crie uma tarefa para amanhã às 10h: comprar tênis novo para caminhada.", 90_000);
     await expect(proposal.getByRole("button", { name: "Confirmar" })).toBeVisible();
     // Nada é criado antes de confirmar (conferido em outra aba)
     const other = await page.context().newPage();
     await other.goto("/agenda/tarefas");
-    await expect(other.getByText(/sapatilha/i)).toHaveCount(0);
+    await expect(other.getByText(/tênis/i)).toHaveCount(0);
     await other.close();
     await proposal.getByRole("button", { name: "Confirmar" }).click();
     await expect(page.locator("[data-sonner-toast]").first()).toBeVisible();
     await page.goto("/agenda/tarefas");
-    await expect(page.getByText(/sapatilha/i).first()).toBeVisible();
+    await expect(page.getByText(/tênis/i).first()).toBeVisible();
 
     await page.goto("/assistente");
     const food = await ask(page, "Me sugira um lanche pós-treino com o que costuma ter em casa.", 90_000);
@@ -92,7 +92,7 @@ test.describe("Assistente com IA real", () => {
     await page.getByRole("button", { name: "Gerar 3 receitas" }).click();
     const toast = page.locator("[data-sonner-toast]").first();
     await expect(toast).toBeVisible({ timeout: 150_000 });
-    // Receitas com alérgenos do atleta são descartadas no servidor antes de salvar (recipe-validation).
+    // Receitas com alérgenos da pessoa são descartadas no servidor antes de salvar (recipe-validation).
     await expect(toast).toContainText(/receitas? criadas?/i);
   });
 });

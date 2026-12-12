@@ -6,7 +6,7 @@ import { aiPendingActions, events, restDays, tasks, type AssistantActionView, ty
 import { addToPantry, addToShopping, planMealFor } from "@/lib/nutrition/service";
 
 /**
- * Ações propostas pelo assistente. Nada é gravado nas tabelas do atleta até ele confirmar.
+ * Ações propostas pelo assistente. Nada é gravado nas tabelas da pessoa até ela confirmar.
  * O payload é validado de novo na execução (pode ter passado tempo desde a proposta).
  */
 

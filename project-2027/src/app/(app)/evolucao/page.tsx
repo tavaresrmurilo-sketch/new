@@ -1,76 +1,34 @@
-import {
-  ArrowRight,
-  BookOpen,
-  CalendarDays,
-  ChartNoAxesColumnIncreasing,
-  Flag,
-  MapPin,
-  Target,
-  Trophy,
-} from "lucide-react";
+import { ArrowRight, BookOpen, CalendarCheck, Dumbbell, Flag, Flame, Target, Trophy } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { BarSeries } from "@/components/charts/bar-series";
+import { LineSeries } from "@/components/charts/line-series";
 import { Meter, StatTile } from "@/components/charts/stat-tile";
-import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PageHeader, SectionTitle } from "@/components/ui/page-header";
 import { getContext } from "@/lib/context";
-import {
-  bestCompetitionTotals,
-  getCompetitions,
-  getDiveScores,
-  getGoals,
-  getJournal,
-  getStandards,
-  medalCounts,
-} from "@/lib/data/sports";
-import { getWeeklySummary, prepDayInfo } from "@/lib/data/summary";
-import {
-  addDays,
-  diffDays,
-  formatDateBr,
-  formatDayMonth,
-  formatDuration,
-} from "@/lib/dates";
-import { COMPETITION_LEVELS, labelOf } from "@/lib/labels";
-import { DIVE_EVENT_LABEL } from "@/lib/profile-defaults";
-import { formatScore } from "@/lib/sports/dive";
+import { getProgressOverview } from "@/lib/data/progress";
+import { getGoals, getJournal, getPersonalRecords } from "@/lib/data/sports";
+import { prepDayInfo } from "@/lib/data/summary";
+import { getStrengthBests } from "@/lib/data/training";
+import { diffDays, formatDateBr, formatDuration } from "@/lib/dates";
 import { EvoNav } from "./_components/evo-nav";
-import { MedalDisc } from "./_components/medal";
 
-export const metadata: Metadata = { title: "Evolução esportiva" };
+export const metadata: Metadata = { title: "Evolução" };
 
-const fmt = (v: number) =>
-  v.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+const fmt = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 
-function SeeAll({
-  href,
-  children = "Ver tudo",
-}: {
-  href: string;
-  children?: ReactNode;
-}) {
+function SeeAll({ href, children = "Ver tudo" }: { href: string; children?: ReactNode }) {
   return (
-    <Link
-      href={href}
-      className="inline-flex items-center gap-1 text-xs font-semibold text-accent-bright hover:underline"
-    >
+    <Link href={href} className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-accent-bright hover:underline">
       {children} <ArrowRight className="size-3.5" />
     </Link>
   );
 }
 
-function EmptyLine({
-  text,
-  href,
-  cta,
-}: {
-  text: string;
-  href: string;
-  cta: string;
-}) {
+function EmptyLine({ text, href, cta }: { text: string; href: string; cta: string }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-dashed border-line-strong px-4 py-4">
       <p className="text-sm text-muted">{text}</p>
@@ -83,205 +41,160 @@ function EmptyLine({
 
 export default async function EvolutionOverviewPage() {
   const { user, profile, today } = await getContext();
-  const since30 = addDays(today, -29);
-  const [competitions, goals, standards, dives, journal, week] =
-    await Promise.all([
-      getCompetitions(user.id),
-      getGoals(user.id),
-      getStandards(user.id),
-      getDiveScores(user.id, since30, today),
-      getJournal(user.id, 2),
-      getWeeklySummary(user.id, profile, today, today),
-    ]);
+  const [progress, goals, records, strength, journal] = await Promise.all([
+    getProgressOverview(user.id, profile, today),
+    getGoals(user.id),
+    getPersonalRecords(user.id),
+    getStrengthBests(user.id),
+    getJournal(user.id, 2),
+  ]);
 
-  const medals = medalCounts(competitions);
-  const medalTotal = medals.ouro + medals.prata + medals.bronze;
-  const next = competitions
-    .filter(
-      (c) =>
-        c.startDate >= today &&
-        c.status !== "concluida" &&
-        c.status !== "cancelada",
-    )
-    .sort((a, b) => a.startDate.localeCompare(b.startDate))[0];
-  const prep = prepDayInfo(profile, today);
-
+  const journey = prepDayInfo(profile, today);
+  const week = progress.weeks[progress.weeks.length - 1]!;
+  const lastWeek = progress.weeks[progress.weeks.length - 2] ?? null;
   const activeGoals = goals.filter((g) => g.status === "ativa");
   const doneGoals = goals.filter((g) => g.status === "concluida").length;
+  const hasHabits = progress.weeks.some((w) => w.habitsRate !== null);
 
-  const standardRows = standards
-    .map((s) => {
-      const pool = s.validFrom
-        ? competitions.filter((c) => c.startDate >= s.validFrom!)
-        : competitions;
-      const best = bestCompetitionTotals(pool).get(s.event) ?? null;
-      return { s, best, gap: best ? s.requiredScore - best.total : null };
-    })
-    .sort((a, b) => {
-      const ra = a.gap !== null && a.gap <= 0;
-      const rb = b.gap !== null && b.gap <= 0;
-      if (ra !== rb) return ra ? 1 : -1;
-      if (a.gap === null || b.gap === null) return a.gap === null ? 1 : -1;
-      return a.gap - b.gap;
-    });
-  const reachedStandards = standardRows.filter(
-    (r) => r.gap !== null && r.gap <= 0,
-  ).length;
+  const latestRecords = [...records].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
+  const topStrength = [...strength].sort((a, b) => b.e1rm - a.e1rm).slice(0, 3);
 
-  const bestDive = dives.reduce<(typeof dives)[number] | null>(
-    (best, d) => (!best || d.totalScore > best.totalScore ? d : best),
-    null,
-  );
-  const distinctDives = new Set(dives.map((d) => `${d.event}:${d.diveCode}`))
-    .size;
-  const competitionDives = dives.filter(
-    (d) => d.context === "competicao",
-  ).length;
+  const sessionsData = progress.weeks.map((w, i) => ({
+    label: w.label,
+    full: `Semana de ${w.label}${i === progress.weeks.length - 1 ? " (atual)" : ""}`,
+    value: w.sessionsDone,
+    emphasis: i === progress.weeks.length - 1,
+  }));
+  const consistencyData = progress.weeks.map((w) => ({
+    semana: w.label,
+    habitos: w.habitsRate,
+    agua: w.hydrationRate,
+  }));
 
   return (
     <div>
-      <PageHeader
-        eyebrow="Evolução"
-        title="Evolução esportiva"
-        subtitle="Competições, saltos, metas e índices em um só lugar, rumo a 2027."
-      />
+      <PageHeader eyebrow="Evolução" title="Sua evolução" subtitle="Constância, metas e recordes — comparando você só com você." />
       <EvoNav />
 
       <div className="grid gap-3 md:grid-cols-3">
-        {next ? (
-          <Link
-            href={`/evolucao/competicoes/${next.id}`}
-            className="flex flex-col rounded-card border border-accent-line bg-[linear-gradient(135deg,rgb(47_124_255/0.22),rgb(47_124_255/0.03)_65%)] p-5 transition-colors hover:border-accent"
-          >
-            <p className="label-caps flex items-center gap-2 text-accent-bright">
-              <CalendarDays className="size-3.5" /> Próxima competição
-            </p>
-            <p className="mt-2 line-clamp-2 text-lg font-semibold leading-snug text-fg">
-              {next.name}
-            </p>
-            <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted">
-              <span>{formatDateBr(next.startDate)}</span>
-              <span>{labelOf(COMPETITION_LEVELS, next.level)}</span>
-              {next.location && (
-                <span className="inline-flex items-center gap-1">
-                  <MapPin className="size-3" /> {next.location}
-                </span>
-              )}
-            </p>
-            <p className="num mt-auto pt-4 text-4xl font-bold leading-none text-fg">
-              {diffDays(today, next.startDate) === 0
-                ? "Hoje"
-                : diffDays(today, next.startDate)}
-              {diffDays(today, next.startDate) > 0 && (
-                <span className="ml-1.5 text-base font-semibold text-muted">
-                  {diffDays(today, next.startDate) === 1 ? "dia" : "dias"}
-                </span>
-              )}
-            </p>
-          </Link>
-        ) : (
-          <Card className="flex flex-col p-5">
-            <p className="label-caps flex items-center gap-2 text-muted">
-              <CalendarDays className="size-3.5" /> Próxima competição
-            </p>
-            <p className="mt-2 text-sm leading-relaxed text-muted">
-              Nenhuma competição futura cadastrada. Adicione o calendário de
-              2027 assim que for divulgado.
-            </p>
-            <Link
-              href="/evolucao/competicoes"
-              className={buttonClasses("secondary", "sm", "mt-auto self-start")}
-            >
-              Abrir competições
-            </Link>
-          </Card>
-        )}
-
-        <Link
-          href="/evolucao/medalhas"
-          className="flex flex-col rounded-card border border-line bg-surface p-5 transition-colors hover:border-line-strong"
-        >
-          <p className="label-caps flex items-center gap-2 text-muted">
-            <Trophy className="size-3.5" /> Medalhas
-          </p>
-          {medalTotal === 0 ? (
-            <p className="mt-2 text-sm leading-relaxed text-muted">
-              As medalhas aparecem aqui quando você registra resultados com
-              pódio nas competições.
-            </p>
-          ) : (
-            <div className="mt-3 flex items-end gap-5">
-              {(["ouro", "prata", "bronze"] as const).map((m) => (
-                <div key={m} className="flex flex-col items-center gap-1.5">
-                  <MedalDisc type={m} size={34} />
-                  <span className="num text-2xl font-bold leading-none text-fg">
-                    {medals[m]}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-          <p className="mt-auto pt-3 text-xs text-dim">
-            {medalTotal > 0
-              ? `${medalTotal} ${medalTotal === 1 ? "medalha" : "medalhas"} em ${competitions.length} ${competitions.length === 1 ? "competição" : "competições"}`
-              : `${competitions.length} ${competitions.length === 1 ? "competição registrada" : "competições registradas"}`}
-          </p>
-        </Link>
-
         <Card className="flex flex-col p-5">
           <p className="label-caps flex items-center gap-2 text-muted">
-            <Flag className="size-3.5" /> Preparação
+            <Flag className="size-3.5" /> Jornada
           </p>
-          {prep.dayNumber !== null ? (
-            <p className="num mt-2 text-4xl font-bold leading-none text-fg">
-              Dia {prep.dayNumber}
-            </p>
+          {journey.dayNumber !== null ? (
+            <p className="num mt-2 text-4xl font-bold leading-none text-fg">Dia {journey.dayNumber}</p>
           ) : (
             <p className="mt-2 text-sm text-muted">
-              Começa em {prep.daysToStart}{" "}
-              {prep.daysToStart === 1 ? "dia" : "dias"}.
+              Começa em {journey.daysToStart} {journey.daysToStart === 1 ? "dia" : "dias"}.
             </p>
           )}
           <p className="mt-2 text-sm text-muted">
-            {prep.daysToReturn !== null
-              ? prep.daysToReturn > 0
-                ? `Faltam ${prep.daysToReturn} ${prep.daysToReturn === 1 ? "dia" : "dias"} para: ${profile.returnLabel.toLowerCase()}.`
-                : prep.daysToReturn === 0
-                  ? `Hoje: ${profile.returnLabel.toLowerCase()}.`
-                  : `${profile.returnLabel} desde ${formatDateBr(profile.returnDate as string)}.`
-              : "Defina a data de retorno nos Ajustes para ver a contagem regressiva."}
+            {journey.daysToReturn !== null && profile.returnDate
+              ? journey.daysToReturn > 0
+                ? `Faltam ${journey.daysToReturn} ${journey.daysToReturn === 1 ? "dia" : "dias"} para: ${profile.returnLabel}.`
+                : journey.daysToReturn === 0
+                  ? `Hoje: ${profile.returnLabel}.`
+                  : `${profile.returnLabel} · ${formatDateBr(profile.returnDate)}.`
+              : "Desde o início da sua jornada no PROJECT 2027."}
           </p>
-          {prep.progress !== null && (
-            <Meter
-              value={prep.progress}
-              max={1}
-              className="mt-auto pt-4"
-              label="Progresso da preparação"
-            />
+          {journey.progress !== null && journey.daysToReturn !== null && journey.daysToReturn >= 0 && (
+            <Meter value={journey.progress} max={1} className="mt-auto pt-4" label="Progresso até o marco" />
           )}
-          {prep.daysToReturn === null && (
-            <Link
-              href="/ajustes#preparacao"
-              className={buttonClasses("secondary", "sm", "mt-auto self-start")}
-            >
-              Definir data
+          {journey.daysToReturn === null && (
+            <Link href="/ajustes#marco" className={buttonClasses("secondary", "sm", "mt-auto self-start")}>
+              Definir um marco
             </Link>
           )}
+        </Card>
+
+        <Card className="flex flex-col p-5">
+          <p className="label-caps flex items-center gap-2 text-muted">
+            <Flame className="size-3.5" /> Constância
+          </p>
+          <p className="num mt-2 text-4xl font-bold leading-none text-fg">
+            {progress.weekStreak}
+            <span className="ml-1.5 text-base font-semibold text-muted">{progress.weekStreak === 1 ? "semana" : "semanas"}</span>
+          </p>
+          <p className="mt-2 text-sm text-muted">
+            {progress.weekStreak > 0 ? "seguidas com pelo menos um treino." : "Conclua um treino para começar a sequência."}
+          </p>
+          <p className="mt-auto pt-3 text-xs text-dim">
+            {progress.activeWeeks} de {progress.weeks.length} semanas ativas · {progress.totals.sessions} {progress.totals.sessions === 1 ? "treino" : "treinos"}
+            {progress.totals.minutes > 0 ? ` · ${formatDuration(progress.totals.minutes)}` : ""}
+          </p>
+        </Card>
+
+        <Card className="flex flex-col p-5">
+          <p className="label-caps flex items-center gap-2 text-muted">
+            <CalendarCheck className="size-3.5" /> Esta semana
+          </p>
+          <dl className="mt-3 grid grid-cols-3 gap-3">
+            <div>
+              <dt className="text-[11px] text-dim">Treinos</dt>
+              <dd className="num text-2xl font-bold text-fg">
+                {week.sessionsDone}
+                {week.sessionsPlanned > 0 && <span className="text-sm font-medium text-muted">/{week.sessionsPlanned}</span>}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[11px] text-dim">Hábitos</dt>
+              <dd className="num text-2xl font-bold text-fg">{week.habitsRate !== null ? `${week.habitsRate}%` : "—"}</dd>
+            </div>
+            <div>
+              <dt className="text-[11px] text-dim">Água na meta</dt>
+              <dd className="num text-2xl font-bold text-fg">{week.hydrationRate !== null ? `${week.hydrationRate}%` : "—"}</dd>
+            </div>
+          </dl>
+          <p className="mt-auto pt-3 text-xs text-dim">
+            {lastWeek
+              ? `Semana passada: ${lastWeek.sessionsDone} ${lastWeek.sessionsDone === 1 ? "treino" : "treinos"}${lastWeek.habitsRate !== null ? ` · hábitos ${lastWeek.habitsRate}%` : ""}${lastWeek.sleepAvgMin !== null ? ` · sono ${formatDuration(lastWeek.sleepAvgMin)}` : ""}`
+              : "Os dados da semana passada aparecem aqui."}
+          </p>
+        </Card>
+      </div>
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader label="Últimas 8 semanas" title="Treinos por semana" icon={<Dumbbell className="size-3.5" />} href="/treino/historico" hrefLabel="Histórico" />
+          <CardBody className="pt-2">
+            {progress.totals.sessions === 0 ? (
+              <p className="py-8 text-center text-sm text-muted">Seus treinos concluídos aparecem aqui, semana a semana.</p>
+            ) : (
+              <BarSeries data={sessionsData} unit="treinos" emphasisMode height={190} tableCaption="Treinos concluídos por semana" />
+            )}
+          </CardBody>
+        </Card>
+        <Card>
+          <CardHeader label="Últimas 8 semanas" title="Hábitos e hidratação" icon={<Target className="size-3.5" />} href="/hoje" hrefLabel="Hoje" />
+          <CardBody className="pt-2">
+            {!hasHabits && progress.weeks.every((w) => !w.hydrationRate) ? (
+              <p className="py-8 text-center text-sm text-muted">Marque hábitos e registre a água no painel para ver a sua constância aqui.</p>
+            ) : (
+              <LineSeries
+                data={consistencyData}
+                xKey="semana"
+                series={[
+                  { key: "habitos", label: "Hábitos cumpridos" },
+                  { key: "agua", label: "Dias na meta de água" },
+                ]}
+                format="percent"
+                yDomain={[0, 100]}
+                height={190}
+                tableCaption="Percentual semanal de hábitos cumpridos e de dias na meta de água"
+              />
+            )}
+          </CardBody>
         </Card>
       </div>
 
       <SectionTitle action={<SeeAll href="/evolucao/metas">Metas</SeeAll>}>
         <span className="inline-flex items-center gap-2">
-          <Target className="size-4 text-accent-bright" /> Metas 2027
+          <Target className="size-4 text-accent-bright" /> Metas
         </span>
       </SectionTitle>
       {activeGoals.length === 0 ? (
         <EmptyLine
-          text={
-            doneGoals > 0
-              ? `${doneGoals} ${doneGoals === 1 ? "meta conquistada" : "metas conquistadas"}. Defina as próximas.`
-              : "Nenhuma meta ativa ainda."
-          }
+          text={doneGoals > 0 ? `${doneGoals} ${doneGoals === 1 ? "meta conquistada" : "metas conquistadas"}. Defina as próximas.` : "Nenhuma meta ativa ainda. Metas com prazo e medida ajudam a manter o foco."}
           href="/evolucao/metas"
           cta="Definir metas"
         />
@@ -289,35 +202,15 @@ export default async function EvolutionOverviewPage() {
         <ul className="grid gap-3 md:grid-cols-3">
           {activeGoals.slice(0, 3).map((g) => {
             const measurable = g.targetValue !== null && g.targetValue !== 0;
-            const ratio =
-              measurable && g.currentValue !== null
-                ? g.currentValue / (g.targetValue as number)
-                : null;
-            const daysLeft = g.targetDate
-              ? diffDays(today, g.targetDate)
-              : null;
+            const ratio = measurable && g.currentValue !== null ? g.currentValue / (g.targetValue as number) : null;
+            const daysLeft = g.targetDate ? diffDays(today, g.targetDate) : null;
             return (
               <li key={g.id}>
-                <Link
-                  href="/evolucao/metas"
-                  className="flex h-full flex-col rounded-card border border-line bg-surface p-4 transition-colors hover:border-line-strong"
-                >
-                  <p className="line-clamp-2 text-[15px] font-semibold leading-snug text-fg">
-                    {g.title}
-                  </p>
+                <Link href="/evolucao/metas" className="flex h-full flex-col rounded-card border border-line bg-surface p-4 transition-colors hover:border-line-strong">
+                  <p className="line-clamp-2 text-[15px] font-semibold leading-snug text-fg">{g.title}</p>
                   {daysLeft !== null && (
-                    <p
-                      className={
-                        daysLeft < 0
-                          ? "mt-1 text-xs font-semibold text-warn"
-                          : "mt-1 text-xs text-dim"
-                      }
-                    >
-                      {daysLeft > 0
-                        ? `Faltam ${daysLeft} dias`
-                        : daysLeft === 0
-                          ? "Prazo hoje"
-                          : "Prazo vencido"}
+                    <p className={daysLeft < 0 ? "mt-1 text-xs font-semibold text-warn" : "mt-1 text-xs text-dim"}>
+                      {daysLeft > 0 ? `Faltam ${daysLeft} dias` : daysLeft === 0 ? "Prazo hoje" : "Prazo vencido"}
                     </p>
                   )}
                   {ratio !== null ? (
@@ -329,23 +222,12 @@ export default async function EvolutionOverviewPage() {
                             / {fmt(g.targetValue as number)} {g.unit ?? ""}
                           </span>
                         </span>
-                        <span className="font-semibold tabular-nums text-muted">
-                          {Math.round(Math.min(1, Math.max(0, ratio)) * 100)}%
-                        </span>
+                        <span className="font-semibold tabular-nums text-muted">{Math.round(Math.min(1, Math.max(0, ratio)) * 100)}%</span>
                       </div>
-                      <Meter
-                        value={Math.max(0, ratio)}
-                        max={1}
-                        tone={ratio >= 1 ? "ok" : "accent"}
-                        label={`Progresso de ${g.title}`}
-                      />
+                      <Meter value={Math.max(0, ratio)} max={1} tone={ratio >= 1 ? "ok" : "accent"} label={`Progresso de ${g.title}`} />
                     </div>
                   ) : (
-                    <p className="mt-auto pt-3 text-xs text-dim">
-                      {measurable
-                        ? "Atualize o valor atual para ver o progresso."
-                        : "Meta sem medida numérica."}
-                    </p>
+                    <p className="mt-auto pt-3 text-xs text-dim">{measurable ? "Atualize o valor atual para ver o progresso." : "Meta sem medida numérica."}</p>
                   )}
                 </Link>
               </li>
@@ -354,149 +236,28 @@ export default async function EvolutionOverviewPage() {
         </ul>
       )}
 
-      <SectionTitle action={<SeeAll href="/evolucao/indices">Índices</SeeAll>}>
+      <SectionTitle action={<SeeAll href="/evolucao/recordes">Recordes</SeeAll>}>
         <span className="inline-flex items-center gap-2">
-          <Flag className="size-4 text-accent-bright" /> Índices
+          <Trophy className="size-4 text-accent-bright" /> Recordes
         </span>
       </SectionTitle>
-      {standardRows.length === 0 ? (
-        <EmptyLine
-          text="Cadastre os índices oficiais para saber quanto falta em cada prova."
-          href="/evolucao/indices"
-          cta="Cadastrar índice"
-        />
+      {latestRecords.length === 0 && topStrength.length === 0 ? (
+        <EmptyLine text="Registre marcas pessoais (tempo de corrida, prancha, cargas) ou conclua treinos com carga para ver seus recordes." href="/evolucao/recordes" cta="Registrar marca" />
       ) : (
-        <Card className="divide-y divide-line">
-          {standardRows.slice(0, 3).map(({ s, best, gap }) => {
-            const reached = gap !== null && gap <= 0;
-            return (
-              <Link
-                key={s.id}
-                href="/evolucao/indices"
-                className="flex items-center gap-4 px-4 py-3.5 transition-colors hover:bg-surface-2"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-fg">
-                    {s.competition}
-                  </p>
-                  <p className="text-xs text-muted">
-                    {DIVE_EVENT_LABEL[s.event] ?? s.event} · índice{" "}
-                    {formatScore(s.requiredScore)}
-                    {best ? ` · sua melhor ${formatScore(best.total)}` : ""}
-                  </p>
-                  {best && (
-                    <Meter
-                      value={Math.min(1, best.total / s.requiredScore)}
-                      max={1}
-                      tone={reached ? "ok" : "accent"}
-                      className="mt-2"
-                      label={`Proximidade do índice ${s.competition}`}
-                    />
-                  )}
-                </div>
-                {reached ? (
-                  <Badge tone="ok">Alcançado</Badge>
-                ) : gap !== null ? (
-                  <Badge tone="accent">faltam {formatScore(gap)}</Badge>
-                ) : (
-                  <Badge>sem nota</Badge>
-                )}
-              </Link>
-            );
-          })}
-          {standardRows.length > 3 && (
-            <p className="px-4 py-2.5 text-xs text-dim">
-              {reachedStandards} de {standardRows.length} índices alcançados
-            </p>
-          )}
-        </Card>
-      )}
-
-      <SectionTitle action={<SeeAll href="/evolucao/saltos">Saltos</SeeAll>}>
-        <span className="inline-flex items-center gap-2">
-          <ChartNoAxesColumnIncreasing className="size-4 text-accent-bright" />{" "}
-          Saltos · últimos 30 dias
-        </span>
-      </SectionTitle>
-      {dives.length === 0 ? (
-        <EmptyLine
-          text="Nenhum salto registrado nos últimos 30 dias. Registre as notas dos treinos e competições."
-          href="/evolucao/saltos"
-          cta="Registrar salto"
-        />
-      ) : (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatTile
-            label="Saltos registrados"
-            value={dives.length}
-            hint={
-              competitionDives > 0
-                ? `${competitionDives} em competição`
-                : "todos em treino"
-            }
-          />
-          <StatTile label="Saltos diferentes" value={distinctDives} />
-          <StatTile
-            label="Melhor nota"
-            value={bestDive ? formatScore(bestDive.totalScore) : "—"}
-            hint={
-              bestDive
-                ? `${bestDive.diveCode} · GD ${bestDive.difficulty.toLocaleString("pt-BR", { minimumFractionDigits: 1 })} · ${formatDayMonth(bestDive.date)}`
-                : undefined
-            }
-          />
-          <StatTile
-            label="Média por salto"
-            value={formatScore(
-              dives.reduce((sum, d) => sum + d.totalScore, 0) / dives.length,
-            )}
-            hint={
-              bestDive
-                ? (DIVE_EVENT_LABEL[bestDive.event] ?? bestDive.event)
-                : undefined
-            }
-          />
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+          {topStrength.map((s) => (
+            <StatTile key={s.exerciseId} label={s.name} value={fmt(s.e1rm)} unit="kg" hint="1RM estimado" />
+          ))}
+          {latestRecords.map((r) => (
+            <StatTile key={r.id} label={r.name} value={fmt(r.value)} unit={r.unit} hint={formatDateBr(r.date)} />
+          ))}
         </div>
       )}
 
       <div className="mt-8 grid gap-3 md:grid-cols-2">
-        <Link
-          href="/evolucao/relatorio"
-          className="flex flex-col rounded-card border border-line bg-surface p-5 transition-colors hover:border-line-strong"
-        >
+        <Link href="/evolucao/relatorio" className="flex flex-col rounded-card border border-line bg-surface p-5 transition-colors hover:border-line-strong">
           <p className="label-caps text-muted">Relatório da semana</p>
-          <p className="mt-2 text-sm text-muted">
-            {week.complete
-              ? "Semana completa"
-              : `Em andamento · ${week.elapsedDays} de 7 dias`}
-          </p>
-          <dl className="mt-3 grid grid-cols-3 gap-3">
-            <div>
-              <dt className="text-[11px] text-dim">Treinos</dt>
-              <dd className="num text-2xl font-bold text-fg">
-                {week.sessionsDone}
-                {week.sessionsPlanned > 0 && (
-                  <span className="text-sm font-medium text-muted">
-                    /{week.sessionsPlanned}
-                  </span>
-                )}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-[11px] text-dim">Sono médio</dt>
-              <dd className="num text-2xl font-bold text-fg">
-                {week.sleepAvgMin !== null
-                  ? formatDuration(week.sleepAvgMin)
-                  : "—"}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-[11px] text-dim">Saltos</dt>
-              <dd className="num text-2xl font-bold text-fg">
-                {week.divesLogged}
-              </dd>
-            </div>
-          </dl>
+          <p className="mt-2 text-sm text-muted">Treinos, sono, hidratação, hábitos e bem-estar, comparados com a semana anterior.</p>
           <span className="mt-auto inline-flex items-center gap-1 pt-4 text-xs font-semibold text-accent-bright">
             Abrir relatório <ArrowRight className="size-3.5" />
           </span>
@@ -505,28 +266,19 @@ export default async function EvolutionOverviewPage() {
         <Card className="flex flex-col p-5">
           <div className="flex items-center justify-between gap-3">
             <p className="label-caps flex items-center gap-2 text-muted">
-              <BookOpen className="size-3.5" /> Diário de treino
+              <BookOpen className="size-3.5" /> Diário
             </p>
             <SeeAll href="/evolucao/diario">Diário</SeeAll>
           </div>
           {journal.length === 0 ? (
-            <p className="mt-3 text-sm leading-relaxed text-muted">
-              Anote sensações, correções do técnico e aprendizados. Esses
-              registros mostram o caminho até 2027.
-            </p>
+            <p className="mt-3 text-sm leading-relaxed text-muted">Anote como se sentiu, o que funcionou e o que quer ajustar. Esses registros mostram o seu caminho.</p>
           ) : (
             <ul className="mt-3 space-y-3">
               {journal.map((j) => (
                 <li key={j.id}>
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-dim">
-                    {formatDateBr(j.date)}
-                  </p>
-                  {j.title && (
-                    <p className="text-sm font-semibold text-fg">{j.title}</p>
-                  )}
-                  <p className="line-clamp-2 text-sm leading-relaxed text-muted">
-                    {j.content}
-                  </p>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-dim">{formatDateBr(j.date)}</p>
+                  {j.title && <p className="text-sm font-semibold text-fg">{j.title}</p>}
+                  <p className="line-clamp-2 text-sm leading-relaxed text-muted">{j.content}</p>
                 </li>
               ))}
             </ul>

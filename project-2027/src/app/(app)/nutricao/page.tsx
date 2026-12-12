@@ -1,4 +1,4 @@
-import { Check, ChevronLeft, ChevronRight, Clock, Dumbbell, ShoppingBasket, Sparkles, Undo2, X } from "lucide-react";
+import { CalendarRange, Check, ChevronLeft, ChevronRight, Clock, Droplet, Dumbbell, ShoppingBasket, Sparkles, Undo2, X } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -7,14 +7,16 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ActionButton, ConfirmButton } from "@/components/ui/confirm-button";
 import { PageHeader } from "@/components/ui/page-header";
 import { SheetButton } from "@/components/ui/sheet";
+import { WaterTracker } from "@/components/features/water-tracker";
 import { cn } from "@/lib/cn";
 import { getContext } from "@/lib/context";
 import { getRestDaysBetween, isGymDay } from "@/lib/data/agenda";
 import { getFavoriteIds, getMealsBetween, getNutritionKit, getShoppingList, suggestForSlot } from "@/lib/data/nutrition";
+import { getHydrationTotal } from "@/lib/data/recovery";
 import { addDays, capitalize, formatDateLong, isValidDate, relativeDayLabel, weekdayOf, weekdayShort } from "@/lib/dates";
 import type { MealSlot } from "@/lib/db/schema";
 import { daySchedule, MEAL_SLOTS, nextMeal, SLOT_LABEL, timeToMinutes } from "@/lib/nutrition/slots";
-import { deleteMeal, planRecipeQuick, setMealStatus } from "./actions";
+import { deleteMeal, generateShoppingFromPlan, planRecipeQuick, planWeek, setMealStatus } from "./actions";
 import { NutriNav } from "./_components/nutri-nav";
 import { PlanMealForm } from "./_components/plan-meal-form";
 import { RecipeCard } from "./_components/recipe-card";
@@ -31,13 +33,18 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
   const windowStart = addDays(day, -3) < minDate ? minDate : addDays(day, -3);
   const windowDays = Array.from({ length: 7 }, (_, i) => addDays(windowStart, i));
 
-  const [restRows, dayMeals, kit, shopping, favorites] = await Promise.all([
+  const [restRows, dayMeals, kit, shopping, favorites, weekMeals, waterToday] = await Promise.all([
     getRestDaysBetween(user.id, windowStart, addDays(windowStart, 6)),
     getMealsBetween(user.id, day, day),
     getNutritionKit(user.id, profile, today),
     getShoppingList(user.id),
     getFavoriteIds(user.id),
+    getMealsBetween(user.id, today, addDays(today, 6)),
+    getHydrationTotal(user.id, today),
   ]);
+  const weekPlanned = weekMeals.filter((m) => m.status === "planejada").length;
+  const weekWithRecipe = weekMeals.filter((m) => m.status === "planejada" && m.recipeId).length;
+  const weekDaysCovered = new Set(weekMeals.map((m) => m.date)).size;
   const restDates = new Set(restRows.map((r) => r.date));
   const gymDay = isGymDay(profile, day, restDates);
   const schedule = daySchedule(profile.mealTimes, gymDay);
@@ -72,7 +79,7 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
 
   return (
     <div>
-      <PageHeader eyebrow="Nutrição" title="Alimentação" subtitle="Comida de verdade, suficiente e variada para crescer, treinar e se recuperar bem." />
+      <PageHeader eyebrow="Nutrição" title="Alimentação" subtitle="Comida de verdade, suficiente e variada: planeje a semana, registre o que comeu e mantenha a hidratação em dia." />
       <NutriNav />
 
       <div className="mb-4 flex items-center gap-2">
@@ -101,7 +108,7 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
                     {d === today ? "Hoje" : weekdayShort(weekdayOf(d))}
                   </span>
                   <span className="num text-xl font-bold leading-tight">{Number(d.slice(8, 10))}</span>
-                  <span className={cn("mt-0.5 size-1 rounded-full", gym ? (selected ? "bg-white" : "bg-accent") : "bg-transparent")} aria-label={gym ? "dia de academia" : undefined} />
+                  <span className={cn("mt-0.5 size-1 rounded-full", gym ? (selected ? "bg-white" : "bg-accent") : "bg-transparent")} aria-label={gym ? "dia de treino" : undefined} />
                 </Link>
               </li>
             );
@@ -126,7 +133,7 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
                     {relativeDayLabel(day, today)} · {capitalize(formatDateLong(day))}
                   </p>
                   <p className="mt-0.5 text-xs text-muted">
-                    {gymDay ? "Dia de academia: pré e pós-treino incluídos" : restDates.has(day) ? "Dia de descanso" : "Sem academia"} · {doneCount} de {slotsShown.length} refeições feitas
+                    {gymDay ? "Dia de treino: pré e pós-treino incluídos" : restDates.has(day) ? "Dia de descanso" : "Sem treino marcado"} · {doneCount} de {slotsShown.length} refeições feitas
                   </p>
                 </div>
                 <SheetButton title="Registrar refeição" label="Registrar" variant="secondary" size="sm">
@@ -198,6 +205,7 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
                             <p className="text-[11px] text-dim">
                               <Clock className="mr-0.5 inline size-3" /> {suggestion.recipe.prepMinutes} min ·{" "}
                               {suggestion.missing.length === 0 ? "tem tudo em casa" : `falta ${suggestion.missing.slice(0, 2).map((m) => m.name.toLowerCase()).join(", ")}${suggestion.missing.length > 2 ? "…" : ""}`}
+                              {suggestion.goalHint && <span className="text-accent-bright"> · {suggestion.goalHint}</span>}
                             </p>
                           </Link>
                           <div className="flex gap-1.5">
@@ -222,17 +230,17 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
 
           {gymDay && (
             <Card>
-              <CardHeader label="Dia de treino" title="Combustível para a academia" icon={<Dumbbell className="size-3.5" />} />
+              <CardHeader label="Dia de treino" title="Energia para o treino" icon={<Dumbbell className="size-3.5" />} />
               <CardBody>
                 <ul className="space-y-3 text-sm leading-relaxed text-muted">
                   <li>
                     <span className="font-semibold text-fg">Pré-treino (1 a 2 h antes):</span> algo leve e fácil de digerir, com carboidrato e um pouco de proteína — pão com ovo, banana com iogurte, tapioca com queijo.
                   </li>
                   <li>
-                    <span className="font-semibold text-fg">Pós-treino (até 2 h depois):</span> refeição completa com carboidrato, proteína e vegetais para recuperar e crescer.
+                    <span className="font-semibold text-fg">Pós-treino (até 2 h depois):</span> refeição completa com carboidrato, proteína e vegetais para se recuperar bem.
                   </li>
                   <li>
-                    <span className="font-semibold text-fg">Água:</span> beba antes, durante e depois. Leve a garrafa para a academia.
+                    <span className="font-semibold text-fg">Água:</span> beba antes, durante e depois. Leve sua garrafa de água.
                   </li>
                 </ul>
                 <p className="mt-4 text-xs text-dim">Orientações gerais. Quantidades e ajustes individuais devem ser definidos com nutricionista.</p>
@@ -242,6 +250,35 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
         </div>
 
         <div className="space-y-4 lg:col-span-4">
+          <Card>
+            <CardHeader label="Próximos 7 dias" title="Planejamento da semana" icon={<CalendarRange className="size-3.5" />} />
+            <CardBody>
+              <p className="text-sm text-muted">
+                {weekPlanned === 0
+                  ? "Nenhuma refeição planejada ainda. Monte a semana em um toque, com receitas que respeitam suas preferências e restrições."
+                  : `${weekPlanned} ${weekPlanned === 1 ? "refeição planejada" : "refeições planejadas"} em ${weekDaysCovered} ${weekDaysCovered === 1 ? "dia" : "dias"}. Os horários vazios podem ser completados automaticamente.`}
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <ActionButton action={planWeek.bind(null, true)} variant="primary" size="sm">
+                  <Sparkles className="size-3.5" /> Planejar semana
+                </ActionButton>
+                {weekWithRecipe > 0 && (
+                  <ActionButton action={generateShoppingFromPlan} variant="secondary" size="sm">
+                    <ShoppingBasket className="size-3.5" /> Atualizar lista
+                  </ActionButton>
+                )}
+              </div>
+              <p className="mt-3 text-[11px] leading-relaxed text-dim">Só preenche horários vazios, varia as receitas e já coloca na lista de compras o que falta em casa.</p>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader label="Hoje" title="Hidratação" icon={<Droplet className="size-3.5" />} href="/recuperacao" hrefLabel="Histórico" />
+            <CardBody>
+              <WaterTracker total={waterToday} goal={profile.hydrationGoalMl} />
+            </CardBody>
+          </Card>
+
           <Card>
             <CardHeader label="Com o que você tem" title="Dá para preparar" href="/nutricao/geladeira" hrefLabel="Geladeira" />
             <CardBody>

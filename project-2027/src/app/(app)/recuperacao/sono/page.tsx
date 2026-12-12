@@ -12,7 +12,6 @@ import { SheetButton } from "@/components/ui/sheet";
 import { getContext } from "@/lib/context";
 import { getSleepLogs } from "@/lib/data/recovery";
 import { addDays, eachDay, formatDateShort, formatDuration, minutesToTime, timeToMinutes, weekdayLong, weekdayOf, weekdayShort } from "@/lib/dates";
-import { TEEN_SLEEP_MAX_HOURS, TEEN_SLEEP_MIN_HOURS } from "@/lib/recovery/readiness";
 import { deleteSleep } from "../actions";
 import { RecNav } from "../_components/rec-nav";
 
@@ -33,10 +32,9 @@ function stdDev(values: number[]): number | null {
   return Math.sqrt(values.reduce((a, v) => a + (v - m) ** 2, 0) / values.length);
 }
 
-const inRange = (min: number) => min >= TEEN_SLEEP_MIN_HOURS * 60 && min <= TEEN_SLEEP_MAX_HOURS * 60;
-
 export default async function SleepPage() {
-  const { user, profile, today } = await getContext();
+  const { user, profile, today, sleep } = await getContext();
+  const inRange = (min: number) => min >= sleep.min * 60 && min <= sleep.max * 60;
   const logs = await getSleepLogs(user.id, addDays(today, -59), today);
   const byDate = new Map(logs.map((l) => [l.date, l]));
   const last7 = logs.filter((l) => l.date > addDays(today, -7));
@@ -63,7 +61,7 @@ export default async function SleepPage() {
       <PageHeader
         eyebrow="Recuperação"
         title="Sono"
-        subtitle={`A referência para adolescentes é de ${TEEN_SLEEP_MIN_HOURS} a ${TEEN_SLEEP_MAX_HOURS} horas por noite. Dormir bem melhora força, coordenação e concentração nos saltos.`}
+        subtitle={`A referência para a sua idade é de ${sleep.min} a ${sleep.max} horas por noite. Dormir bem melhora a disposição, o humor, a concentração e a recuperação dos treinos.`}
         actions={
           <SheetButton title="Como foi sua noite?" label="Registrar" icon={<Plus className="size-4" />}>
             <SleepForm date={today} maxDate={today} defaults={byDate.get(today) ? { bedtime: byDate.get(today)?.bedtime, wakeTime: byDate.get(today)?.wakeTime, quality: byDate.get(today)?.quality, notes: byDate.get(today)?.notes } : { bedtime: profile.sleepTime, wakeTime: profile.wakeTime }} />
@@ -85,12 +83,12 @@ export default async function SleepPage() {
       </div>
 
       <Card className="mt-4">
-        <CardHeader label="Últimas 2 semanas" title="Horas por noite" action={<Badge tone="accent">Referência {TEEN_SLEEP_MIN_HOURS}–{TEEN_SLEEP_MAX_HOURS} h</Badge>} />
+        <CardHeader label="Últimas 2 semanas" title="Horas por noite" action={<Badge tone="accent">Referência {sleep.min}–{sleep.max} h</Badge>} />
         <CardBody>
           {last14.length === 0 ? (
             <p className="text-sm text-muted">Registre suas noites para ver o gráfico. Cada barra é a noite que terminou naquela manhã.</p>
           ) : (
-            <BarSeries data={chartData} band={{ from: TEEN_SLEEP_MIN_HOURS, to: TEEN_SLEEP_MAX_HOURS, label: `Referência para adolescentes (${TEEN_SLEEP_MIN_HOURS} a ${TEEN_SLEEP_MAX_HOURS} h)` }} format="hours" yDomain={[0, 12]} emphasisMode tableCaption="Horas de sono por noite" />
+            <BarSeries data={chartData} band={{ from: sleep.min, to: sleep.max, label: `Referência para a sua idade (${sleep.min} a ${sleep.max} h)` }} format="hours" yDomain={[0, 12]} emphasisMode tableCaption="Horas de sono por noite" />
           )}
         </CardBody>
       </Card>
@@ -120,7 +118,7 @@ export default async function SleepPage() {
                   {l.bedtime} → {l.wakeTime} · qualidade {l.quality}/5{l.notes ? ` · ${l.notes}` : ""}
                 </p>
               </div>
-              <Badge tone={inRange(l.durationMin) ? "ok" : l.durationMin < TEEN_SLEEP_MIN_HOURS * 60 ? "warn" : "neutral"}>{inRange(l.durationMin) ? "Na faixa" : l.durationMin < TEEN_SLEEP_MIN_HOURS * 60 ? "Pouco" : "Acima de 10 h"}</Badge>
+              <Badge tone={inRange(l.durationMin) ? "ok" : l.durationMin < sleep.min * 60 ? "warn" : "neutral"}>{inRange(l.durationMin) ? "Na faixa" : l.durationMin < sleep.min * 60 ? "Pouco" : `Acima de ${sleep.max} h`}</Badge>
               <ConfirmButton action={deleteSleep.bind(null, l.id)} size="icon-sm" confirmLabel="Excluir?" ariaLabel={`Excluir sono de ${formatDateShort(l.date)}`}>
                 <Trash2 className="size-4" />
               </ConfirmButton>

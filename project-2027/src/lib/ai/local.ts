@@ -1,6 +1,7 @@
 import "server-only";
 import { addDays, formatDuration, minutesToTime, relativeDayLabel, timeToMinutes, weekdayOf } from "@/lib/dates";
 import type { AssistantActionView } from "@/lib/db/schema";
+import { ageGroupOf, sleepRange } from "@/lib/profile-options";
 import { runTool } from "./tools";
 import { findDate, findTime, normalizeMessage, type Span } from "./text-parse";
 import type { ToolContext } from "./types";
@@ -13,15 +14,15 @@ export { findDate, findTime, normalizeMessage };
  */
 
 type AgendaItemOut = { tipo: string; titulo: string; inicio: string | null; fim: string | null; diaInteiro?: boolean; feito?: boolean; local?: string };
-type AgendaDayOut = { data: string; dia: string; academia: { horario: string; ficha: string | null; feito: boolean } | null; descanso: string | null; itens: AgendaItemOut[]; tarefasSemHorario: string[] };
+type AgendaDayOut = { data: string; dia: string; treino: { horario: string; ficha: string | null; feito: boolean } | null; descanso: string | null; itens: AgendaItemOut[]; tarefasSemHorario: string[] };
 type TaskOut = { titulo: string; data: string | null; hora: string | null; atrasada: boolean; prioridade: number; categoria: string };
 type WorkoutOut = {
   data: string;
-  diaDeAcademia: boolean;
+  diaDeTreino: boolean;
   horario: string | null;
   duracaoMin: number | null;
   descansoMarcado: { tipo: string; notas: string | null } | null;
-  proximoDiaDeAcademia: string | null;
+  proximoDiaDeTreino: string | null;
   jaTreinou: boolean;
   sessaoEmAndamento?: boolean;
   ficha: { nome: string; orientacoes?: string; exercicios: Array<{ nome: string; series: number; repeticoes: string; cargaAlvoKg?: number; descansoSeg: number; ultimaVez?: { cargaKg: number | null; reps: number | null; data: string } }> } | null;
@@ -30,7 +31,7 @@ type WorkoutOut = {
 type MealOut = {
   refeicao: string;
   horario?: string;
-  diaDeAcademia: boolean;
+  diaDeTreino: boolean;
   orientacao?: string;
   jaPlanejadoParaEssaRefeicao: Array<{ titulo: string; status: string }>;
   sugestoes: Array<{ receita_id: string; titulo: string; preparoMin: number; temTudoEmCasa: boolean; faltando: string[]; avisos?: string[] }>;
@@ -57,8 +58,6 @@ type Summary = {
   habitsDone: number;
   habitsTarget: number;
   tasksCompleted: number;
-  divesLogged: number;
-  bestDive: { code: string; total: number; event: string } | null;
   journalEntries: number;
   mobilityMinutes: number;
   restDays: number;
@@ -69,14 +68,17 @@ type RecoveryOut = {
   sono7noites: Array<{ data: string; minutos: number; qualidade: number | null }>;
   aguaHojeMl: number;
   metaAguaMl: number;
+  sonoRecomendado?: string;
   descansosPlanejados: Array<{ data: string; tipo: string }>;
 };
-type SportsOut = {
-  medalhas: { ouro: number; prata: number; bronze: number };
-  proximasCompeticoes: Array<{ nome: string; data: string; emDias: number }>;
+type ProgressOut = {
+  semanas: Array<{ inicio: string; treinos: number; planejados: number; habitosPct: number | null; diasNaMetaDeAguaPct: number | null }>;
+  semanasSeguidasComTreino: number;
+  semanasAtivas: string;
   metasAtivas: Array<{ meta: string; atual: number | null; alvo: number | null; unidade: string | null; prazo: string | null }>;
-  indices: Array<{ competicao: string; prova: string; exigido: number; melhorNota: number | null; falta: number | null }>;
-  saltos30dias: { registros: number; melhor: { codigo: string; nota: number; prova: string; data: string } | null };
+  metasConcluidas: number;
+  marcasPessoais: Array<{ marca: string; valor: number; unidade: string; data: string }>;
+  forca: Array<{ exercicio: string; melhorCargaKg: number; reps: number; data: string }>;
 };
 
 const SLOT_WORDS: Array<[RegExp, string]> = [
@@ -148,13 +150,14 @@ async function createTask(ctx: ToolContext, original: string, n: string): Promis
   const source = original.length === n.length ? original : n;
   const title = cleanTitle(cutSpans(source, spans));
   if (title.length < 2) {
-    return { text: "Qual é a tarefa? Escreva, por exemplo: **criar tarefa estudar matemática amanhã às 15h**.", actions: [] };
+    return { text: "Qual é a tarefa? Escreva, por exemplo: **criar tarefa preparar as marmitas amanhã às 15h**.", actions: [] };
   }
   const input: Record<string, unknown> = { titulo: title.slice(0, 160), prioridade: urgent ? 1 : 2 };
   if (date) input.data = date.date;
   if (date && time) input.hora = time.time;
-  if (/\b(escola|prova|trabalho escolar|licao|estudar|dever de casa)\b/.test(n)) input.categoria = "escola";
-  else if (/\b(treino|academia|alongamento|mobilidade)\b/.test(n)) input.categoria = "treino";
+  if (/\b(escola|faculdade|prova|trabalho escolar|licao|estudar|dever de casa)\b/.test(n)) input.categoria = "estudos";
+  else if (/\b(treino|academia|alongamento|mobilidade|caminhada|corrida)\b/.test(n)) input.categoria = "treino";
+  else if (/\b(mercado|compras|cozinhar|marmita|refeicao)\b/.test(n)) input.categoria = "alimentacao";
   const r = await call<unknown>(ctx, "propor_tarefa", input);
   if (!r.action) return { text: r.error ?? "Não consegui preparar essa tarefa.", actions: [] };
   const whenText = date ? ` para **${when(date.date, ctx.today)}**${time ? ` às **${time.time}**` : ""}` : "";
@@ -177,10 +180,10 @@ async function createEvent(ctx: ToolContext, original: string, n: string): Promi
   if (title.length < 2) return { text: "Qual é o compromisso? Escreva, por exemplo: **marcar aula de inglês sexta às 10h**.", actions: [] };
   const category = /\b(consulta|dentista|medic|fisioterap|nutricionista|exame)\w*/.test(n)
     ? "saude"
-    : /\b(aula|prova|escola|colegio|reuniao de pais)\b/.test(n)
-      ? "escola"
-      : /\b(competicao|campeonato|torneio)\b/.test(n)
-        ? "competicao"
+    : /\b(aula|prova|escola|colegio|faculdade|curso)\b/.test(n)
+      ? "estudos"
+      : /\b(reuniao|trabalho|entrevista)\b/.test(n)
+        ? "trabalho"
         : /\b(familia|aniversario|almoco de familia)\b/.test(n)
           ? "familia"
           : "pessoal";
@@ -204,14 +207,14 @@ async function createRest(ctx: ToolContext, n: string): Promise<{ text: string; 
   if (!r.action) return { text: r.error ?? "Não consegui preparar o descanso.", actions: [] };
   const gym = ctx.profile.gymDays.includes(weekdayOf(date));
   return {
-    text: `Preparei um **descanso ${type}** para **${when(date, ctx.today)}**.${gym ? " É dia de academia: o treino sai da agenda desse dia." : ""} Confirme para marcar.${type === "ativo" ? "\n\nDescanso ativo: atividade leve, como caminhada ou [mobilidade](/recuperacao/mobilidade)." : ""}`,
+    text: `Preparei um **descanso ${type}** para **${when(date, ctx.today)}**.${gym ? " É dia de treino: o treino sai da agenda desse dia." : ""} Confirme para marcar.${type === "ativo" ? "\n\nDescanso ativo: atividade leve, como caminhada ou [mobilidade](/recuperacao/mobilidade)." : ""}`,
     actions: [r.action],
   };
 }
 
 function mealBlock(out: MealOut): string {
   const lines: string[] = [];
-  lines.push(`**${out.refeicao}**${out.horario ? ` · ${out.horario}` : ""}${out.diaDeAcademia ? " · dia de academia" : ""}`);
+  lines.push(`**${out.refeicao}**${out.horario ? ` · ${out.horario}` : ""}${out.diaDeTreino ? " · dia de treino" : ""}`);
   if (out.jaPlanejadoParaEssaRefeicao.length) {
     lines.push(`Você já planejou: ${out.jaPlanejadoParaEssaRefeicao.map((m) => `**${m.titulo}**${m.status === "feita" ? " (feita)" : ""}`).join(", ")}.`);
   }
@@ -240,7 +243,7 @@ async function suggestMeal(ctx: ToolContext, n: string): Promise<string> {
   const r = await call<MealOut>(ctx, "sugerir_refeicoes", input);
   if (!r.data) return r.error ?? "Não consegui buscar sugestões agora.";
   const intro = slot || date ? "Sugestões para essa refeição, já sem os itens que você não pode comer:" : `Agora é hora de **${r.data.refeicao.toLowerCase()}**. Sugestões já sem os itens que você não pode comer:`;
-  return `${intro}\n\n${mealBlock(r.data)}\n\nComida suficiente e variada sustenta o treino e o crescimento. Se tiver fome, coma.`;
+  return `${intro}\n\n${mealBlock(r.data)}\n\nComida suficiente e variada dá energia para o dia e para o treino. Se tiver fome, coma.`;
 }
 
 function extractIngredientList(original: string, n: string): string[] {
@@ -290,14 +293,14 @@ async function workout(ctx: ToolContext, n: string): Promise<string> {
   if (!w) return r.error ?? "Não consegui consultar o treino agora.";
   const label = relativeDayLabel(date, ctx.today).toLowerCase();
   if (w.descansoMarcado) {
-    return `${capitalizeFirst(label)} está marcado como **descanso ${w.descansoMarcado.tipo}**${w.descansoMarcado.notas ? ` (${w.descansoMarcado.notas})` : ""}. Aproveite para dormir bem, se hidratar e, se quiser, fazer uma [rotina de mobilidade](/recuperacao/mobilidade).${w.proximoDiaDeAcademia ? `\n\nPróxima academia: **${when(w.proximoDiaDeAcademia, ctx.today)}**.` : ""}`;
+    return `${capitalizeFirst(label)} está marcado como **descanso ${w.descansoMarcado.tipo}**${w.descansoMarcado.notas ? ` (${w.descansoMarcado.notas})` : ""}. Aproveite para dormir bem, se hidratar e, se quiser, fazer uma [rotina de mobilidade](/recuperacao/mobilidade).${w.proximoDiaDeTreino ? `\n\nPróximo treino: **${when(w.proximoDiaDeTreino, ctx.today)}**.` : ""}`;
   }
-  if (!w.diaDeAcademia) {
-    return `${capitalizeFirst(label)} não é dia de academia.${w.proximoDiaDeAcademia ? ` O próximo é **${when(w.proximoDiaDeAcademia, ctx.today)}**, às ${ctx.profile.gymTime}.` : ""}\n\nDias de descanso fazem parte do treino: é neles que o corpo se adapta. Uma [rotina de mobilidade](/recuperacao/mobilidade) leve ajuda na recuperação.`;
+  if (!w.diaDeTreino) {
+    return `${capitalizeFirst(label)} não é dia de treino.${w.proximoDiaDeTreino ? ` O próximo é **${when(w.proximoDiaDeTreino, ctx.today)}**, às ${ctx.profile.gymTime}.` : ""}\n\nDias de descanso fazem parte do treino: é neles que o corpo se adapta. Uma [rotina de mobilidade](/recuperacao/mobilidade) leve ajuda na recuperação.`;
   }
   if (w.jaTreinou) return `Treino de ${label} **já registrado**. Boa! Veja os detalhes no [histórico](/treino/historico). Agora é hora de recuperar: refeição pós-treino, água e sono.`;
   if (!w.ficha) {
-    return `${capitalizeFirst(label)} é dia de academia (${w.horario}), mas nenhuma ficha ativa está marcada para este dia da semana.${w.fichasAtivas.length ? ` Fichas ativas: ${w.fichasAtivas.join(", ")}.` : ""} Ajuste em [Fichas](/treino/fichas).`;
+    return `${capitalizeFirst(label)} é dia de treino (${w.horario}), mas nenhuma ficha ativa está marcada para este dia da semana.${w.fichasAtivas.length ? ` Fichas ativas: ${w.fichasAtivas.join(", ")}.` : ""} Ajuste em [Fichas](/treino/fichas).`;
   }
   const lines = [`**${w.ficha.nome}** · ${label} às ${w.horario} · cerca de ${w.duracaoMin} min${w.sessaoEmAndamento ? " · **sessão em andamento**" : ""}`];
   if (w.ficha.orientacoes) lines.push(w.ficha.orientacoes);
@@ -307,7 +310,7 @@ async function workout(ctx: ToolContext, n: string): Promise<string> {
     const last = e.ultimaVez && e.ultimaVez.cargaKg !== null ? ` · última: ${fmt(e.ultimaVez.cargaKg, 1)} kg × ${e.ultimaVez.reps ?? "?"}` : "";
     lines.push(`${i + 1}. **${e.nome}** · ${e.series} × ${e.repeticoes}${target}${last} · descanso ${e.descansoSeg}s`);
   });
-  lines.push("", `Aqueça antes, priorize a técnica e só aumente a carga com o aval do seu instrutor. Sentiu dor? Pare o exercício. ${date === ctx.today ? "[Começar o treino](/treino)" : ""}`.trim());
+  lines.push("", `Aqueça antes, priorize a técnica e aumente a carga aos poucos. Sentiu dor? Pare o exercício. ${date === ctx.today ? "[Começar o treino](/treino)" : ""}`.trim());
   return lines.join("\n");
 }
 
@@ -326,9 +329,9 @@ async function agenda(ctx: ToolContext, n: string): Promise<string> {
   if (!r.data) return r.error ?? "Não consegui consultar a agenda agora.";
   const lines: string[] = [];
   for (const day of r.data.dias) {
-    // Na visão da semana, mostra só compromissos, academia e tarefas (sem a rotina fixa).
+    // Na visão da semana, mostra só compromissos, treinos e tarefas (sem a rotina fixa).
     const items = day.itens.filter((i) => (week ? !["refeicao", "sono"].includes(i.tipo) : i.tipo !== "sono"));
-    const commitments = day.itens.filter((i) => ["evento", "google", "competicao", "tarefa"].includes(i.tipo));
+    const commitments = day.itens.filter((i) => ["evento", "google", "tarefa"].includes(i.tipo));
     if (week && items.length === 0 && day.tarefasSemHorario.length === 0) continue;
     lines.push(`**${relativeDayLabel(day.data, ctx.today)}** · ${br(day.data)}${day.descanso ? ` · descanso ${day.descanso}` : ""}`);
     if (items.length === 0) lines.push("- Nada marcado.");
@@ -399,10 +402,11 @@ async function organizeDay(ctx: ToolContext): Promise<string> {
   if (tasks.length === 0) lines.push("", "Nenhuma tarefa atrasada ou para hoje. Bom momento para adiantar algo da lista ou descansar.");
   if (unplaced > 0) lines.push("", `Não coube tempo para ${unplaced} ${unplaced === 1 ? "tarefa" : "tarefas"} hoje: considere passar para amanhã.`);
   const sleepHours = ((wake + 24 * 60 - sleep) % (24 * 60)) / 60;
+  const minSleep = sleepRange(ageGroupOf(ctx.age)).min;
   lines.push(
     "",
-    `Para recuperar bem, mantenha o horário de dormir (${ctx.profile.sleepTime}${sleepHours >= 8 ? "" : `; com acordar às ${ctx.profile.wakeTime}, isso dá menos de 8 h de sono`}).`,
-    `Quer fixar um horário? Diga, por exemplo: **criar tarefa revisar matemática ${nowMin < 20 * 60 ? `hoje às ${Math.floor(nowMin / 60) + 1}h` : "amanhã às 15h"}**.`,
+    `Para recuperar bem, mantenha o horário de dormir (${ctx.profile.sleepTime}${sleepHours >= minSleep ? "" : `; com acordar às ${ctx.profile.wakeTime}, isso dá menos de ${minSleep} h de sono`}).`,
+    `Quer fixar um horário? Diga, por exemplo: **criar tarefa caminhada de 20 minutos ${nowMin < 20 * 60 ? `hoje às ${Math.floor(nowMin / 60) + 1}h` : "amanhã às 15h"}**.`,
   );
   return lines.join("\n");
 }
@@ -419,12 +423,13 @@ async function weekly(ctx: ToolContext): Promise<string> {
   if (!r.data) return r.error ?? "Não consegui calcular o resumo agora.";
   const c = r.data.semanaAtual;
   const p = r.data.semanaAnterior;
+  const sleep = sleepRange(ageGroupOf(ctx.age));
   const period = c.complete ? "Semana completa" : `Semana em andamento (${c.elapsedDays} de 7 dias), comparada aos mesmos dias da semana anterior`;
   const lines = [`**${period}**`, ""];
-  lines.push(`- **Academia:** ${c.sessionsDone} de ${c.sessionsPlanned} treinos${delta(c.sessionsDone, p.sessionsDone, (v) => fmt(v))}${c.setsDone ? ` · ${c.setsDone} séries · ${fmt(c.volumeKg)} kg de volume` : ""}${c.avgEffort !== null ? ` · esforço médio ${fmt(c.avgEffort, 1)}/10` : ""}`);
+  lines.push(`- **Treinos:** ${c.sessionsDone} de ${c.sessionsPlanned}${delta(c.sessionsDone, p.sessionsDone, (v) => fmt(v))}${c.setsDone ? ` · ${c.setsDone} séries · ${fmt(c.volumeKg)} kg de volume` : ""}${c.avgEffort !== null ? ` · esforço médio ${fmt(c.avgEffort, 1)}/10` : ""}`);
   lines.push(
     c.sleepAvgMin !== null
-      ? `- **Sono:** média de ${hours(c.sleepAvgMin)}${delta(c.sleepAvgMin, p.sleepAvgMin, hours)} · ${c.nightsInRange} de ${c.nightsLogged} noites entre 8 e 10 h`
+      ? `- **Sono:** média de ${hours(c.sleepAvgMin)}${delta(c.sleepAvgMin, p.sleepAvgMin, hours)} · ${c.nightsInRange} de ${c.nightsLogged} noites entre ${sleep.min} e ${sleep.max} h`
       : "- **Sono:** nenhuma noite registrada",
   );
   lines.push(
@@ -433,15 +438,14 @@ async function weekly(ctx: ToolContext): Promise<string> {
       : "- **Água:** nenhum registro",
   );
   if (c.readinessAvg !== null) lines.push(`- **Prontidão média:** ${fmt(c.readinessAvg)}/100${delta(c.readinessAvg, p.readinessAvg, (v) => fmt(v))}`);
-  if (c.painDays > 0) lines.push(`- **Dor relatada** em ${c.painDays} ${c.painDays === 1 ? "dia" : "dias"}. Converse com seu técnico ou instrutor se persistir.`);
+  if (c.painDays > 0) lines.push(`- **Dor relatada** em ${c.painDays} ${c.painDays === 1 ? "dia" : "dias"}. Se persistir, procure um profissional de saúde.`);
   if (c.habitsTarget > 0) lines.push(`- **Hábitos:** ${c.habitsDone} de ${c.habitsTarget} (${Math.round((c.habitsDone / c.habitsTarget) * 100)}%)`);
   lines.push(`- **Tarefas concluídas:** ${c.tasksCompleted}${delta(c.tasksCompleted, p.tasksCompleted, (v) => fmt(v))}`);
-  if (c.divesLogged > 0) lines.push(`- **Saltos registrados:** ${c.divesLogged}${c.bestDive ? ` · melhor: ${c.bestDive.code} com ${fmt(c.bestDive.total, 2)} pontos` : ""}`);
   if (c.mobilityMinutes > 0) lines.push(`- **Mobilidade:** ${c.mobilityMinutes} min`);
   if (c.journalEntries > 0) lines.push(`- **Diário:** ${c.journalEntries} ${c.journalEntries === 1 ? "registro" : "registros"}`);
   const focus: string[] = [];
   if (c.sessionsPlanned > 0 && c.sessionsDone < c.sessionsPlanned && c.complete) focus.push("cumprir os treinos planejados");
-  if (c.sleepAvgMin !== null && c.sleepAvgMin < 480) focus.push("dormir mais cedo para chegar a 8 h");
+  if (c.sleepAvgMin !== null && c.sleepAvgMin < sleep.min * 60) focus.push(`dormir mais cedo para chegar a ${sleep.min} h`);
   if (c.nightsLogged === 0) focus.push("registrar o sono");
   if (c.hydrationDaysLogged > 0 && c.hydrationDaysOnGoal < c.hydrationDaysLogged) focus.push("beber água ao longo do dia");
   if (focus.length) lines.push("", `Foco sugerido: ${focus.join(", ")}.`);
@@ -456,7 +460,7 @@ async function recovery(ctx: ToolContext, n: string): Promise<string> {
   const lines: string[] = [];
   const pain = /\bdor(es)?\b|\bmachuc|\blesao\b|\btorc/.test(n);
   if (pain) {
-    lines.push("**Com dor, não treine a região afetada.** Se for forte, aguda, com inchaço ou não melhorar, avise seu técnico e procure um médico ou fisioterapeuta. Se quiser, diga “marcar descanso amanhã” ou registre a dor no [check-in](/recuperacao).", "");
+    lines.push("**Com dor, não treine a região afetada.** Se for forte, aguda, com inchaço ou não melhorar, procure um médico ou fisioterapeuta. Se quiser, diga “marcar descanso amanhã” ou registre a dor no [check-in](/recuperacao).", "");
   }
   if (d.prontidao.nota !== null && pain && !d.prontidao.dor) {
     lines.push(`Seu check-in de hoje (prontidão ${d.prontidao.nota}/100) não registra dor. Atualize o [check-in](/recuperacao) para o app ajustar as recomendações.`);
@@ -469,7 +473,7 @@ async function recovery(ctx: ToolContext, n: string): Promise<string> {
   const nights = d.sono7noites.filter((s) => s.minutos > 0);
   if (nights.length) {
     const avg = nights.reduce((a, s) => a + s.minutos, 0) / nights.length;
-    lines.push("", `**Sono:** ${nights.length === 1 ? `${hours(avg)} na última noite registrada` : `média de ${hours(avg)} nas últimas ${nights.length} noites registradas`} (referência para a sua idade: 8 a 10 h).`);
+    lines.push("", `**Sono:** ${nights.length === 1 ? `${hours(avg)} na última noite registrada` : `média de ${hours(avg)} nas últimas ${nights.length} noites registradas`} (referência para a sua idade: ${d.sonoRecomendado ?? sleepRange(ageGroupOf(ctx.age)).text}).`);
   }
   lines.push(`**Água hoje:** ${fmt(d.aguaHojeMl / 1000, 1)} de ${fmt(d.metaAguaMl / 1000, 1)} L.`);
   if (d.descansosPlanejados.length) lines.push(`**Descansos planejados:** ${d.descansosPlanejados.map((x) => `${relativeDayLabel(x.data, ctx.today).toLowerCase()} (${x.tipo})`).join(", ")}.`);
@@ -480,7 +484,7 @@ async function recovery(ctx: ToolContext, n: string): Promise<string> {
 async function tasksIntent(ctx: ToolContext): Promise<string> {
   const r = await call<{ total: number; tarefas: TaskOut[] }>(ctx, "ver_tarefas");
   if (!r.data) return r.error ?? "Não consegui consultar as tarefas agora.";
-  if (r.data.total === 0) return "Nenhuma tarefa pendente. Para criar uma, diga por exemplo: **criar tarefa arrumar a mochila amanhã às 7h**.";
+  if (r.data.total === 0) return "Nenhuma tarefa pendente. Para criar uma, diga por exemplo: **criar tarefa fazer compras amanhã às 18h**.";
   const lines = [`Você tem **${r.data.total}** ${r.data.total === 1 ? "tarefa aberta" : "tarefas abertas"}:`, ""];
   for (const t of r.data.tarefas.slice(0, 10)) {
     const when = t.data ? `${relativeDayLabel(t.data, ctx.today)}${t.hora ? ` ${t.hora}` : ""}` : "sem data";
@@ -490,25 +494,34 @@ async function tasksIntent(ctx: ToolContext): Promise<string> {
   return lines.join("\n");
 }
 
-async function sports(ctx: ToolContext): Promise<string> {
-  const r = await call<SportsOut>(ctx, "ver_evolucao_esportiva");
+async function progress(ctx: ToolContext): Promise<string> {
+  const r = await call<ProgressOut>(ctx, "ver_evolucao");
   const s = r.data;
   if (!s) return r.error ?? "Não consegui consultar sua evolução agora.";
   const lines: string[] = [];
-  const medals = s.medalhas.ouro + s.medalhas.prata + s.medalhas.bronze;
-  lines.push(`**Medalhas:** ${medals === 0 ? "nenhuma registrada ainda" : `${s.medalhas.ouro} ouro · ${s.medalhas.prata} prata · ${s.medalhas.bronze} bronze`}`);
-  if (s.proximasCompeticoes.length) lines.push(`**Próxima competição:** ${s.proximasCompeticoes[0].nome} em ${br(s.proximasCompeticoes[0].data)} (faltam ${s.proximasCompeticoes[0].emDias} dias)`);
-  if (s.indices.length) {
-    lines.push("", "**Índices:**");
-    for (const i of s.indices.slice(0, 4)) {
-      lines.push(`- ${i.competicao} · ${i.prova}: exige ${fmt(i.exigido, 2)}${i.melhorNota !== null ? ` · sua melhor ${fmt(i.melhorNota, 2)} · ${i.falta === 0 ? "**alcançado**" : `faltam ${fmt(i.falta ?? 0, 2)}`}` : " · sem nota em competição"}`);
-    }
+  lines.push(
+    s.semanasSeguidasComTreino > 0
+      ? `**Constância:** ${s.semanasSeguidasComTreino} ${s.semanasSeguidasComTreino === 1 ? "semana" : "semanas"} seguidas com treino · ${s.semanasAtivas} semanas ativas.`
+      : `**Constância:** ${s.semanasAtivas} semanas ativas nas últimas 8. Um treino nesta semana já começa uma nova sequência.`,
+  );
+  const atual = s.semanas[s.semanas.length - 1];
+  if (atual) {
+    const parts = [`${atual.treinos}${atual.planejados ? ` de ${atual.planejados}` : ""} treinos`];
+    if (atual.habitosPct !== null) parts.push(`hábitos ${atual.habitosPct}%`);
+    if (atual.diasNaMetaDeAguaPct !== null) parts.push(`água na meta em ${atual.diasNaMetaDeAguaPct}% dos dias`);
+    lines.push(`**Esta semana:** ${parts.join(" · ")}.`);
   }
   if (s.metasAtivas.length) {
-    lines.push("", "**Metas 2027:**");
+    lines.push("", "**Metas:**");
     for (const g of s.metasAtivas.slice(0, 4)) lines.push(`- ${g.meta}${g.alvo !== null ? ` · ${g.atual !== null ? fmt(g.atual, 2) : "—"} de ${fmt(g.alvo, 2)}${g.unidade ? ` ${g.unidade}` : ""}` : ""}`);
+  } else {
+    lines.push("", s.metasConcluidas > 0 ? `**Metas:** ${s.metasConcluidas} concluídas. Que tal definir a próxima em [Metas](/evolucao/metas)?` : "**Metas:** nenhuma ativa. Crie a primeira em [Metas](/evolucao/metas).");
   }
-  lines.push("", `**Saltos (30 dias):** ${s.saltos30dias.registros} registrados${s.saltos30dias.melhor ? ` · melhor ${s.saltos30dias.melhor.codigo} com ${fmt(s.saltos30dias.melhor.nota, 2)}` : ""}`);
+  if (s.forca.length || s.marcasPessoais.length) {
+    lines.push("", "**Recordes:**");
+    for (const f of s.forca.slice(0, 3)) lines.push(`- ${f.exercicio}: ${fmt(f.melhorCargaKg, 1)} kg × ${f.reps} (${br(f.data)})`);
+    for (const m of s.marcasPessoais.slice(0, 3)) lines.push(`- ${m.marca}: ${fmt(m.valor, 2)} ${m.unidade} (${br(m.data)})`);
+  }
   lines.push("", "Veja tudo em [Evolução](/evolucao).");
   return lines.join("\n");
 }
@@ -523,7 +536,7 @@ function help(ctx: ToolContext): string {
     "- Quais são meus compromissos?",
     "- Como posso organizar meu dia?",
     "- Como foi minha evolução nesta semana?",
-    "- Criar tarefa estudar inglês amanhã às 16h",
+    "- Criar tarefa fazer compras amanhã às 18h",
     "- Marcar dentista dia 15/12 às 14h",
   ].join("\n");
 }
@@ -550,7 +563,7 @@ export async function runLocalTurn(ctx: ToolContext, message: string): Promise<{
   else if (has(n, /\b(evolucao|evolui|progresso|resumo|relatorio|como foi)\w*/) || (/\bsemana\b/.test(n) && /\bminha\b/.test(n))) text = await weekly(ctx);
   else if (has(n, /\b(sono|dormi|dormir|cansad|exaust|recupera|prontidao|agua|hidrat|dor|dores|descanso|machuc)\w*/)) text = await recovery(ctx, n);
   else if (has(n, /\b(tarefas|pendencia|pendente|afazer)\w*/)) text = await tasksIntent(ctx);
-  else if (has(n, /\b(meta|metas|indice|competic|medalha|campeonato|torneio|nota|salto)\w*/)) text = await sports(ctx);
+  else if (has(n, /\b(meta|metas|recorde|marca|constancia|sequencia)\w*/)) text = await progress(ctx);
   else text = help(ctx);
   return { text, actions: [] };
 }

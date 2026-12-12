@@ -1,5 +1,5 @@
 /* PROJECT 2027 — service worker: instalação, tela offline e notificações. */
-const VERSION = "p27-v1";
+const VERSION = "p27-v2";
 const OFFLINE_URL = "/offline.html";
 const PRECACHE = [OFFLINE_URL, "/icons/icon-192.png", "/icons/badge-96.png"];
 const MAX_STATIC_ENTRIES = 250;

@@ -60,7 +60,7 @@ export async function getCheckinsBetween(userId: string, start: string, end: str
     .orderBy(asc(wellnessCheckins.date));
 }
 
-export async function getReadiness(userId: string, date: string): Promise<{ readiness: Readiness; hasCheckin: boolean; hasSleep: boolean }> {
+export async function getReadiness(userId: string, date: string, sleepMinHours?: number): Promise<{ readiness: Readiness; hasCheckin: boolean; hasSleep: boolean }> {
   const [checkin, sleep] = await Promise.all([getCheckin(userId, date), getSleepFor(userId, date)]);
   return {
     readiness: computeReadiness({
@@ -71,6 +71,7 @@ export async function getReadiness(userId: string, date: string): Promise<{ read
       pain: checkin?.pain,
       sleepMinutes: sleep?.durationMin,
       sleepQuality: sleep?.quality,
+      sleepMinHours,
     }),
     hasCheckin: Boolean(checkin),
     hasSleep: Boolean(sleep),
@@ -94,7 +95,7 @@ export async function getMobilityLogs(userId: string, start: string, end: string
 }
 
 /** Prontidão de cada dia com check-in ou sono registrado (para a tendência). */
-export async function getReadinessSeries(userId: string, start: string, end: string): Promise<Array<{ date: string; score: number | null; pain: boolean }>> {
+export async function getReadinessSeries(userId: string, start: string, end: string, sleepMinHours?: number): Promise<Array<{ date: string; score: number | null; pain: boolean }>> {
   const [checkins, sleeps] = await Promise.all([getCheckinsBetween(userId, start, end), getSleepLogs(userId, start, end)]);
   const checkinByDate = new Map(checkins.map((c) => [c.date, c]));
   const sleepByDate = new Map(sleeps.map((s) => [s.date, s]));
@@ -102,7 +103,7 @@ export async function getReadinessSeries(userId: string, start: string, end: str
   return dates.map((date) => {
     const c = checkinByDate.get(date);
     const s = sleepByDate.get(date);
-    const r = computeReadiness({ energy: c?.energy, soreness: c?.soreness, mood: c?.mood, stress: c?.stress, pain: c?.pain, sleepMinutes: s?.durationMin, sleepQuality: s?.quality });
+    const r = computeReadiness({ energy: c?.energy, soreness: c?.soreness, mood: c?.mood, stress: c?.stress, pain: c?.pain, sleepMinutes: s?.durationMin, sleepQuality: s?.quality, sleepMinHours });
     return { date, score: r.score, pain: Boolean(c?.pain) };
   });
 }

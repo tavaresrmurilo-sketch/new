@@ -123,7 +123,7 @@ test.describe("iPhone 13 Pro Max", () => {
     const offenders: string[] = [];
     const check = async (label: string) => offenders.push(...(await smallFields(page)).map((f) => `${label}: ${f}`));
 
-    for (const path of ["/ajustes", "/assistente", "/nutricao/geladeira", "/nutricao/compras", "/nutricao/receitas", "/evolucao/saltos", "/treino/exercicios"]) {
+    for (const path of ["/ajustes", "/assistente", "/nutricao/geladeira", "/nutricao/compras", "/nutricao/receitas", "/evolucao/diario", "/treino/exercicios"]) {
       await page.goto(path);
       await expect(page.locator("main")).toBeVisible();
       await check(path);
@@ -131,7 +131,8 @@ test.describe("iPhone 13 Pro Max", () => {
     for (const [path, button] of [
       ["/agenda/tarefas", "Nova"],
       ["/agenda", "Novo"],
-      ["/evolucao/competicoes", "Nova"],
+      ["/evolucao/metas", "Nova"],
+      ["/evolucao/recordes", "Nova"],
     ] as const) {
       await page.goto(path);
       await page.getByRole("button", { name: button, exact: true }).click();
@@ -164,6 +165,26 @@ test.describe("iPhone 13 Pro Max", () => {
 
 test.describe("iPhone 13 Pro Max — sem login", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
+
+  test("página de apresentação, termos e privacidade cabem na tela do iPhone", async ({ page }) => {
+    await emulateNotch(page);
+    for (const path of ["/", "/termos", "/privacidade"]) {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `rolagem lateral em ${path}`).toBeLessThanOrEqual(0);
+    }
+    await page.goto("/");
+    await expect(page.getByRole("link", { name: /Criar conta/ }).first()).toBeVisible();
+  });
+
+  test("cadastro: teclados certos, sem zoom nos campos e sem rolagem lateral", async ({ page }) => {
+    await page.goto("/cadastro");
+    await expect(page.locator("#email")).toHaveAttribute("inputmode", "email");
+    await expect(page.locator("#birthDate")).toHaveAttribute("type", "date");
+    await expect(page.locator("#password")).toHaveAttribute("autocomplete", "new-password");
+    expect(await smallFields(page)).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  });
 
   test("entrar: teclado de e-mail, senha salva no iCloud e sem zoom nos campos", async ({ page }) => {
     await page.goto("/entrar");

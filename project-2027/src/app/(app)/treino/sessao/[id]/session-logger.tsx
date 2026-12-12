@@ -35,7 +35,7 @@ export type LoggerExercise = {
   measure: string;
   instructions: string;
   safetyTips: string;
-  divingBenefit: string;
+  benefit: string;
   notes: string;
   last: { loadKg: number | null; reps: number | null; date: string } | null;
   sets: LoggerSet[];
@@ -363,7 +363,7 @@ export function SessionLogger({
         </div>
       </div>
       <p className="mt-4 text-center text-xs leading-relaxed text-dim">
-        Técnica antes da carga. Pare se sentir dor e avise seu técnico ou instrutor.
+        Técnica antes da carga. Se sentir dor, pare o exercício.
       </p>
 
       <RestTimer rest={rest} setRest={setRest} soundOn={soundOn} setSoundOn={setSoundOn} audioRef={audioRef} />
@@ -386,13 +386,13 @@ export function SessionLogger({
                 <p className="whitespace-pre-line text-muted">{info.safetyTips}</p>
               </div>
             )}
-            {info.divingBenefit && (
+            {info.benefit && (
               <div>
-                <p className="label-caps mb-1.5 text-accent-bright">Para os saltos</p>
-                <p className="whitespace-pre-line text-muted">{info.divingBenefit}</p>
+                <p className="label-caps mb-1.5 text-accent-bright">Benefícios</p>
+                <p className="whitespace-pre-line text-muted">{info.benefit}</p>
               </div>
             )}
-            {!info.instructions && !info.safetyTips && !info.divingBenefit && <p className="text-muted">Exercício personalizado, sem instruções cadastradas.</p>}
+            {!info.instructions && !info.safetyTips && !info.benefit && <p className="text-muted">Exercício personalizado, sem instruções cadastradas.</p>}
           </div>
         )}
       </Sheet>
@@ -589,7 +589,7 @@ function FinishSheet({ sessionId, completed, total, volume }: { sessionId: strin
           <p className="mt-2 min-h-5 text-xs text-muted">{effort ? `${effort} · ${EFFORT_LABEL[effort]}` : "1 = muito leve · 10 = esforço máximo"}</p>
         </fieldset>
         <Field label="Como foi? (opcional)" htmlFor="finish-notes">
-          <Textarea id="finish-notes" name="notes" rows={3} maxLength={2000} placeholder="Sensações, ajustes de carga, algo para contar ao instrutor…" />
+          <Textarea id="finish-notes" name="notes" rows={3} maxLength={2000} placeholder="Sensações, ajustes de carga, o que quer lembrar no próximo treino…" />
         </Field>
         {completed === 0 ? (
           <p className="rounded-xl bg-warn/10 px-3 py-2 text-[13px] text-warn">Nenhuma série marcada como feita. Marque as séries ou descarte o treino.</p>

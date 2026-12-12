@@ -16,10 +16,11 @@ import { aiConfig } from "@/lib/env";
 import { disconnectGoogle, getGoogleAccount } from "@/lib/google";
 import { ALLERGEN_LABEL, DIET_LABEL } from "@/lib/nutrition/ingredients";
 import { MEAL_SLOTS } from "@/lib/nutrition/slots";
-import { DEFAULT_NOTIFICATION_PREFS, DIVE_EVENTS, isValidTimezone } from "@/lib/profile-defaults";
+import { DEFAULT_NOTIFICATION_PREFS, isValidTimezone } from "@/lib/profile-defaults";
+import { ACTIVITIES, ADULT_AGE, ageOn, isLevel, isPlace, sanitizeGoals } from "@/lib/profile-options";
 import { countSubscriptions, pushAvailable, sendPush } from "@/lib/push";
 import { hashShareToken, listActiveShareLinks, MAX_ACTIVE_LINKS, newShareToken } from "@/lib/share-links";
-import { checkbox, formToObject, splitList, zDate, zIntIn, zOptionalDate, zOptionalText, zTime, zUuid, zWeekdays } from "@/lib/validation";
+import { checkbox, formToObject, splitList, zIntIn, zOptionalDate, zOptionalText, zTime, zUuid, zWeekdays } from "@/lib/validation";
 
 async function saveProfile(userId: string, values: Partial<typeof profiles.$inferInsert>): Promise<void> {
   await db
@@ -33,38 +34,61 @@ async function saveProfile(userId: string, values: Partial<typeof profiles.$infe
 
 const basicsSchema = z.object({
   name: z.string().trim().min(2, { error: "Informe seu nome." }).max(60, { error: "Nome muito longo." }),
-  club: zOptionalText(80),
-  coachName: zOptionalText(80),
-  diveEvents: z.array(z.enum(DIVE_EVENTS.map((e) => e.value) as [string, ...string[]])).max(5),
   timezone: z.string().trim().max(60),
 });
 
 export async function updateBasics(formData: FormData): Promise<ActionResult> {
   const { user } = await getContext();
-  const parsed = parse(basicsSchema, formToObject(formData, ["diveEvents"]));
+  const parsed = parse(basicsSchema, formToObject(formData));
   if (!parsed.ok) return fail(parsed.error);
   if (!isValidTimezone(parsed.data.timezone)) return fail("Fuso horário inválido.");
   await db.update(users).set({ name: parsed.data.name }).where(eq(users.id, user.id));
-  await saveProfile(user.id, { club: parsed.data.club, coachName: parsed.data.coachName, diveEvents: parsed.data.diveEvents, timezone: parsed.data.timezone });
+  await saveProfile(user.id, { timezone: parsed.data.timezone });
   return done("Perfil atualizado.");
 }
 
-/* ------------------------------- Preparação ------------------------------- */
+/* -------------------------------- Objetivos -------------------------------- */
 
-const prepSchema = z.object({
-  prepStartDate: zDate,
-  returnDate: zOptionalDate,
-  returnTime: zTime,
-  returnLabel: z.string().trim().min(3, { error: "Dê um nome para a contagem regressiva." }).max(80),
+const goalsSchema = z.object({
+  goals: z.array(z.string().max(40)).max(10),
+  experienceLevel: z.string().refine(isLevel, { error: "Escolha seu nível de experiência." }),
+  trainingPlace: z.string().refine(isPlace, { error: "Escolha onde você treina." }),
+  activities: z.array(z.enum(ACTIVITIES.map((a) => a.value) as [string, ...string[]])).max(12),
+  limitations: zOptionalText(300),
 });
 
-export async function updatePreparation(formData: FormData): Promise<ActionResult> {
-  const { user } = await getContext();
-  const parsed = parse(prepSchema, formToObject(formData));
+export async function updateGoals(formData: FormData): Promise<ActionResult> {
+  const { user, today } = await getContext();
+  const parsed = parse(goalsSchema, formToObject(formData, ["goals", "activities"]));
   if (!parsed.ok) return fail(parsed.error);
-  if (parsed.data.returnDate && parsed.data.returnDate <= parsed.data.prepStartDate) return fail("A data de retorno precisa ser depois do início da preparação.");
+  const [account] = await db.select({ birthDate: users.birthDate }).from(users).where(eq(users.id, user.id)).limit(1);
+  const goals = sanitizeGoals(parsed.data.goals, ageOn(account?.birthDate, today));
+  if (goals.length === 0) return fail("Escolha pelo menos um objetivo (até 3).");
+  await saveProfile(user.id, {
+    goals,
+    experienceLevel: parsed.data.experienceLevel,
+    trainingPlace: parsed.data.trainingPlace,
+    activities: parsed.data.activities,
+    limitations: parsed.data.limitations,
+  });
+  return done("Objetivos atualizados.");
+}
+
+/* ------------------------------ Marco pessoal ------------------------------ */
+
+const milestoneSchema = z.object({
+  returnDate: zOptionalDate,
+  returnTime: zTime,
+  returnLabel: z.string().trim().min(3, { error: "Dê um nome para o marco (ex.: Corrida de 5 km)." }).max(80),
+});
+
+export async function updateMilestone(formData: FormData): Promise<ActionResult> {
+  const { user, today } = await getContext();
+  const parsed = parse(milestoneSchema, formToObject(formData));
+  if (!parsed.ok) return fail(parsed.error);
+  if (parsed.data.returnDate && parsed.data.returnDate < today) return fail("Escolha uma data a partir de hoje.");
   await saveProfile(user.id, parsed.data);
-  return done("Preparação atualizada.");
+  return done(parsed.data.returnDate ? "Marco salvo. A contagem regressiva aparece no painel." : "Marco removido do painel.");
 }
 
 /* --------------------------------- Rotina --------------------------------- */
@@ -74,7 +98,7 @@ const routineSchema = z.object({
   sleepTime: zTime,
   gymDays: zWeekdays,
   gymTime: zTime,
-  gymDurationMin: zIntIn(20, 240, "Duração do treino"),
+  gymDurationMin: zIntIn(10, 240, "Duração do treino"),
 });
 
 export async function updateRoutine(formData: FormData): Promise<ActionResult> {
@@ -195,10 +219,21 @@ export async function deleteAccount(formData: FormData): Promise<ActionResult> {
 /* -------------------------------- Assistente ------------------------------- */
 
 export async function updateAssistant(formData: FormData): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user, profile, today } = await getContext();
   const enabled = checkbox(formData, "aiEnabled");
-  await saveProfile(user.id, { aiEnabled: enabled });
-  return done(enabled ? "IA ativada no assistente." : "IA desativada: o assistente usará o modo básico.");
+  if (!enabled) {
+    // Desativar também retira o consentimento: para voltar, a pessoa consente de novo.
+    await saveProfile(user.id, { aiEnabled: false, aiConsentAt: null });
+    return done("IA desativada: o assistente usará o modo básico.");
+  }
+  const [account] = await db.select({ birthDate: users.birthDate }).from(users).where(eq(users.id, user.id)).limit(1);
+  const age = ageOn(account?.birthDate, today);
+  if (age === null || age < ADULT_AGE) return fail("O assistente com IA está disponível a partir de 18 anos. O modo básico continua ativo.");
+  if (!profile.aiConsentAt && !checkbox(formData, "aiConsent")) {
+    return fail("Para ativar a IA, confirme que leu e concorda com o envio dos dados descritos.");
+  }
+  await saveProfile(user.id, { aiEnabled: true, aiConsentAt: profile.aiConsentAt ?? new Date() });
+  return done("IA ativada no assistente.");
 }
 
 export async function testAiConnection(): Promise<ActionResult> {
@@ -216,9 +251,12 @@ export async function testAiConnection(): Promise<ActionResult> {
 /* ------------------------------- Notificações ------------------------------ */
 
 const notificationSchema = z.object({
-  gymMinutesBefore: zIntIn(0, 180, "Antecedência da academia"),
+  gymMinutesBefore: zIntIn(0, 180, "Antecedência do treino"),
   hydrationIntervalMin: zIntIn(60, 240, "Intervalo da água"),
   sleepMinutesBefore: zIntIn(0, 120, "Antecedência do sono"),
+  stretchTime: zTime,
+  habitsTime: zTime,
+  movementTime: zTime,
 });
 
 export async function updateNotificationPrefs(formData: FormData): Promise<ActionResult> {
@@ -236,6 +274,9 @@ export async function updateNotificationPrefs(formData: FormData): Promise<Actio
     sleep: checkbox(formData, "sleep"),
     dailySummary: checkbox(formData, "dailySummary"),
     checkin: checkbox(formData, "checkin"),
+    stretch: checkbox(formData, "stretch"),
+    habits: checkbox(formData, "habits"),
+    movement: checkbox(formData, "movement"),
   };
   await saveProfile(user.id, { notificationPrefs: prefs });
   return done("Lembretes atualizados.");
@@ -271,10 +312,10 @@ export async function disconnectGoogleAction(): Promise<ActionResult> {
   return done("Google Agenda desconectado.");
 }
 
-/* --------------------------------- Instrutor ------------------------------- */
+/* ------------------------- Profissional (link das fichas) ------------------------ */
 
 const shareSchema = z.object({
-  label: z.string().trim().min(2, { error: "Dê um nome ao link (ex.: nome do instrutor)." }).max(60, { error: "Nome muito longo." }),
+  label: z.string().trim().min(2, { error: "Dê um nome ao link (ex.: nome do personal ou do professor)." }).max(60, { error: "Nome muito longo." }),
   days: z.enum(["7", "30", "90"], { error: "Escolha a validade." }),
 });
 
@@ -292,7 +333,7 @@ export async function createShareLink(formData: FormData): Promise<ActionResult<
     expiresAt: new Date(Date.now() + Number(parsed.data.days) * 86_400_000),
   });
   revalidateApp();
-  return done("Link criado. Copie e envie ao instrutor.", { token });
+  return done("Link criado. Copie e envie ao profissional.", { token });
 }
 
 export async function revokeShareLink(id: string): Promise<ActionResult> {

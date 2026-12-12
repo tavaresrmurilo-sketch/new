@@ -20,35 +20,29 @@ import {
   weekdayOf,
   weekdayShort,
 } from "@/lib/dates";
-import { DIVE_EVENT_LABEL } from "@/lib/profile-defaults";
-import {
-  TEEN_SLEEP_MAX_HOURS,
-  TEEN_SLEEP_MIN_HOURS,
-} from "@/lib/recovery/readiness";
-import { formatScore } from "@/lib/sports/dive";
 import { EvoNav } from "../_components/evo-nav";
 
 export const metadata: Metadata = { title: "Relatório semanal" };
 
 type Highlight = { tone: "ok" | "warn" | "info"; text: string };
 
-function highlights(w: WeeklySummary, goalMl: number): Highlight[] {
+function highlights(w: WeeklySummary, goalMl: number, sleep: { min: number; max: number }): Highlight[] {
   const out: Highlight[] = [];
   if (w.sessionsPlanned > 0) {
     out.push({
       tone: w.sessionsDone >= w.sessionsPlanned ? "ok" : "info",
-      text: `Academia: ${w.sessionsDone} de ${w.sessionsPlanned} ${w.sessionsPlanned === 1 ? "treino planejado" : "treinos planejados"}${w.volumeKg > 0 ? `, ${w.volumeKg.toLocaleString("pt-BR")} kg de volume` : ""}.`,
+      text: `Treinos: ${w.sessionsDone} de ${w.sessionsPlanned} ${w.sessionsPlanned === 1 ? "treino planejado" : "treinos planejados"}${w.volumeKg > 0 ? `, ${w.volumeKg.toLocaleString("pt-BR")} kg de volume` : ""}.`,
     });
   } else if (w.sessionsDone > 0) {
     out.push({
       tone: "ok",
-      text: `${w.sessionsDone} ${w.sessionsDone === 1 ? "treino" : "treinos"} na academia.`,
+      text: `${w.sessionsDone} ${w.sessionsDone === 1 ? "treino concluído" : "treinos concluídos"}.`,
     });
   }
   if (w.nightsLogged > 0 && w.sleepAvgMin !== null) {
     out.push({
-      tone: w.sleepAvgMin >= TEEN_SLEEP_MIN_HOURS * 60 ? "ok" : "warn",
-      text: `Sono: média de ${formatDuration(w.sleepAvgMin)} em ${w.nightsLogged} ${w.nightsLogged === 1 ? "noite registrada" : "noites registradas"}; ${w.nightsInRange} na faixa de ${TEEN_SLEEP_MIN_HOURS} a ${TEEN_SLEEP_MAX_HOURS} h.`,
+      tone: w.sleepAvgMin >= sleep.min * 60 ? "ok" : "warn",
+      text: `Sono: média de ${formatDuration(w.sleepAvgMin)} em ${w.nightsLogged} ${w.nightsLogged === 1 ? "noite registrada" : "noites registradas"}; ${w.nightsInRange} na faixa de ${sleep.min} a ${sleep.max} h.`,
     });
   }
   if (w.hydrationDaysLogged > 0) {
@@ -61,17 +55,12 @@ function highlights(w: WeeklySummary, goalMl: number): Highlight[] {
   if (w.painDays > 0)
     out.push({
       tone: "warn",
-      text: `Dor registrada em ${w.painDays} ${w.painDays === 1 ? "dia" : "dias"}. Converse com o técnico e, se continuar, procure um profissional.`,
+      text: `Dor registrada em ${w.painDays} ${w.painDays === 1 ? "dia" : "dias"}. Pegue leve e, se continuar, procure um profissional de saúde.`,
     });
   if (w.habitsTarget > 0)
     out.push({
       tone: w.habitsDone / w.habitsTarget >= 0.7 ? "ok" : "info",
       text: `Hábitos: ${Math.round((w.habitsDone / w.habitsTarget) * 100)}% cumpridos (${w.habitsDone} de ${w.habitsTarget}).`,
-    });
-  if (w.bestDive)
-    out.push({
-      tone: "ok",
-      text: `Melhor salto: ${w.bestDive.code} (${DIVE_EVENT_LABEL[w.bestDive.event] ?? w.bestDive.event}) com ${formatScore(w.bestDive.total)} pontos.`,
     });
   if (w.mobilityMinutes > 0)
     out.push({ tone: "ok", text: `${w.mobilityMinutes} min de mobilidade.` });
@@ -82,7 +71,7 @@ export default async function WeeklyReportPage({
   searchParams,
 }: PageProps<"/evolucao/relatorio">) {
   const sp = await searchParams;
-  const { user, profile, today } = await getContext();
+  const { user, profile, today, sleep } = await getContext();
   const requested =
     typeof sp.semana === "string" &&
     isValidDate(sp.semana) &&
@@ -90,14 +79,14 @@ export default async function WeeklyReportPage({
       ? sp.semana
       : today;
   const weekStart = startOfWeek(requested);
-  const current = await getWeeklySummary(user.id, profile, weekStart, today);
+  const current = await getWeeklySummary(user.id, profile, weekStart, today, sleep);
   const prevStart = addDays(weekStart, -7);
   // Semana em andamento: compara com os mesmos dias da semana anterior.
   const prevCutoff = current.complete
     ? addDays(prevStart, 6)
     : addDays(prevStart, Math.max(0, current.elapsedDays - 1));
   const [previous, sleeps] = await Promise.all([
-    getWeeklySummary(user.id, profile, prevStart, prevCutoff),
+    getWeeklySummary(user.id, profile, prevStart, prevCutoff, sleep),
     getSleepLogs(user.id, weekStart, addDays(weekStart, 6)),
   ]);
   const vs = current.complete
@@ -122,7 +111,7 @@ export default async function WeeklyReportPage({
     full: formatDateShort(d),
   }));
   const isCurrentWeek = weekStart === startOfWeek(today);
-  const items = highlights(current, profile.hydrationGoalMl);
+  const items = highlights(current, profile.hydrationGoalMl, sleep);
   const habitPct =
     current.habitsTarget > 0
       ? Math.round((current.habitsDone / current.habitsTarget) * 100)
@@ -218,7 +207,7 @@ export default async function WeeklyReportPage({
           title="Horas por noite"
           action={
             <Badge tone="accent">
-              Faixa ideal {TEEN_SLEEP_MIN_HOURS}–{TEEN_SLEEP_MAX_HOURS} h
+              Faixa ideal {sleep.min}–{sleep.max} h
             </Badge>
           }
         />
@@ -239,9 +228,9 @@ export default async function WeeklyReportPage({
             <BarSeries
               data={sleepData}
               band={{
-                from: TEEN_SLEEP_MIN_HOURS,
-                to: TEEN_SLEEP_MAX_HOURS,
-                label: `Faixa recomendada para adolescentes (${TEEN_SLEEP_MIN_HOURS} a ${TEEN_SLEEP_MAX_HOURS} h)`,
+                from: sleep.min,
+                to: sleep.max,
+                label: `Faixa recomendada: ${sleep.text}`,
               }}
               format="hours"
               unit=""
@@ -287,7 +276,7 @@ export default async function WeeklyReportPage({
           unit={current.avgEffort !== null ? "/10" : undefined}
           hint={
             current.trainingMinutes
-              ? `${formatDuration(current.trainingMinutes)} de academia`
+              ? `${formatDuration(current.trainingMinutes)} de treino`
               : undefined
           }
         />
@@ -341,7 +330,7 @@ export default async function WeeklyReportPage({
         />
       </div>
 
-      <SectionTitle>Rotina e esporte</SectionTitle>
+      <SectionTitle>Rotina e hábitos</SectionTitle>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatTile
           label="Hábitos"
@@ -357,14 +346,9 @@ export default async function WeeklyReportPage({
           delta={delta(current.tasksCompleted, previous.tasksCompleted)}
         />
         <StatTile
-          label="Saltos registrados"
-          value={current.divesLogged}
-          delta={delta(current.divesLogged, previous.divesLogged)}
-          hint={
-            current.bestDive
-              ? `Melhor: ${current.bestDive.code} · ${formatScore(current.bestDive.total)}`
-              : undefined
-          }
+          label="Dias de descanso"
+          value={current.restDays}
+          hint="Descanso também faz parte da evolução"
         />
         <StatTile
           label="Diário"

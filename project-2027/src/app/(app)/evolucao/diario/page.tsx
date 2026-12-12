@@ -31,7 +31,7 @@ export default async function JournalPage({ searchParams }: PageProps<"/evolucao
 
   return (
     <div>
-      <PageHeader eyebrow="Evolução" title="Diário" subtitle="Escrever sobre os treinos ajuda a enxergar padrões, ganhar confiança e conversar melhor com o técnico." />
+      <PageHeader eyebrow="Evolução" title="Diário" subtitle="Escrever sobre o seu dia ajuda a enxergar padrões, celebrar conquistas e ajustar a rotina." />
       <EvoNav />
 
       <div className="grid gap-4 lg:grid-cols-12">

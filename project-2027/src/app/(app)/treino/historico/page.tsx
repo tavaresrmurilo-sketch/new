@@ -58,11 +58,11 @@ export default async function HistoryPage({ searchParams }: PageProps<"/treino/h
 
   return (
     <div>
-      <PageHeader eyebrow="Treino" title="Histórico" subtitle="Tudo o que você registrou na academia, mês a mês." />
+      <PageHeader eyebrow="Treino" title="Histórico" subtitle="Todos os treinos que você registrou, mês a mês." />
       <TreinoNav />
 
       {justDone && justDone.status === "concluida" && (
-        <div className="mb-5 overflow-hidden rounded-card border border-accent-line bg-[linear-gradient(135deg,rgb(47_124_255/0.22),rgb(47_124_255/0.04))] p-5">
+        <div className="mb-5 overflow-hidden rounded-card border border-accent-line bg-[linear-gradient(135deg,rgb(16_185_129/0.18),rgb(34_211_238/0.04))] p-5">
           <p className="label-caps flex items-center gap-2 text-accent-bright">
             <PartyPopper className="size-4" /> Treino salvo
           </p>

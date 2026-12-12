@@ -43,6 +43,7 @@ export function RecipeCard({ evaluation, favorite, compact = false }: { evaluati
           ))}
           {!complete && <span className="truncate">· falta {missing.slice(0, 2).map((m) => m.name.toLowerCase()).join(", ")}{missing.length > 2 ? "…" : ""}</span>}
         </p>
+        {evaluation.goalHint && !compact && <p className="mt-1.5 text-[11px] font-medium text-accent-bright">Combina com seu objetivo · {evaluation.goalHint}</p>}
       </div>
     </div>
   );

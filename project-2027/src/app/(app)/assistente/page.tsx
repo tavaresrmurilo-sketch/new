@@ -17,13 +17,22 @@ export default async function AssistantPage({ searchParams }: PageProps<"/assist
   const params = await searchParams;
   const c = typeof params.c === "string" && UUID.test(params.c) ? params.c : null;
   const q = typeof params.q === "string" ? params.q.slice(0, 500).trim() : "";
-  const { user, profile, today, tz } = await getContext();
+  const { user, profile, today, tz, age } = await getContext();
 
   const conversations = await listConversations(user.id);
   if (c && !conversations.some((x) => x.id === c)) redirect("/assistente");
   const messages = c ? await getConversationMessages(user.id, c) : [];
-  const mode = assistantMode(profile);
-  const modeLabel = mode.mode === "ia" ? "IA conectada" : mode.reason === "desativado" ? "IA desativada · modo básico" : "Modo básico";
+  const mode = assistantMode(profile, age);
+  const modeLabel =
+    mode.mode === "ia"
+      ? "IA conectada"
+      : mode.reason === "desativado"
+        ? "IA desativada · modo básico"
+        : mode.reason === "sem_consentimento"
+          ? "Modo básico · ative a IA em Ajustes"
+          : mode.reason === "idade"
+            ? "Modo básico (IA a partir de 18 anos)"
+            : "Modo básico";
 
   const items: ConversationItem[] = conversations.map((x) => {
     const local = zonedNow(tz, x.updatedAt);

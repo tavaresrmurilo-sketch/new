@@ -2,45 +2,48 @@ import "server-only";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { exercises, workoutPlanExercises, workoutPlans } from "@/lib/db/schema";
-import { PLAN_TEMPLATES } from "./templates";
+import { assignWeekdays, TEMPLATE_BY_KEY, type TemplateSet } from "./templates";
 
 /**
- * Cria as fichas sugeridas (A, B e C) para o atleta, distribuídas nos dias de academia.
- * As cargas ficam em branco: devem ser definidas com o instrutor.
+ * Cria os planos de um conjunto pronto (ver templates.ts) para a pessoa: os planos da rotação
+ * ficam nos dias de treino, os extras (aeróbico, alongamento) ficam sem dia fixo.
+ * As cargas ficam em branco: cada pessoa ajusta ao próprio nível.
  */
-export async function importTemplates(userId: string, gymDays: number[], keys?: string[]): Promise<number> {
-  const templates = PLAN_TEMPLATES.filter((t) => !keys || keys.includes(t.key));
-  const slugs = [...new Set(templates.flatMap((t) => t.items.map((i) => i.slug)))];
-  const rows = await db
-    .select({ id: exercises.id, slug: exercises.slug })
-    .from(exercises)
-    .where(and(inArray(exercises.slug, slugs), isNull(exercises.userId)));
+export async function importTemplateSet(userId: string, set: TemplateSet, trainingDays: number[]): Promise<number> {
+  const plan = assignWeekdays(set, trainingDays);
+  const templates = plan.map((p) => ({ template: TEMPLATE_BY_KEY.get(p.key), weekdays: p.weekdays })).filter((p) => p.template);
+  const slugs = [...new Set(templates.flatMap((t) => t.template!.items.map((i) => i.slug)))];
+  const rows = slugs.length
+    ? await db
+        .select({ id: exercises.id, slug: exercises.slug })
+        .from(exercises)
+        .where(and(inArray(exercises.slug, slugs), isNull(exercises.userId)))
+    : [];
   const bySlug = new Map(rows.map((r) => [r.slug, r.id]));
   const existing = await db.select({ sortOrder: workoutPlans.sortOrder }).from(workoutPlans).where(eq(workoutPlans.userId, userId));
   let order = existing.reduce((max, p) => Math.max(max, p.sortOrder), -1) + 1;
-  const days = [...gymDays].sort((a, b) => a - b);
 
   let created = 0;
-  for (const [index, template] of templates.entries()) {
-    const weekday = days[index] ?? template.weekday;
-    const [plan] = await db
+  for (const { template, weekdays } of templates) {
+    const t = template!;
+    const [row] = await db
       .insert(workoutPlans)
       .values({
         userId,
-        name: template.name,
-        focus: template.focus,
-        notes: template.notes,
-        weekdays: [weekday],
-        color: template.color,
+        name: t.name,
+        focus: t.focus,
+        notes: t.notes,
+        weekdays,
+        color: t.color,
         isActive: true,
         sortOrder: order++,
       })
       .returning({ id: workoutPlans.id });
-    const items = template.items
+    const items = t.items
       .map((item, position) => ({ item, position, exerciseId: bySlug.get(item.slug) }))
       .filter((x): x is typeof x & { exerciseId: string } => Boolean(x.exerciseId))
       .map(({ item, position, exerciseId }) => ({
-        planId: plan.id,
+        planId: row.id,
         exerciseId,
         position,
         sets: item.sets,

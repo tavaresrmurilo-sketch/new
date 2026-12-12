@@ -245,7 +245,7 @@ export function MobilityPlayer({ routine }: { routine: MobilityRoutine }) {
         </>
       )}
 
-      <p className="mt-8 text-xs leading-relaxed text-dim">Movimentos lentos e sem dor. Respire durante todo o exercício. Se sentir dor, pare e avise seu técnico.</p>
+      <p className="mt-8 text-xs leading-relaxed text-dim">Movimentos lentos e sem dor. Respire durante todo o exercício. Se sentir dor, pare.</p>
     </div>
   );
 }

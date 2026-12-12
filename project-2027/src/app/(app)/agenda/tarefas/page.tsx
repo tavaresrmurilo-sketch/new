@@ -61,7 +61,7 @@ export default async function TasksPage({ searchParams }: PageProps<"/agenda/tar
       <AgendaNav />
       {open.length === 0 && completed.length === 0 ? (
         <Card>
-          <EmptyState icon={<ListChecks />} title="Nenhuma tarefa" description="Anote o que precisa fazer — escola, treino, casa. Tarefas com data aparecem também na agenda e no painel." />
+          <EmptyState icon={<ListChecks />} title="Nenhuma tarefa" description="Anote o que precisa fazer — compras, treino, consultas, casa. Tarefas com data aparecem também na agenda e no painel." />
         </Card>
       ) : (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">

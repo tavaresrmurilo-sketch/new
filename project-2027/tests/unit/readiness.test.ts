@@ -7,7 +7,7 @@ describe("prontidão do dia", () => {
     expect(computeReadiness({ mood: 4 }).score).toBeNull();
   });
 
-  it("dia bom: sono de adolescente completo e check-in positivo", () => {
+  it("dia bom: sono completo e check-in positivo", () => {
     const r = computeReadiness({ sleepMinutes: 540, sleepQuality: 5, energy: 5, soreness: 1, mood: 5, stress: 1 });
     expect(r.score).toBe(100);
     expect(r.level).toBe("alta");
@@ -22,9 +22,17 @@ describe("prontidão do dia", () => {
     expect(r.recommendations[0]).toMatch(/Não treine com dor/);
   });
 
-  it("menos de 8 h de sono gera recomendação específica", () => {
-    const r = computeReadiness({ sleepMinutes: 360, energy: 3 });
-    expect(r.recommendations.join(" ")).toMatch(/menos de 8 h/);
-    expect(r.score).toBeLessThan(75);
+  it("menos sono que o recomendado para a idade gera recomendação específica", () => {
+    const adult = computeReadiness({ sleepMinutes: 360, energy: 3 });
+    expect(adult.recommendations.join(" ")).toMatch(/menos de 7 h/);
+    expect(adult.score).toBeLessThan(75);
+    const teen = computeReadiness({ sleepMinutes: 450, energy: 3, sleepMinHours: 8 });
+    expect(teen.recommendations.join(" ")).toMatch(/menos de 8 h/);
+  });
+
+  it("a referência de sono muda a nota: 7 h completa o adulto, não o adolescente", () => {
+    const base = { sleepMinutes: 420, sleepQuality: 5, energy: 5, soreness: 1, mood: 5, stress: 1 };
+    expect(computeReadiness(base).score).toBe(100);
+    expect(computeReadiness({ ...base, sleepMinHours: 8 }).score).toBeLessThan(100);
   });
 });

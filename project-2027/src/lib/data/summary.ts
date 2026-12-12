@@ -3,11 +3,11 @@ import { and, count, eq, gte, isNotNull, lte } from "drizzle-orm";
 import { addDays, diffDays, eachDay, startOfWeek, weekdayOf, zonedToUtc } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { tasks, type Profile } from "@/lib/db/schema";
-import { computeReadiness, TEEN_SLEEP_MAX_HOURS, TEEN_SLEEP_MIN_HOURS } from "@/lib/recovery/readiness";
+import { computeReadiness } from "@/lib/recovery/readiness";
 import { getRestDaysBetween, isGymDay } from "./agenda";
 import { getHabitsWithLogs, habitCompletion } from "./habits";
 import { getCheckinsBetween, getHydrationByDay, getMobilityLogs, getSleepLogs } from "./recovery";
-import { getDiveScores, getJournalBetween } from "./sports";
+import { getJournalBetween } from "./sports";
 import { getSessionsBetween } from "./training";
 
 export type WeeklySummary = {
@@ -33,8 +33,6 @@ export type WeeklySummary = {
   habitsDone: number;
   habitsTarget: number;
   tasksCompleted: number;
-  divesLogged: number;
-  bestDive: { code: string; total: number; event: string } | null;
   journalEntries: number;
   mobilityMinutes: number;
   restDays: number;
@@ -45,24 +43,30 @@ function avg(values: number[]): number | null {
 }
 
 /**
- * Resumo de uma semana (segunda a domingo) calculado só com os registros do atleta.
+ * Resumo de uma semana (segunda a domingo) calculado só com os registros da pessoa.
  * `cutoff` limita os dados considerados (ex.: hoje, ou o mesmo dia da semana passada para comparar).
+ * `sleepRef` é a faixa de sono recomendada para a idade (horas).
  */
-export async function getWeeklySummary(userId: string, profile: Profile, anyDayInWeek: string, cutoff: string): Promise<WeeklySummary> {
+export async function getWeeklySummary(
+  userId: string,
+  profile: Profile,
+  anyDayInWeek: string,
+  cutoff: string,
+  sleepRef: { min: number; max: number } = { min: 7, max: 9 },
+): Promise<WeeklySummary> {
   const weekStart = startOfWeek(anyDayInWeek);
   const weekEnd = addDays(weekStart, 6);
   const lastDay = cutoff < weekEnd ? cutoff : weekEnd;
   const elapsed = lastDay < weekStart ? [] : eachDay(weekStart, lastDay);
   const dataEnd = lastDay < weekStart ? addDays(weekStart, -1) : lastDay;
 
-  const [sessions, rests, sleeps, hydration, checkins, habitList, dives, journal, mobility, taskRow] = await Promise.all([
+  const [sessions, rests, sleeps, hydration, checkins, habitList, journal, mobility, taskRow] = await Promise.all([
     getSessionsBetween(userId, weekStart, dataEnd),
     getRestDaysBetween(userId, weekStart, weekEnd),
     getSleepLogs(userId, weekStart, dataEnd),
     getHydrationByDay(userId, weekStart, dataEnd),
     getCheckinsBetween(userId, weekStart, dataEnd),
     getHabitsWithLogs(userId, weekStart, dataEnd),
-    getDiveScores(userId, weekStart, dataEnd),
     getJournalBetween(userId, weekStart, dataEnd),
     getMobilityLogs(userId, weekStart, dataEnd),
     db
@@ -94,11 +98,10 @@ export async function getWeeklySummary(userId: string, profile: Profile, anyDayI
   const readinessScores = checkins
     .map((c) => {
       const sleep = sleepByDate.get(c.date);
-      return computeReadiness({ ...c, sleepMinutes: sleep?.durationMin, sleepQuality: sleep?.quality }).score;
+      return computeReadiness({ ...c, sleepMinutes: sleep?.durationMin, sleepQuality: sleep?.quality, sleepMinHours: sleepRef.min }).score;
     })
     .filter((s): s is number => s !== null);
   const habits = habitCompletion(habitList, elapsed, weekdayOf);
-  const best = dives.reduce<(typeof dives)[number] | null>((b, d) => (!b || d.totalScore > b.totalScore ? d : b), null);
   const efforts = sessions.map((s) => s.perceivedEffort).filter((e): e is number => e !== null);
 
   return {
@@ -114,7 +117,7 @@ export async function getWeeklySummary(userId: string, profile: Profile, anyDayI
     avgEffort: avg(efforts),
     sleepAvgMin: avg(sleepMinutes),
     nightsLogged: sleeps.length,
-    nightsInRange: sleepMinutes.filter((m) => m >= TEEN_SLEEP_MIN_HOURS * 60 && m <= TEEN_SLEEP_MAX_HOURS * 60).length,
+    nightsInRange: sleepMinutes.filter((m) => m >= sleepRef.min * 60 && m <= sleepRef.max * 60).length,
     hydrationAvgMl: avg(hydrationValues),
     hydrationDaysLogged: hydrationValues.length,
     hydrationDaysOnGoal: hydrationValues.filter((v) => v >= profile.hydrationGoalMl).length,
@@ -124,8 +127,6 @@ export async function getWeeklySummary(userId: string, profile: Profile, anyDayI
     habitsDone: habits.done,
     habitsTarget: habits.target,
     tasksCompleted: taskRow[0]?.total ?? 0,
-    divesLogged: dives.length,
-    bestDive: best ? { code: best.diveCode, total: best.totalScore, event: best.event } : null,
     journalEntries: journal.length,
     mobilityMinutes: mobility.reduce((a, m) => a + m.durationMin, 0),
     restDays: rests.length,

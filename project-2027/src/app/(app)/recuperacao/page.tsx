@@ -16,7 +16,6 @@ import { getContext } from "@/lib/context";
 import { getRestDaysBetween } from "@/lib/data/agenda";
 import { getCheckin, getHydrationByDay, getHydrationLogs, getReadiness, getReadinessSeries, getSleepFor } from "@/lib/data/recovery";
 import { addDays, eachDay, formatDateShort, formatDuration, relativeDayLabel, weekdayOf, weekdayShort } from "@/lib/dates";
-import { TEEN_SLEEP_MIN_HOURS } from "@/lib/recovery/readiness";
 import { deleteWater, removeRestDay } from "./actions";
 import { RecNav } from "./_components/rec-nav";
 import { RestDayForm, WaterCustomForm } from "./_components/recovery-forms";
@@ -24,15 +23,15 @@ import { RestDayForm, WaterCustomForm } from "./_components/recovery-forms";
 export const metadata: Metadata = { title: "Recuperação" };
 
 export default async function RecoveryPage() {
-  const { user, profile, today } = await getContext();
+  const { user, profile, today, sleep } = await getContext();
   const weekEnd = addDays(today, 6);
   const [{ readiness, hasCheckin, hasSleep }, checkin, lastNight, waterLogs, hydration, series, rests, pastRests] = await Promise.all([
-    getReadiness(user.id, today),
+    getReadiness(user.id, today, sleep.min),
     getCheckin(user.id, today),
     getSleepFor(user.id, today),
     getHydrationLogs(user.id, today),
     getHydrationByDay(user.id, addDays(today, -6), today),
-    getReadinessSeries(user.id, addDays(today, -13), today),
+    getReadinessSeries(user.id, addDays(today, -13), today, sleep.min),
     getRestDaysBetween(user.id, today, weekEnd),
     getRestDaysBetween(user.id, addDays(today, -6), addDays(today, -1)),
   ]);
@@ -69,7 +68,7 @@ export default async function RecoveryPage() {
           <div className="text-sm leading-relaxed">
             <p className="font-semibold text-fg">Você registrou dor hoje</p>
             <p className="text-muted">
-              Não treine com dor. Avise seu técnico/instrutor e procure um profissional de saúde se continuar.{checkin?.painNotes ? ` Anotação: “${checkin.painNotes}”.` : ""}
+              Não treine com dor. Descanse e procure um profissional de saúde se continuar.{checkin?.painNotes ? ` Anotação: “${checkin.painNotes}”.` : ""}
             </p>
           </div>
         </div>
@@ -129,8 +128,8 @@ export default async function RecoveryPage() {
                 <p className="mt-2 text-sm text-muted">
                   {lastNight.bedtime} → {lastNight.wakeTime} · qualidade {lastNight.quality}/5
                 </p>
-                <Badge tone={lastNight.durationMin >= TEEN_SLEEP_MIN_HOURS * 60 ? "ok" : "warn"} className="mt-3">
-                  {lastNight.durationMin >= TEEN_SLEEP_MIN_HOURS * 60 ? "Dentro da referência (8 a 10 h)" : "Abaixo de 8 h"}
+                <Badge tone={lastNight.durationMin >= sleep.min * 60 ? "ok" : "warn"} className="mt-3">
+                  {lastNight.durationMin >= sleep.min * 60 ? `Dentro da referência (${sleep.min} a ${sleep.max} h)` : `Abaixo de ${sleep.min} h`}
                 </Badge>
               </div>
             ) : (
@@ -188,7 +187,7 @@ export default async function RecoveryPage() {
         </Card>
 
         <Card className="lg:col-span-5">
-          <CardHeader label="Próximos 7 dias" title="Academia e descanso" icon={<BedDouble className="size-3.5" />} />
+          <CardHeader label="Próximos 7 dias" title="Treinos e descanso" icon={<BedDouble className="size-3.5" />} />
           <CardBody>
             <ul className="divide-y divide-line">
               {nextDays.map((d) => (
@@ -204,7 +203,7 @@ export default async function RecoveryPage() {
                       </Badge>
                     ) : d.gym ? (
                       <Badge tone="accent">
-                        <Dumbbell className="size-3" /> Academia {profile.gymTime}
+                        <Dumbbell className="size-3" /> Treino {profile.gymTime}
                       </Badge>
                     ) : (
                       <span className="text-xs text-dim">Sem academia</span>
@@ -225,8 +224,8 @@ export default async function RecoveryPage() {
             </ul>
             <p className="mt-3 rounded-2xl bg-surface-2 px-4 py-3 text-xs leading-relaxed text-muted">
               {fullRestAhead > 0
-                ? `${gymAhead} ${gymAhead === 1 ? "dia" : "dias"} de academia e ${fullRestAhead} de descanso total na próxima semana.`
-                : `${gymAhead} ${gymAhead === 1 ? "dia" : "dias"} de academia pela frente. Reserve pelo menos um dia de descanso total por semana — é nele que o corpo se adapta ao treino.`}
+                ? `${gymAhead} ${gymAhead === 1 ? "dia" : "dias"} de treino e ${fullRestAhead} de descanso total na próxima semana.`
+                : `${gymAhead} ${gymAhead === 1 ? "dia" : "dias"} de treino pela frente. Reserve pelo menos um dia de descanso total por semana — é nele que o corpo se adapta ao treino.`}
               {pastRests.length > 0 && ` Nos últimos 6 dias você marcou ${pastRests.length} ${pastRests.length === 1 ? "descanso" : "descansos"}.`}
             </p>
           </CardBody>

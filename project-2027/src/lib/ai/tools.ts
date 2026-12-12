@@ -3,7 +3,8 @@ import { z } from "zod";
 import { getAgendaRange, getOpenTasks, getRestDaysBetween, hasGoogleConnected, isGymDay, planForWeekday } from "@/lib/data/agenda";
 import { getMealsBetween, getNutritionKit, getRecipe, getShoppingList, suggestForSlot, toRecipeLike } from "@/lib/data/nutrition";
 import { getHydrationTotal, getReadiness, getSleepLogs, getUpcomingRestDays } from "@/lib/data/recovery";
-import { bestCompetitionTotals, getCompetitions, getDiveScores, getGoals, getStandards, medalCounts } from "@/lib/data/sports";
+import { getProgressOverview } from "@/lib/data/progress";
+import { getGoals, getPersonalRecords } from "@/lib/data/sports";
 import { getWeeklySummary } from "@/lib/data/summary";
 import { getActiveSession, getLastPerformance, getPlansWithItems, getSessionsBetween, getStrengthBests } from "@/lib/data/training";
 import { addDays, diffDays, formatDateBr, isValidDate, startOfWeek, weekdayLong, weekdayOf } from "@/lib/dates";
@@ -13,13 +14,13 @@ import { evaluateRecipe, pantryKeySet, safeSubstitutions } from "@/lib/nutrition
 import { ALLERGEN_LABEL, type Allergen } from "@/lib/nutrition/ingredients";
 import { getPantry } from "@/lib/data/nutrition";
 import { daySchedule, MEAL_SLOTS, SLOT_LABEL, slotForNow } from "@/lib/nutrition/slots";
-import { DIVE_EVENT_LABEL } from "@/lib/profile-defaults";
+import { ageGroupOf, sleepRange } from "@/lib/profile-options";
 import { createPendingAction } from "./pending";
 import type { ToolContext, ToolOutcome } from "./types";
 
 /**
- * Ferramentas do assistente. As de leitura consultam os dados reais do atleta; as "propor_*"
- * apenas registram uma proposta que o atleta confirma (ou não) na tela.
+ * Ferramentas do assistente. As de leitura consultam os dados reais da pessoa; as "propor_*"
+ * apenas registram uma proposta que ela confirma (ou não) na tela.
  */
 
 const zDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use AAAA-MM-DD").refine(isValidDate, "Data inválida");
@@ -45,12 +46,15 @@ function restSet(rows: Array<{ date: string }>) {
   return new Set(rows.map((r) => r.date));
 }
 
+/** Faixa de sono recomendada para a idade de quem conversa. */
+const sleepRef = (ctx: ToolContext) => sleepRange(ageGroupOf(ctx.age));
+
 /* ------------------------------- Consultas -------------------------------- */
 
 const verAgenda = tool({
   name: "ver_agenda",
   description:
-    "Mostra a agenda do atleta entre duas datas (no máximo 14 dias): compromissos, academia (com a ficha prevista), refeições planejadas, horários de acordar e dormir, competições, descansos e tarefas com data. Use para responder sobre compromissos, para organizar o dia e antes de propor qualquer coisa com horário, evitando conflitos.",
+    "Mostra a agenda da pessoa entre duas datas (no máximo 14 dias): compromissos, treinos (com a ficha prevista), refeições planejadas, horários de acordar e dormir, descansos e tarefas com data. Use para responder sobre compromissos, para organizar o dia e antes de propor qualquer coisa com horário, evitando conflitos.",
   schema: z.object({
     inicio: zDate.describe("Primeiro dia (AAAA-MM-DD)."),
     fim: zDate.describe("Último dia (AAAA-MM-DD), até 13 dias depois do início."),
@@ -63,7 +67,7 @@ const verAgenda = tool({
     const dias = [...range.entries()].map(([date, day]) => ({
       data: date,
       dia: weekdayLong(weekdayOf(date)),
-      academia: day.gymDay ? { horario: ctx.profile.gymTime, ficha: day.plan?.name ?? null, feito: day.sessionDone } : null,
+      treino: day.gymDay ? { horario: ctx.profile.gymTime, ficha: day.plan?.name ?? null, feito: day.sessionDone } : null,
       descanso: day.restDay ? day.restDay.type : null,
       itens: day.items.map((i) => ({ tipo: i.kind, titulo: i.title, inicio: i.start, fim: i.end, diaInteiro: i.allDay || undefined, feito: i.done || undefined, local: i.location || undefined })),
       tarefasSemHorario: day.untimedTasks.map((t) => t.title),
@@ -74,7 +78,7 @@ const verAgenda = tool({
 
 const verTarefas = tool({
   name: "ver_tarefas",
-  description: "Lista as tarefas abertas do atleta (atrasadas, de hoje, futuras e sem data), com prioridade (1 alta, 2 média, 3 baixa), categoria e horário. Use para responder sobre pendências e para organizar o dia.",
+  description: "Lista as tarefas abertas da pessoa (atrasadas, de hoje, futuras e sem data), com prioridade (1 alta, 2 média, 3 baixa), categoria e horário. Use para responder sobre pendências e para organizar o dia.",
   schema: z.object({}),
   async run(ctx) {
     const list = await getOpenTasks(ctx.userId);
@@ -97,7 +101,7 @@ const verTarefas = tool({
 const verTreino = tool({
   name: "ver_treino_do_dia",
   description:
-    "Mostra o treino de academia previsto para uma data: se é dia de academia, a ficha com exercícios, séries, repetições, carga-alvo e descanso, as cargas da última vez e se o treino já foi feito. Também informa descanso marcado. Use para 'qual é meu treino de hoje?' e perguntas sobre exercícios da ficha.",
+    "Mostra o treino previsto para uma data: se é dia de treino, a ficha com exercícios, séries, repetições, carga-alvo e descanso, as cargas da última vez e se o treino já foi feito. Também informa descanso marcado. Use para 'qual é meu treino de hoje?' e perguntas sobre exercícios da ficha.",
   schema: z.object({ data: zDate.optional().describe("Data (AAAA-MM-DD). Padrão: hoje.") }),
   async run(ctx, input) {
     const date = input.data ?? ctx.today;
@@ -125,11 +129,11 @@ const verTreino = tool({
     return json({
       data: date,
       diaDaSemana: weekdayLong(weekdayOf(date)),
-      diaDeAcademia: gym,
+      diaDeTreino: gym,
       horario: gym ? ctx.profile.gymTime : null,
       duracaoMin: gym ? ctx.profile.gymDurationMin : null,
       descansoMarcado: rest ? { tipo: rest.type, notas: rest.notes } : null,
-      proximoDiaDeAcademia: nextGym,
+      proximoDiaDeTreino: nextGym,
       jaTreinou: done.length > 0,
       sessaoEmAndamento: active ? true : undefined,
       ficha: plan
@@ -158,7 +162,7 @@ const verTreino = tool({
 const sugerirRefeicoes = tool({
   name: "sugerir_refeicoes",
   description:
-    "Sugere receitas do app para uma refeição, já filtradas pelas alergias e pelo padrão alimentar do atleta e ordenadas pelo que ele tem em casa. Sem 'refeicao', usa a refeição mais próxima do horário atual (considerando pré e pós-treino nos dias de academia). Use para 'o que posso comer agora?' e para planejar refeições.",
+    "Sugere receitas do app para uma refeição, já filtradas pelas alergias e pelo padrão alimentar da pessoa e ordenadas pelo que ela tem em casa. Sem 'refeicao', usa a refeição mais próxima do horário atual (considerando pré e pós-treino nos dias de treino). Use para 'o que posso comer agora?' e para planejar refeições.",
   schema: z.object({
     refeicao: zSlot.optional().describe("cafe_da_manha, lanche_manha, almoco, lanche_tarde, pre_treino, pos_treino, jantar ou ceia."),
     data: zDate.optional().describe("Data (AAAA-MM-DD). Padrão: hoje."),
@@ -183,7 +187,7 @@ const sugerirRefeicoes = tool({
       refeicao: SLOT_LABEL[slot],
       slot,
       horario: ctx.profile.mealTimes[slot]?.time,
-      diaDeAcademia: gym,
+      diaDeTreino: gym,
       orientacao: guidance,
       jaPlanejadoParaEssaRefeicao: planned.filter((m) => m.slot === slot).map((m) => ({ titulo: m.title, status: m.status })),
       sugestoes: list.map((e) => ({
@@ -203,7 +207,7 @@ const sugerirRefeicoes = tool({
 const receitasComIngredientes = tool({
   name: "receitas_com_ingredientes",
   description:
-    "Encontra receitas do app que dá para preparar com uma lista de ingredientes informada pelo atleta (por exemplo, o que ele acabou de dizer que tem). Itens básicos como sal, óleo e água contam como disponíveis. Resultados já respeitam alergias e padrão alimentar. Para usar a geladeira cadastrada no app, use sugerir_refeicoes ou ver_geladeira.",
+    "Encontra receitas do app que dá para preparar com uma lista de ingredientes informada pela pessoa (por exemplo, o que ela acabou de dizer que tem). Itens básicos como sal, óleo e água contam como disponíveis. Resultados já respeitam alergias e padrão alimentar. Para usar a geladeira cadastrada no app, use sugerir_refeicoes ou ver_geladeira.",
   schema: z.object({
     ingredientes: z.array(z.string().min(1).max(60)).min(1).max(30).describe("Ingredientes disponíveis, em português."),
     refeicao: zSlot.optional().describe("Filtrar por refeição (opcional)."),
@@ -233,7 +237,7 @@ const receitasComIngredientes = tool({
 
 const verReceita = tool({
   name: "ver_receita",
-  description: "Mostra uma receita do app em detalhes: ingredientes (com o que falta em casa), modo de preparo passo a passo, substituições, dicas e alérgenos. Use quando o atleta quiser preparar uma receita sugerida.",
+  description: "Mostra uma receita do app em detalhes: ingredientes (com o que falta em casa), modo de preparo passo a passo, substituições, dicas e alérgenos. Use quando a pessoa quiser preparar uma receita sugerida.",
   schema: z.object({ receita_id: z.string().uuid().describe("Identificador retornado pelas outras ferramentas.") }),
   async run(ctx, input) {
     const [recipe, pantry] = await Promise.all([getRecipe(ctx.userId, input.receita_id), getPantry(ctx.userId)]);
@@ -249,7 +253,7 @@ const verReceita = tool({
     const safe = safeSubstitutions(recipe.substitutions, ctx.profile);
     return json({
       titulo: recipe.title,
-      permitidaParaOAtleta: e.allowed,
+      permitidaParaAPessoa: e.allowed,
       motivosDoBloqueio: e.allowed ? undefined : e.blockedReasons,
       preparoMin: recipe.prepMinutes,
       porcoes: recipe.servings,
@@ -266,7 +270,7 @@ const verReceita = tool({
 
 const verGeladeira = tool({
   name: "ver_geladeira",
-  description: "Lista o que o atleta cadastrou na geladeira, armário e freezer, e os itens pendentes da lista de compras.",
+  description: "Lista o que a pessoa cadastrou na geladeira, armário e freezer, e os itens pendentes da lista de compras.",
   schema: z.object({}),
   async run(ctx) {
     const [pantry, shopping] = await Promise.all([getPantry(ctx.userId), getShoppingList(ctx.userId)]);
@@ -280,14 +284,14 @@ const verGeladeira = tool({
 const verResumoSemanal = tool({
   name: "ver_resumo_semanal",
   description:
-    "Resumo de uma semana (segunda a domingo) calculado com os registros do atleta: treinos feitos e planejados, séries, volume, esforço, sono, hidratação, prontidão, dias com dor, hábitos, tarefas, saltos, diário, mobilidade e descansos. Traz também a semana anterior no mesmo intervalo de dias, para comparar. Use para 'como foi minha evolução nesta semana?'.",
+    "Resumo de uma semana (segunda a domingo) calculado com os registros da pessoa: treinos feitos e planejados, séries, volume, esforço, sono, hidratação, prontidão, dias com dor, hábitos, tarefas, diário, mobilidade e descansos. Traz também a semana anterior no mesmo intervalo de dias, para comparar. Use para 'como foi minha evolução nesta semana?'.",
   schema: z.object({ semana: zDate.optional().describe("Qualquer dia da semana desejada (AAAA-MM-DD). Padrão: semana atual.") }),
   async run(ctx, input) {
     const day = input.semana && input.semana <= ctx.today ? input.semana : ctx.today;
-    const current = await getWeeklySummary(ctx.userId, ctx.profile, day, ctx.today);
+    const current = await getWeeklySummary(ctx.userId, ctx.profile, day, ctx.today, sleepRef(ctx));
     const prevStart = addDays(startOfWeek(day), -7);
     const prevCutoff = current.complete ? addDays(prevStart, 6) : addDays(prevStart, Math.max(0, current.elapsedDays - 1));
-    const previous = await getWeeklySummary(ctx.userId, ctx.profile, prevStart, prevCutoff);
+    const previous = await getWeeklySummary(ctx.userId, ctx.profile, prevStart, prevCutoff, sleepRef(ctx));
     return json({
       semanaAtual: current,
       semanaAnterior: previous,
@@ -298,39 +302,32 @@ const verResumoSemanal = tool({
 });
 
 const verEvolucao = tool({
-  name: "ver_evolucao_esportiva",
+  name: "ver_evolucao",
   description:
-    "Visão geral da evolução esportiva: próximas competições, medalhas, metas 2027 com progresso, índices cadastrados e quanto falta para cada um, saltos dos últimos 30 dias e melhores marcas de força. Use para perguntas sobre metas, índices, competições e progresso.",
+    "Visão geral da evolução individual: constância das últimas 8 semanas (treinos feitos e planejados, minutos, hábitos cumpridos, dias na meta de água, sono médio), semanas seguidas com treino, metas com progresso, marcas pessoais registradas e melhores cargas. Use para perguntas sobre progresso, metas, recordes e constância.",
   schema: z.object({}),
   async run(ctx) {
-    const since = addDays(ctx.today, -29);
-    const [competitions, goals, standards, dives, strength] = await Promise.all([
-      getCompetitions(ctx.userId),
+    const [progress, goals, records, strength] = await Promise.all([
+      getProgressOverview(ctx.userId, ctx.profile, ctx.today),
       getGoals(ctx.userId),
-      getStandards(ctx.userId),
-      getDiveScores(ctx.userId, since, ctx.today),
+      getPersonalRecords(ctx.userId),
       getStrengthBests(ctx.userId),
     ]);
-    const upcoming = competitions
-      .filter((c) => c.startDate >= ctx.today && c.status !== "concluida" && c.status !== "cancelada")
-      .sort((a, b) => a.startDate.localeCompare(b.startDate))
-      .slice(0, 3);
-    const best = dives.reduce<(typeof dives)[number] | null>((b, d) => (!b || d.totalScore > b.totalScore ? d : b), null);
     return json({
-      medalhas: medalCounts(competitions),
-      proximasCompeticoes: upcoming.map((c) => ({ nome: c.name, data: c.startDate, emDias: diffDays(ctx.today, c.startDate), nivel: c.level, local: c.location })),
-      ultimosResultados: competitions
-        .filter((c) => c.startDate < ctx.today && c.results.length > 0)
-        .slice(0, 3)
-        .map((c) => ({ competicao: c.name, data: c.startDate, resultados: c.results.map((r) => ({ prova: DIVE_EVENT_LABEL[r.event] ?? r.event, colocacao: r.placement, nota: r.totalScore, medalha: r.medal })) })),
+      semanas: progress.weeks.map((w) => ({
+        inicio: w.weekStart,
+        treinos: w.sessionsDone,
+        planejados: w.sessionsPlanned,
+        minutosDeTreino: w.trainingMinutes,
+        habitosPct: w.habitsRate,
+        diasNaMetaDeAguaPct: w.hydrationRate,
+        sonoMedioMin: w.sleepAvgMin,
+      })),
+      semanasSeguidasComTreino: progress.weekStreak,
+      semanasAtivas: `${progress.activeWeeks} de ${progress.weeks.length}`,
       metasAtivas: goals.filter((g) => g.status === "ativa").map((g) => ({ meta: g.title, atual: g.currentValue, alvo: g.targetValue, unidade: g.unit, prazo: g.targetDate })),
       metasConcluidas: goals.filter((g) => g.status === "concluida").length,
-      indices: standards.map((s) => {
-        const pool = s.validFrom ? competitions.filter((c) => c.startDate >= (s.validFrom as string)) : competitions;
-        const b = bestCompetitionTotals(pool).get(s.event);
-        return { competicao: s.competition, prova: DIVE_EVENT_LABEL[s.event] ?? s.event, exigido: s.requiredScore, melhorNota: b?.total ?? null, falta: b ? Math.max(0, Math.round((s.requiredScore - b.total) * 100) / 100) : null, prazo: s.deadline };
-      }),
-      saltos30dias: { registros: dives.length, melhor: best ? { codigo: best.diveCode, nota: best.totalScore, prova: DIVE_EVENT_LABEL[best.event] ?? best.event, data: best.date } : null },
+      marcasPessoais: records.slice(0, 12).map((r) => ({ marca: r.name, valor: r.value, unidade: r.unit, melhorQuando: r.betterDirection, data: r.date })),
       forca: strength.slice(0, 8).map((s) => ({ exercicio: s.name, melhorCargaKg: s.bestLoad, reps: s.reps, data: s.date })),
     });
   },
@@ -342,7 +339,7 @@ const verRecuperacao = tool({
   schema: z.object({}),
   async run(ctx) {
     const [{ readiness, hasCheckin, hasSleep }, sleeps, water, rests] = await Promise.all([
-      getReadiness(ctx.userId, ctx.today),
+      getReadiness(ctx.userId, ctx.today, sleepRef(ctx).min),
       getSleepLogs(ctx.userId, addDays(ctx.today, -6), ctx.today),
       getHydrationTotal(ctx.userId, ctx.today),
       getUpcomingRestDays(ctx.userId, ctx.today, addDays(ctx.today, 7)),
@@ -352,6 +349,7 @@ const verRecuperacao = tool({
       sono7noites: sleeps.map((s) => ({ data: s.date, dormiu: s.bedtime, acordou: s.wakeTime, minutos: s.durationMin, qualidade: s.quality })),
       aguaHojeMl: water,
       metaAguaMl: ctx.profile.hydrationGoalMl,
+      sonoRecomendado: sleepRef(ctx).text,
       descansosPlanejados: rests.map((r) => ({ data: r.date, tipo: r.type })),
     });
   },
@@ -361,7 +359,7 @@ const verRecuperacao = tool({
 
 const proporTarefa = tool({
   name: "propor_tarefa",
-  description: "Propõe criar uma tarefa. Não cria nada: o atleta vê um cartão e confirma. Use quando ele pedir para lembrar ou anotar algo, ou ao organizar o dia (uma chamada por tarefa).",
+  description: "Propõe criar uma tarefa. Não cria nada: a pessoa vê um cartão e confirma. Use quando ela pedir para lembrar ou anotar algo, ou ao organizar o dia (uma chamada por tarefa).",
   schema: z.object({
     titulo: z.string().min(2).max(160),
     data: zDate.optional().describe("Data (AAAA-MM-DD), se houver."),
@@ -371,7 +369,7 @@ const proporTarefa = tool({
     observacoes: z.string().max(500).optional(),
   }),
   async run(ctx, input) {
-    if (input.data && input.data < ctx.today) return error("A data já passou. Confirme a data com o atleta.");
+    if (input.data && input.data < ctx.today) return error("A data já passou. Confirme a data com a pessoa.");
     const summary = `Criar tarefa “${input.titulo}”${input.data ? ` para ${br(input.data)}` : ""}${input.data && input.hora ? ` às ${input.hora}` : ""}`;
     const action = await createPendingAction(ctx.userId, ctx.conversationId, "tarefa", {
       title: input.titulo,
@@ -381,13 +379,13 @@ const proporTarefa = tool({
       category: input.categoria ?? "pessoal",
       notes: input.observacoes ?? null,
     }, summary);
-    return { content: `Proposta registrada (${summary}). Aguardando confirmação do atleta.`, action };
+    return { content: `Proposta registrada (${summary}). Aguardando confirmação.`, action };
   },
 });
 
 const proporCompromisso = tool({
   name: "propor_compromisso",
-  description: "Propõe adicionar um compromisso à agenda (consulta, aula, viagem, competição etc.). Não cria nada até o atleta confirmar. Verifique conflitos com ver_agenda antes.",
+  description: "Propõe adicionar um compromisso à agenda (consulta, aula, viagem, evento etc.). Não cria nada até a pessoa confirmar. Verifique conflitos com ver_agenda antes.",
   schema: z.object({
     titulo: z.string().min(2).max(120),
     data: zDate,
@@ -398,7 +396,7 @@ const proporCompromisso = tool({
     observacoes: z.string().max(500).optional(),
   }),
   async run(ctx, input) {
-    if (input.data < ctx.today) return error("A data já passou. Confirme a data com o atleta.");
+    if (input.data < ctx.today) return error("A data já passou. Confirme a data com a pessoa.");
     if (input.inicio && input.fim && input.fim <= input.inicio) return error("O horário de fim precisa ser depois do início.");
     const summary = `Adicionar “${input.titulo}” em ${br(input.data)}${input.inicio ? `, ${input.inicio}${input.fim ? `–${input.fim}` : ""}` : " (dia inteiro)"}`;
     const action = await createPendingAction(ctx.userId, ctx.conversationId, "compromisso", {
@@ -410,13 +408,13 @@ const proporCompromisso = tool({
       location: input.local ?? null,
       notes: input.observacoes ?? null,
     }, summary);
-    return { content: `Proposta registrada (${summary}). Aguardando confirmação do atleta.`, action };
+    return { content: `Proposta registrada (${summary}). Aguardando confirmação.`, action };
   },
 });
 
 const proporRefeicao = tool({
   name: "propor_refeicao",
-  description: "Propõe planejar uma refeição em uma data, de preferência com uma receita do app (receita_id). Receitas com alérgenos do atleta são recusadas. Não grava nada até o atleta confirmar.",
+  description: "Propõe planejar uma refeição em uma data, de preferência com uma receita do app (receita_id). Receitas com alérgenos da pessoa são recusadas. Não grava nada até ela confirmar.",
   schema: z.object({
     data: zDate,
     refeicao: zSlot,
@@ -431,7 +429,7 @@ const proporRefeicao = tool({
       const recipe = await getRecipe(ctx.userId, input.receita_id);
       if (!recipe) return error("Receita não encontrada.");
       const e = evaluateRecipe(toRecipeLike(recipe), new Set(), { allergies: ctx.profile.allergies, dietaryPattern: ctx.profile.dietaryPattern, dislikes: ctx.profile.dislikes, likes: ctx.profile.likes });
-      if (!e.allowed) return error(`Receita bloqueada para o atleta: ${e.blockedReasons.join("; ")}.`);
+      if (!e.allowed) return error(`Receita bloqueada para esta pessoa: ${e.blockedReasons.join("; ")}.`);
       title = recipe.title;
     }
     if (!title) return error("Informe receita_id ou titulo.");
@@ -443,13 +441,13 @@ const proporRefeicao = tool({
       title: input.receita_id ? null : title,
       notes: input.observacoes ?? null,
     }, summary);
-    return { content: `Proposta registrada (${summary}). Aguardando confirmação do atleta.`, action };
+    return { content: `Proposta registrada (${summary}). Aguardando confirmação.`, action };
   },
 });
 
 const proporCompras = tool({
   name: "propor_lista_de_compras",
-  description: "Propõe adicionar itens à lista de compras (por exemplo, o que falta para uma receita). Não altera nada até o atleta confirmar.",
+  description: "Propõe adicionar itens à lista de compras (por exemplo, o que falta para uma receita). Não altera nada até a pessoa confirmar.",
   schema: z.object({
     itens: z
       .array(z.object({ nome: z.string().min(1).max(60), quantidade: z.string().max(40).optional() }))
@@ -460,24 +458,24 @@ const proporCompras = tool({
     const names = input.itens.map((i) => (i.quantidade ? `${i.nome} (${i.quantidade})` : i.nome));
     const summary = `Adicionar ${input.itens.length} ${input.itens.length === 1 ? "item" : "itens"} à lista de compras`;
     const action = await createPendingAction(ctx.userId, ctx.conversationId, "compras", { items: input.itens.map((i) => ({ name: i.nome, quantity: i.quantidade ?? null })) }, summary, names);
-    return { content: `Proposta registrada (${summary}: ${names.join(", ")}). Aguardando confirmação do atleta.`, action };
+    return { content: `Proposta registrada (${summary}: ${names.join(", ")}). Aguardando confirmação.`, action };
   },
 });
 
 const proporGeladeira = tool({
   name: "propor_itens_geladeira",
-  description: "Propõe cadastrar itens que o atleta disse ter em casa (geladeira, armário ou freezer), para melhorar as sugestões. Não altera nada até ele confirmar.",
+  description: "Propõe cadastrar itens que a pessoa disse ter em casa (geladeira, armário ou freezer), para melhorar as sugestões. Não altera nada até ela confirmar.",
   schema: z.object({ itens: z.array(z.string().min(1).max(60)).min(1).max(30) }),
   async run(ctx, input) {
     const summary = `Cadastrar ${input.itens.length} ${input.itens.length === 1 ? "item" : "itens"} em casa`;
     const action = await createPendingAction(ctx.userId, ctx.conversationId, "geladeira", { items: input.itens }, summary, input.itens);
-    return { content: `Proposta registrada (${summary}: ${input.itens.join(", ")}). Aguardando confirmação do atleta.`, action };
+    return { content: `Proposta registrada (${summary}: ${input.itens.join(", ")}). Aguardando confirmação.`, action };
   },
 });
 
 const proporDescanso = tool({
   name: "propor_descanso",
-  description: "Propõe marcar um dia de descanso (total ou ativo). Em dias de academia, isso tira o treino da agenda. Não altera nada até o atleta confirmar. Útil quando ele relata dor, cansaço extremo ou um compromisso que impede o treino.",
+  description: "Propõe marcar um dia de descanso (total ou ativo). Em dias de treino, isso tira o treino da agenda. Não altera nada até a pessoa confirmar. Útil quando ela relata dor, cansaço extremo ou um compromisso que impede o treino.",
   schema: z.object({
     data: zDate,
     tipo: z.enum(["total", "ativo"]),
@@ -487,7 +485,7 @@ const proporDescanso = tool({
     if (input.data < ctx.today) return error("A data já passou.");
     const summary = `Marcar descanso ${input.tipo} em ${br(input.data)}`;
     const action = await createPendingAction(ctx.userId, ctx.conversationId, "descanso", { date: input.data, type: input.tipo, notes: input.observacoes ?? null }, summary);
-    return { content: `Proposta registrada (${summary}). Aguardando confirmação do atleta.`, action };
+    return { content: `Proposta registrada (${summary}). Aguardando confirmação.`, action };
   },
 });
 

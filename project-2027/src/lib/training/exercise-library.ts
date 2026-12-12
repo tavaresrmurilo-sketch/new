@@ -1,7 +1,7 @@
 /**
- * Biblioteca de exercícios do PROJECT 2027, escolhidos para a preparação física de um atleta
- * de saltos ornamentais: potência de membros inferiores, core, estabilidade de ombros e
- * mobilidade. Cargas, volumes e progressões devem ser definidos com o instrutor.
+ * Biblioteca de exercícios do PROJECT 2027 para o público geral: musculação, treino em casa,
+ * exercícios aeróbicos, core, alongamento e mobilidade. Cargas, volumes e progressões devem
+ * respeitar o nível de cada pessoa e, sempre que possível, a orientação de um profissional.
  */
 
 export type MuscleGroup =
@@ -14,9 +14,18 @@ export type MuscleGroup =
   | "bracos"
   | "corpo_todo"
   | "pliometria"
-  | "mobilidade";
+  | "mobilidade"
+  | "cardio";
 
-export type ExerciseCategory = "forca" | "potencia" | "core" | "estabilidade" | "mobilidade" | "condicionamento";
+export type ExerciseCategory =
+  | "forca"
+  | "potencia"
+  | "core"
+  | "estabilidade"
+  | "mobilidade"
+  | "condicionamento"
+  | "aerobico"
+  | "alongamento";
 
 export type LibraryExercise = {
   slug: string;
@@ -27,7 +36,8 @@ export type LibraryExercise = {
   measure: "reps" | "tempo";
   instructions: string;
   safetyTips: string;
-  divingBenefit: string;
+  /** Benefício para a saúde e o dia a dia. */
+  benefit: string;
 };
 
 export const MUSCLE_GROUP_LABEL: Record<MuscleGroup, string> = {
@@ -41,6 +51,7 @@ export const MUSCLE_GROUP_LABEL: Record<MuscleGroup, string> = {
   corpo_todo: "Corpo todo",
   pliometria: "Pliometria",
   mobilidade: "Mobilidade",
+  cardio: "Cardio",
 };
 
 export const CATEGORY_LABEL: Record<ExerciseCategory, string> = {
@@ -50,6 +61,8 @@ export const CATEGORY_LABEL: Record<ExerciseCategory, string> = {
   estabilidade: "Estabilidade",
   mobilidade: "Mobilidade",
   condicionamento: "Condicionamento",
+  aerobico: "Aeróbico",
+  alongamento: "Alongamento",
 };
 
 export const EXERCISE_LIBRARY: LibraryExercise[] = [
@@ -65,7 +78,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
       "Segure o halter junto ao peito, pés na largura dos ombros. Desça empurrando o quadril para trás e abrindo os joelhos na direção dos pés, mantendo o tronco alto. Suba empurrando o chão com o pé inteiro.",
     safetyTips:
       "Joelhos acompanham a linha dos pés, calcanhares no chão. Desça só até onde mantiver a coluna neutra. Comece leve e aumente a carga apenas com técnica estável.",
-    divingBenefit: "Base de força para a impulsão no trampolim e na plataforma.",
+    benefit: "Base de força para pernas e glúteos, com o tronco ereto e fácil de aprender.",
   },
   {
     slug: "agachamento-livre-barra",
@@ -75,10 +88,10 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     equipment: "Barra e rack",
     measure: "reps",
     instructions:
-      "Barra apoiada no trapézio, pés na largura dos ombros. Inspire, firme o abdômen e desça controlando até a profundidade combinada com o instrutor. Suba mantendo o peito aberto.",
+      "Barra apoiada no trapézio, pés na largura dos ombros. Inspire, firme o abdômen e desça controlando até uma profundidade confortável e segura para você. Suba mantendo o peito aberto.",
     safetyTips:
       "Execute somente com supervisão e com os pinos de segurança do rack posicionados. Não busque cargas máximas: priorize técnica e amplitude.",
-    divingBenefit: "Desenvolve a força de extensão de quadril e joelhos usada na saída.",
+    benefit: "Desenvolve força de pernas, glúteos e tronco, útil para subir escadas, levantar peso e correr.",
   },
   {
     slug: "afundo-alternado",
@@ -90,7 +103,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     instructions:
       "Dê um passo à frente e desça até os dois joelhos formarem cerca de 90°. Empurre com a perna da frente para voltar. Alterne as pernas.",
     safetyTips: "Tronco ereto, joelho da frente alinhado ao pé. Se perder o equilíbrio, faça sem carga.",
-    divingBenefit: "Trabalha cada perna isoladamente, corrigindo desequilíbrios entre os lados.",
+    benefit: "Trabalha cada perna isoladamente, corrigindo desequilíbrios entre os lados.",
   },
   {
     slug: "agachamento-bulgaro",
@@ -102,7 +115,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     instructions:
       "Apoie o peito do pé de trás em um banco. Desça a perna de trás em direção ao chão mantendo o peso na perna da frente e suba controlando.",
     safetyTips: "Comece apenas com o peso do corpo. Mantenha o joelho da frente estável, sem cair para dentro.",
-    divingBenefit: "Força unilateral e estabilidade de quadril para saídas equilibradas.",
+    benefit: "Força unilateral e estabilidade de quadril e joelho.",
   },
   {
     slug: "step-up",
@@ -114,7 +127,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     instructions:
       "Apoie o pé inteiro no banco e suba empurrando com essa perna, sem impulsionar com a de baixo. Desça devagar.",
     safetyTips: "Use uma altura em que o joelho não passe muito de 90°. Caixa firme e sem deslizar.",
-    divingBenefit: "Transferência direta para a passada final da corrida no trampolim.",
+    benefit: "Força funcional para subir escadas e ladeiras com segurança.",
   },
   {
     slug: "terra-romeno-halteres",
@@ -126,7 +139,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     instructions:
       "Em pé, joelhos levemente flexionados, leve o quadril para trás descendo os halteres rente às coxas até sentir o alongamento atrás da coxa. Volte contraindo glúteos.",
     safetyTips: "Coluna neutra o tempo todo; não arredonde as costas. Amplitude limitada pela mobilidade, não pela carga.",
-    divingBenefit: "Fortalece glúteos e posteriores, importantes para a extensão explosiva do quadril.",
+    benefit: "Fortalece glúteos e posteriores de coxa e ensina a levantar objetos protegendo a lombar.",
   },
   {
     slug: "ponte-gluteo",
@@ -138,7 +151,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     instructions:
       "Deitado de costas, pés apoiados próximos ao quadril. Eleve o quadril até alinhar joelhos, quadril e ombros, segure 1 segundo e desça.",
     safetyTips: "Não hiperestenda a lombar no topo; a força vem dos glúteos.",
-    divingBenefit: "Ativa glúteos que estabilizam a pelve na impulsão e nas entradas.",
+    benefit: "Ativa os glúteos, que estabilizam a pelve e aliviam a sobrecarga na lombar.",
   },
   {
     slug: "panturrilha-em-pe",
@@ -150,7 +163,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     instructions:
       "Na borda de um degrau, suba na ponta dos pés o mais alto possível, segure 1 segundo e desça lentamente abaixo da linha do degrau.",
     safetyTips: "Movimento controlado, sem quicar. Apoie uma das mãos para equilíbrio.",
-    divingBenefit: "Tornozelos fortes para a impulsão final e para a aterrissagem no trampolim.",
+    benefit: "Tornozelos e panturrilhas fortes para caminhar, correr e manter o equilíbrio.",
   },
   {
     slug: "cadeira-extensora",
@@ -161,7 +174,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     measure: "reps",
     instructions: "Ajuste o encosto e o rolo acima do tornozelo. Estenda os joelhos sem trancar e desça devagar.",
     safetyTips: "Carga moderada, sem trancos. Interrompa se houver dor na frente do joelho.",
-    divingBenefit: "Complementa a força do quadríceps de forma controlada.",
+    benefit: "Fortalece o quadríceps de forma controlada, protegendo os joelhos.",
   },
   {
     slug: "mesa-flexora",
@@ -172,7 +185,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     measure: "reps",
     instructions: "Deitado de bruços, rolo acima do calcanhar. Flexione os joelhos levando o rolo em direção aos glúteos e retorne devagar.",
     safetyTips: "Quadril apoiado no banco durante todo o movimento.",
-    divingBenefit: "Equilibra a musculatura da coxa e protege os joelhos.",
+    benefit: "Equilibra a musculatura da coxa e protege os joelhos.",
   },
   // ---------------------------------------------------------------- Pliometria
   {
@@ -186,7 +199,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
       "Em pé, faça um agachamento rápido com balanço dos braços e salte o mais alto possível. Aterrisse com joelhos e quadril flexionados, absorvendo o impacto.",
     safetyTips:
       "Poucas repetições com descanso completo. A qualidade da aterrissagem é mais importante que a altura. Faça em piso adequado.",
-    divingBenefit: "Treina o ciclo de impulsão usado na saída de plataforma e trampolim.",
+    benefit: "Potência de pernas e coordenação para esportes e atividades do dia a dia.",
   },
   {
     slug: "salto-na-caixa",
@@ -196,8 +209,8 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     equipment: "Caixa pliométrica baixa",
     measure: "reps",
     instructions: "Salte para cima de uma caixa baixa, aterrisse suave e estável, desça caminhando (não saltando).",
-    safetyTips: "Altura baixa e progressão gradual com o instrutor. Desça sempre caminhando para poupar os tendões.",
-    divingBenefit: "Potência com baixo impacto de aterrissagem.",
+    safetyTips: "Comece com altura baixa e progrida aos poucos. Desça sempre caminhando para poupar os tendões.",
+    benefit: "Potência com baixo impacto de aterrissagem.",
   },
   {
     slug: "pogo-jumps",
@@ -208,7 +221,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     measure: "reps",
     instructions: "Com joelhos quase estendidos, faça saltos rápidos e curtos usando principalmente os tornozelos.",
     safetyTips: "Baixa amplitude e contato rápido com o solo. Pare se sentir dor no tendão de Aquiles.",
-    divingBenefit: "Rigidez e reatividade dos tornozelos, como no quique do trampolim.",
+    benefit: "Reatividade e força dos tornozelos, úteis para a corrida e os esportes.",
   },
   {
     slug: "aterrissagem-controlada",
@@ -219,7 +232,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     measure: "reps",
     instructions: "Dê um passo para fora de um degrau baixo e aterrisse com os dois pés, segurando a posição por 2 segundos.",
     safetyTips: "Joelhos alinhados aos pés, sem deixá-los cair para dentro.",
-    divingBenefit: "Ensina a absorver impacto de forma segura, prevenindo lesões.",
+    benefit: "Ensina a absorver impacto de forma segura, prevenindo lesões.",
   },
   // ---------------------------------------------------------------- Core
   {
@@ -231,7 +244,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     measure: "tempo",
     instructions: "Apoie antebraços e pontas dos pés, corpo alinhado da cabeça aos calcanhares. Contraia abdômen e glúteos.",
     safetyTips: "Não deixe o quadril cair nem subir demais. Respire normalmente.",
-    divingBenefit: "Mantém o corpo rígido e alinhado nas entradas na água.",
+    benefit: "Fortalece o abdômen e protege a coluna em todos os movimentos.",
   },
   {
     slug: "prancha-lateral",
@@ -242,7 +255,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     measure: "tempo",
     instructions: "Deitado de lado, apoie o antebraço sob o ombro e eleve o quadril, formando uma linha reta.",
     safetyTips: "Ombro de apoio ativo, sem afundar. Comece com os joelhos apoiados se necessário.",
-    divingBenefit: "Estabilidade lateral para mortais com parafuso.",
+    benefit: "Estabilidade lateral do tronco e proteção da lombar.",
   },
   {
     slug: "canoinha-hollow",
@@ -254,7 +267,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     instructions:
       "Deitado de costas, lombar colada no chão, eleve pernas estendidas e ombros, braços estendidos acima da cabeça. Segure a posição.",
     safetyTips: "Se a lombar descolar do chão, flexione os joelhos ou eleve mais as pernas.",
-    divingBenefit: "É a posição corporal das entradas e das posições carpada e esticada.",
+    benefit: "Controle do abdômen e da posição da coluna.",
   },
   {
     slug: "dead-bug",
@@ -266,7 +279,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     instructions:
       "Deitado de costas, braços para cima e joelhos a 90°. Estenda braço e perna opostos devagar, mantendo a lombar no chão, e volte.",
     safetyTips: "Movimento lento, sem arquear a lombar.",
-    divingBenefit: "Controle do core enquanto braços e pernas se movem, como nas rotações.",
+    benefit: "Controle do abdômen enquanto braços e pernas se movem.",
   },
   {
     slug: "pallof-press",
@@ -278,7 +291,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     instructions:
       "De lado para a polia, segure o cabo junto ao peito e estenda os braços à frente, resistindo à rotação. Volte devagar.",
     safetyTips: "Quadril e ombros parados, de frente para a frente o tempo todo.",
-    divingBenefit: "Anti-rotação: controle do tronco para parar o giro na entrada.",
+    benefit: "Anti-rotação: tronco firme e estável contra forças externas.",
   },
   {
     slug: "elevacao-pernas-solo",
@@ -289,7 +302,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     measure: "reps",
     instructions: "Deitado de costas, mãos sob o quadril, eleve as pernas estendidas até 90° e desça devagar sem tocar o chão.",
     safetyTips: "Mantenha a lombar apoiada; reduza a amplitude se ela descolar.",
-    divingBenefit: "Fortalece flexores do quadril e abdômen para a posição carpada.",
+    benefit: "Fortalece o abdômen inferior e os flexores do quadril.",
   },
   {
     slug: "v-up",
@@ -300,7 +313,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     measure: "reps",
     instructions: "Deitado, eleve tronco e pernas estendidas ao mesmo tempo, tentando tocar as mãos nos pés. Desça controlando.",
     safetyTips: "Faça apenas se já domina a canoinha. Qualidade antes de quantidade.",
-    divingBenefit: "Reproduz o fechamento rápido da posição carpada.",
+    benefit: "Força e coordenação do abdômen.",
   },
   {
     slug: "superman",
@@ -311,7 +324,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     measure: "reps",
     instructions: "De bruços, eleve braços, peito e pernas alguns centímetros do chão, segure 2 segundos e desça.",
     safetyTips: "Elevação pequena e controlada, olhando para o chão.",
-    divingBenefit: "Fortalece a cadeia posterior para a posição esticada de costas.",
+    benefit: "Fortalece a musculatura das costas e melhora a postura.",
   },
   {
     slug: "bird-dog",
@@ -322,7 +335,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     measure: "reps",
     instructions: "Em quatro apoios, estenda braço e perna opostos até alinhar com o tronco, segure e volte.",
     safetyTips: "Quadril nivelado, sem girar.",
-    divingBenefit: "Estabilidade de tronco e coordenação cruzada.",
+    benefit: "Estabilidade de tronco e coordenação cruzada.",
   },
   // ---------------------------------------------------------------- Costas
   {
@@ -334,7 +347,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     measure: "reps",
     instructions: "Sentado, puxe o triângulo em direção ao abdômen aproximando as escápulas e volte estendendo os braços com controle.",
     safetyTips: "Tronco estável, sem balançar para trás. Ombros longe das orelhas.",
-    divingBenefit: "Postura e força para os movimentos de braço nas saídas.",
+    benefit: "Fortalece as costas e melhora a postura de quem passa muito tempo sentado.",
   },
   {
     slug: "remada-unilateral-halter",
@@ -345,7 +358,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     measure: "reps",
     instructions: "Apoie joelho e mão no banco, puxe o halter em direção ao quadril e desça devagar.",
     safetyTips: "Coluna neutra, sem girar o tronco para levantar o peso.",
-    divingBenefit: "Equilíbrio de força entre os lados do tronco.",
+    benefit: "Equilíbrio de força entre os lados do tronco.",
   },
   {
     slug: "puxada-frontal",
@@ -356,7 +369,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     measure: "reps",
     instructions: "Puxe a barra até a altura do queixo, levando os cotovelos para baixo e para trás. Retorne devagar.",
     safetyTips: "Não puxe atrás da nuca. Evite balançar o corpo.",
-    divingBenefit: "Força dos dorsais, usada para fechar posições e nas entradas.",
+    benefit: "Força das costas e dos braços para puxar e se apoiar.",
   },
   {
     slug: "barra-fixa-assistida",
@@ -367,7 +380,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     measure: "reps",
     instructions: "Pendurado, puxe o corpo até o queixo passar a barra e desça até estender os braços.",
     safetyTips: "Use elástico ou máquina assistida para manter a técnica completa.",
-    divingBenefit: "Força relativa ao próprio peso, essencial para paradas de mão.",
+    benefit: "Força relativa ao próprio peso nas costas e nos braços.",
   },
   // ---------------------------------------------------------------- Peito e braços
   {
@@ -379,7 +392,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     measure: "reps",
     instructions: "Mãos um pouco além dos ombros, corpo em prancha. Desça o peito até perto do chão e empurre de volta.",
     safetyTips: "Corpo alinhado; se necessário, faça inclinada com mãos em um banco.",
-    divingBenefit: "Força de empurrar e estabilidade de ombros para as entradas.",
+    benefit: "Força de empurrar e estabilidade de ombros sem equipamento.",
   },
   {
     slug: "supino-halteres",
@@ -390,7 +403,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     measure: "reps",
     instructions: "Deitado no banco, empurre os halteres para cima e desça controlando até a linha do peito.",
     safetyTips: "Cotovelos a cerca de 45° do tronco. Carga leve a moderada.",
-    divingBenefit: "Força de empurrar equilibrada entre os braços.",
+    benefit: "Força de empurrar equilibrada entre os braços.",
   },
   {
     slug: "triceps-polia",
@@ -401,7 +414,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     measure: "reps",
     instructions: "Cotovelos junto ao corpo, estenda os braços empurrando a corda para baixo e volte devagar.",
     safetyTips: "Apenas os antebraços se movem.",
-    divingBenefit: "Braços firmes para travar a entrada de mãos na água.",
+    benefit: "Braços mais firmes para empurrar e se apoiar.",
   },
   {
     slug: "rosca-direta-halteres",
@@ -412,7 +425,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     measure: "reps",
     instructions: "Flexione os cotovelos levando os halteres até os ombros e desça devagar.",
     safetyTips: "Sem balançar o tronco.",
-    divingBenefit: "Equilíbrio muscular dos braços.",
+    benefit: "Equilíbrio muscular dos braços.",
   },
   // ---------------------------------------------------------------- Ombros
   {
@@ -424,7 +437,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     measure: "reps",
     instructions: "Sentado, empurre os halteres acima da cabeça até quase estender os braços e desça até a altura das orelhas.",
     safetyTips: "Carga leve; não arqueie a lombar. Interrompa se houver dor no ombro.",
-    divingBenefit: "Força acima da cabeça para a posição de entrada com braços estendidos.",
+    benefit: "Força acima da cabeça e ombros mais estáveis.",
   },
   {
     slug: "face-pull",
@@ -435,7 +448,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     measure: "reps",
     instructions: "Puxe a corda em direção ao rosto abrindo os cotovelos e girando os ombros para fora.",
     safetyTips: "Carga leve, foco na contração das escápulas.",
-    divingBenefit: "Saúde dos ombros diante dos impactos repetidos na entrada.",
+    benefit: "Saúde dos ombros e postura mais aberta.",
   },
   {
     slug: "rotacao-externa-elastico",
@@ -446,7 +459,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     measure: "reps",
     instructions: "Cotovelo a 90° junto ao corpo, gire o antebraço para fora contra o elástico e volte devagar.",
     safetyTips: "Elástico de baixa resistência; movimento lento.",
-    divingBenefit: "Fortalece o manguito rotador, prevenindo lesões de ombro.",
+    benefit: "Fortalece o manguito rotador, prevenindo lesões de ombro.",
   },
   {
     slug: "ytw-inclinado",
@@ -457,7 +470,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     measure: "reps",
     instructions: "De bruços, eleve os braços formando as letras Y, T e W, segurando 2 segundos em cada posição.",
     safetyTips: "Sem carga ou com pesos muito leves. Polegares para cima.",
-    divingBenefit: "Controle das escápulas para manter os braços travados na entrada.",
+    benefit: "Controle das escápulas e postura.",
   },
   {
     slug: "elevacao-lateral",
@@ -468,7 +481,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     measure: "reps",
     instructions: "Eleve os halteres lateralmente até a altura dos ombros, cotovelos levemente flexionados, e desça devagar.",
     safetyTips: "Não ultrapasse a linha dos ombros; carga leve.",
-    divingBenefit: "Estabilidade dos ombros em todas as direções.",
+    benefit: "Estabilidade dos ombros em todas as direções.",
   },
   // ---------------------------------------------------------------- Corpo todo / condicionamento
   {
@@ -479,8 +492,8 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     equipment: "Kettlebell",
     measure: "reps",
     instructions: "Leve o quadril para trás com o kettlebell entre as pernas e projete o quadril à frente, levando o peso até a altura do peito.",
-    safetyTips: "Aprenda com o instrutor: o movimento vem do quadril, não dos braços. Coluna neutra.",
-    divingBenefit: "Potência de extensão do quadril com baixo impacto.",
+    safetyTips: "Aprenda primeiro com carga leve (de preferência com orientação): o movimento vem do quadril, não dos braços. Coluna neutra.",
+    benefit: "Potência de quadril e condicionamento com baixo impacto.",
   },
   {
     slug: "polichinelo",
@@ -491,7 +504,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     measure: "tempo",
     instructions: "Salte abrindo pernas e braços ao mesmo tempo e volte à posição inicial em ritmo constante.",
     safetyTips: "Use como aquecimento, em ritmo confortável.",
-    divingBenefit: "Aquecimento geral e coordenação.",
+    benefit: "Aquecimento geral, coordenação e condicionamento.",
   },
   {
     slug: "bicicleta-ergometrica",
@@ -502,7 +515,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     measure: "tempo",
     instructions: "Pedale em ritmo moderado, conseguindo conversar durante o exercício.",
     safetyTips: "Ajuste a altura do banco para o joelho quase estender no ponto mais baixo.",
-    divingBenefit: "Aquecimento e recuperação ativa sem impacto.",
+    benefit: "Condicionamento cardiovascular sem impacto; serve de aquecimento e recuperação ativa.",
   },
   // ---------------------------------------------------------------- Mobilidade
   {
@@ -514,7 +527,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     measure: "reps",
     instructions: "Deitado de lado, joelhos flexionados, abra o braço de cima girando o tronco e acompanhe com o olhar.",
     safetyTips: "Joelhos juntos no chão; gire só até onde for confortável.",
-    divingBenefit: "Mobilidade da coluna torácica para mortais e parafusos.",
+    benefit: "Mobilidade da coluna torácica e postura melhor.",
   },
   {
     slug: "mobilidade-quadril-90-90",
@@ -525,7 +538,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     measure: "reps",
     instructions: "Sentado com as duas pernas a 90°, uma à frente e outra ao lado, troque o lado dos joelhos girando o quadril.",
     safetyTips: "Movimento lento e sem dor; use as mãos de apoio se necessário.",
-    divingBenefit: "Rotação de quadril para posições grupada e carpada.",
+    benefit: "Mobilidade de quadril para agachar e se movimentar sem travas.",
   },
   {
     slug: "alongamento-posterior-faixa",
@@ -536,7 +549,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     measure: "tempo",
     instructions: "Deitado, passe a faixa no pé e eleve a perna estendida até sentir alongamento atrás da coxa. Respire fundo.",
     safetyTips: "Alongamento confortável, sem forçar.",
-    divingBenefit: "Flexibilidade para a posição carpada.",
+    benefit: "Flexibilidade dos posteriores de coxa e alívio da lombar.",
   },
   {
     slug: "mobilidade-tornozelo-parede",
@@ -547,7 +560,7 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     measure: "reps",
     instructions: "De frente para a parede, leve o joelho à frente tentando tocar a parede sem tirar o calcanhar do chão.",
     safetyTips: "Calcanhar sempre apoiado.",
-    divingBenefit: "Amplitude de tornozelo para a impulsão e a aterrissagem no trampolim.",
+    benefit: "Amplitude de tornozelo para agachar, correr e caminhar melhor.",
   },
   {
     slug: "wall-slide",
@@ -558,6 +571,426 @@ export const EXERCISE_LIBRARY: LibraryExercise[] = [
     measure: "reps",
     instructions: "Costas e braços na parede em formato de W, deslize os braços para cima até um Y sem perder o contato.",
     safetyTips: "Lombar próxima da parede; sem dor.",
-    divingBenefit: "Mobilidade de ombro para a extensão total dos braços nas entradas.",
+    benefit: "Mobilidade de ombro e postura.",
+  },
+  // ------------------------------------------------- Academia (máquinas e pesos livres)
+  {
+    slug: "leg-press",
+    name: "Leg press 45°",
+    muscleGroup: "pernas",
+    category: "forca",
+    equipment: "Máquina leg press",
+    measure: "reps",
+    instructions:
+      "Costas e quadril apoiados no encosto, pés na largura dos ombros no meio da plataforma. Destrave, desça controlando até os joelhos formarem cerca de 90° e empurre a plataforma sem estender totalmente os joelhos.",
+    safetyTips: "Não tire o quadril do banco no fim da descida. Mantenha os joelhos alinhados aos pés e use as travas de segurança.",
+    benefit: "Força de pernas com o tronco apoiado, boa opção para iniciantes.",
+  },
+  {
+    slug: "supino-reto-barra",
+    name: "Supino reto com barra",
+    muscleGroup: "peito",
+    category: "forca",
+    equipment: "Barra e banco",
+    measure: "reps",
+    instructions:
+      "Deitado no banco, pés firmes no chão, segure a barra um pouco além da largura dos ombros. Desça controlando até perto do peito e empurre de volta, mantendo as escápulas encaixadas.",
+    safetyTips: "Use um ajudante ou as travas de segurança ao aumentar a carga. Não quique a barra no peito.",
+    benefit: "Força de empurrar para peito, ombros e tríceps.",
+  },
+  {
+    slug: "supino-inclinado-halteres",
+    name: "Supino inclinado com halteres",
+    muscleGroup: "peito",
+    category: "forca",
+    equipment: "Halteres e banco inclinado",
+    measure: "reps",
+    instructions:
+      "Banco inclinado entre 30° e 45°. Comece com os halteres acima do peito, desça abrindo levemente os cotovelos e empurre de volta juntando os halteres no alto.",
+    safetyTips: "Cotovelos a cerca de 45° do tronco para proteger os ombros. Comece leve.",
+    benefit: "Fortalece a parte superior do peito e os ombros de forma equilibrada.",
+  },
+  {
+    slug: "crucifixo-maquina",
+    name: "Crucifixo na máquina (peck deck)",
+    muscleGroup: "peito",
+    category: "forca",
+    equipment: "Máquina peck deck",
+    measure: "reps",
+    instructions:
+      "Ajuste o banco para as alças ficarem na altura do peito. Com os cotovelos levemente flexionados, junte os braços à frente e volte devagar.",
+    safetyTips: "Não deixe a carga puxar os braços para trás além do conforto do ombro.",
+    benefit: "Trabalha o peito com movimento guiado e controlado.",
+  },
+  {
+    slug: "remada-curvada-halteres",
+    name: "Remada curvada com halteres",
+    muscleGroup: "costas",
+    category: "forca",
+    equipment: "Halteres",
+    measure: "reps",
+    instructions:
+      "Incline o tronco à frente com a coluna neutra e os joelhos levemente flexionados. Puxe os halteres em direção ao quadril, aproximando as escápulas, e desça controlando.",
+    safetyTips: "Mantenha a lombar firme e neutra; se sentir desconforto, faça a remada apoiada no banco.",
+    benefit: "Fortalece as costas e melhora a postura.",
+  },
+  {
+    slug: "cadeira-abdutora",
+    name: "Cadeira abdutora",
+    muscleGroup: "gluteos",
+    category: "forca",
+    equipment: "Máquina abdutora",
+    measure: "reps",
+    instructions:
+      "Sentado com as costas apoiadas, afaste as pernas contra a resistência e volte devagar, sem deixar o peso bater.",
+    safetyTips: "Movimento controlado, sem impulso do tronco.",
+    benefit: "Fortalece a lateral do quadril, importante para a estabilidade dos joelhos.",
+  },
+  {
+    slug: "elevacao-pelvica-banco",
+    name: "Elevação pélvica com apoio no banco",
+    muscleGroup: "gluteos",
+    category: "forca",
+    equipment: "Banco (opcional: halter ou barra)",
+    measure: "reps",
+    instructions:
+      "Costas apoiadas na borda do banco, pés no chão. Eleve o quadril até o tronco ficar alinhado às coxas, contraia os glúteos no alto e desça controlando.",
+    safetyTips: "Queixo levemente recolhido e costelas para baixo para não arquear a lombar. Use proteção se apoiar carga no quadril.",
+    benefit: "Glúteos fortes para caminhar, correr e proteger a lombar.",
+  },
+  {
+    slug: "abdominal-supra",
+    name: "Abdominal supra (crunch)",
+    muscleGroup: "core",
+    category: "core",
+    equipment: "Colchonete",
+    measure: "reps",
+    instructions:
+      "Deitado com os joelhos flexionados, mãos ao lado da cabeça sem puxá-la. Eleve as escápulas do chão contraindo o abdômen e desça devagar.",
+    safetyTips: "Não puxe o pescoço com as mãos; o movimento é curto e controlado.",
+    benefit: "Fortalece o abdômen de forma simples e segura.",
+  },
+  // ------------------------------------------------- Em casa (peso corporal e acessórios simples)
+  {
+    slug: "agachamento-peso-corporal",
+    name: "Agachamento livre (peso corporal)",
+    muscleGroup: "pernas",
+    category: "forca",
+    equipment: "Peso corporal",
+    measure: "reps",
+    instructions:
+      "Pés na largura dos ombros, braços à frente. Desça levando o quadril para trás como se fosse sentar e suba empurrando o chão com o pé inteiro.",
+    safetyTips: "Joelhos na direção dos pés e calcanhares no chão. Se precisar, use uma cadeira atrás como referência.",
+    benefit: "Força de pernas sem equipamento, a base de qualquer treino em casa.",
+  },
+  {
+    slug: "afundo-reverso",
+    name: "Afundo para trás (peso corporal)",
+    muscleGroup: "pernas",
+    category: "forca",
+    equipment: "Peso corporal",
+    measure: "reps",
+    instructions:
+      "Em pé, dê um passo para trás e desça até os dois joelhos formarem cerca de 90°. Volte empurrando com a perna da frente e alterne.",
+    safetyTips: "Apoie a mão numa parede se faltar equilíbrio. Joelho da frente alinhado ao pé.",
+    benefit: "Força de pernas com menos impacto nos joelhos que o afundo para a frente.",
+  },
+  {
+    slug: "flexao-inclinada",
+    name: "Flexão inclinada (mãos apoiadas)",
+    muscleGroup: "peito",
+    category: "forca",
+    equipment: "Banco, mesa firme ou parede",
+    measure: "reps",
+    instructions:
+      "Apoie as mãos numa superfície firme e elevada, corpo reto da cabeça aos pés. Desça o peito em direção ao apoio e empurre de volta.",
+    safetyTips: "Quanto mais alto o apoio, mais fácil. Mantenha o abdômen firme para não arquear a lombar.",
+    benefit: "Porta de entrada para a flexão de braços, com força de empurrar sem equipamento.",
+  },
+  {
+    slug: "triceps-banco",
+    name: "Tríceps no banco",
+    muscleGroup: "bracos",
+    category: "forca",
+    equipment: "Banco ou cadeira firme",
+    measure: "reps",
+    instructions:
+      "Mãos na borda do banco atrás do corpo, pernas à frente. Desça flexionando os cotovelos até cerca de 90° e suba estendendo os braços.",
+    safetyTips: "Cotovelos apontando para trás e ombros longe das orelhas. Se o ombro incomodar, troque por outro exercício.",
+    benefit: "Fortalece os tríceps usando só o peso do corpo.",
+  },
+  {
+    slug: "remada-elastico",
+    name: "Remada com elástico",
+    muscleGroup: "costas",
+    category: "forca",
+    equipment: "Elástico",
+    measure: "reps",
+    instructions:
+      "Prenda o elástico numa base firme na altura do peito. Puxe as pontas em direção ao tronco aproximando as escápulas e volte devagar.",
+    safetyTips: "Confira se o elástico está bem preso e sem rachaduras antes de começar.",
+    benefit: "Fortalece as costas em casa e ajuda a postura de quem passa muito tempo sentado.",
+  },
+  {
+    slug: "escalador",
+    name: "Escalador (mountain climber)",
+    muscleGroup: "corpo_todo",
+    category: "condicionamento",
+    equipment: "Peso corporal",
+    measure: "tempo",
+    instructions:
+      "Na posição de prancha alta, leve um joelho em direção ao peito e troque as pernas em ritmo constante.",
+    safetyTips: "Mãos abaixo dos ombros e quadril estável. Diminua o ritmo para manter a técnica.",
+    benefit: "Condicionamento e força de abdômen ao mesmo tempo.",
+  },
+  {
+    slug: "burpee",
+    name: "Burpee (com opção sem salto)",
+    muscleGroup: "corpo_todo",
+    category: "condicionamento",
+    equipment: "Peso corporal",
+    measure: "reps",
+    instructions:
+      "Agache, apoie as mãos no chão, leve os pés para trás até a prancha, volte os pés para perto das mãos e fique em pé. Versão avançada: com flexão e salto no final.",
+    safetyTips: "Comece sem salto e sem flexão. Pare se sentir tontura ou dor.",
+    benefit: "Exercício completo de condicionamento, sem nenhum equipamento.",
+  },
+  // ------------------------------------------------- Aeróbicos
+  {
+    slug: "caminhada-rapida",
+    name: "Caminhada rápida",
+    muscleGroup: "cardio",
+    category: "aerobico",
+    equipment: "Rua, parque ou esteira",
+    measure: "tempo",
+    instructions:
+      "Caminhe em ritmo acelerado, com passadas naturais e balanço dos braços. O esforço deve permitir conversar, mas não cantar.",
+    safetyTips: "Use tênis confortável, hidrate-se e evite os horários mais quentes. Comece com 10 a 20 minutos e aumente aos poucos.",
+    benefit: "Melhora o condicionamento, o humor e a saúde do coração com baixo impacto.",
+  },
+  {
+    slug: "corrida-leve",
+    name: "Corrida leve",
+    muscleGroup: "cardio",
+    category: "aerobico",
+    equipment: "Rua, parque ou esteira",
+    measure: "tempo",
+    instructions:
+      "Corra em ritmo confortável, em que ainda seja possível falar frases curtas. Passadas curtas e postura alta.",
+    safetyTips: "Aumente tempo ou distância no máximo 10% por semana. Dor nas articulações é sinal para parar.",
+    benefit: "Condicionamento cardiovascular e resistência.",
+  },
+  {
+    slug: "corrida-intervalada",
+    name: "Corrida intervalada (trote e caminhada)",
+    muscleGroup: "cardio",
+    category: "aerobico",
+    equipment: "Rua, parque ou esteira",
+    measure: "tempo",
+    instructions:
+      "Alterne períodos de trote com caminhada: por exemplo, 1 minuto trotando e 2 minutos caminhando. Repita pelo tempo combinado.",
+    safetyTips: "Ótima para quem está começando a correr. Respeite o descanso entre os blocos.",
+    benefit: "Desenvolve o condicionamento de forma progressiva e segura.",
+  },
+  {
+    slug: "eliptico",
+    name: "Elíptico",
+    muscleGroup: "cardio",
+    category: "aerobico",
+    equipment: "Aparelho elíptico",
+    measure: "tempo",
+    instructions:
+      "Postura alta, mãos nas alças, movimento contínuo e suave. Ajuste a resistência para um esforço moderado.",
+    safetyTips: "Mantenha os pés inteiros nos pedais e evite apoiar o peso do corpo nos braços.",
+    benefit: "Aeróbico sem impacto, bom para proteger as articulações.",
+  },
+  {
+    slug: "pular-corda",
+    name: "Pular corda",
+    muscleGroup: "cardio",
+    category: "aerobico",
+    equipment: "Corda",
+    measure: "tempo",
+    instructions:
+      "Saltos baixos na ponta dos pés, girando a corda com os punhos. Alterne blocos curtos de saltos com pausas.",
+    safetyTips: "Comece com blocos de 20 a 30 segundos. Use piso que amorteça e tênis.",
+    benefit: "Condicionamento, coordenação e agilidade em pouco espaço.",
+  },
+  {
+    slug: "remo-ergometro",
+    name: "Remo ergômetro",
+    muscleGroup: "cardio",
+    category: "aerobico",
+    equipment: "Remo ergômetro",
+    measure: "tempo",
+    instructions:
+      "Empurre com as pernas, depois incline levemente o tronco para trás e puxe a alça até o abdômen. Volte na ordem inversa.",
+    safetyTips: "A força vem principalmente das pernas; não arredonde a coluna.",
+    benefit: "Aeróbico que trabalha o corpo todo com baixo impacto.",
+  },
+  {
+    slug: "bike-intervalada",
+    name: "Bicicleta intervalada",
+    muscleGroup: "cardio",
+    category: "aerobico",
+    equipment: "Bicicleta ergométrica ou bicicleta",
+    measure: "tempo",
+    instructions:
+      "Alterne blocos de pedalada mais forte (30 a 60 segundos) com blocos leves de recuperação (1 a 2 minutos).",
+    safetyTips: "Aqueça antes por 5 minutos. Ajuste o banco na altura do quadril.",
+    benefit: "Melhora o condicionamento em menos tempo, sem impacto.",
+  },
+  {
+    slug: "subir-escadas",
+    name: "Subir escadas",
+    muscleGroup: "cardio",
+    category: "aerobico",
+    equipment: "Escada",
+    measure: "tempo",
+    instructions:
+      "Suba os degraus em ritmo constante, apoiando o pé inteiro. Desça devagar, segurando no corrimão se preciso.",
+    safetyTips: "Use corrimão e evite degraus molhados. Comece com poucos lances.",
+    benefit: "Fortalece pernas e coração usando a própria casa ou prédio.",
+  },
+  {
+    slug: "natacao",
+    name: "Natação (ritmo leve a moderado)",
+    muscleGroup: "cardio",
+    category: "aerobico",
+    equipment: "Piscina",
+    measure: "tempo",
+    instructions:
+      "Nade em ritmo contínuo no estilo que preferir, alternando com pausas na borda quando necessário.",
+    safetyTips: "Só em local com supervisão ou salva-vidas. Respeite seus limites de fôlego.",
+    benefit: "Aeróbico completo e sem impacto nas articulações.",
+  },
+  {
+    slug: "danca-aerobica",
+    name: "Dança aeróbica",
+    muscleGroup: "cardio",
+    category: "aerobico",
+    equipment: "Espaço livre (música opcional)",
+    measure: "tempo",
+    instructions:
+      "Dance em ritmo contínuo seguindo uma música ou um vídeo, mantendo o corpo em movimento.",
+    safetyTips: "Escolha movimentos que você consegue fazer sem dor e use tênis em piso escorregadio.",
+    benefit: "Condicionamento com diversão, coordenação e bem-estar.",
+  },
+  // ------------------------------------------------- Alongamento
+  {
+    slug: "alongamento-quadriceps",
+    name: "Alongamento de quadríceps em pé",
+    muscleGroup: "mobilidade",
+    category: "alongamento",
+    equipment: "Parede ou cadeira para apoio",
+    measure: "tempo",
+    instructions:
+      "Em pé, apoiado numa parede, segure o pé atrás do corpo e aproxime o calcanhar do glúteo, com os joelhos juntos.",
+    safetyTips: "Sensação de alongamento, nunca de dor. Mantenha o tronco ereto.",
+    benefit: "Alivia a tensão na frente da coxa depois de caminhar, correr ou treinar pernas.",
+  },
+  {
+    slug: "alongamento-panturrilha",
+    name: "Alongamento de panturrilha na parede",
+    muscleGroup: "mobilidade",
+    category: "alongamento",
+    equipment: "Parede",
+    measure: "tempo",
+    instructions:
+      "Mãos na parede, uma perna à frente flexionada e a de trás estendida com o calcanhar no chão. Incline o corpo à frente.",
+    safetyTips: "Calcanhar de trás sempre apoiado; troque de perna na metade do tempo.",
+    benefit: "Mais conforto para caminhar e correr, e menos tensão nos tornozelos.",
+  },
+  {
+    slug: "alongamento-peitoral",
+    name: "Alongamento de peitoral na parede",
+    muscleGroup: "mobilidade",
+    category: "alongamento",
+    equipment: "Parede ou batente",
+    measure: "tempo",
+    instructions:
+      "Apoie o antebraço na parede com o cotovelo na altura do ombro e gire o tronco para o lado oposto até sentir o peito alongar.",
+    safetyTips: "Movimento suave, sem forçar o ombro. Troque de lado.",
+    benefit: "Abre a postura de quem passa muito tempo no celular ou no computador.",
+  },
+  {
+    slug: "gato-camelo",
+    name: "Gato-camelo (mobilidade da coluna)",
+    muscleGroup: "mobilidade",
+    category: "alongamento",
+    equipment: "Colchonete",
+    measure: "reps",
+    instructions:
+      "Em quatro apoios, arredonde as costas levando o queixo ao peito e depois afunde levemente a coluna olhando à frente. Alterne devagar com a respiração.",
+    safetyTips: "Movimento lento e confortável; sem dor na lombar.",
+    benefit: "Solta a coluna e alivia a rigidez de ficar muito tempo sentado.",
+  },
+  {
+    slug: "postura-crianca",
+    name: "Postura da criança",
+    muscleGroup: "mobilidade",
+    category: "alongamento",
+    equipment: "Colchonete",
+    measure: "tempo",
+    instructions:
+      "Ajoelhado, sente sobre os calcanhares e leve o tronco à frente com os braços estendidos no chão. Respire fundo e devagar.",
+    safetyTips: "Afaste os joelhos se o abdômen ficar apertado. Use uma almofada se o joelho incomodar.",
+    benefit: "Relaxa as costas e ajuda a desacelerar antes de dormir.",
+  },
+  {
+    slug: "alongamento-gluteo-figura-4",
+    name: "Alongamento de glúteo (figura 4)",
+    muscleGroup: "mobilidade",
+    category: "alongamento",
+    equipment: "Colchonete",
+    measure: "tempo",
+    instructions:
+      "Deitado, cruze um tornozelo sobre o joelho oposto e puxe a coxa de baixo em direção ao peito.",
+    safetyTips: "Cabeça e ombros relaxados no chão; troque de lado.",
+    benefit: "Alivia a tensão nos glúteos e no quadril.",
+  },
+  {
+    slug: "alongamento-flexor-quadril",
+    name: "Alongamento do flexor do quadril",
+    muscleGroup: "mobilidade",
+    category: "alongamento",
+    equipment: "Colchonete",
+    measure: "tempo",
+    instructions:
+      "Na posição de afundo com o joelho de trás apoiado, contraia o glúteo e leve o quadril levemente à frente até sentir a frente do quadril alongar.",
+    safetyTips: "Tronco ereto e lombar sem arquear; use almofada sob o joelho.",
+    benefit: "Compensa as horas sentado e melhora a postura.",
+  },
+  {
+    slug: "alongamento-ombro",
+    name: "Alongamento de ombro (braço cruzado)",
+    muscleGroup: "mobilidade",
+    category: "alongamento",
+    equipment: "Nenhum",
+    measure: "tempo",
+    instructions:
+      "Cruze um braço à frente do peito e segure-o com a outra mão, aproximando-o do corpo.",
+    safetyTips: "Ombro relaxado, longe da orelha. Troque de lado.",
+    benefit: "Alivia a tensão nos ombros e na parte superior das costas.",
+  },
+  {
+    slug: "alongamento-pescoco",
+    name: "Alongamento lateral do pescoço",
+    muscleGroup: "mobilidade",
+    category: "alongamento",
+    equipment: "Nenhum",
+    measure: "tempo",
+    instructions:
+      "Sentado ou em pé, incline a cabeça para um lado levando a orelha em direção ao ombro, sem girar o rosto.",
+    safetyTips: "Movimento suave; não puxe a cabeça com força. Troque de lado.",
+    benefit: "Alivia a tensão do pescoço causada por estresse, tela e postura.",
   },
 ];
+
+/** Equipamentos que costumam existir em casa (filtro "em casa"). */
+const HOME_EQUIPMENT = ["peso corporal", "colchonete", "parede", "elástico", "faixa", "toalha", "degrau", "cadeira", "corda", "escada", "nenhum", "espaço livre", "batente", "rua", "banco"];
+
+export function isHomeFriendly(equipment: string): boolean {
+  const e = equipment.toLowerCase();
+  return HOME_EQUIPMENT.some((k) => e.includes(k)) && !/máquina|polia|barra e|rack|kettlebell|ergômetro|elíptico|ergométrica|leg press|peck deck|piscina/.test(e);
+}

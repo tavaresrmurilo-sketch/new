@@ -3,12 +3,23 @@
 import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
-import { ChipGroup, Field, Input, Segmented, Select, Textarea, Toggle } from "@/components/ui/field";
+import { Checkbox, ChipGroup, Field, Input, Segmented, Select, Textarea, Toggle } from "@/components/ui/field";
 import type { MealTimes, NotificationPrefs } from "@/lib/db/schema";
 import { ALLERGEN_LABEL, DIET_LABEL } from "@/lib/nutrition/ingredients";
 import { MEAL_SLOTS, SLOT_LABEL } from "@/lib/nutrition/slots";
-import { DIVE_EVENTS } from "@/lib/profile-defaults";
-import { changePassword, deleteAccount, updateAssistant, updateBasics, updateFood, updateGooglePrefs, updateNotificationPrefs, updatePreparation, updateRoutine } from "../actions";
+import { ACTIVITIES, goalsForAge, LEVELS, MAX_GOALS, PLACES } from "@/lib/profile-options";
+import {
+  changePassword,
+  deleteAccount,
+  updateAssistant,
+  updateBasics,
+  updateFood,
+  updateGoals,
+  updateGooglePrefs,
+  updateMilestone,
+  updateNotificationPrefs,
+  updateRoutine,
+} from "../actions";
 
 const WEEKDAYS = [
   { value: "1", label: "Seg" },
@@ -39,7 +50,7 @@ const BR_TIMEZONES = [
 /** Rótulo curto do padrão alimentar para caber no controle segmentado. */
 const dietShort = (label: string) => label.split(" (")[0];
 
-export function BasicsForm({ defaults }: { defaults: { name: string; email: string; club: string | null; coachName: string | null; diveEvents: string[]; timezone: string } }) {
+export function BasicsForm({ defaults }: { defaults: { name: string; email: string; birthDate: string | null; timezone: string } }) {
   const zones = BR_TIMEZONES.some((z) => z.value === defaults.timezone) ? BR_TIMEZONES : [{ value: defaults.timezone, label: defaults.timezone }, ...BR_TIMEZONES];
   return (
     <ActionForm action={updateBasics} className="space-y-4">
@@ -50,16 +61,12 @@ export function BasicsForm({ defaults }: { defaults: { name: string; email: stri
         <Field label="E-mail de acesso" htmlFor="s-email" hint="Usado só para entrar no app.">
           <Input id="s-email" value={defaults.email} readOnly disabled />
         </Field>
-        <Field label="Clube (opcional)" htmlFor="s-club">
-          <Input id="s-club" name="club" defaultValue={defaults.club ?? ""} maxLength={80} />
-        </Field>
-        <Field label="Técnico (opcional)" htmlFor="s-coach">
-          <Input id="s-coach" name="coachName" defaultValue={defaults.coachName ?? ""} maxLength={80} />
-        </Field>
       </div>
-      <Field label="Provas que você disputa">
-        <ChipGroup name="diveEvents" size="sm" options={[...DIVE_EVENTS]} defaultValue={defaults.diveEvents} />
-      </Field>
+      {defaults.birthDate && (
+        <p className="text-xs text-dim">
+          Data de nascimento: {defaults.birthDate.split("-").reverse().join("/")}. Para corrigir, fale com o suporte pelo contato da Política de Privacidade.
+        </p>
+      )}
       <Field label="Fuso horário" htmlFor="s-tz" hint="Lembretes, agenda e “hoje” seguem este fuso.">
         <Select id="s-tz" name="timezone" defaultValue={defaults.timezone}>
           {zones.map((z) => (
@@ -74,24 +81,50 @@ export function BasicsForm({ defaults }: { defaults: { name: string; email: stri
   );
 }
 
-export function PreparationForm({ defaults }: { defaults: { prepStartDate: string; returnDate: string | null; returnTime: string; returnLabel: string } }) {
+export function GoalsForm({
+  defaults,
+  age,
+}: {
+  defaults: { goals: string[]; experienceLevel: string; trainingPlace: string; activities: string[]; limitations: string | null };
+  age: number | null;
+}) {
   return (
-    <ActionForm action={updatePreparation} className="space-y-4">
-      <Field label="Nome da contagem regressiva" htmlFor="s-rlabel" hint="Aparece no painel Hoje.">
+    <ActionForm action={updateGoals} className="space-y-5">
+      <Field label={`Objetivos (até ${MAX_GOALS})`}>
+        <ChipGroup name="goals" size="sm" options={goalsForAge(age)} defaultValue={defaults.goals} />
+      </Field>
+      <Field label="Nível de experiência">
+        <Segmented name="experienceLevel" defaultValue={defaults.experienceLevel} options={LEVELS.map((l) => ({ value: l.value, label: l.label }))} />
+      </Field>
+      <Field label="Onde você treina">
+        <ChipGroup name="trainingPlace" type="radio" options={PLACES} defaultValue={[defaults.trainingPlace]} />
+      </Field>
+      <Field label="Atividades de que você gosta">
+        <ChipGroup name="activities" size="sm" options={ACTIVITIES} defaultValue={defaults.activities} />
+      </Field>
+      <Field label="Limitações ou cuidados (opcional)" htmlFor="s-limits" hint="O assistente e as sugestões levam isso em conta. Não substitui avaliação profissional.">
+        <Textarea id="s-limits" name="limitations" rows={2} maxLength={300} defaultValue={defaults.limitations ?? ""} />
+      </Field>
+      <SubmitButton>Salvar objetivos</SubmitButton>
+    </ActionForm>
+  );
+}
+
+export function MilestoneForm({ defaults, today }: { defaults: { returnDate: string | null; returnTime: string; returnLabel: string }; today: string }) {
+  return (
+    <ActionForm action={updateMilestone} className="space-y-4">
+      <Field label="Nome do marco" htmlFor="s-rlabel" hint="Ex.: Corrida de 5 km, Viagem de férias, Fim do 1º mês de treino.">
         <Input id="s-rlabel" name="returnLabel" defaultValue={defaults.returnLabel} required minLength={3} maxLength={80} />
       </Field>
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-        <Field label="Início da preparação" htmlFor="s-pstart">
-          <Input id="s-pstart" name="prepStartDate" type="date" defaultValue={defaults.prepStartDate} required />
-        </Field>
-        <Field label="Data do retorno" htmlFor="s-rdate">
-          <Input id="s-rdate" name="returnDate" type="date" defaultValue={defaults.returnDate ?? ""} />
+      <div className="grid grid-cols-2 gap-4">
+        <Field label="Data (deixe vazio para ocultar)" htmlFor="s-rdate">
+          <Input id="s-rdate" name="returnDate" type="date" min={today} defaultValue={defaults.returnDate ?? ""} />
         </Field>
         <Field label="Horário" htmlFor="s-rtime">
           <Input id="s-rtime" name="returnTime" type="time" defaultValue={defaults.returnTime} required />
         </Field>
       </div>
-      <SubmitButton>Salvar preparação</SubmitButton>
+      <SubmitButton>Salvar marco</SubmitButton>
     </ActionForm>
   );
 }
@@ -111,20 +144,20 @@ export function RoutineForm({
           <Input id="s-sleep" name="sleepTime" type="time" defaultValue={defaults.sleepTime} required />
         </Field>
       </div>
-      <Field label="Dias de academia">
+      <Field label="Dias de treino" hint="Os outros dias contam como descanso e recuperação.">
         <ChipGroup name="gymDays" options={WEEKDAYS} defaultValue={defaults.gymDays.map(String)} />
       </Field>
       <div className="grid grid-cols-2 gap-4">
-        <Field label="Horário da academia" htmlFor="s-gymtime">
+        <Field label="Horário do treino" htmlFor="s-gymtime">
           <Input id="s-gymtime" name="gymTime" type="time" defaultValue={defaults.gymTime} required />
         </Field>
         <Field label="Duração (min)" htmlFor="s-gymdur">
-          <Input id="s-gymdur" name="gymDurationMin" type="number" inputMode="numeric" min={20} max={240} defaultValue={defaults.gymDurationMin} required />
+          <Input id="s-gymdur" name="gymDurationMin" type="number" inputMode="numeric" min={10} max={240} defaultValue={defaults.gymDurationMin} required />
         </Field>
       </div>
       <fieldset>
         <legend className="mb-2 text-[13px] font-semibold text-fg">Horários das refeições</legend>
-        <p className="mb-3 text-xs leading-relaxed text-dim">Pré e pós-treino aparecem apenas nos dias de academia. Desative as refeições que você não faz.</p>
+        <p className="mb-3 text-xs leading-relaxed text-dim">Pré e pós-treino aparecem apenas nos dias de treino. Desative as refeições que você não faz.</p>
         <div className="divide-y divide-line rounded-2xl border border-line bg-surface-2">
           {MEAL_SLOTS.map((slot) => (
             <label key={slot} className="flex items-center gap-3 px-4 py-2.5">
@@ -166,7 +199,7 @@ export function FoodForm({
       <Field label="Alimentos favoritos" htmlFor="s-likes" hint="Ganham prioridade nas sugestões.">
         <Textarea id="s-likes" name="likes" rows={2} maxLength={600} defaultValue={defaults.likes.join(", ")} />
       </Field>
-      <Field label="Meta diária de água (ml)" htmlFor="s-water" hint="Combine o valor com o nutricionista ou médico. Em dias quentes e de treino, beba mais.">
+      <Field label="Meta diária de água (ml)" htmlFor="s-water" hint="Referência ajustável. Em dias quentes e de treino, beba mais; com orientação médica, siga o seu profissional.">
         <Input id="s-water" name="hydrationGoalMl" type="number" inputMode="numeric" min={500} max={6000} step={100} defaultValue={defaults.hydrationGoalMl} required />
       </Field>
       <SubmitButton>Salvar alimentação</SubmitButton>
@@ -211,7 +244,7 @@ export function DeleteAccountForm() {
   return (
     <ActionForm action={deleteAccount} className="space-y-4" confirmMessage="Excluir a conta e todos os dados? Isso não pode ser desfeito.">
       <p className="text-sm leading-relaxed text-muted">
-        Apaga permanentemente perfil, treinos, refeições, agenda, competições, sono e conversas com o assistente. Baixe uma cópia dos seus dados antes, se quiser guardar.
+        Apaga permanentemente perfil, treinos, refeições, hidratação, sono, hábitos, agenda e conversas com o assistente. Baixe uma cópia dos seus dados antes, se quiser guardar.
       </p>
       <Field label="Digite EXCLUIR para confirmar" htmlFor="del-confirm">
         <Input id="del-confirm" name="confirmation" required autoComplete="off" autoCapitalize="characters" />
@@ -225,23 +258,66 @@ export function DeleteAccountForm() {
 }
 
 
-export function AssistantForm({ aiEnabled, configured }: { aiEnabled: boolean; configured: boolean }) {
+export function AssistantForm({
+  aiEnabled,
+  configured,
+  consented,
+  adult,
+  providerNote,
+}: {
+  aiEnabled: boolean;
+  configured: boolean;
+  consented: boolean;
+  adult: boolean;
+  providerNote: string | null;
+}) {
+  if (!adult) {
+    return (
+      <p className="rounded-2xl border border-line bg-surface-2 p-4 text-sm leading-relaxed text-muted">
+        O assistente com IA está disponível a partir de 18 anos, conforme as regras do provedor de IA. Você continua com o modo
+        básico, que responde com os seus próprios dados sem enviar nada para fora do app.
+      </p>
+    );
+  }
   return (
     <ActionForm action={updateAssistant} className="space-y-4">
       <div className="rounded-2xl border border-line bg-surface-2 px-4">
         <Toggle
           name="aiEnabled"
-          defaultChecked={aiEnabled}
+          defaultChecked={aiEnabled && consented}
           label="Usar IA nas respostas"
           description={
             configured
-              ? "Quando ativo, suas mensagens e os dados necessários para responder (agenda, treinos, refeições, sono) são enviados ao provedor de IA configurado. Desativado, o assistente usa só o modo básico, sem enviar nada."
+              ? "Quando ativo, suas mensagens e os dados necessários para responder (faixa etária, objetivos, limitações informadas, agenda, treinos, refeições, hidratação, sono, hábitos e preferências alimentares) são enviados ao provedor de IA. Seu nome e seu e-mail não são enviados. Desativado, o assistente usa só o modo básico, sem enviar nada."
               : "Só tem efeito quando houver uma chave de IA configurada no servidor."
           }
         />
       </div>
+      {providerNote && <p className="text-xs leading-relaxed text-dim">{providerNote}</p>}
+      {!consented && (
+        <Checkbox
+          id="aiConsent"
+          name="aiConsent"
+          label="Li e concordo com o envio desses dados ao provedor de IA para gerar as respostas. Posso desativar quando quiser."
+        />
+      )}
       <SubmitButton variant="secondary">Salvar preferência</SubmitButton>
     </ActionForm>
+  );
+}
+
+function TimeRow({ name, label, value }: { name: string; label: string; value: string }) {
+  return (
+    <label className="flex items-center justify-between gap-3 pb-3 text-sm text-muted">
+      <span>{label}</span>
+      <input
+        type="time"
+        name={name}
+        defaultValue={value}
+        required
+        className="num h-10 w-32 shrink-0 rounded-xl border border-line bg-surface px-3 text-center text-base text-fg focus:border-accent focus:outline-none"
+      />
+    </label>
   );
 }
 
@@ -268,10 +344,22 @@ export function NotificationPrefsForm({ prefs }: { prefs: NotificationPrefs }) {
     <ActionForm action={updateNotificationPrefs} className="space-y-4">
       <div className="divide-y divide-line rounded-2xl border border-line bg-surface-2 px-4">
         <Toggle name="dailySummary" defaultChecked={prefs.dailySummary} label="Resumo da manhã" description="Logo depois do horário de acordar: treino, compromissos e tarefas do dia." />
-        <Toggle name="checkin" defaultChecked={prefs.checkin} label="Check-in de recuperação" description="30 min depois de acordar, se você ainda não registrou como está." />
+        <Toggle name="checkin" defaultChecked={prefs.checkin} label="Check-in de bem-estar" description="30 min depois de acordar, se você ainda não registrou como está." />
         <div>
-          <Toggle name="gym" defaultChecked={prefs.gym} label="Academia" description="Nos dias de treino, com o nome da ficha. Não avisa em dias de descanso." />
+          <Toggle name="gym" defaultChecked={prefs.gym} label="Treino e academia" description="Nos dias de treino, com o nome do plano. Não avisa em dias de descanso." />
           <MinutesSelect name="gymMinutesBefore" label="Avisar antes" value={prefs.gymMinutesBefore} options={[15, 30, 45, 60, 90, 120]} />
+        </div>
+        <div>
+          <Toggle name="movement" defaultChecked={prefs.movement} label="Movimento nos dias sem treino" description="Um convite para caminhar ou se alongar, sem cobrança." />
+          <TimeRow name="movementTime" label="Horário" value={prefs.movementTime} />
+        </div>
+        <div>
+          <Toggle name="stretch" defaultChecked={prefs.stretch} label="Alongamento" description="Lembrete diário para alongar e soltar o corpo." />
+          <TimeRow name="stretchTime" label="Horário" value={prefs.stretchTime} />
+        </div>
+        <div>
+          <Toggle name="habits" defaultChecked={prefs.habits} label="Hábitos do dia" description="Só se ainda houver hábitos de hoje por marcar, com os nomes deles." />
+          <TimeRow name="habitsTime" label="Horário" value={prefs.habitsTime} />
         </div>
         <Toggle name="meals" defaultChecked={prefs.meals} label="Refeições" description="No horário de cada refeição ativa na sua rotina, com o que estiver planejado." />
         <Toggle name="agenda" defaultChecked={prefs.agenda} label="Compromissos" description="Com a antecedência escolhida em cada compromisso (padrão: 30 min)." />

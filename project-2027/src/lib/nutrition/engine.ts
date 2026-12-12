@@ -29,7 +29,7 @@ function allergensOf(ing: { key: string; name: string }): Allergen[] {
 }
 
 /**
- * Remove opções de substituição com alérgenos do atleta ou fora do padrão alimentar
+ * Remove opções de substituição com alérgenos da pessoa ou fora do padrão alimentar
  * (ex.: "pasta de amendoim" nunca aparece para quem tem alergia a amendoim).
  */
 export function safeSubstitutions(substitutions: RecipeSubstitution[], profile: Pick<NutritionProfile, "allergies" | "dietaryPattern">): RecipeSubstitution[] {
@@ -57,6 +57,8 @@ export type NutritionProfile = {
   dietaryPattern: DietaryPattern | string;
   dislikes: string[];
   likes: string[];
+  /** Objetivos do perfil (saude_geral, ganhar_massa…): só influenciam a ordem das sugestões. */
+  goals?: string[];
 };
 
 export type RecipeEvaluation = {
@@ -69,6 +71,8 @@ export type RecipeEvaluation = {
   coverage: number;
   missing: Array<{ key: string; name: string }>;
   substitutionHints: Array<{ ingredient: string; options: string[] }>;
+  /** Por que a receita combina com os objetivos da pessoa (ex.: "Fonte de proteína"). */
+  goalHint: string | null;
   score: number;
 };
 
@@ -85,6 +89,51 @@ export function pantryKeySet(names: string[]): Set<string> {
 
 function isAvailable(key: string, pantry: Set<string>): boolean {
   return pantry.has(key) || Boolean(ingredientInfo(key)?.staple);
+}
+
+const LEGUMES = new Set(["feijao", "lentilha", "grao_de_bico", "ervilha"]);
+
+/** Grupos de alimentos da receita (contagem de ingredientes obrigatórios). Sem calorias. */
+export function recipeFoodGroups(recipe: Pick<RecipeLike, "ingredients">): { protein: number; produce: number; grains: number } {
+  let protein = 0;
+  let produce = 0;
+  let grains = 0;
+  for (const ing of recipe.ingredients) {
+    if (ing.optional) continue;
+    const info = ingredientInfo(ing.key);
+    if (!info) continue;
+    if (info.category === "proteinas" || info.category === "laticinios" || LEGUMES.has(ing.key)) protein++;
+    if (info.category === "hortifruti") produce++;
+    if ((info.category === "graos" && !LEGUMES.has(ing.key)) || info.category === "padaria") grains++;
+  }
+  return { protein, produce, grains };
+}
+
+type FoodGroups = ReturnType<typeof recipeFoodGroups>;
+
+/**
+ * Como cada objetivo influencia as sugestões: um pequeno bônus (a cobertura pela despensa
+ * continua mandando) e uma frase curta para explicar a escolha. Nada de calorias ou restrição.
+ */
+const GOAL_RULES: Record<string, (g: FoodGroups) => { bonus: number; hint: string } | null> = {
+  ganhar_massa: (g) => (g.protein > 0 ? { bonus: g.grains > 0 ? 8 : 6, hint: "Fonte de proteína" } : null),
+  perder_peso: (g) => (g.produce >= 2 ? { bonus: g.protein > 0 ? 8 : 6, hint: "Rica em vegetais" } : null),
+  alimentacao: (g) => (g.produce >= 1 ? { bonus: 6, hint: "Com frutas, verduras ou legumes" } : null),
+  saude_geral: (g) => (g.produce >= 1 ? { bonus: 4, hint: "Com frutas, verduras ou legumes" } : null),
+  energia: (g) => (g.grains > 0 && (g.produce > 0 || g.protein > 0) ? { bonus: 5, hint: "Energia que sustenta" } : null),
+  condicionamento: (g) => (g.grains > 0 && g.protein > 0 ? { bonus: 5, hint: "Carboidrato e proteína" } : null),
+  desempenho: (g) => (g.grains > 0 && g.protein > 0 ? { bonus: 6, hint: "Carboidrato e proteína" } : null),
+};
+
+export function goalMatch(recipe: Pick<RecipeLike, "ingredients">, goals: string[] | undefined): { bonus: number; hint: string | null } {
+  if (!goals || goals.length === 0) return { bonus: 0, hint: null };
+  const groups = recipeFoodGroups(recipe);
+  let best: { bonus: number; hint: string | null } = { bonus: 0, hint: null };
+  for (const goal of goals) {
+    const r = GOAL_RULES[goal]?.(groups);
+    if (r && r.bonus > best.bonus) best = r;
+  }
+  return best;
 }
 
 /** Características derivadas dos ingredientes (não dependem do perfil). */
@@ -171,8 +220,9 @@ export function evaluateRecipe(recipe: RecipeLike, pantry: Set<string>, profile:
     }),
   );
 
+  const goal = goalMatch(recipe, profile.goals);
   const score =
-    coverage * 100 - missingItems.length * 6 + preference - Math.max(0, recipe.prepMinutes - 20) * 0.3 + (have.length > 0 ? 2 : 0);
+    coverage * 100 - missingItems.length * 6 + preference - Math.max(0, recipe.prepMinutes - 20) * 0.3 + (have.length > 0 ? 2 : 0) + goal.bonus;
 
   return {
     recipe,
@@ -184,6 +234,7 @@ export function evaluateRecipe(recipe: RecipeLike, pantry: Set<string>, profile:
     coverage,
     missing: missingItems.map((m) => ({ key: m.key, name: ingredientInfo(m.key) ? ingredientLabel(m.key) : m.name })),
     substitutionHints,
+    goalHint: goal.hint,
     score,
   };
 }

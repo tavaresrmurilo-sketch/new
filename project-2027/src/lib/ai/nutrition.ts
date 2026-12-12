@@ -6,6 +6,7 @@ import type { MealSlot, Profile } from "@/lib/db/schema";
 import { aiConfig, type AiConfig } from "@/lib/env";
 import { ALLERGEN_LABEL, DIET_LABEL, type Allergen, type DietaryPattern } from "@/lib/nutrition/ingredients";
 import { MEAL_SLOTS, SLOT_LABEL } from "@/lib/nutrition/slots";
+import { GOAL_LABEL } from "@/lib/profile-options";
 import { requestChat } from "./openai";
 import type { RawAiRecipe } from "./recipe-validation";
 
@@ -26,18 +27,18 @@ const RecipesOutput = z.object({
   ),
 });
 
-const RECIPE_SYSTEM = `Você cria receitas caseiras brasileiras para um atleta adolescente de saltos ornamentais em preparação esportiva.
+const RECIPE_SYSTEM = `Você cria receitas caseiras brasileiras, saudáveis e práticas, para quem usa um app de saúde, alimentação e hábitos saudáveis.
 
 Regras obrigatórias:
-- Alimentação suficiente, variada e adequada ao crescimento e ao treino. Nunca proponha emagrecimento, déficit calórico, jejum, restrição alimentar, versões "light/diet", nem contagem de calorias ou macronutrientes. Não cite calorias.
+- Comida de verdade: refeições equilibradas, variadas e saborosas, com alimentos in natura ou minimamente processados. Use os objetivos informados só para escolher ingredientes e combinações. Nunca proponha emagrecimento, déficit calórico, jejum, restrição alimentar, versões "light/diet", nem contagem de calorias ou macronutrientes. Não cite calorias.
 - Nunca use ingredientes que contenham os alérgenos informados: nem como opcional, nem nas substituições, nem nas dicas.
 - Respeite o padrão alimentar informado.
-- Evite os alimentos de que o atleta não gosta; prefira os favoritos e o que há em casa.
-- Receitas práticas e seguras para um adolescente preparar; se usar fogão, forno ou faca, inclua um cuidado simples nos passos.
+- Evite os alimentos de que a pessoa não gosta; prefira os favoritos e o que há em casa.
+- Receitas práticas e seguras para preparar em casa; se usar fogão, forno ou faca, inclua um cuidado simples nos passos.
 - Sem suplementos alimentares.
 - Português do Brasil. Ingredientes com nome simples (ex.: "Ovo", "Banana", "Aveia em flocos") e quantidade em medidas caseiras no campo próprio.
 - Pré-treino: leve e fácil de digerir, com fonte de carboidrato. Pós-treino: proteína com carboidrato.
-- Passos curtos, um por item, sem numeração. Substituições só com opções seguras para o atleta.
+- Passos curtos, um por item, sem numeração. Substituições só com opções seguras para a pessoa.
 - Não substitui orientação de nutricionista.`;
 
 export type RecipeRequest = {
@@ -58,8 +59,9 @@ function describe(profile: Profile, req: RecipeRequest): string {
     `Padrão alimentar: ${DIET_LABEL[profile.dietaryPattern as DietaryPattern] ?? profile.dietaryPattern}.`,
     profile.dislikes.length ? `Não gosta de: ${profile.dislikes.join(", ")}.` : null,
     profile.likes.length ? `Gosta de: ${profile.likes.join(", ")}.` : null,
+    profile.goals.length ? `Objetivos (só para orientar a escolha dos ingredientes): ${profile.goals.map((g) => GOAL_LABEL[g] ?? g).join(", ")}.` : null,
     req.pantry.length ? `Tem em casa (priorize): ${req.pantry.slice(0, 60).join(", ")}.` : null,
-    req.request ? `Pedido do atleta: ${req.request}` : null,
+    req.request ? `Pedido da pessoa: ${req.request}` : null,
   ]
     .filter(Boolean)
     .join("\n");

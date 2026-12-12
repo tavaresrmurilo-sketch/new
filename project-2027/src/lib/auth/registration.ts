@@ -1,21 +1,26 @@
 import "server-only";
-import { count } from "drizzle-orm";
+import { count, gte } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
-import { signupCode } from "@/lib/env";
+import { signupCode, signupHourlyLimit, signupMode } from "@/lib/env";
 
-/** "first": nenhuma conta ainda; "code": exige SIGNUP_CODE; "closed": cadastro fechado. */
-export async function registrationState(): Promise<"first" | "code" | "closed"> {
-  const [row] = await db.select({ total: count() }).from(users);
-  if ((row?.total ?? 0) === 0) return "first";
-  return signupCode() ? "code" : "closed";
-}
+export type RegistrationState = "open" | "code" | "closed";
 
 /**
- * Exige o código de convite? Sempre que o cadastro estiver no modo "code" e também na
- * primeira conta quando SIGNUP_CODE já estiver definido (assim ninguém "pega" a conta
- * principal entre o primeiro deploy e o seu primeiro acesso).
+ * Cadastro aberto ao público por padrão. SIGNUP_MODE permite ao responsável pelo app exigir um
+ * código de convite ("convite") ou fechar novos cadastros ("fechado") — por exemplo, durante um
+ * ataque de cadastros em massa —, sem mudar código.
  */
-export function signupNeedsCode(state: "first" | "code" | "closed"): boolean {
-  return state === "code" || (state === "first" && Boolean(signupCode()));
+export function registrationState(): RegistrationState {
+  const mode = signupMode();
+  if (mode === "closed") return "closed";
+  if (mode === "code") return signupCode() ? "code" : "closed";
+  return "open";
+}
+
+/** Limite global de contas novas por hora (proteção contra cadastros em massa). */
+export async function signupCapReached(now = new Date()): Promise<boolean> {
+  const since = new Date(now.getTime() - 3_600_000);
+  const [row] = await db.select({ total: count() }).from(users).where(gte(users.createdAt, since));
+  return (row?.total ?? 0) >= signupHourlyLimit();
 }

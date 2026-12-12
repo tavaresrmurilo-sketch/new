@@ -16,7 +16,7 @@ export function ReadinessRing({ readiness, size = 112 }: { readiness: Readiness;
   );
 }
 
-/** Explica como a nota foi composta (transparência: só dados registrados pelo atleta). */
+/** Explica como a nota foi composta (transparência: só dados registrados pela pessoa). */
 export function ReadinessBreakdown({ readiness, className }: { readiness: Readiness; className?: string }) {
   return (
     <ul className={cn("space-y-2", className)}>

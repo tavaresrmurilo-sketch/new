@@ -1,23 +1,36 @@
 export type Option = { value: string; label: string };
 
 export const EVENT_CATEGORIES: Option[] = [
-  { value: "escola", label: "Escola" },
   { value: "pessoal", label: "Pessoal" },
   { value: "treino", label: "Treino" },
-  { value: "competicao", label: "Competição" },
   { value: "saude", label: "Saúde" },
+  { value: "trabalho", label: "Trabalho" },
+  { value: "estudos", label: "Estudos" },
   { value: "familia", label: "Família" },
   { value: "outro", label: "Outro" },
 ];
 
 export const TASK_CATEGORIES: Option[] = [
   { value: "pessoal", label: "Pessoal" },
-  { value: "escola", label: "Escola" },
-  { value: "treino", label: "Treino" },
-  { value: "casa", label: "Casa" },
   { value: "saude", label: "Saúde" },
+  { value: "treino", label: "Treino" },
+  { value: "alimentacao", label: "Alimentação" },
+  { value: "casa", label: "Casa" },
+  { value: "trabalho", label: "Trabalho" },
+  { value: "estudos", label: "Estudos" },
   { value: "outro", label: "Outro" },
 ];
+
+/** Categorias de versões anteriores, mantidas só para exibir registros antigos. */
+const LEGACY_LABELS: Record<string, string> = {
+  escola: "Estudos",
+  competicao: "Evento",
+  esportiva: "Esporte",
+  fisica: "Treino",
+  tecnica: "Técnica",
+  salto: "Pontuação",
+  fisico: "Físico",
+};
 
 export const PRIORITIES: Option[] = [
   { value: "1", label: "Alta" },
@@ -53,7 +66,7 @@ export const WEEKDAY_OPTIONS: Option[] = [
 ];
 
 export function labelOf(options: Option[], value: string | null | undefined): string {
-  return options.find((o) => o.value === value)?.label ?? value ?? "";
+  return options.find((o) => o.value === value)?.label ?? (value ? (LEGACY_LABELS[value] ?? value) : "");
 }
 
 /** Cor (token) por categoria de compromisso — poucas cores, só para identificar. */
@@ -64,6 +77,8 @@ export function categoryColor(category: string): string {
     case "competicao":
       return "var(--color-gold)";
     case "escola":
+    case "estudos":
+    case "trabalho":
       return "var(--color-cyan)";
     case "saude":
       return "var(--color-ok)";
@@ -72,45 +87,20 @@ export function categoryColor(category: string): string {
   }
 }
 
-export const COMPETITION_LEVELS: Option[] = [
-  { value: "regional", label: "Regional" },
-  { value: "estadual", label: "Estadual" },
-  { value: "nacional", label: "Nacional" },
-  { value: "sul_americano", label: "Sul-americano" },
-  { value: "pan_americano", label: "Pan-americano" },
-  { value: "internacional", label: "Internacional" },
-  { value: "mundial", label: "Mundial" },
-  { value: "outro", label: "Outro" },
-];
-
-export const COMPETITION_STATUS: Option[] = [
-  { value: "planejada", label: "Planejada" },
-  { value: "confirmada", label: "Inscrição confirmada" },
-  { value: "concluida", label: "Concluída" },
-  { value: "cancelada", label: "Cancelada" },
-];
-
-export const MEDALS: Option[] = [
-  { value: "", label: "Sem medalha" },
-  { value: "ouro", label: "Ouro" },
-  { value: "prata", label: "Prata" },
-  { value: "bronze", label: "Bronze" },
-];
-
 export const PR_CATEGORIES: Option[] = [
-  { value: "salto", label: "Salto (pontos)" },
   { value: "forca", label: "Força" },
-  { value: "fisico", label: "Físico" },
+  { value: "resistencia", label: "Resistência e cardio" },
+  { value: "mobilidade", label: "Mobilidade" },
   { value: "outro", label: "Outro" },
 ];
 
 export const GOAL_CATEGORIES: Option[] = [
-  { value: "esportiva", label: "Esportiva" },
-  { value: "competicao", label: "Competição" },
-  { value: "fisica", label: "Física" },
-  { value: "tecnica", label: "Técnica" },
+  { value: "saude", label: "Saúde" },
+  { value: "treino", label: "Treino" },
+  { value: "alimentacao", label: "Alimentação" },
+  { value: "sono", label: "Sono" },
+  { value: "habitos", label: "Hábitos" },
   { value: "pessoal", label: "Pessoal" },
-  { value: "escola", label: "Escola" },
 ];
 
 export const GOAL_STATUS: Option[] = [

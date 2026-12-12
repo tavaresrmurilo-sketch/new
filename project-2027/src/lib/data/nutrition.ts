@@ -11,6 +11,7 @@ export function nutritionProfile(profile: Profile): NutritionProfile {
     dietaryPattern: profile.dietaryPattern,
     dislikes: profile.dislikes,
     likes: profile.likes,
+    goals: profile.goals,
   };
 }
 

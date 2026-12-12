@@ -56,7 +56,7 @@ export async function saveCheckin(formData: FormData): Promise<ActionResult> {
     .values({ userId: user.id, ...values })
     .onConflictDoUpdate({ target: [wellnessCheckins.userId, wellnessCheckins.date], set: values });
   revalidateApp();
-  return done(pain ? "Check-in salvo. Com dor, não treine: fale com seu técnico." : "Check-in salvo.");
+  return done(pain ? "Check-in salvo. Com dor, não treine: descanse e, se continuar, procure um profissional de saúde." : "Check-in salvo.");
 }
 
 const sleepSchema = z.object({

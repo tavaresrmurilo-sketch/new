@@ -8,7 +8,8 @@ import * as t from "@/lib/db/schema";
 export const dynamic = "force-dynamic";
 
 /**
- * Exporta todos os dados do atleta em JSON (portabilidade, LGPD art. 18).
+ * Exporta todos os dados da conta em JSON (portabilidade, LGPD art. 18). Inclui também as
+ * tabelas de versões anteriores (competições, notas e índices), para nada se perder.
  * Não inclui segredos: senha, sessões, tokens do Google, chaves de notificação.
  */
 export async function GET() {

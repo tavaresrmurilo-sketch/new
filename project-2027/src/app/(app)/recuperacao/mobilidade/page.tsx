@@ -28,7 +28,7 @@ export default async function MobilityPage() {
       <PageHeader
         eyebrow="Recuperação"
         title="Mobilidade"
-        subtitle="Rotinas guiadas com cronômetro para preparar o corpo antes da academia e ajudar na recuperação. Movimentos suaves: se doer, pare."
+        subtitle="Rotinas guiadas com cronômetro para preparar o corpo antes do treino e ajudar na recuperação. Movimentos suaves: se doer, pare."
       />
       <RecNav />
 
@@ -90,7 +90,7 @@ export default async function MobilityPage() {
       )}
 
       <p className="mt-6 text-xs leading-relaxed text-dim">
-        As rotinas são gerais e não substituem a orientação do técnico, do preparador físico ou do fisioterapeuta. Com dor, lesão ou desconforto persistente, procure um profissional.
+        As rotinas são gerais e não substituem a orientação de educador físico ou fisioterapeuta. Com dor, lesão ou desconforto persistente, procure um profissional.
       </p>
     </div>
   );

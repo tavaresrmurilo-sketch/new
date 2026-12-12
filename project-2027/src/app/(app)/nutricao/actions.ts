@@ -8,7 +8,7 @@ import { assistantMode } from "@/lib/ai/engine";
 import { generateRecipeDrafts } from "@/lib/ai/nutrition";
 import { validateAiRecipe } from "@/lib/ai/recipe-validation";
 import { getContext } from "@/lib/context";
-import { getPantry } from "@/lib/data/nutrition";
+import { getPantry, getRecipe } from "@/lib/data/nutrition";
 import { addDays } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { meals, pantryItems, recipeFavorites, recipes, shoppingItems, type MealSlot, type RecipeIngredient } from "@/lib/db/schema";
@@ -19,6 +19,7 @@ import {
   addRecipeMissingToShopping,
   addToPantry,
   addToShopping,
+  autoPlanDays,
   cleanItemName,
   moveCheckedToPantry,
   planMealFor,
@@ -173,6 +174,28 @@ export async function generateShoppingFromPlan(): Promise<ActionResult> {
   return done(`${result.added} ${result.added === 1 ? "item adicionado" : "itens adicionados"} para ${result.recipes} ${result.recipes === 1 ? "receita" : "receitas"}.`);
 }
 
+/**
+ * Planeja automaticamente os próximos 7 dias (só preenche horários vazios) e, se pedido,
+ * já monta a lista de compras com o que falta em casa.
+ */
+export async function planWeek(withShopping = false): Promise<ActionResult> {
+  const { user, profile, today, now } = await getContext();
+  const result = await autoPlanDays(user.id, profile, today, { days: 7, nowMinutes: now.minutes });
+  let shoppingNote = "";
+  if (withShopping === true && result.planned > 0) {
+    const shopping = await shoppingFromPlan(user.id, profile, today);
+    shoppingNote =
+      shopping.added === 0 ? " Você já tem tudo em casa." : ` ${shopping.added} ${shopping.added === 1 ? "item foi" : "itens foram"} para a lista de compras.`;
+  }
+  revalidateApp();
+  if (result.planned === 0 && result.empty === 0) return done("A semana já está toda planejada.");
+  if (result.planned === 0) {
+    return fail("Não encontramos receitas compatíveis com suas preferências e restrições. Cadastre uma receita sua ou revise as preferências em Ajustes.");
+  }
+  const emptyNote = result.empty > 0 ? ` ${result.empty} ${result.empty === 1 ? "horário ficou" : "horários ficaram"} sem sugestão.` : "";
+  return done(`${result.planned} ${result.planned === 1 ? "refeição planejada" : "refeições planejadas"} para os próximos 7 dias.${emptyNote}${shoppingNote}`);
+}
+
 export async function addMissingToShopping(recipeId: string): Promise<ActionResult> {
   const { user, profile } = await getContext();
   const parsed = parse(zUuid, recipeId);
@@ -241,8 +264,11 @@ export async function toggleFavorite(recipeId: string, favorite: boolean): Promi
   const { user } = await getContext();
   const parsed = parse(zUuid, recipeId);
   if (!parsed.ok) return fail(parsed.error);
-  if (favorite) await db.insert(recipeFavorites).values({ userId: user.id, recipeId: parsed.data }).onConflictDoNothing();
-  else await db.delete(recipeFavorites).where(and(eq(recipeFavorites.userId, user.id), eq(recipeFavorites.recipeId, parsed.data)));
+  if (favorite) {
+    // Só receitas que a pessoa enxerga: da biblioteca ou criadas por ela.
+    if (!(await getRecipe(user.id, parsed.data))) return fail("Receita não encontrada.");
+    await db.insert(recipeFavorites).values({ userId: user.id, recipeId: parsed.data }).onConflictDoNothing();
+  } else await db.delete(recipeFavorites).where(and(eq(recipeFavorites.userId, user.id), eq(recipeFavorites.recipeId, parsed.data)));
   revalidateApp();
   return done();
 }
@@ -327,8 +353,8 @@ const aiRecipeSchema = z.object({
 });
 
 export async function generateAiRecipes(formData: FormData): Promise<ActionResult<{ recipes: Array<{ id: string; title: string }>; rejected: number }>> {
-  const { user, profile } = await getContext();
-  if (assistantMode(profile).mode !== "ia") return fail("A IA não está disponível. Veja Ajustes › Assistente.");
+  const { user, profile, age } = await getContext();
+  if (assistantMode(profile, age).mode !== "ia") return fail("A IA não está disponível. Veja Ajustes › Assistente.");
   const parsed = parse(aiRecipeSchema, formToObject(formData));
   if (!parsed.ok) return fail(parsed.error);
   const [recent] = await db

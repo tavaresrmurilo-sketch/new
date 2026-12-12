@@ -13,7 +13,7 @@ type FormAction = (formData: FormData) => Promise<FormResult | void>;
 type IdAction = (id: string) => Promise<FormResult | void>;
 type MoveAction = (id: string, direction: "up" | "down") => Promise<FormResult | void>;
 
-/** Ações usadas pelos formulários: as do atleta por padrão, ou as do link do instrutor. */
+/** Ações usadas pelos formulários: as da pessoa por padrão, ou as do link do profissional. */
 export type PlanItemActions = { add: FormAction; update: FormAction; remove: IdAction; move: MoveAction };
 
 const ATHLETE_ACTIONS: PlanItemActions = { add: addPlanItem, update: updatePlanItem, remove: removePlanItem, move: movePlanItem };
@@ -35,7 +35,7 @@ export function AddPlanItemForm({ planId, options, actions = ATHLETE_ACTIONS }: 
           <Input id="add-rest" name="restSeconds" type="number" inputMode="numeric" min={0} max={600} step={15} defaultValue={90} required />
         </Field>
       </div>
-      <Field label="Carga-alvo em kg (opcional)" htmlFor="add-load" hint="Defina com o instrutor. Deixe em branco se ainda não houver.">
+      <Field label="Carga-alvo em kg (opcional)" htmlFor="add-load" hint="Comece leve e ajuste aos poucos. Deixe em branco se ainda não souber.">
         <Input id="add-load" name="targetLoadKg" type="number" inputMode="decimal" min={0} max={500} step={0.5} />
       </Field>
       <Field label="Observações (opcional)" htmlFor="add-notes">

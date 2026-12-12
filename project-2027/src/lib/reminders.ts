@@ -1,5 +1,6 @@
 import type { MealSlot, NotificationPrefs } from "@/lib/db/schema";
-import { minutesToTime, timeToMinutes } from "@/lib/dates";
+import { minutesToTime, timeToMinutes, zonedNow } from "@/lib/dates";
+import { workoutNoun } from "@/lib/profile-options";
 
 /**
  * Cálculo dos lembretes do dia (função pura, testável). Quem executa decide quais já
@@ -7,7 +8,7 @@ import { minutesToTime, timeToMinutes } from "@/lib/dates";
  */
 
 export type ReminderItem = {
-  kind: "evento" | "tarefa" | "treino" | "refeicao" | "competicao" | "descanso" | "google" | "sono";
+  kind: "evento" | "tarefa" | "treino" | "refeicao" | "descanso" | "google" | "sono";
   key: string;
   title: string;
   start: string | null;
@@ -37,6 +38,14 @@ export type ReminderInput = {
   hydrationGoalMl: number;
   hasCheckin: boolean;
   hasSleepLog: boolean;
+  /** Onde treina (academia, casa, ar livre, misto): define o texto do lembrete de treino. */
+  trainingPlace?: string;
+  /** Faixa de sono recomendada para a idade (padrão de adultos: 7 a 9 h). */
+  sleepRange?: { min: number; max: number };
+  /** Nomes dos hábitos de hoje ainda não marcados. */
+  pendingHabits?: string[];
+  /** Já fez uma rotina de alongamento/mobilidade hoje. */
+  stretchDone?: boolean;
 };
 
 export type Reminder = { key: string; at: number; title: string; body: string; url: string; tag: string };
@@ -55,8 +64,17 @@ const MEAL_TITLE: Record<MealSlot, string> = {
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const liters = (ml: number) => (ml / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
 
+function habitList(names: string[]): string {
+  const shown = names.slice(0, 3);
+  const rest = names.length - shown.length;
+  return rest > 0 ? `${shown.join(", ")} e mais ${rest}` : shown.length > 1 ? `${shown.slice(0, -1).join(", ")} e ${shown[shown.length - 1]}` : shown[0];
+}
+
 export function computeReminders(input: ReminderInput): Reminder[] {
   const { prefs, date } = input;
+  const noun = workoutNoun(input.trainingPlace ?? "academia");
+  const sleepRef = input.sleepRange ?? { min: 7, max: 9 };
+  const pendingHabits = input.pendingHabits ?? [];
   const wake = timeToMinutes(input.wakeTime);
   const sleepRaw = timeToMinutes(input.sleepTime);
   // Quem dorme depois da meia-noite: o dia de lembretes vai até 23:59.
@@ -69,8 +87,8 @@ export function computeReminders(input: ReminderInput): Reminder[] {
   if (prefs.dailySummary) {
     const parts: string[] = [];
     if (input.restDay) parts.push("dia de descanso");
-    else if (input.gymDay && !input.sessionDone) parts.push(`academia às ${input.gymTime}${input.planName ? ` (${input.planName})` : ""}`);
-    const commitments = input.items.filter((i) => i.kind === "evento" || i.kind === "google" || i.kind === "competicao").length;
+    else if (input.gymDay && !input.sessionDone) parts.push(`${noun.title.toLowerCase()} às ${input.gymTime}${input.planName ? ` (${input.planName})` : ""}`);
+    const commitments = input.items.filter((i) => i.kind === "evento" || i.kind === "google").length;
     const timedTasks = input.items.filter((i) => i.kind === "tarefa").length;
     const tasks = timedTasks + input.untimedTaskCount;
     if (commitments > 0) parts.push(plural(commitments, "compromisso", "compromissos"));
@@ -101,8 +119,8 @@ export function computeReminders(input: ReminderInput): Reminder[] {
     push({
       key: `academia:${date}`,
       at: timeToMinutes(input.gymTime) - lead,
-      title: `Academia às ${input.gymTime}`,
-      body: `${input.planName ?? "Treino do dia"}. Faça o pré-treino e leve sua garrafa de água.`,
+      title: `${noun.title} às ${input.gymTime}`,
+      body: `${input.planName ?? "Treino do dia"}. Coma algo leve antes e deixe a garrafa de água por perto.`,
       url: "/treino",
       tag: "academia",
     });
@@ -162,13 +180,47 @@ export function computeReminders(input: ReminderInput): Reminder[] {
     }
   }
 
+  // Dia sem treino (e que não é descanso marcado): convite leve para se movimentar.
+  if (prefs.movement && !input.gymDay && !input.restDay && !input.sessionDone) {
+    push({
+      key: `movimento:${date}`,
+      at: timeToMinutes(prefs.movementTime),
+      title: "Hora de se movimentar",
+      body: "Hoje não tem treino marcado: uma caminhada de 20 a 30 minutos ou uma rotina de mobilidade já fazem diferença.",
+      url: "/recuperacao/mobilidade",
+      tag: "movimento",
+    });
+  }
+
+  if (prefs.stretch && !input.stretchDone) {
+    push({
+      key: `alongamento:${date}`,
+      at: timeToMinutes(prefs.stretchTime),
+      title: "Hora de alongar",
+      body: "5 a 10 minutos de alongamento soltam o corpo e ajudam a relaxar. Escolha uma rotina guiada.",
+      url: "/recuperacao/mobilidade",
+      tag: "alongamento",
+    });
+  }
+
+  if (prefs.habits && pendingHabits.length > 0) {
+    push({
+      key: `habitos:${date}`,
+      at: timeToMinutes(prefs.habitsTime),
+      title: pendingHabits.length === 1 ? "Falta 1 hábito hoje" : `Faltam ${pendingHabits.length} hábitos hoje`,
+      body: `${habitList(pendingHabits)}. Ainda dá tempo, marque quando concluir.`,
+      url: "/hoje#habitos",
+      tag: "habitos",
+    });
+  }
+
   if (prefs.sleep) {
     const lead = Math.max(0, Math.min(120, prefs.sleepMinutesBefore));
     push({
       key: `sono:${date}`,
       at: sleepRaw > wake ? sleepRaw - lead : dayEnd,
       title: "Hora de desacelerar",
-      body: `Para dormir às ${input.sleepTime}: tela de lado e luz baixa. Adolescentes precisam de 8 a 10 h de sono.`,
+      body: `Para dormir às ${input.sleepTime}: tela de lado e luz baixa. O recomendado para você é de ${sleepRef.min} a ${sleepRef.max} h de sono.`,
       url: "/recuperacao/sono",
       tag: "sono",
     });
@@ -185,6 +237,22 @@ export function computeReminders(input: ReminderInput): Reminder[] {
  * textos usam horários absolutos ("Começa às 16:00"), corretos mesmo saindo alguns minutos antes.
  */
 export const REMINDER_WINDOW = { early: 8, late: 20 } as const;
+
+/**
+ * Pode haver lembrete agora? Fora do horário em que a pessoa está acordada (com a tolerância da
+ * janela de envio) nenhum lembrete sai: o executor pula a conta sem consultar o banco.
+ */
+export function withinAwakeWindow(
+  profile: { timezone: string; wakeTime: string; sleepTime: string },
+  now: Date,
+  window: { early: number; late: number } = REMINDER_WINDOW,
+): boolean {
+  const zn = zonedNow(profile.timezone, now);
+  const wake = timeToMinutes(profile.wakeTime);
+  const sleepRaw = timeToMinutes(profile.sleepTime);
+  const dayEnd = sleepRaw > wake ? sleepRaw : 24 * 60 - 1;
+  return zn.minutes >= wake - window.early && zn.minutes <= dayEnd + window.late;
+}
 
 /** Lembretes a enviar agora (ver REMINDER_WINDOW). */
 export function selectDue(reminders: Reminder[], nowMinutes: number, window: { early: number; late: number } = REMINDER_WINDOW): Reminder[] {

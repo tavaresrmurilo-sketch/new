@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
-import { computeReminders, selectDue, type ReminderInput } from "@/lib/reminders";
+import { computeReminders, selectDue, withinAwakeWindow, type ReminderInput } from "@/lib/reminders";
 
 const input = (patch: Partial<ReminderInput> = {}): ReminderInput => ({
   date: "2026-12-07",
@@ -17,7 +17,7 @@ const input = (patch: Partial<ReminderInput> = {}): ReminderInput => ({
     { kind: "refeicao", key: "meal:2026-12-07:jantar", title: "Jantar", start: "19:30", allDay: false, slot: "jantar", done: true },
     { kind: "evento", key: "ev:1:2026-12-07", title: "Dentista", start: "10:00", allDay: false, sourceId: "e1", leadMinutes: 45, location: "Centro" },
     { kind: "tarefa", key: "task:t1", title: "Estudar matemática", start: "15:00", allDay: false, sourceId: "t1" },
-    { kind: "competicao", key: "comp:c1:2026-12-07", title: "Torneio", start: null, allDay: true },
+    { kind: "evento", key: "ev:2:2026-12-07", title: "Aniversário", start: null, allDay: true, sourceId: "e2" },
   ],
   untimedTaskCount: 2,
   hydrationMl: 0,
@@ -102,6 +102,54 @@ describe("lembretes do dia", () => {
       expect(at! - r.at, r.key).toBeGreaterThanOrEqual(-8);
       expect(at! - r.at, r.key).toBeLessThanOrEqual(7);
     }
+  });
+
+  it("treino com o nome certo conforme o local e sono conforme a faixa etária", () => {
+    const home = byKey(computeReminders(input({ trainingPlace: "casa" })));
+    expect(home.get("academia:2026-12-07")?.title).toBe("Treino em casa às 16:00");
+    expect(home.get("resumo:2026-12-07")?.body).toContain("treino em casa às 16:00 (Ficha A)");
+    expect(byKey(computeReminders(input())).get("academia:2026-12-07")?.title).toBe("Academia às 16:00");
+    expect(byKey(computeReminders(input())).get("sono:2026-12-07")?.body).toContain("de 7 a 9 h de sono");
+    expect(byKey(computeReminders(input({ sleepRange: { min: 8, max: 10 } }))).get("sono:2026-12-07")?.body).toContain("de 8 a 10 h de sono");
+  });
+
+  it("alongamento no horário escolhido, só se ainda não alongou hoje", () => {
+    const prefs = { ...DEFAULT_NOTIFICATION_PREFS, stretch: true, stretchTime: "21:00" };
+    expect(byKey(computeReminders(input({ prefs }))).get("alongamento:2026-12-07")?.at).toBe(21 * 60);
+    expect(byKey(computeReminders(input({ prefs, stretchDone: true }))).has("alongamento:2026-12-07")).toBe(false);
+    expect(byKey(computeReminders(input({ prefs: { ...prefs, stretch: false } }))).has("alongamento:2026-12-07")).toBe(false);
+  });
+
+  it("hábitos: só quando há hábitos de hoje por marcar, com os nomes", () => {
+    const prefs = { ...DEFAULT_NOTIFICATION_PREFS, habits: true, habitsTime: "20:00" };
+    const one = byKey(computeReminders(input({ prefs, pendingHabits: ["Ler 10 páginas"] }))).get("habitos:2026-12-07");
+    expect(one?.title).toBe("Falta 1 hábito hoje");
+    expect(one?.body).toBe("Ler 10 páginas. Ainda dá tempo, marque quando concluir.");
+    expect(one?.at).toBe(20 * 60);
+    const many = byKey(computeReminders(input({ prefs, pendingHabits: ["Água", "Leitura", "Meditar", "Frutas"] }))).get("habitos:2026-12-07");
+    expect(many?.title).toBe("Faltam 4 hábitos hoje");
+    expect(many?.body).toContain("Água, Leitura, Meditar e mais 1");
+    expect(byKey(computeReminders(input({ prefs, pendingHabits: ["Água", "Leitura"] }))).get("habitos:2026-12-07")?.body).toContain("Água e Leitura");
+    expect(byKey(computeReminders(input({ prefs, pendingHabits: [] }))).has("habitos:2026-12-07")).toBe(false);
+  });
+
+  it("movimento só em dia sem treino que não seja descanso marcado", () => {
+    const prefs = { ...DEFAULT_NOTIFICATION_PREFS, movement: true, movementTime: "18:00" };
+    expect(byKey(computeReminders(input({ prefs, gymDay: false }))).get("movimento:2026-12-07")?.at).toBe(18 * 60);
+    expect(byKey(computeReminders(input({ prefs, gymDay: true }))).has("movimento:2026-12-07")).toBe(false);
+    expect(byKey(computeReminders(input({ prefs, gymDay: false, restDay: true }))).has("movimento:2026-12-07")).toBe(false);
+    expect(byKey(computeReminders(input({ prefs: { ...prefs, movement: false }, gymDay: false }))).has("movimento:2026-12-07")).toBe(false);
+  });
+
+  it("o executor pula contas fora do horário acordado (com a tolerância da janela)", () => {
+    const profile = { timezone: "America/Sao_Paulo", wakeTime: "07:00", sleepTime: "22:30" };
+    // 10:00 UTC = 07:00 em São Paulo (UTC-3)
+    expect(withinAwakeWindow(profile, new Date("2026-12-07T10:00:00Z"))).toBe(true);
+    expect(withinAwakeWindow(profile, new Date("2026-12-07T09:53:00Z"))).toBe(true); // 06:53 (8 min antes)
+    expect(withinAwakeWindow(profile, new Date("2026-12-07T09:50:00Z"))).toBe(false); // 06:50
+    expect(withinAwakeWindow(profile, new Date("2026-12-08T01:50:00Z"))).toBe(true); // 22:50 (20 min depois)
+    expect(withinAwakeWindow(profile, new Date("2026-12-08T02:00:00Z"))).toBe(false); // 23:00
+    expect(withinAwakeWindow({ ...profile, sleepTime: "00:30" }, new Date("2026-12-08T02:50:00Z"))).toBe(true); // 23:50
   });
 
   it("textos de compromisso usam horário absoluto (podem sair alguns minutos antes)", () => {
