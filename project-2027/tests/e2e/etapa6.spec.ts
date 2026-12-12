@@ -161,6 +161,9 @@ test.describe("Etapa 6: uso sem internet", () => {
     const queue = await page.evaluate(() => JSON.parse(localStorage.getItem("p27-agua-pendente") ?? "[]") as Array<{ offline?: boolean }>);
     expect(queue).toHaveLength(2);
     expect(queue.every((q) => q.offline)).toBe(true);
+    // O copo também inclui a água pendente.
+    const pendingTotal = (before + (2 * ml) / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+    await expect(page.getByRole("img", { name: new RegExp(`^Copo \\d+% cheio: ${pendingTotal} de`) })).toBeVisible();
     await snap(page, "agua-offline");
 
     await context.setOffline(false);
@@ -231,6 +234,7 @@ test.describe("Etapa 6: assistente", () => {
     await page.goto("/ajustes#memoria");
     const memory = page.locator("#memoria");
     await expect(memory.getByRole("list", { name: "Lembranças do assistente" }).getByText("Eu prefiro treinar de manhã")).toBeVisible();
+    await memory.scrollIntoViewIfNeeded();
     await snap(page, "memoria-ajustes");
     const remove = memory.getByRole("button", { name: "Apagar a lembrança: Eu prefiro treinar de manhã" });
     await remove.click();
