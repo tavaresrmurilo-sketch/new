@@ -59,7 +59,7 @@ test.describe("Academia", () => {
     await page.locator('a[href^="/treino/fichas/"]').first().click();
     await page.waitForURL(/\/treino\/fichas\/[0-9a-f-]{36}$/);
     const originalUrl = page.url();
-    const originalName = (await page.locator("h1").first().innerText()).trim();
+    const originalName = ((await page.locator("h1").first().textContent()) ?? "").trim();
     await serverAction(page, () => page.getByRole("button", { name: "Duplicar ficha" }).click());
     await page.waitForURL(/\?copia=1$/);
     await expect(page.locator("h1").first()).toHaveText(`${originalName} (cópia)`);
