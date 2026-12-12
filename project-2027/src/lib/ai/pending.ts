@@ -4,7 +4,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { aiPendingActions, events, exercises, profiles, restDays, tasks, type AssistantActionView, type MealSlot, type Profile } from "@/lib/db/schema";
 import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
-import { addPlanItemFor, createPlanFor } from "@/lib/training/plan-mutations";
+import { addPlanItemFor, createPlanFor, planItemSchema, planSchema } from "@/lib/training/plan-mutations";
 import { importTemplateSet } from "@/lib/training/service";
 import { findTemplateSet } from "@/lib/training/templates";
 import { addMemory } from "./memory";
@@ -84,7 +84,7 @@ export const PAYLOADS = {
       .partial()
       .refine((c) => Object.keys(c).length > 0),
   }),
-  rotina_treino: z.object({ gymDays: z.array(z.number().int().min(0).max(6)).min(1).max(7), gymTime: zTime, gymDurationMin: z.number().int().min(15).max(240).nullable() }),
+  rotina_treino: z.object({ gymDays: z.array(z.number().int().min(0).max(6)).min(1).max(7), gymTime: zTime, gymDurationMin: z.number().int().min(10).max(240).nullable() }),
 } as const;
 
 export type ActionType = keyof typeof PAYLOADS;
@@ -167,16 +167,22 @@ async function execute(userId: string, profile: Profile, type: string, payload: 
         return { ok: true, message: `${count} ${count === 1 ? "ficha criada" : "fichas criadas"} (${set.name}).` };
       }
       if (!p.plan) return { ok: false, error: "Ficha vazia." };
-      const library = await db.select({ id: exercises.id, slug: exercises.slug }).from(exercises).where(and(isNull(exercises.userId), inArray(exercises.slug, p.plan.items.map((i) => i.slug))));
+      const library = await db
+        .select({ id: exercises.id, slug: exercises.slug })
+        .from(exercises)
+        .where(and(isNull(exercises.userId), isNull(exercises.archivedAt), inArray(exercises.slug, p.plan.items.map((i) => i.slug))));
       const bySlug = new Map(library.map((e) => [e.slug, e.id]));
       const items = p.plan.items.filter((i) => bySlug.has(i.slug));
       if (items.length === 0) return { ok: false, error: "Nenhum exercício da ficha foi encontrado na biblioteca." };
       const actor = { kind: "atleta" as const, name: null };
-      const planId = await createPlanFor(userId, actor, { name: p.plan.name, focus: p.plan.focus, notes: "Criada com o assistente. Ajuste cargas e volumes ao seu ritmo.", weekdays: p.plan.weekdays, color: "blue" });
+      const plan = planSchema.parse({ name: p.plan.name, focus: p.plan.focus, notes: "Criada com o assistente. Ajuste cargas e volumes ao seu ritmo.", weekdays: p.plan.weekdays });
+      const planId = await createPlanFor(userId, actor, plan);
+      let added = 0;
       for (const item of items) {
-        await addPlanItemFor(userId, actor, planId, bySlug.get(item.slug)!, { sets: item.sets, reps: item.reps, restSeconds: item.restSeconds, targetLoadKg: null, notes: "" });
+        const data = planItemSchema.parse({ sets: item.sets, reps: item.reps, restSeconds: item.restSeconds });
+        if ((await addPlanItemFor(userId, actor, planId, bySlug.get(item.slug)!, data)) === "ok") added++;
       }
-      return { ok: true, message: `Ficha “${p.plan.name}” criada com ${items.length} ${items.length === 1 ? "exercício" : "exercícios"}.` };
+      return { ok: true, message: `Ficha “${plan.name}” criada com ${added} ${added === 1 ? "exercício" : "exercícios"}.` };
     }
     case "lembretes": {
       const p = PAYLOADS.lembretes.parse(payload);
@@ -190,7 +196,7 @@ async function execute(userId: string, profile: Profile, type: string, payload: 
       const p = PAYLOADS.rotina_treino.parse(payload);
       await db
         .update(profiles)
-        .set({ gymDays: [...new Set(p.gymDays)].sort(), gymTime: p.gymTime, ...(p.gymDurationMin ? { gymDurationMin: p.gymDurationMin } : {}), updatedAt: new Date() })
+        .set({ gymDays: [...new Set(p.gymDays)].sort((a, b) => a - b), gymTime: p.gymTime, ...(p.gymDurationMin ? { gymDurationMin: p.gymDurationMin } : {}), updatedAt: new Date() })
         .where(eq(profiles.userId, userId));
       return { ok: true, message: "Dias e horário de treino atualizados." };
     }

@@ -6,6 +6,7 @@ import { trackFeature } from "@/lib/activity";
 import { isEnabled } from "@/lib/flags";
 import { isAssistantRateLimited, loadHistory, runAssistantTurn } from "@/lib/ai/engine";
 import { TOOL_LABEL } from "@/lib/ai/labels";
+import { getMemories } from "@/lib/ai/memory";
 import { zonedNow } from "@/lib/dates";
 import { ageOn } from "@/lib/profile-options";
 import { db } from "@/lib/db";
@@ -65,7 +66,8 @@ export async function POST(request: Request) {
   await db.insert(aiMessages).values({ conversationId, userId, role: "user", content: message });
 
   const now = zonedNow(profile.timezone);
-  const ctx = { userId, userName: session.user.name, profile, age: ageOn(session.user.birthDate, now.date), now, today: now.date, conversationId };
+  const memories = (await getMemories(userId)).map((m) => m.content);
+  const ctx = { userId, userName: session.user.name, profile, age: ageOn(session.user.birthDate, now.date), now, today: now.date, conversationId, memories };
   const encoder = new TextEncoder();
   const convId = conversationId;
 

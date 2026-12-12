@@ -1,4 +1,4 @@
-import { CalendarClock, CalendarDays, Download, Link2, LogOut, MonitorSmartphone, ShieldCheck, Sparkles, Trash2, TriangleAlert } from "lucide-react";
+import { Brain, CalendarClock, CalendarDays, Download, Link2, LogOut, MonitorSmartphone, ShieldCheck, Sparkles, Trash2, TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
@@ -18,7 +18,8 @@ import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { assistantMode } from "@/lib/ai/engine";
 import { aiConfig, aiPaidTier, cronSecret } from "@/lib/env";
-import { clearAssistantHistory } from "../assistente/actions";
+import { clearAssistantHistory, clearAssistantMemories, deleteAssistantMemory } from "../assistente/actions";
+import { getMemories, MAX_MEMORIES } from "@/lib/ai/memory";
 import {
   disconnectGoogleAction,
   logoutEverywhere,
@@ -75,6 +76,7 @@ function deviceName(ua: string | null): string {
 
 const NAV = [
   ["perfil", "Perfil"],
+  ["aparencia", "Aparência"],
   ["objetivos", "Objetivos"],
   ["rotina", "Rotina"],
   ["alimentacao", "Alimentação"],
@@ -98,6 +100,35 @@ function aiProviderNote(config: ReturnType<typeof aiConfig>): string | null {
   }
   return `Provedor atual: ${provider}. O conteúdo é processado conforme os termos do provedor; o app não envia seu nome nem seu e-mail.`;
 }
+
+/** O que exige um app nativo (App Store / Google Play), dito com clareza, e o que já funciona no app web. */
+const NATIVE_INTEGRATIONS: Array<{ name: string; available: boolean; text: string }> = [
+  {
+    name: "Apple Saúde (iPhone)",
+    available: false,
+    text: "O acesso ao Apple Saúde (HealthKit) só é liberado pela Apple para apps nativos de iPhone. Enquanto isso, registre treinos, sono e água aqui no app.",
+  },
+  {
+    name: "Health Connect (Android)",
+    available: false,
+    text: "O Health Connect só pode ser lido por apps Android instalados pelo Google Play, com permissão do usuário. Não há acesso a partir do navegador.",
+  },
+  {
+    name: "Relógios (Apple Watch, Wear OS, Garmin e outros)",
+    available: false,
+    text: "Os dados dos relógios chegam por meio do Apple Saúde, do Health Connect ou de APIs dos fabricantes — todos exigem app nativo ou parceria. As notificações do app aparecem no relógio quando ele espelha as notificações do celular.",
+  },
+  {
+    name: "Widgets na tela inicial",
+    available: false,
+    text: "Widgets exigem app nativo. No Android, toque e segure o ícone do app instalado para abrir atalhos (Treino, Água, Alimentação e Assistente).",
+  },
+  {
+    name: "Uso sem internet",
+    available: true,
+    text: "Sem conexão, a tela aberta continua funcionando: o que você registrar (como as séries do treino) fica aguardando e é enviado quando a internet volta, enquanto o app estiver aberto. A água registrada offline fica guardada no aparelho mesmo se você fechar o app. Telas ainda não abertas precisam de conexão.",
+  },
+];
 
 const GOOGLE_STATUS: Record<string, { tone: "ok" | "warn"; text: string }> = {
   conectado: { tone: "ok", text: "Google Agenda conectado." },
@@ -124,13 +155,14 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
     .where(and(eq(sessions.userId, user.id), gt(sessions.expiresAt, new Date())))
     .orderBy(desc(sessions.lastSeenAt));
   const when = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: profile.timezone });
-  const [deviceCount, [lastReminder], google, links, [account], linkedLogins] = await Promise.all([
+  const [deviceCount, [lastReminder], google, links, [account], linkedLogins, memories] = await Promise.all([
     countSubscriptions(user.id),
     db.select({ sentAt: notificationLog.sentAt }).from(notificationLog).where(eq(notificationLog.userId, user.id)).orderBy(desc(notificationLog.sentAt)).limit(1),
     getGoogleAccount(user.id),
     listActiveShareLinks(user.id),
     db.select({ guardianEmail: users.guardianEmail, guardianConfirmedAt: users.guardianConfirmedAt, emailVerifiedAt: users.emailVerifiedAt }).from(users).where(eq(users.id, user.id)).limit(1),
     db.select({ provider: oauthAccounts.provider, email: oauthAccounts.email, createdAt: oauthAccounts.createdAt }).from(oauthAccounts).where(eq(oauthAccounts.userId, user.id)),
+    getMemories(user.id),
   ]);
   const mailOn = emailAvailable();
   const googleLink = linkedLogins.find((l) => l.provider === "google");
@@ -297,6 +329,24 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
               </div>
             </div>
           )}
+          <div id="outras-integracoes" className="mt-6 scroll-mt-24 border-t border-line pt-5">
+            <h3 className="text-sm font-semibold text-fg">Saúde do celular, relógios e widgets</h3>
+            <p className="mt-1 text-sm leading-relaxed text-muted">
+              O PROJECT 2027 é um app web instalável. Algumas integrações só existem para apps baixados da App Store ou do Google Play, por isso ainda não estão
+              disponíveis — nada aqui é simulado.
+            </p>
+            <ul className="mt-3 divide-y divide-line rounded-2xl border border-line text-sm">
+              {NATIVE_INTEGRATIONS.map((item) => (
+                <li key={item.name} className="flex items-start gap-3 px-4 py-3">
+                  <Badge tone={item.available ? "ok" : "neutral"}>{item.available ? "Disponível" : "Requer app nativo"}</Badge>
+                  <div className="min-w-0">
+                    <p className="font-medium text-fg">{item.name}</p>
+                    <p className="mt-0.5 leading-relaxed text-muted">{item.text}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
         </Section>
 
         <Section id="profissional" title="Acesso do profissional" description="Gere um link para o seu personal trainer ou professor ver e ajustar suas fichas de treino, sem precisar de conta. Ele vê apenas fichas e histórico de treinos — nada de alimentação, agenda, sono ou conversas.">
@@ -355,7 +405,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
                       <>
                         <p className="font-semibold text-fg">Modo básico (sem chave de IA)</p>
                         <p className="mt-0.5 leading-relaxed text-muted">
-                          O assistente já responde às perguntas principais com regras do app (refeição do momento, receitas com o que você tem, treino, agenda, organização do dia, resumo da semana) e cria tarefas e compromissos com confirmação. Para conversar livremente e gerar receitas novas, configure a variável <code className="rounded bg-surface-3 px-1 text-fg">AI_API_KEY</code> no servidor (passo a passo no README).
+                          O assistente já responde às perguntas principais com regras do app (refeição do momento, receitas com o que você tem, treino, como fazer um exercício, agenda, organização do dia, resumo da semana) e, com a sua confirmação, cria tarefas, compromissos e fichas de treino, ajusta lembretes e dias de treino e guarda preferências. Para conversar livremente e gerar receitas novas, configure a variável <code className="rounded bg-surface-3 px-1 text-fg">AI_API_KEY</code> no servidor (passo a passo no README).
                         </p>
                       </>
                     )}
@@ -368,6 +418,31 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
                   adult={age !== null && age >= ADULT_AGE}
                   providerNote={aiProviderNote(config)}
                 />
+                <div id="memoria" className="scroll-mt-24 border-t border-line pt-4">
+                  <h3 className="flex items-center gap-2 text-sm font-semibold text-fg">
+                    <Brain className="size-4 text-accent-bright" /> Memória do assistente
+                    <span className="text-xs font-normal text-dim">
+                      {memories.length} de {MAX_MEMORIES}
+                    </span>
+                  </h3>
+                  <p className="mt-1 text-sm leading-relaxed text-muted">
+                    Preferências que você pediu para o assistente lembrar (por exemplo, “lembre que eu prefiro treinar de manhã”). Só entram depois da sua confirmação, valem apenas para a sua conta e podem ser apagadas a qualquer momento.
+                  </p>
+                  {memories.length === 0 ? (
+                    <p className="mt-3 rounded-xl border border-dashed border-line px-4 py-3 text-sm text-dim">Nenhuma lembrança guardada.</p>
+                  ) : (
+                    <ul className="mt-3 divide-y divide-line rounded-xl border border-line" aria-label="Lembranças do assistente">
+                      {memories.map((m) => (
+                        <li key={m.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
+                          <span className="min-w-0 text-sm text-fg">{m.content}</span>
+                          <ConfirmButton action={deleteAssistantMemory.bind(null, m.id)} confirmLabel="Apagar?" ariaLabel={`Apagar a lembrança: ${m.content}`}>
+                            <Trash2 className="size-3.5" />
+                          </ConfirmButton>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
                 <div className="flex flex-wrap gap-2 border-t border-line pt-4">
                   {config && mode.mode === "ia" && (
                     <ActionButton action={testAiConnection} variant="outline">
@@ -377,6 +452,11 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
                   <ConfirmButton action={clearAssistantHistory} variant="outline" confirmLabel="Apagar tudo?">
                     <Trash2 className="size-3.5" /> Apagar histórico de conversas
                   </ConfirmButton>
+                  {memories.length > 0 && (
+                    <ConfirmButton action={clearAssistantMemories} variant="outline" confirmLabel="Apagar a memória?">
+                      <Brain className="size-3.5" /> Apagar todas as lembranças
+                    </ConfirmButton>
+                  )}
                 </div>
               </div>
             );

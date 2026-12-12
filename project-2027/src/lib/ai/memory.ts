@@ -11,7 +11,8 @@ import { aiMemories } from "@/lib/db/schema";
 export const MAX_MEMORIES = 30;
 export const MAX_MEMORY_LENGTH = 200;
 
-const normalize = (s: string) =>
+/** Forma comparável de uma lembrança (sem acentos, pontuação nem caixa), para não repetir. */
+export const memoryKey = (s: string) =>
   s
     .toLowerCase()
     .normalize("NFD")
@@ -33,7 +34,7 @@ export async function addMemory(userId: string, text: string): Promise<"ok" | "d
   const content = cleanMemory(text);
   if (content.length < 3) return "invalid";
   const existing = await getMemories(userId);
-  if (existing.some((m) => normalize(m.content) === normalize(content))) return "duplicate";
+  if (existing.some((m) => memoryKey(m.content) === memoryKey(content))) return "duplicate";
   const [row] = await db.select({ n: count() }).from(aiMemories).where(eq(aiMemories.userId, userId));
   if ((row?.n ?? 0) >= MAX_MEMORIES) return "full";
   await db.insert(aiMemories).values({ userId, content });

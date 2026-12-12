@@ -16,6 +16,13 @@ export const TOOL_LABEL: Record<string, string> = {
   propor_lista_de_compras: "Preparando a lista de compras",
   propor_itens_geladeira: "Preparando os itens",
   propor_descanso: "Preparando o descanso",
+  ver_diario_alimentar: "Lendo o diário alimentar",
+  buscar_exercicios: "Procurando exercícios",
+  explicar_exercicio: "Abrindo o exercício",
+  propor_ficha: "Montando a ficha",
+  propor_rotina_treino: "Preparando a rotina de treino",
+  propor_lembretes: "Preparando os lembretes",
+  propor_lembranca: "Preparando a lembrança",
 };
 
 export const ASSISTANT_SUGGESTIONS = [
@@ -25,4 +32,6 @@ export const ASSISTANT_SUGGESTIONS = [
   "Quais são meus compromissos?",
   "Como posso organizar meu dia?",
   "Como foi minha evolução nesta semana?",
+  "Como faço agachamento corretamente?",
+  "Monte uma ficha de treino para mim",
 ];

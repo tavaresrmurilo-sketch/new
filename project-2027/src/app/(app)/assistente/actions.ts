@@ -2,6 +2,7 @@
 
 import { and, eq } from "drizzle-orm";
 import { done, fail, parse, revalidateApp, type ActionResult } from "@/lib/actions";
+import { clearMemories, deleteMemory } from "@/lib/ai/memory";
 import { cancelPendingAction, confirmPendingAction } from "@/lib/ai/pending";
 import { getContext } from "@/lib/context";
 import { db } from "@/lib/db";
@@ -41,4 +42,20 @@ export async function clearAssistantHistory(): Promise<ActionResult> {
   await db.delete(aiConversations).where(eq(aiConversations.userId, user.id));
   revalidateApp();
   return done("Histórico do assistente apagado.");
+}
+
+export async function deleteAssistantMemory(id: string): Promise<ActionResult> {
+  const { user } = await getContext();
+  const parsed = parse(zUuid, id);
+  if (!parsed.ok) return fail(parsed.error);
+  if (!(await deleteMemory(user.id, parsed.data))) return fail("Lembrança não encontrada.");
+  revalidateApp();
+  return done("Lembrança apagada.");
+}
+
+export async function clearAssistantMemories(): Promise<ActionResult> {
+  const { user } = await getContext();
+  const removed = await clearMemories(user.id);
+  revalidateApp();
+  return done(removed > 0 ? "Memória do assistente apagada." : "Não havia lembranças guardadas.");
 }

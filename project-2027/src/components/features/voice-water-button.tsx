@@ -3,29 +3,10 @@
 import { Mic } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
+import { noSubscribe, recognitionCtor, speechErrorMessage, type Recognition } from "@/lib/client/speech";
 import { registerWater } from "@/lib/client/water-queue";
 import { cn } from "@/lib/cn";
 import { parseVoiceWater, type WaterContainer } from "@/lib/hydration";
-
-type Recognition = {
-  lang: string;
-  interimResults: boolean;
-  maxAlternatives: number;
-  start: () => void;
-  stop: () => void;
-  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-  onerror: ((e: { error: string }) => void) | null;
-  onend: (() => void) | null;
-};
-type RecognitionCtor = new () => Recognition;
-
-const noSubscribe = () => () => {};
-
-function recognitionCtor(): RecognitionCtor | null {
-  if (typeof window === "undefined") return null;
-  const w = window as unknown as { SpeechRecognition?: RecognitionCtor; webkitSpeechRecognition?: RecognitionCtor };
-  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
-}
 
 /**
  * Registro de água por voz ("um copo", "300 ml", "meio litro"), quando o navegador oferece
@@ -64,9 +45,8 @@ export function VoiceWaterButton({ containers, onAdded, className }: { container
       else toast.error(result.error);
     };
     r.onerror = (e) => {
-      if (e.error === "not-allowed" || e.error === "service-not-allowed") toast.error("Sem permissão para usar o microfone.");
-      else if (e.error === "no-speech") toast.error("Não ouvi nada. Tente de novo.");
-      else if (e.error !== "aborted") toast.error("O reconhecimento de voz não está disponível agora.");
+      const message = speechErrorMessage(e.error);
+      if (message) toast.error(message);
     };
     r.onend = () => setListening(false);
     rec.current = r;

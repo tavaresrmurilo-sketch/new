@@ -12,6 +12,8 @@ export type ToolContext = {
   now: ZonedNow;
   today: string;
   conversationId: string;
+  /** Lembranças que a própria pessoa confirmou (Ajustes › Assistente). */
+  memories: string[];
 };
 
 export type ToolOutcome = { content: string; isError?: boolean; action?: AssistantActionView };

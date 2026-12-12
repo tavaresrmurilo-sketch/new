@@ -23,11 +23,12 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: "/icons/maskable-192.png", sizes: "192x192", type: "image/png", purpose: "maskable" },
       { src: "/icons/maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
+    // Atalhos ao tocar e segurar o ícone (Android). O próprio ícone já abre a tela Hoje.
     shortcuts: [
-      { name: "Hoje", url: "/hoje", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
-      { name: "Treino", url: "/treino", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
-      { name: "Assistente", url: "/assistente", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
-      { name: "Alimentação", url: "/nutricao", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+      { name: "Treino", short_name: "Treino", url: "/treino", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+      { name: "Registrar água", short_name: "Água", url: "/nutricao/agua", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+      { name: "Alimentação", short_name: "Alimentação", url: "/nutricao", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+      { name: "Assistente", short_name: "Assistente", url: "/assistente", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
     ],
   };
 }
