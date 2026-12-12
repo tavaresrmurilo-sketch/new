@@ -12,7 +12,14 @@ test.describe("Várias contas ao mesmo tempo", () => {
   test.setTimeout(150_000);
 
   async function newAccount(browser: Browser, n: number): Promise<{ page: Page; close: () => Promise<void> }> {
-    const context = await browser.newContext({ ...devices["Pixel 7"], locale: "pt-BR", timezoneId: E2E.timezone, baseURL: E2E.baseURL });
+    // Sessão vazia explícita: sem isso, o Playwright aplica a sessão padrão do projeto (a conta principal).
+    const context = await browser.newContext({
+      ...devices["Pixel 7"],
+      locale: "pt-BR",
+      timezoneId: E2E.timezone,
+      baseURL: E2E.baseURL,
+      storageState: { cookies: [], origins: [] },
+    });
     const page = await context.newPage();
     try {
       return await signUp(page, n, () => context.close());

@@ -48,9 +48,9 @@ test.describe("Painel administrativo", () => {
     await expect(page.getByText("Banco de dados (Neon)", { exact: true })).toBeVisible();
     const row = page.locator("li", { hasText: "Receitas com IA" });
     await row.getByRole("button", { name: "Desligar" }).click();
-    await expect(row.getByText("Desligado")).toBeVisible();
+    await expect(row.getByText("Desligado", { exact: true })).toBeVisible();
     await row.getByRole("button", { name: "Ligar" }).click();
-    await expect(row.getByText("Ligado")).toBeVisible();
+    await expect(row.getByText("Ligado", { exact: true })).toBeVisible();
 
     // Gerenciar a própria conta na lista; plano sem cobrança.
     await page.goto(`/admin/usuarios?q=${encodeURIComponent(E2E.person.email)}`);
