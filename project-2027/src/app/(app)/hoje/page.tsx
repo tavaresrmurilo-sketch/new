@@ -7,6 +7,7 @@ import { CheckinForm } from "@/components/features/checkin-form";
 import { Countdown } from "@/components/features/countdown";
 import { DailyProgressView } from "@/components/features/daily-progress";
 import { HabitTracker } from "@/components/features/habit-tracker";
+import { MissionsCard } from "@/components/gamification/missions-card";
 import { ReadinessRing } from "@/components/features/readiness-view";
 import { SleepForm } from "@/components/features/sleep-form";
 import { StartWorkoutButton } from "@/components/features/start-workout";
@@ -18,6 +19,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SheetButton } from "@/components/ui/sheet";
 import { getContext } from "@/lib/context";
+import { getGamification } from "@/lib/data/gamification";
 import { computeDailyProgress } from "@/lib/daily-progress";
 import { getDayAgenda, getOpenTasks, getRestDaysBetween, isGymDay, planForWeekday } from "@/lib/data/agenda";
 import { getHabitsWithLogs } from "@/lib/data/habits";
@@ -45,7 +47,7 @@ export default async function TodayPage() {
   const lastWeekSameDay = addDays(today, -7);
   const historyStart = addDays(weekStart, -35);
 
-  const [day, openTasks, habitList, water, readinessData, activeSession, kit, week, prevWeek, recentSessions, plans, lastNight, weekRests] = await Promise.all([
+  const [day, openTasks, habitList, water, readinessData, activeSession, kit, week, prevWeek, recentSessions, plans, lastNight, weekRests, game] = await Promise.all([
     getDayAgenda(user.id, profile, today),
     getOpenTasks(user.id),
     getHabitsWithLogs(user.id, weekStart, weekEnd),
@@ -59,6 +61,7 @@ export default async function TodayPage() {
     getPlansWithItems(user.id, true),
     getSleepFor(user.id, today),
     getRestDaysBetween(user.id, weekStart, weekEnd),
+    getGamification(user.id, profile, today, sleep),
   ]);
 
   const firstName = user.name.split(" ")[0];
@@ -348,11 +351,14 @@ export default async function TodayPage() {
 
         {/* Hidratação */}
         <Card className="lg:col-span-5">
-          <CardHeader label="Meta de hidratação" icon={<Droplet className="size-3.5" />} href="/recuperacao" hrefLabel="Histórico" />
+          <CardHeader label="Meta de hidratação" icon={<Droplet className="size-3.5" />} href="/nutricao/agua" hrefLabel="Histórico" />
           <CardBody>
             <WaterTracker total={water} goal={profile.hydrationGoalMl} containers={profile.waterContainers} />
           </CardBody>
         </Card>
+
+        {/* Missões, nível e constância */}
+        <MissionsCard level={game.level} streak={game.streak} missions={game.missions} className="lg:col-span-5" />
 
         {/* Agenda do dia */}
         <Card className="lg:col-span-7">

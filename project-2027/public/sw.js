@@ -1,5 +1,5 @@
 /* PROJECT 2027 — service worker: instalação, tela offline e notificações. */
-const VERSION = "p27-v2";
+const VERSION = "p27-v3";
 const OFFLINE_URL = "/offline.html";
 const PRECACHE = [OFFLINE_URL, "/icons/icon-192.png", "/icons/badge-96.png"];
 const MAX_STATIC_ENTRIES = 250;
@@ -73,13 +73,27 @@ self.addEventListener("push", (event) => {
       tag: data.tag || undefined,
       renotify: Boolean(data.tag),
       lang: "pt-BR",
-      data: { url: data.url || "/hoje" },
+      // "Adiar 30 min" (Android e computador; o iPhone não mostra ações em notificações da web).
+      actions: data.snooze ? [{ action: "adiar", title: "Adiar 30 min" }] : [],
+      data: { url: data.url || "/hoje", tag: data.tag || null },
     }),
   );
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
+  if (event.action === "adiar") {
+    const n = event.notification;
+    event.waitUntil(
+      fetch("/api/push/snooze", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: n.title, body: n.body, url: (n.data && n.data.url) || "/hoje", tag: (n.data && n.data.tag) || null }),
+      }).catch(() => undefined),
+    );
+    return;
+  }
   const target = new URL((event.notification.data && event.notification.data.url) || "/hoje", self.location.origin).href;
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {

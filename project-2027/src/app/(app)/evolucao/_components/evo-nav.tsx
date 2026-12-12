@@ -6,6 +6,7 @@ export function EvoNav() {
       id="evolucao"
       items={[
         { href: "/evolucao", label: "Visão geral", exact: true },
+        { href: "/evolucao/conquistas", label: "Conquistas" },
         { href: "/evolucao/metas", label: "Metas" },
         { href: "/evolucao/recordes", label: "Recordes" },
         { href: "/evolucao/diario", label: "Diário" },

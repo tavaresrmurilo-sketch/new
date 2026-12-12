@@ -6,7 +6,8 @@ import { pushSubscriptions } from "@/lib/db/schema";
 import { vapidConfig } from "@/lib/env";
 import { recordApiUsage } from "@/lib/usage";
 
-export type PushPayload = { title: string; body: string; url?: string; tag?: string };
+/** `snooze`: mostra o botão "Adiar 30 min" (onde o navegador permite ações na notificação). */
+export type PushPayload = { title: string; body: string; url?: string; tag?: string; snooze?: boolean };
 
 const MAX_CONSECUTIVE_FAILURES = 20;
 
@@ -62,7 +63,7 @@ export async function sendPush(userId: string, payload: PushPayload): Promise<{ 
   const subs = await db.select().from(pushSubscriptions).where(eq(pushSubscriptions.userId, userId));
   let sent = 0;
   let failed = 0;
-  const body = JSON.stringify({ title: payload.title.slice(0, 120), body: payload.body.slice(0, 300), url: payload.url ?? "/hoje", tag: payload.tag });
+  const body = JSON.stringify({ title: payload.title.slice(0, 120), body: payload.body.slice(0, 300), url: payload.url ?? "/hoje", tag: payload.tag, snooze: Boolean(payload.snooze) });
   await Promise.all(
     subs.map(async (s) => {
       try {

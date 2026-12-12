@@ -371,8 +371,32 @@ function MinutesSelect({ name, label, value, options }: { name: string; label: s
 }
 
 export function NotificationPrefsForm({ prefs }: { prefs: NotificationPrefs }) {
+  const cap = prefs.maxPerDay ?? 0;
+  const capOptions = [0, 3, 5, 8, 12].includes(cap) ? [0, 3, 5, 8, 12] : [0, 3, 5, 8, 12, cap].sort((a, b) => a - b);
   return (
     <ActionForm action={updateNotificationPrefs} className="space-y-4">
+      <div className="divide-y divide-line rounded-2xl border border-line bg-surface-2 px-4">
+        <div>
+          <Toggle name="quietHours" defaultChecked={Boolean(prefs.quietHours)} label="Horário silencioso" description="Nenhum lembrete do app nesse intervalo. Compromissos e tarefas com horário que você marcou continuam avisando." />
+          <TimeRow name="quietStart" label="Das" value={prefs.quietStart ?? "22:00"} />
+          <TimeRow name="quietEnd" label="Até" value={prefs.quietEnd ?? "07:00"} />
+        </div>
+        <label className="flex items-center justify-between gap-3 py-3 text-sm">
+          <span>
+            <span className="block font-medium text-fg">Máximo de lembretes por dia</span>
+            <span className="block text-xs text-muted">Os mais importantes saem primeiro; compromissos e tarefas não entram no limite.</span>
+          </span>
+          <span className="w-36 shrink-0">
+            <Select name="maxPerDay" defaultValue={String(cap)} className="h-10">
+              {capOptions.map((n) => (
+                <option key={n} value={n}>
+                  {n === 0 ? "Sem limite" : `${n} por dia`}
+                </option>
+              ))}
+            </Select>
+          </span>
+        </label>
+      </div>
       <div className="divide-y divide-line rounded-2xl border border-line bg-surface-2 px-4">
         <Toggle name="dailySummary" defaultChecked={prefs.dailySummary} label="Resumo da manhã" description="Logo depois do horário de acordar: treino, compromissos e tarefas do dia." />
         <Toggle name="checkin" defaultChecked={prefs.checkin} label="Check-in de bem-estar" description="30 min depois de acordar, se você ainda não registrou como está." />
@@ -399,11 +423,14 @@ export function NotificationPrefsForm({ prefs }: { prefs: NotificationPrefs }) {
           <Toggle name="hydration" defaultChecked={prefs.hydration} label="Água" description="Só quando você estiver abaixo do ritmo da sua meta diária." />
           <MinutesSelect name="hydrationIntervalMin" label="No máximo a cada" value={prefs.hydrationIntervalMin} options={[60, 90, 120, 180, 240]} />
         </div>
+        <Toggle name="recovery" defaultChecked={prefs.recovery !== false} label="Recuperação" description="Na manhã seguinte a um treino muito intenso (esforço 9 ou 10): sono, água e mobilidade em primeiro lugar." />
+        <Toggle name="weeklyReview" defaultChecked={prefs.weeklyReview !== false} label="Revisão da semana" description="Domingo às 18h: como foi a semana e o que ajustar na próxima." />
         <div>
           <Toggle name="sleep" defaultChecked={prefs.sleep} label="Hora de dormir" description="Para começar a desacelerar e proteger as suas horas de sono." />
           <MinutesSelect name="sleepMinutesBefore" label="Avisar antes" value={prefs.sleepMinutesBefore} options={[0, 15, 30, 45, 60, 90, 120]} />
         </div>
       </div>
+      <p className="text-xs leading-relaxed text-dim">No Android e no computador, cada lembrete tem o botão “Adiar 30 min”. O iPhone ainda não mostra botões em notificações de apps da web.</p>
       <SubmitButton variant="secondary">Salvar lembretes</SubmitButton>
     </ActionForm>
   );

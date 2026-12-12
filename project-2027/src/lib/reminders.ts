@@ -46,9 +46,59 @@ export type ReminderInput = {
   pendingHabits?: string[];
   /** Já fez uma rotina de alongamento/mobilidade hoje. */
   stretchDone?: boolean;
+  /** Dia da semana (0 = domingo), para a revisão semanal. */
+  weekday?: number;
+  /** O treino de ontem teve esforço 9 ou 10. */
+  intenseYesterday?: boolean;
 };
 
-export type Reminder = { key: string; at: number; title: string; body: string; url: string; tag: string };
+export type Reminder = {
+  key: string;
+  at: number;
+  title: string;
+  body: string;
+  url: string;
+  tag: string;
+  /** 1 = compromissos, tarefas e treino; 2 = refeições, sono, check-in e resumo; 3 = os demais. */
+  priority: 1 | 2 | 3;
+  /** Compromissos e tarefas com horário marcados pela pessoa: passam pelo horário silencioso e pelo limite diário. */
+  essential: boolean;
+};
+
+type ReminderDraft = Omit<Reminder, "priority" | "essential">;
+
+/** Prioridade e se é essencial, pela etiqueta do lembrete. */
+function classify(tag: string): Pick<Reminder, "priority" | "essential"> {
+  if (tag.startsWith("evento-") || tag.startsWith("tarefa-")) return { priority: 1, essential: true };
+  if (tag === "academia") return { priority: 1, essential: false };
+  if (tag === "refeicao" || tag === "sono" || tag === "checkin" || tag === "resumo") return { priority: 2, essential: false };
+  return { priority: 3, essential: false };
+}
+
+/** O horário (minutos do dia) cai no intervalo silencioso? Aceita intervalos que passam da meia-noite. */
+export function inQuietHours(at: number, start: string, end: string): boolean {
+  const s = timeToMinutes(start);
+  const e = timeToMinutes(end);
+  if (s === e) return false;
+  return s < e ? at >= s && at < e : at >= s || at < e;
+}
+
+/**
+ * Limite diário: com `cap` > 0 e `sentToday` lembretes já enviados hoje, só sai o que ainda cabe,
+ * na ordem de prioridade. Compromissos e tarefas marcados pela pessoa sempre saem.
+ */
+export function applyDailyCap(due: Reminder[], sentToday: number, cap: number): Reminder[] {
+  if (!cap || cap <= 0) return due;
+  let room = Math.max(0, cap - sentToday);
+  return [...due]
+    .sort((a, b) => a.priority - b.priority || a.at - b.at)
+    .filter((r) => {
+      if (r.essential) return true;
+      if (room <= 0) return false;
+      room -= 1;
+      return true;
+    });
+}
 
 const MEAL_TITLE: Record<MealSlot, string> = {
   cafe_da_manha: "Hora do café da manhã",
@@ -80,8 +130,8 @@ export function computeReminders(input: ReminderInput): Reminder[] {
   // Quem dorme depois da meia-noite: o dia de lembretes vai até 23:59.
   const dayEnd = sleepRaw > wake ? sleepRaw : 24 * 60 - 1;
   const out: Reminder[] = [];
-  const push = (r: Reminder) => {
-    if (r.at >= wake && r.at <= dayEnd) out.push(r);
+  const push = (r: ReminderDraft) => {
+    if (r.at >= wake && r.at <= dayEnd) out.push({ ...r, ...classify(r.tag) });
   };
 
   if (prefs.dailySummary) {
@@ -214,6 +264,28 @@ export function computeReminders(input: ReminderInput): Reminder[] {
     });
   }
 
+  if (prefs.recovery !== false && input.intenseYesterday && !input.sessionDone) {
+    push({
+      key: `recuperacao:${date}`,
+      at: wake + 60,
+      title: "Recuperação em dia",
+      body: "Ontem o treino foi muito intenso. Hoje, capriche no sono, na água e numa mobilidade leve; aumente a carga só quando se sentir bem.",
+      url: "/recuperacao",
+      tag: "recuperacao",
+    });
+  }
+
+  if (prefs.weeklyReview !== false && input.weekday === 0) {
+    push({
+      key: `revisao:${date}`,
+      at: 18 * 60,
+      title: "Como foi a sua semana?",
+      body: "Veja treinos, hábitos, água e sono da semana, comemore o que deu certo e planeje a próxima.",
+      url: "/evolucao/relatorio",
+      tag: "revisao",
+    });
+  }
+
   if (prefs.sleep) {
     const lead = Math.max(0, Math.min(120, prefs.sleepMinutesBefore));
     push({
@@ -226,7 +298,9 @@ export function computeReminders(input: ReminderInput): Reminder[] {
     });
   }
 
-  return out.sort((a, b) => a.at - b.at);
+  // Horário silencioso: só compromissos e tarefas marcados pela pessoa continuam avisando.
+  const quiet = prefs.quietHours ? out.filter((r) => r.essential || !inQuietHours(r.at, prefs.quietStart ?? "22:00", prefs.quietEnd ?? "07:00")) : out;
+  return quiet.sort((a, b) => a.at - b.at);
 }
 
 /**

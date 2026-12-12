@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
-import { computeReminders, selectDue, withinAwakeWindow, type ReminderInput } from "@/lib/reminders";
+import { applyDailyCap, computeReminders, inQuietHours, selectDue, withinAwakeWindow, type ReminderInput } from "@/lib/reminders";
 
 const input = (patch: Partial<ReminderInput> = {}): ReminderInput => ({
   date: "2026-12-07",
@@ -156,5 +156,53 @@ describe("lembretes do dia", () => {
     const list = computeReminders(input({ items: [{ kind: "evento", key: "ev:z", title: "Avaliação", start: "18:00", allDay: false, sourceId: "z", leadMinutes: 0 }] }));
     const ev = list.find((r) => r.key.startsWith("evento:z"));
     expect(ev?.body).toBe("Começa às 18:00");
+  });
+});
+
+describe("silêncio, limite diário, adiar e novos lembretes", () => {
+  it("horário silencioso (inclusive passando da meia-noite)", () => {
+    expect(inQuietHours(23 * 60, "22:00", "07:00")).toBe(true);
+    expect(inQuietHours(6 * 60 + 59, "22:00", "07:00")).toBe(true);
+    expect(inQuietHours(7 * 60, "22:00", "07:00")).toBe(false);
+    expect(inQuietHours(13 * 60 + 30, "13:00", "14:00")).toBe(true);
+    expect(inQuietHours(14 * 60, "13:00", "14:00")).toBe(false);
+    expect(inQuietHours(10 * 60, "10:00", "10:00")).toBe(false);
+  });
+
+  it("no horário silencioso só compromissos e tarefas marcados pela pessoa avisam", () => {
+    const r = byKey(computeReminders(input({ prefs: { ...DEFAULT_NOTIFICATION_PREFS, quietHours: true, quietStart: "09:00", quietEnd: "16:00" } })));
+    expect(r.has("evento:e1:2026-12-07")).toBe(true); // 09:15, compromisso
+    expect(r.has("tarefa:t1:2026-12-07")).toBe(true); // 15:00, tarefa
+    expect(r.has("refeicao:almoco:2026-12-07")).toBe(false); // 12:30
+    expect(r.has("academia:2026-12-07")).toBe(false); // 15:00
+    expect(r.has("resumo:2026-12-07")).toBe(true); // 07:05, fora do silêncio
+  });
+
+  it("todo lembrete tem prioridade; compromissos e tarefas são essenciais", () => {
+    const r = byKey(computeReminders(input()));
+    expect(r.get("evento:e1:2026-12-07")).toMatchObject({ priority: 1, essential: true });
+    expect(r.get("academia:2026-12-07")).toMatchObject({ priority: 1, essential: false });
+    expect(r.get("refeicao:almoco:2026-12-07")).toMatchObject({ priority: 2, essential: false });
+    expect(r.get("sono:2026-12-07")?.priority).toBe(2);
+  });
+
+  it("limite diário: sai o mais importante primeiro, e compromissos passam sempre", () => {
+    const all = computeReminders(input());
+    const capped = applyDailyCap(all, 0, 2);
+    const nonEssential = capped.filter((r) => !r.essential);
+    expect(nonEssential).toHaveLength(2);
+    expect(nonEssential.every((r) => r.priority === 1 || r.priority === 2)).toBe(true);
+    expect(capped.filter((r) => r.essential)).toHaveLength(all.filter((r) => r.essential).length);
+    expect(applyDailyCap(all, 5, 5).every((r) => r.essential)).toBe(true);
+    expect(applyDailyCap(all, 3, 0)).toEqual(all);
+  });
+
+  it("revisão da semana só no domingo, às 18h; recuperação depois de treino muito intenso", () => {
+    expect(byKey(computeReminders(input({ weekday: 0 }))).get("revisao:2026-12-07")?.at).toBe(18 * 60);
+    expect(byKey(computeReminders(input({ weekday: 3 }))).has("revisao:2026-12-07")).toBe(false);
+    expect(byKey(computeReminders(input({ weekday: 0, prefs: { ...DEFAULT_NOTIFICATION_PREFS, weeklyReview: false } }))).has("revisao:2026-12-07")).toBe(false);
+    const rec = byKey(computeReminders(input({ intenseYesterday: true })));
+    expect(rec.get("recuperacao:2026-12-07")).toMatchObject({ at: 8 * 60, url: "/recuperacao", priority: 3 });
+    expect(byKey(computeReminders(input({ intenseYesterday: false }))).has("recuperacao:2026-12-07")).toBe(false);
   });
 });

@@ -57,6 +57,16 @@ export type NotificationPrefs = {
   /** Dias sem treino: convite para se movimentar (caminhada leve etc.). */
   movement: boolean;
   movementTime: string;
+  /** Horário silencioso (compromissos e tarefas com horário continuam avisando). */
+  quietHours?: boolean;
+  quietStart?: string;
+  quietEnd?: string;
+  /** Máximo de lembretes por dia (0 = sem limite); compromissos e tarefas não entram no corte. */
+  maxPerDay?: number;
+  /** Revisão da semana no domingo, às 18h. */
+  weeklyReview?: boolean;
+  /** Dica de recuperação na manhã seguinte a um treino muito intenso (esforço 9–10). */
+  recovery?: boolean;
 };
 
 export type RecipeIngredient = {
@@ -862,6 +872,24 @@ export const notificationLog = pgTable(
     sentAt: timestamp("sent_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.key] })],
+);
+
+/** Lembretes adiados pela pessoa ("Adiar 30 min" na notificação), entregues pelo agendador. */
+export const snoozedReminders = pgTable(
+  "snoozed_reminders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    url: text("url").notNull(),
+    tag: text("tag"),
+    sendAt: timestamp("send_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("snoozed_reminders_send_at_idx").on(t.sendAt), index("snoozed_reminders_user_idx").on(t.userId)],
 );
 
 /* -------------------------------------------------------------------------- */
