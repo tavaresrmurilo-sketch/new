@@ -27,7 +27,7 @@ export function MissionsCard({ level, streak, missions, className, showLink = tr
               {level.xp.toLocaleString("pt-BR")} XP · faltam {(level.next - level.xp).toLocaleString("pt-BR")} para o nível {level.level + 1}
             </p>
           </div>
-          <div className="flex shrink-0 flex-col items-center rounded-2xl border border-line bg-surface-2 px-3 py-2" aria-label={`${streak} ${streak === 1 ? "dia seguido" : "dias seguidos"} de constância`}>
+          <div role="img" className="flex shrink-0 flex-col items-center rounded-2xl border border-line bg-surface-2 px-3 py-2" aria-label={`${streak} ${streak === 1 ? "dia seguido" : "dias seguidos"} de constância`}>
             <Flame className="size-4 text-warn" aria-hidden />
             <span className="num text-xl font-bold leading-none text-fg">{streak}</span>
             <span className="text-[10px] text-dim">{streak === 1 ? "dia" : "dias"}</span>

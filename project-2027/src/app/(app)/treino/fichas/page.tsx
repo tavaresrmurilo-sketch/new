@@ -93,16 +93,16 @@ function WeekOverview({ plans, gymDays }: { plans: Array<{ id: string; name: str
               <li
                 key={d.day}
                 className="flex min-h-[86px] flex-col items-center gap-1.5 rounded-2xl border border-line bg-surface-2/50 px-1 py-2.5 text-center"
-                aria-label={`${weekdayLong(d.day)}: ${plan ? plan.name : d.gym ? "treino livre" : "descanso"}`}
               >
-                <span className={d.gym ? "text-[11px] font-semibold uppercase text-accent-bright" : "text-[11px] font-semibold uppercase text-dim"}>{weekdayShort(d.day)}</span>
+                <span className="sr-only">{`${weekdayLong(d.day)}: ${plan ? "" : d.gym ? "treino livre" : "descanso"}`}</span>
+                <span aria-hidden className={d.gym ? "text-[11px] font-semibold uppercase text-accent-bright" : "text-[11px] font-semibold uppercase text-dim"}>{weekdayShort(d.day)}</span>
                 {plan ? (
                   <>
                     <span className="h-1.5 w-6 rounded-full" style={{ background: planColor(plan.color) }} aria-hidden />
                     <span className="line-clamp-3 text-[11px] font-medium leading-tight text-fg">{plan.name}</span>
                   </>
                 ) : (
-                  <span className="mt-auto text-[10.5px] leading-tight text-dim">{d.gym ? "Livre" : "Descanso"}</span>
+                  <span aria-hidden className="mt-auto text-[10.5px] leading-tight text-dim">{d.gym ? "Livre" : "Descanso"}</span>
                 )}
               </li>
             );

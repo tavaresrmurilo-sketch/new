@@ -118,7 +118,7 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
                     {d === today ? "Hoje" : weekdayShort(weekdayOf(d))}
                   </span>
                   <span className="num text-xl font-bold leading-tight">{Number(d.slice(8, 10))}</span>
-                  <span className={cn("mt-0.5 size-1 rounded-full", gym ? (selected ? "bg-white" : "bg-accent") : "bg-transparent")} aria-label={gym ? "dia de treino" : undefined} />
+                  <span role={gym ? "img" : undefined} className={cn("mt-0.5 size-1 rounded-full", gym ? (selected ? "bg-white" : "bg-accent") : "bg-transparent")} aria-label={gym ? "dia de treino" : undefined} />
                 </Link>
               </li>
             );
