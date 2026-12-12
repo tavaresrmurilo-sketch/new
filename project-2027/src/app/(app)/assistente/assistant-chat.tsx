@@ -84,7 +84,7 @@ function ActionCard({ action, onChange }: { action: AssistantActionView; onChang
       animate={{ opacity: 1, y: 0 }}
       className={cn(
         "overflow-hidden rounded-2xl border",
-        action.status === "pendente" ? "border-accent-line bg-[linear-gradient(135deg,rgb(47_124_255/0.14),rgb(47_124_255/0.02))]" : "border-line bg-surface",
+        action.status === "pendente" ? "border-accent-line bg-[linear-gradient(135deg,rgb(16_185_129/0.12),rgb(34_211_238/0.02))]" : "border-line bg-surface",
       )}
     >
       <div className="flex items-start gap-3 p-4">
@@ -118,7 +118,7 @@ function ActionCard({ action, onChange }: { action: AssistantActionView; onChang
             type="button"
             disabled={pending}
             onClick={() => run("confirm")}
-            className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-accent text-[13px] font-semibold text-white transition-colors hover:bg-[#4a8dff] disabled:opacity-50"
+            className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-accent text-[13px] font-semibold text-white transition-colors hover:bg-[#0b9ea8] disabled:opacity-50"
           >
             {pending ? <Spinner /> : <Check className="size-4" strokeWidth={2.6} />} Confirmar
           </button>
@@ -371,7 +371,7 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
               {messages.map((m) =>
                 m.role === "user" ? (
                   <motion.li key={m.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex justify-end">
-                    <p className="max-w-[85%] whitespace-pre-wrap rounded-[22px] rounded-br-md bg-accent px-4 py-2.5 text-[15px] leading-relaxed text-white shadow-[0_10px_30px_-18px_rgb(47_124_255/0.9)]">{m.content}</p>
+                    <p className="max-w-[85%] whitespace-pre-wrap rounded-[22px] rounded-br-md bg-accent px-4 py-2.5 text-[15px] leading-relaxed text-white shadow-[0_10px_30px_-18px_rgb(16_185_170/0.9)]">{m.content}</p>
                   </motion.li>
                 ) : (
                   <motion.li key={m.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex gap-3">
@@ -434,7 +434,7 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
             type="submit"
             disabled={streaming || !input.trim()}
             aria-label="Enviar"
-            className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-white transition-[background-color,opacity,transform] hover:bg-[#4a8dff] active:scale-95 disabled:opacity-35"
+            className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-white transition-[background-color,opacity,transform] hover:bg-[#0b9ea8] active:scale-95 disabled:opacity-35"
           >
             {streaming ? <Spinner /> : <ArrowUp className="size-5" strokeWidth={2.4} />}
           </button>
@@ -448,7 +448,7 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
               </Link>
             </>
           ) : (
-            "Confira informações importantes. Não substitui técnico, nutricionista ou médico."
+            "Confira informações importantes. Não substitui educador físico, nutricionista ou médico."
           )}
         </p>
         </div>

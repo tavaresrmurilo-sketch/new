@@ -8,8 +8,39 @@ test.describe("App instalável (PWA)", () => {
     const manifest = await res.json();
     expect(manifest.display).toBe("standalone");
     expect(manifest.start_url).toBe("/hoje");
-    expect(manifest.icons.length).toBeGreaterThanOrEqual(2);
-    expect(manifest.shortcuts.length).toBeGreaterThanOrEqual(1);
+    expect(manifest.name).toBe("PROJECT 2027");
+    expect(manifest.description).toMatch(/saúde|alimentação|treinos|hábitos/i);
+    expect(manifest.categories).toEqual(expect.arrayContaining(["health", "fitness"]));
+    expect(manifest.shortcuts.map((s: { url: string }) => s.url)).toEqual(expect.arrayContaining(["/hoje", "/treino", "/nutricao"]));
+
+    // Ícones: SVG, PNG 192/512 e versões "maskable" (Android recorta em círculo ou gota).
+    const icons = manifest.icons as Array<{ src: string; sizes: string; type: string; purpose?: string }>;
+    expect(icons.some((i) => i.type === "image/svg+xml")).toBe(true);
+    for (const size of ["192x192", "512x512"]) {
+      expect(icons.some((i) => i.sizes === size && i.purpose !== "maskable"), `ícone ${size}`).toBe(true);
+      expect(icons.some((i) => i.sizes === size && i.purpose === "maskable"), `ícone maskable ${size}`).toBe(true);
+    }
+    for (const icon of icons) {
+      const file = await request.get(icon.src);
+      expect(file.status(), icon.src).toBe(200);
+      expect(file.headers()["content-type"], icon.src).toContain(icon.type);
+      if (icon.type === "image/png") {
+        const png = await file.body();
+        const [w, h] = icon.sizes.split("x").map(Number);
+        expect([png.readUInt32BE(16), png.readUInt32BE(20)], icon.src).toEqual([w, h]);
+      }
+    }
+  });
+
+  test("favicon e ícones da página", async ({ request }) => {
+    const ico = await request.get("/favicon.ico");
+    expect(ico.status()).toBe(200);
+    const svg = await request.get("/icons/icon.svg");
+    expect(await svg.text()).toMatch(/<svg[^>]+viewBox="0 0 64 64"/);
+    const apple = await request.get("/icons/apple-touch-icon.png");
+    expect(apple.status()).toBe(200);
+    const png = await apple.body();
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([180, 180]);
   });
 
   test("service worker ativo e tela offline sem conexão", async ({ page, context }) => {
@@ -63,6 +94,7 @@ test.describe("App instalável (PWA)", () => {
     expect(res.status()).toBe(200);
     expect(res.headers()["content-disposition"]).toMatch(/attachment; filename="project-2027-dados-/);
     const data = await res.json();
-    expect(JSON.stringify(data)).toContain("Rafa Teste");
+    expect(JSON.stringify(data)).toContain(E2E.person.name);
+    expect(JSON.stringify(data)).not.toMatch(/passwordHash|tokenHash|refreshToken/);
   });
 });

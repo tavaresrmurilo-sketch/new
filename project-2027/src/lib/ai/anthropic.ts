@@ -122,7 +122,7 @@ export async function runAnthropicTurn(
     messages.push({ role: "assistant", content: response.content });
 
     if (response.stop_reason === "refusal") {
-      if (!text.trim()) emit("Não posso ajudar com isso. Posso ajudar com treino, alimentação, rotina, sono e evolução nos saltos.");
+      if (!text.trim()) emit("Não posso ajudar com isso. Posso ajudar com alimentação, treinos, hábitos, sono e organização da rotina.");
       break;
     }
     if (response.stop_reason === "max_tokens" || response.stop_reason === "model_context_window_exceeded") {

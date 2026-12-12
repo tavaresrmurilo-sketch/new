@@ -54,7 +54,7 @@ export default async function TrainingPage() {
 
   return (
     <div>
-      <PageHeader eyebrow="Preparação física" title="Treino" subtitle="Força, potência e estabilidade para voltar mais forte à piscina." />
+      <PageHeader eyebrow="Movimento" title="Treino" subtitle="Força, condicionamento e mobilidade no seu ritmo — na academia, em casa ou ao ar livre." />
       <TreinoNav />
 
       {active && (
@@ -92,7 +92,7 @@ export default async function TrainingPage() {
                     ) : info.restDay ? (
                       <Moon className="size-4 text-dim" aria-label="Descanso" />
                     ) : info.gymDay ? (
-                      <span className={cn("size-2.5 rounded-full", date < today ? "bg-danger/70" : "bg-accent")} aria-label={date < today ? "Treino não registrado" : "Academia"} />
+                      <span className={cn("size-2.5 rounded-full", date < today ? "bg-danger/70" : "bg-accent")} aria-label={date < today ? "Treino não registrado" : "Treino previsto"} />
                     ) : (
                       <span className="size-1.5 rounded-full bg-surface-4" aria-hidden />
                     )}
@@ -160,7 +160,7 @@ export default async function TrainingPage() {
             ) : (
               <div>
                 <p className="text-sm leading-relaxed text-muted">
-                  {day.restDay ? "Descanso planejado: o corpo fica mais forte quando se recupera." : "Hoje não é dia de academia."} Se quiser, faça uma rotina de mobilidade.
+                  {day.restDay ? "Descanso planejado: o corpo fica mais forte quando se recupera." : "Hoje não é dia de treino."} Se quiser, faça uma caminhada leve ou uma rotina de mobilidade.
                 </p>
                 <div className="mt-4 flex flex-wrap gap-2">
                   <LinkButton href="/recuperacao/mobilidade" variant="secondary">
@@ -199,9 +199,9 @@ export default async function TrainingPage() {
             <CardBody>
               <ul className="space-y-2.5 text-sm leading-relaxed text-muted">
                 <li><span className="font-semibold text-fg">Técnica primeiro.</span> Só aumente a carga com execução perfeita.</li>
-                <li><span className="font-semibold text-fg">Progressão gradual.</span> Pequenos aumentos, combinados com o instrutor.</li>
+                <li><span className="font-semibold text-fg">Progressão gradual.</span> Pequenos aumentos de carga, volume ou tempo, semana a semana.</li>
                 <li><span className="font-semibold text-fg">Descanso conta.</span> Respeite os intervalos e os dias de recuperação.</li>
-                <li><span className="font-semibold text-fg">Dor é sinal de parar.</span> Avise o técnico e procure um profissional.</li>
+                <li><span className="font-semibold text-fg">Dor é sinal de parar.</span> Interrompa o exercício e procure um profissional de saúde se persistir.</li>
               </ul>
             </CardBody>
           </Card>

@@ -1,0 +1,181 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { privacyContact } from "@/lib/env";
+import { LegalPage, LegalSection } from "../_components/legal";
+
+export const metadata: Metadata = {
+  title: "Política de Privacidade",
+  description: "Como o PROJECT 2027 trata os seus dados pessoais e de saúde, em linha com a LGPD.",
+};
+
+export default function PrivacyPage() {
+  const contact = privacyContact();
+  return (
+    <LegalPage
+      title="Política de Privacidade"
+      updated="11 de dezembro de 2026"
+      intro={
+        <p>
+          Esta política explica quais dados o PROJECT 2027 coleta, para que eles servem, com quem são compartilhados e como você controla tudo isso, em linha com a Lei
+          Geral de Proteção de Dados (Lei nº 13.709/2018 — LGPD). Em resumo: usamos seus dados só para fazer o app funcionar para você, não vendemos dados, não
+          exibimos anúncios e você pode exportar ou apagar tudo quando quiser.
+        </p>
+      }
+    >
+      <LegalSection title="1. Dados que coletamos">
+        <ul>
+          <li>
+            <strong>Cadastro:</strong> nome, e-mail, data de nascimento e senha (guardada apenas como hash scrypt — ninguém consegue lê-la).
+          </li>
+          <li>
+            <strong>Perfil e rotina:</strong> objetivos, nível de experiência, local e dias de treino, atividades preferidas, horários de sono, refeições e treino,
+            preferências e restrições alimentares, alergias e limitações físicas que você informar.
+          </li>
+          <li>
+            <strong>Dados de saúde e bem-estar (dados sensíveis):</strong> sono, hidratação, check-ins de energia, dor muscular, humor e estresse, treinos, séries e
+            cargas, refeições, hábitos, metas, recordes e anotações do diário.
+          </li>
+          <li>
+            <strong>Organização:</strong> compromissos, tarefas e, se você conectar, eventos do Google Agenda.
+          </li>
+          <li>
+            <strong>Dados técnicos:</strong> cookie de sessão, inscrições de notificação do aparelho e registros de tentativas de acesso e cadastro (com o endereço IP
+            transformado em um código irreversível), usados para segurança e proteção contra abuso.
+          </li>
+        </ul>
+      </LegalSection>
+
+      <LegalSection title="2. Para que usamos">
+        <ul>
+          <li>Montar seu painel, planos de treino, sugestões de refeição, lista de compras, lembretes e relatórios de evolução.</li>
+          <li>Adaptar as recomendações à sua idade, aos seus objetivos e às limitações que você informar.</li>
+          <li>Enviar as notificações que você ativar, nos horários que escolher.</li>
+          <li>Proteger contas e o serviço contra acessos indevidos, cadastros automatizados e abusos.</li>
+        </ul>
+        <p>Não usamos seus dados para publicidade, não traçamos perfil para terceiros e não vendemos informações.</p>
+      </LegalSection>
+
+      <LegalSection title="3. Bases legais">
+        <ul>
+          <li>
+            <strong>Execução do contrato</strong> (art. 7º, V): dados de cadastro e de uso necessários para prestar o serviço.
+          </li>
+          <li>
+            <strong>Consentimento específico e destacado</strong> (art. 11, I): dados de saúde e bem-estar, autorizados por você na configuração inicial. Você pode
+            revogar a qualquer momento apagando a conta.
+          </li>
+          <li>
+            <strong>Consentimento</strong> (art. 7º, I): assistente de IA com provedor externo, Google Agenda e notificações — todos opcionais e revogáveis em Ajustes.
+          </li>
+          <li>
+            <strong>Legítimo interesse e segurança</strong> (art. 7º, IX): registros de acesso e mecanismos antiabuso, mantidos pelo menor tempo possível.
+          </li>
+        </ul>
+      </LegalSection>
+
+      <LegalSection title="4. Crianças e adolescentes">
+        <p>
+          O PROJECT 2027 é destinado a pessoas a partir de 13 anos. Entre 13 e 17 anos, o cadastro exige a confirmação de que o responsável legal está ciente e de
+          acordo, e o app aplica regras de proteção: nada de dietas restritivas, contagem de calorias, metas de emagrecimento ou comentários sobre peso e forma do
+          corpo; sono e treinos seguem referências da faixa etária; e o assistente com provedor externo de IA fica indisponível. O tratamento sempre considera o melhor
+          interesse do adolescente (art. 14 da LGPD).
+        </p>
+      </LegalSection>
+
+      <LegalSection title="5. Assistente de inteligência artificial">
+        <p>
+          O assistente funciona em modo básico, dentro do próprio app, sem enviar dados a terceiros. O modo com provedor externo de IA é opcional, só para maiores de
+          18 anos e depende do seu consentimento em Ajustes. Nesse modo, enviamos ao provedor apenas o necessário para responder: faixa etária (não a data de
+          nascimento), objetivos, limitações informadas e os dados do app relacionados ao pedido. <strong>Seu nome e seu e-mail nunca são enviados.</strong>
+        </p>
+        <p>
+          Quando o provedor é o Google Gemini no plano gratuito, o Google pode usar o conteúdo enviado para melhorar os próprios serviços, inclusive com revisão humana.
+          Por isso, não escreva no chat informações que você não queira compartilhar. O provedor em uso é informado em Ajustes › Assistente.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="6. Com quem compartilhamos">
+        <p>Somente com operadores necessários para o serviço funcionar, sob contrato e com medidas de segurança:</p>
+        <ul>
+          <li>
+            <strong>Vercel</strong> — hospedagem do aplicativo.
+          </li>
+          <li>
+            <strong>Neon</strong> — banco de dados (servidores na região de São Paulo).
+          </li>
+          <li>
+            <strong>Serviços de notificação do navegador</strong> (Apple, Google, Mozilla ou Microsoft, conforme o seu aparelho) — apenas o texto de cada lembrete, de
+            forma criptografada.
+          </li>
+          <li>
+            <strong>Google</strong> — somente se você conectar o Google Agenda ou ativar o assistente com o Gemini.
+          </li>
+        </ul>
+        <p>
+          Alguns desses fornecedores podem processar dados fora do Brasil; nesses casos, a transferência segue o art. 33 da LGPD, com garantias contratuais dos
+          próprios fornecedores. Também podemos fornecer dados quando exigido por lei ou ordem judicial.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="7. Segurança e isolamento">
+        <ul>
+          <li>Conexões sempre criptografadas (HTTPS) e cabeçalhos de segurança rígidos.</li>
+          <li>Senhas com hash scrypt; credenciais do Google Agenda criptografadas com AES-256-GCM.</li>
+          <li>Cada registro pertence a uma única conta e todas as consultas são filtradas pela conta conectada: uma pessoa não acessa os dados de outra.</li>
+          <li>Limites de tentativas, proteção contra robôs e bloqueio de e-mails descartáveis no cadastro.</li>
+        </ul>
+      </LegalSection>
+
+      <LegalSection title="8. Por quanto tempo guardamos">
+        <ul>
+          <li>Dados da conta: enquanto ela existir. Ao apagar a conta, todos os dados são excluídos na hora.</li>
+          <li>Registros de tentativas de acesso: até 2 dias. Registro de notificações enviadas: até 7 dias. Sessões: até expirarem.</li>
+          <li>Cópias de segurança do provedor de banco de dados são sobrescritas automaticamente em curto prazo.</li>
+        </ul>
+      </LegalSection>
+
+      <LegalSection title="9. Seus direitos">
+        <p>Pela LGPD (art. 18), você pode confirmar o tratamento, acessar, corrigir, levar seus dados para outro serviço, revogar consentimentos e pedir a exclusão:</p>
+        <ul>
+          <li>
+            <strong>Acessar e exportar:</strong> Ajustes › Seus dados › Baixar meus dados (arquivo JSON com tudo o que está na sua conta).
+          </li>
+          <li>
+            <strong>Corrigir:</strong> diretamente nas telas do app e em Ajustes.
+          </li>
+          <li>
+            <strong>Revogar consentimentos:</strong> assistente com IA externa, Google Agenda e notificações podem ser desligados em Ajustes.
+          </li>
+          <li>
+            <strong>Excluir:</strong> Ajustes › Seus dados › Excluir conta.
+          </li>
+        </ul>
+      </LegalSection>
+
+      <LegalSection title="10. Cookies">
+        <p>Usamos apenas um cookie essencial de sessão, para manter você conectado com segurança. Não usamos cookies de publicidade nem de rastreamento.</p>
+      </LegalSection>
+
+      <LegalSection id="contato" title="11. Contato">
+        {contact ? (
+          <p>
+            Encarregado pelo tratamento de dados: <strong>{contact}</strong>. Responderemos às solicitações nos prazos da LGPD. Você também pode recorrer à Autoridade
+            Nacional de Proteção de Dados (ANPD).
+          </p>
+        ) : (
+          <p>
+            O canal do encarregado pelo tratamento de dados será publicado nesta seção. Enquanto isso, todos os direitos acima podem ser exercidos diretamente no app,
+            em Ajustes. Você também pode recorrer à Autoridade Nacional de Proteção de Dados (ANPD).
+          </p>
+        )}
+        <p>
+          Se esta política mudar de forma relevante, avisaremos no app antes de a mudança valer. Veja também os{" "}
+          <Link href="/termos" className="font-semibold text-accent-bright hover:underline">
+            Termos de Uso
+          </Link>
+          .
+        </p>
+      </LegalSection>
+    </LegalPage>
+  );
+}

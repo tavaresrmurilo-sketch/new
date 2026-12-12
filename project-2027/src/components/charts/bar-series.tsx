@@ -68,7 +68,7 @@ export function BarSeries({
       </div>
       {band?.label && (
         <p className="mt-2 flex items-center gap-2 text-[11px] text-muted">
-          <span className="inline-block h-2.5 w-4 rounded-sm" style={{ background: "rgb(47 124 255 / 0.25)" }} aria-hidden />
+          <span className="inline-block h-2.5 w-4 rounded-sm" style={{ background: "rgb(24 170 180 / 0.25)" }} aria-hidden />
           {band.label}
         </p>
       )}

@@ -12,24 +12,13 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
   sleepMinutesBefore: 30,
   dailySummary: true,
   checkin: true,
+  stretch: true,
+  stretchTime: "21:00",
+  habits: true,
+  habitsTime: "20:00",
+  movement: false,
+  movementTime: "18:00",
 };
-
-export const DIVE_EVENTS = [
-  { value: "trampolim_1m", label: "Trampolim 1 m" },
-  { value: "trampolim_3m", label: "Trampolim 3 m" },
-  { value: "plataforma", label: "Plataforma" },
-  { value: "sincro_trampolim", label: "Sincronizado trampolim" },
-  { value: "sincro_plataforma", label: "Sincronizado plataforma" },
-] as const;
-
-export const DIVE_EVENT_LABEL: Record<string, string> = Object.fromEntries(DIVE_EVENTS.map((e) => [e.value, e.label]));
-
-export const DEFAULT_HABITS = [
-  { name: "Mobilidade 10 min", icon: "activity", color: "blue" },
-  { name: "Visualização dos saltos", icon: "brain", color: "cyan" },
-  { name: "Dormir no horário", icon: "moon", color: "violet" },
-  { name: "Café da manhã reforçado", icon: "coffee", color: "amber" },
-];
 
 export function isValidTimezone(tz: string): boolean {
   try {
@@ -39,5 +28,3 @@ export function isValidTimezone(tz: string): boolean {
     return false;
   }
 }
-
-export const DEFAULT_PREP_START = "2026-12-05";

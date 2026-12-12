@@ -65,11 +65,11 @@ export type RecoveryInput = {
   isRestDay: boolean;
 };
 
-/** Recomendações de recuperação baseadas apenas nos registros do atleta (regras simples e explícitas). */
+/** Recomendações de recuperação baseadas apenas nos registros da pessoa (regras simples e explícitas). */
 export function recoveryRecommendations(input: RecoveryInput): Array<{ tone: "ok" | "warn" | "danger" | "info"; text: string }> {
   const out: Array<{ tone: "ok" | "warn" | "danger" | "info"; text: string }> = [];
   if (input.pain) {
-    out.push({ tone: "danger", text: "Dor registrada hoje: não faça o treino de força. Converse com seu técnico e procure um profissional." });
+    out.push({ tone: "danger", text: "Dor registrada hoje: evite o treino de força e procure um profissional de saúde se a dor continuar." });
     return out;
   }
   if (input.isRestDay) {
@@ -82,7 +82,7 @@ export function recoveryRecommendations(input: RecoveryInput): Array<{ tone: "ok
     out.push({ tone: "warn", text: "A última sessão foi muito intensa (esforço 9–10). Hoje, mantenha cargas e foque na técnica." });
   }
   if (input.soreness !== null && input.soreness >= 4) {
-    out.push({ tone: "warn", text: "Dor muscular alta: troque por mobilidade e recuperação ativa ou reduza o volume, com orientação do instrutor." });
+    out.push({ tone: "warn", text: "Dor muscular alta: troque por mobilidade e recuperação ativa ou reduza o volume do treino." });
   }
   if (input.sleepMinutes !== null && input.sleepMinutes < 7 * 60) {
     out.push({ tone: "warn", text: "Menos de 7 h de sono: evite aumentar cargas hoje e priorize dormir cedo." });
@@ -91,7 +91,7 @@ export function recoveryRecommendations(input: RecoveryInput): Array<{ tone: "ok
     out.push({ tone: "ok", text: "Tudo certo para treinar. Aqueça bem e progrida só com técnica perfeita." });
   }
   if (!input.isGymDay && !input.isRestDay && out.length === 0) {
-    out.push({ tone: "info", text: "Dia sem academia: uma rotina de mobilidade de 10 minutos mantém os ombros e o quadril em dia." });
+    out.push({ tone: "info", text: "Dia sem treino marcado: uma caminhada leve ou 10 minutos de alongamento já mantêm o corpo em movimento." });
   }
   return out;
 }

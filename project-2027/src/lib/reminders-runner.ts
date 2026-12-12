@@ -1,30 +1,59 @@
 import "server-only";
-import { and, eq, lt } from "drizzle-orm";
+import { and, count, eq, inArray, isNotNull, lt } from "drizzle-orm";
 import { getEventsBetween, getDayAgenda } from "@/lib/data/agenda";
+import { getHabitsWithLogs } from "@/lib/data/habits";
 import { getHydrationTotal, getReadiness } from "@/lib/data/recovery";
 import { timeToMinutes, zonedNow } from "@/lib/dates";
 import { db } from "@/lib/db";
-import { authAttempts, notificationLog, profiles, pushSubscriptions, sessions, type MealSlot, type Profile } from "@/lib/db/schema";
+import { authAttempts, mobilityLogs, notificationLog, profiles, pushSubscriptions, sessions, users, type MealSlot, type Profile } from "@/lib/db/schema";
 import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
+import { ageGroupOf, ageOn, sleepRange } from "@/lib/profile-options";
 import { sendPush } from "@/lib/push";
-import { computeReminders, selectDue, type Reminder, type ReminderItem } from "@/lib/reminders";
+import { computeReminders, selectDue, withinAwakeWindow, type Reminder, type ReminderItem } from "@/lib/reminders";
 
-async function usersWithDevices(): Promise<Profile[]> {
-  const ids = await db.selectDistinct({ userId: pushSubscriptions.userId }).from(pushSubscriptions);
-  if (ids.length === 0) return [];
-  const rows = await Promise.all(ids.map(({ userId }) => db.select().from(profiles).where(eq(profiles.userId, userId)).limit(1)));
-  return rows.flat().filter((p) => p.onboardedAt !== null);
+type Recipient = { profile: Profile; birthDate: string | null };
+
+/** Contas com o cadastro concluído e pelo menos um aparelho inscrito (uma única consulta). */
+async function usersWithDevices(): Promise<Recipient[]> {
+  const withDevice = db.selectDistinct({ userId: pushSubscriptions.userId }).from(pushSubscriptions);
+  const rows = await db
+    .select({ profile: profiles, birthDate: users.birthDate })
+    .from(profiles)
+    .innerJoin(users, eq(users.id, profiles.userId))
+    .where(and(isNotNull(profiles.onboardedAt), inArray(profiles.userId, withDevice)));
+  return rows;
 }
 
-async function remindersFor(profile: Profile, now: Date): Promise<{ reminders: Reminder[]; nowMinutes: number }> {
+/** Executa `fn` para cada item com no máximo `limit` execuções simultâneas. */
+async function forEachLimited<T>(items: T[], limit: number, fn: (item: T) => Promise<void>): Promise<void> {
+  let next = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) {
+      const item = items[next++];
+      await fn(item);
+    }
+  });
+  await Promise.all(workers);
+}
+
+async function remindersFor({ profile, birthDate }: Recipient, now: Date): Promise<{ reminders: Reminder[]; nowMinutes: number }> {
   const zn = zonedNow(profile.timezone, now);
   const prefs = { ...DEFAULT_NOTIFICATION_PREFS, ...profile.notificationPrefs };
-  const [day, events, water, readiness] = await Promise.all([
+  const sleep = sleepRange(ageGroupOf(ageOn(birthDate, zn.date)));
+  const [day, events, water, readiness, habitList, mobility] = await Promise.all([
     getDayAgenda(profile.userId, profile, zn.date, { includeMeals: true, includeRoutine: false, includeGoogle: false }),
     getEventsBetween(profile.userId, zn.date, zn.date),
     getHydrationTotal(profile.userId, zn.date),
-    getReadiness(profile.userId, zn.date),
+    getReadiness(profile.userId, zn.date, sleep.min),
+    prefs.habits ? getHabitsWithLogs(profile.userId, zn.date, zn.date) : Promise.resolve([]),
+    prefs.stretch
+      ? db
+          .select({ n: count() })
+          .from(mobilityLogs)
+          .where(and(eq(mobilityLogs.userId, profile.userId), eq(mobilityLogs.date, zn.date)))
+      : Promise.resolve([{ n: 0 }]),
   ]);
+  const pendingHabits = habitList.filter((h) => h.targetDays.includes(zn.weekday) && !h.doneDates.includes(zn.date)).map((h) => h.name);
   const leadById = new Map(events.map((e) => [e.id, e.reminderMinutes]));
   const items: ReminderItem[] = day.items.map((i) => ({
     kind: i.kind,
@@ -55,11 +84,15 @@ async function remindersFor(profile: Profile, now: Date): Promise<{ reminders: R
     hydrationGoalMl: profile.hydrationGoalMl,
     hasCheckin: readiness.hasCheckin,
     hasSleepLog: readiness.hasSleep,
+    trainingPlace: profile.trainingPlace,
+    sleepRange: sleep,
+    pendingHabits,
+    stretchDone: (mobility[0]?.n ?? 0) > 0,
   });
   return { reminders, nowMinutes: zn.minutes };
 }
 
-/** Envia um lembrete só se ainda não tiver saído (chave única por atleta). */
+/** Envia um lembrete só se ainda não tiver saído (chave única por conta). */
 async function deliver(userId: string, r: Reminder): Promise<number> {
   const claimed = await db.insert(notificationLog).values({ userId, key: r.key }).onConflictDoNothing().returning({ key: notificationLog.key });
   if (claimed.length === 0) return 0;
@@ -71,23 +104,28 @@ async function deliver(userId: string, r: Reminder): Promise<number> {
   return result.sent;
 }
 
-/** Executado a cada 15 minutos por um agendador externo (ver README). */
-export async function runReminders(now = new Date()): Promise<{ users: number; due: number; sent: number }> {
-  const users = await usersWithDevices();
+/**
+ * Executado a cada 15 minutos por um agendador externo (ver README). Contas fora do horário em
+ * que estão acordadas são puladas sem consulta; as demais são processadas em paralelo, com
+ * poucas conexões simultâneas (o pool serverless tem 5), e uma falha numa conta não afeta as outras.
+ */
+export async function runReminders(now = new Date()): Promise<{ users: number; checked: number; due: number; sent: number }> {
+  const recipients = await usersWithDevices();
+  const awake = recipients.filter((r) => withinAwakeWindow(r.profile, now));
   let due = 0;
   let sent = 0;
-  for (const profile of users) {
+  await forEachLimited(awake, 4, async (recipient) => {
     try {
-      const { reminders, nowMinutes } = await remindersFor(profile, now);
+      const { reminders, nowMinutes } = await remindersFor(recipient, now);
       for (const r of selectDue(reminders, nowMinutes)) {
         due += 1;
-        sent += await deliver(profile.userId, r);
+        sent += await deliver(recipient.profile.userId, r);
       }
     } catch (err) {
-      console.error("[lembretes] falha para um atleta", err);
+      console.error("[lembretes] falha para uma conta", err);
     }
-  }
-  return { users: users.length, due, sent };
+  });
+  return { users: recipients.length, checked: awake.length, due, sent };
 }
 
 /**
@@ -95,21 +133,23 @@ export async function runReminders(now = new Date()): Promise<{ users: number; d
  * por dia, entre o horário de acordar e o meio-dia.
  */
 export async function runMorningDigest(now = new Date()): Promise<number> {
-  const users = await usersWithDevices();
+  const recipients = await usersWithDevices();
   let sent = 0;
-  for (const profile of users) {
+  const eligible = recipients.filter(({ profile }) => {
+    const prefs = { ...DEFAULT_NOTIFICATION_PREFS, ...profile.notificationPrefs };
+    if (!prefs.dailySummary) return false;
+    const zn = zonedNow(profile.timezone, now);
+    return zn.minutes >= timeToMinutes(profile.wakeTime) && zn.minutes < 12 * 60;
+  });
+  await forEachLimited(eligible, 4, async (recipient) => {
     try {
-      const prefs = { ...DEFAULT_NOTIFICATION_PREFS, ...profile.notificationPrefs };
-      if (!prefs.dailySummary) continue;
-      const zn = zonedNow(profile.timezone, now);
-      if (zn.minutes < timeToMinutes(profile.wakeTime) || zn.minutes >= 12 * 60) continue;
-      const { reminders } = await remindersFor(profile, now);
+      const { reminders } = await remindersFor(recipient, now);
       const summary = reminders.find((r) => r.key.startsWith("resumo:"));
-      if (summary) sent += await deliver(profile.userId, summary);
+      if (summary) sent += await deliver(recipient.profile.userId, summary);
     } catch (err) {
-      console.error("[resumo] falha para um atleta", err);
+      console.error("[resumo] falha para uma conta", err);
     }
-  }
+  });
   return sent;
 }
 

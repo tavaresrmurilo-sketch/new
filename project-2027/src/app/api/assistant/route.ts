@@ -5,6 +5,7 @@ import { getProfile, getSession } from "@/lib/auth/session";
 import { isAssistantRateLimited, loadHistory, runAssistantTurn } from "@/lib/ai/engine";
 import { TOOL_LABEL } from "@/lib/ai/labels";
 import { zonedNow } from "@/lib/dates";
+import { ageOn } from "@/lib/profile-options";
 import { db } from "@/lib/db";
 import { aiConversations, aiMessages } from "@/lib/db/schema";
 
@@ -60,7 +61,7 @@ export async function POST(request: Request) {
   await db.insert(aiMessages).values({ conversationId, userId, role: "user", content: message });
 
   const now = zonedNow(profile.timezone);
-  const ctx = { userId, userName: session.user.name, profile, now, today: now.date, conversationId };
+  const ctx = { userId, userName: session.user.name, profile, age: ageOn(session.user.birthDate, now.date), now, today: now.date, conversationId };
   const encoder = new TextEncoder();
   const convId = conversationId;
 

@@ -24,11 +24,13 @@
   --color-muted: #9ba1ab;
   --color-dim: #656b75;
 
-  --color-accent: #2f7cff;
-  --color-accent-bright: #64a6ff;
-  --color-accent-deep: #1652d8;
-  --color-accent-soft: rgb(47 124 255 / 0.14);
-  --color-accent-line: rgb(47 124 255 / 0.38);
+  /* Identidade: esmeralda → turquesa. O acento sólido mantém contraste com texto branco. */
+  --color-accent: #0a9099;
+  --color-accent-bright: #40e0d0;
+  --color-accent-deep: #076d74;
+  --color-accent-soft: rgb(20 190 200 / 0.13);
+  --color-accent-line: rgb(20 190 200 / 0.36);
+  --color-emerald: #10b981;
 
   --color-cyan: #2ad1f4;
   --color-ok: #34d27b;
@@ -76,7 +78,7 @@
   }
 
   ::selection {
-    background: rgb(47 124 255 / 0.4);
+    background: rgb(20 190 200 / 0.35);
     color: #fff;
   }
 
@@ -169,11 +171,20 @@
   background-image: linear-gradient(180deg, rgb(255 255 255 / 0.035), rgb(255 255 255 / 0) 42%);
 }
 
-/* Fundo do app: preto com um halo azul muito sutil no topo. */
+/* Fundo do app: preto com um halo esmeralda/turquesa muito sutil no topo. */
 @utility app-backdrop {
   background:
-    radial-gradient(900px 420px at 50% -240px, rgb(47 124 255 / 0.12), transparent 70%),
+    radial-gradient(700px 380px at 35% -220px, rgb(16 185 129 / 0.10), transparent 70%),
+    radial-gradient(700px 380px at 70% -240px, rgb(34 211 238 / 0.09), transparent 70%),
     var(--color-bg);
+}
+
+/* Gradiente da marca para textos de destaque (ex.: "2027" no logotipo). */
+@utility text-brand {
+  background-image: linear-gradient(120deg, #2bd49b 0%, #40e0d0 50%, #45e3f7 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 @keyframes stepIn {

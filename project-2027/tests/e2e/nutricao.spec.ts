@@ -1,7 +1,8 @@
 import { expect, test } from "./fixtures";
+import { todayInTestZone } from "./env";
 
 test.describe("Alimentação", () => {
-  test("ingredientes de casa geram sugestões, sem receitas com alérgenos do atleta", async ({ page }) => {
+  test("ingredientes de casa geram sugestões, sem receitas com alérgenos da pessoa", async ({ page }) => {
     await page.goto("/nutricao/geladeira");
     await page.locator("#pantry-items").fill("ovos, banana, aveia, leite, pão francês, tomate, arroz, feijão");
     await page.getByRole("button", { name: "Adicionar", exact: true }).click();
@@ -24,6 +25,25 @@ test.describe("Alimentação", () => {
     const main = page.locator("main");
     await expect(main.getByText("Leite sem lactose")).toBeVisible();
     await expect(main.getByText(/amendoim/i)).toHaveCount(0);
+  });
+
+  test("planejar a semana em um toque gera refeições e a lista de compras", async ({ page }) => {
+    await page.goto("/nutricao");
+    await expect(page.getByText("Planejamento da semana")).toBeVisible();
+    await expect(page.getByText("Hidratação", { exact: true }).first()).toBeVisible();
+    await page.getByRole("button", { name: "Planejar semana" }).click();
+    const toast = page.locator("[data-sonner-toast]").first();
+    await expect(toast).toContainText(/refeiç(ão|ões) planejadas? para os próximos 7 dias/);
+    // De novo: nada é duplicado.
+    await page.getByRole("button", { name: "Planejar semana" }).click();
+    await expect(page.locator("[data-sonner-toast]").getByText("A semana já está toda planejada.")).toBeVisible();
+
+    // Nenhuma refeição planejada usa receita com amendoim (alergia informada no cadastro).
+    await page.goto(`/agenda?d=${todayInTestZone(1)}`);
+    await expect(page.getByText("Almoço", { exact: true }).first()).toBeVisible();
+    await expect(page.locator("main").getByText(/amendoim/i)).toHaveCount(0);
+    await page.goto("/nutricao/compras");
+    await expect(page.getByRole("button", { name: /^Marcar .+ como comprado$/i }).first()).toBeVisible();
   });
 
   test("lista de compras: adicionar e marcar como comprado", async ({ page }) => {

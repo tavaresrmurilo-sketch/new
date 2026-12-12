@@ -11,7 +11,14 @@ export const SESSION_COOKIE = "p27_session";
 const SESSION_DAYS = 30;
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 180;
 
-export type SessionUser = { id: string; email: string; name: string };
+export type SessionUser = {
+  id: string;
+  email: string;
+  name: string;
+  birthDate: string | null;
+  /** Aceitou os Termos/Privacidade e autorizou o uso de dados de saúde (contas antigas podem não ter). */
+  consented: boolean;
+};
 
 export async function createSession(userId: string): Promise<void> {
   const token = randomToken(32);
@@ -45,6 +52,9 @@ export const getSession = cache(async (): Promise<{ sessionId: string; user: Ses
       id: users.id,
       email: users.email,
       name: users.name,
+      birthDate: users.birthDate,
+      termsAcceptedAt: users.termsAcceptedAt,
+      healthConsentAt: users.healthConsentAt,
     })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
@@ -58,7 +68,10 @@ export const getSession = cache(async (): Promise<{ sessionId: string; user: Ses
       .set({ lastSeenAt: new Date(), expiresAt: new Date(Date.now() + SESSION_DAYS * 86_400_000) })
       .where(eq(sessions.id, row.sessionId));
   }
-  return { sessionId: row.sessionId, user: { id: row.id, email: row.email, name: row.name } };
+  return {
+    sessionId: row.sessionId,
+    user: { id: row.id, email: row.email, name: row.name, birthDate: row.birthDate, consented: Boolean(row.termsAcceptedAt && row.healthConsentAt) },
+  };
 });
 
 export async function requireUser(): Promise<SessionUser> {
@@ -72,11 +85,19 @@ export const getProfile = cache(async (userId: string): Promise<Profile | null> 
   return row ?? null;
 });
 
-/** Usuário + perfil completo; envia para o onboarding se ainda não foi concluído. */
+/** Conta pronta para usar o app: configuração concluída, idade informada e aceites registrados. */
+export function needsOnboarding(user: SessionUser, profile: Profile | null): boolean {
+  return !profile?.onboardedAt || !user.birthDate || !user.consented;
+}
+
+/**
+ * Usuário + perfil completo; envia para a configuração inicial se ainda não foi concluída — ou
+ * se a conta é anterior ao cadastro público e ainda não tem data de nascimento e aceites.
+ */
 export async function requireProfile(): Promise<{ user: SessionUser; profile: Profile }> {
   const user = await requireUser();
   const profile = await getProfile(user.id);
-  if (!profile || !profile.onboardedAt) redirect("/onboarding");
+  if (!profile || needsOnboarding(user, profile)) redirect("/onboarding");
   return { user, profile };
 }
 

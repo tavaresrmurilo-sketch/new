@@ -18,7 +18,7 @@ export type LibraryItem = {
   measure: string;
   instructions: string;
   safetyTips: string;
-  divingBenefit: string;
+  benefit: string;
   custom: boolean;
   usedInPlans: number;
 };
@@ -119,14 +119,14 @@ export function ExerciseLibrary({ items }: { items: LibraryItem[] }) {
                 <p className="whitespace-pre-line text-muted">{selected.safetyTips}</p>
               </div>
             )}
-            {selected.divingBenefit && (
+            {selected.benefit && (
               <div>
-                <p className="label-caps mb-1.5 text-accent-bright">Para os saltos</p>
-                <p className="whitespace-pre-line text-muted">{selected.divingBenefit}</p>
+                <p className="label-caps mb-1.5 text-accent-bright">Benefícios</p>
+                <p className="whitespace-pre-line text-muted">{selected.benefit}</p>
               </div>
             )}
             <p className="text-xs text-dim">
-              {selected.usedInPlans > 0 ? `Presente em ${selected.usedInPlans} ficha${selected.usedInPlans > 1 ? "s" : ""}.` : "Ainda não está em nenhuma ficha."} Cargas e volumes devem ser definidos com o instrutor.
+              {selected.usedInPlans > 0 ? `Presente em ${selected.usedInPlans} ficha${selected.usedInPlans > 1 ? "s" : ""}.` : "Ainda não está em nenhuma ficha."} Ajuste cargas e volumes ao seu nível; se puder, conte com um profissional.
             </p>
             {selected.custom && (
               <div className="border-t border-line pt-4">

@@ -44,7 +44,7 @@ async function main() {
         equipment: ex.equipment,
         instructions: ex.instructions,
         safetyTips: ex.safetyTips,
-        divingBenefit: ex.divingBenefit,
+        benefit: ex.benefit,
         measure: ex.measure,
       })
       .onConflictDoUpdate({
@@ -56,7 +56,7 @@ async function main() {
           equipment: sql`excluded.equipment`,
           instructions: sql`excluded.instructions`,
           safetyTips: sql`excluded.safety_tips`,
-          divingBenefit: sql`excluded.diving_benefit`,
+          benefit: sql`excluded.diving_benefit`,
           measure: sql`excluded.measure`,
         },
       });

@@ -22,7 +22,7 @@ export default async function RoutinePage() {
   const weekDays = eachDay(weekStart, addDays(weekStart, 6));
   return (
     <div>
-      <PageHeader eyebrow="Organização" title="Rotina e hábitos" subtitle="Horários que organizam o seu dia e os hábitos que sustentam a preparação." />
+      <PageHeader eyebrow="Organização" title="Rotina e hábitos" subtitle="Horários que organizam o seu dia e os hábitos que sustentam a sua saúde." />
       <AgendaNav />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
@@ -37,7 +37,7 @@ export default async function RoutinePage() {
           />
           <CardBody className="pt-1">
             {habits.length === 0 ? (
-              <EmptyState compact title="Nenhum hábito" description="Crie hábitos que você quer manter durante a preparação." />
+              <EmptyState compact title="Nenhum hábito" description="Crie hábitos que você quer manter no dia a dia — beber água, alongar, dormir no horário." />
             ) : (
               <>
                 <HabitTracker habits={habits.map((h) => ({ id: h.id, name: h.name, targetDays: h.targetDays, doneDates: h.doneDates }))} days={weekDays} today={today} />

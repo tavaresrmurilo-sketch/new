@@ -1,41 +1,49 @@
-import { expect, test } from "./fixtures";
+import { expect, serverAction, test } from "./fixtures";
 
-test.describe("Evolução esportiva", () => {
-  test("competição com resultado e medalha aparece na galeria", async ({ page }) => {
-    await page.goto("/evolucao/competicoes");
+test.describe("Evolução individual", () => {
+  test("marca pessoal registrada aparece na lista", async ({ page }) => {
+    await page.goto("/evolucao/recordes");
     await page.getByRole("button", { name: "Nova", exact: true }).click();
     const sheet = page.getByRole("dialog");
-    await sheet.locator("#cf-name").fill("Torneio Regional de Verão");
-    await sheet.locator("#cf-loc").fill("Parque Aquático Municipal");
-    await sheet.locator("#cf-start").fill("2026-11-21");
-    await sheet.locator("#cf-level").selectOption("estadual");
-    await sheet.locator("#cf-status").selectOption("concluida");
-    await sheet.getByRole("button", { name: "Cadastrar competição" }).click();
-    await page.waitForURL(/\/evolucao\/competicoes\/[0-9a-f-]{36}/);
-
-    await page.getByRole("button", { name: "Resultado" }).click();
-    const result = page.getByRole("dialog");
-    await result.locator("#rf-event").selectOption("trampolim_3m");
-    await result.locator("#rf-place").fill("2");
-    await result.locator("#rf-total").fill("285,40");
-    await result.locator("#rf-medal").selectOption("prata");
-    await result.getByRole("button", { name: "Registrar resultado" }).click();
-    await expect(result).toBeHidden();
-    await expect(page.getByText("285,40").first()).toBeVisible();
-
-    await page.goto("/evolucao/medalhas");
-    await expect(page.getByText("Torneio Regional de Verão").first()).toBeVisible();
+    await sheet.locator("#pr-name").fill("Corrida de 5 km");
+    await sheet.locator("#pr-value").fill("31,5");
+    await sheet.locator("#pr-unit").fill("min");
+    await sheet.locator("#pr-dir").selectOption("menor");
+    await sheet.getByRole("button", { name: "Registrar marca" }).click();
+    await expect(sheet).toBeHidden();
+    await expect(page.getByText("Corrida de 5 km").first()).toBeVisible();
   });
 
-  test("nota do salto é calculada descartando a maior e a menor nota", async ({ page }) => {
-    await page.goto("/evolucao/saltos");
-    await page.locator("#df-code").fill("105B");
-    await page.locator("#df-dd").fill("2,4");
-    const judges = page.locator("input[name=judges]");
-    const scores = ["6,5", "7", "6,5", "7,5", "6"];
-    for (let i = 0; i < scores.length; i++) await judges.nth(i).fill(scores[i]);
-    await page.getByRole("button", { name: "Registrar salto" }).click();
-    // (6,5 + 7 + 6,5) × 2,4 = 48,00
-    await expect(page.getByText("48,00").first()).toBeVisible();
+  test("meta com progresso: criar e atualizar o valor atual", async ({ page }) => {
+    await page.goto("/evolucao/metas");
+    await page.getByRole("button", { name: "Nova", exact: true }).click();
+    const sheet = page.getByRole("dialog");
+    await sheet.locator("#gf-title-new").fill("Caminhar 10 mil passos por dia");
+    await sheet.locator("#gf-cur-new").fill("4");
+    await sheet.locator("#gf-target-new").fill("20");
+    await sheet.locator("#gf-unit-new").fill("dias");
+    await sheet.getByRole("button", { name: "Criar meta" }).click();
+    await expect(sheet).toBeHidden();
+    await expect(page.getByText("Caminhar 10 mil passos por dia").first()).toBeVisible();
+
+    const progress = page.locator('input[id^="gp-"]').first();
+    await progress.fill("6");
+    await serverAction(page, () => page.getByRole("button", { name: "Atualizar" }).first().click());
+    await page.reload();
+    await expect(page.locator('input[id^="gp-"]').first()).toHaveValue("6");
+  });
+
+  test("diário: registro do dia com humor e energia", async ({ page }) => {
+    await page.goto("/evolucao/diario");
+    await page.locator("#jf-content-new").fill("Treino leve, comi bem e dormi cedo. Amanhã: alongar antes de dormir.");
+    await page.locator("#jf-tags-new").fill("treino, sono");
+    await serverAction(page, () => page.getByRole("button", { name: "Salvar no diário" }).click());
+    await expect(page.getByText("Treino leve, comi bem e dormi cedo.", { exact: false }).first()).toBeVisible();
+  });
+
+  test("visão geral mostra a evolução das últimas semanas", async ({ page }) => {
+    await page.goto("/evolucao");
+    await expect(page.getByText("Treinos por semana").first()).toBeVisible();
+    await expect(page.getByText("Hábitos e hidratação").first()).toBeVisible();
   });
 });

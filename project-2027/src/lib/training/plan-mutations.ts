@@ -6,10 +6,11 @@ import { exercises, workoutPlanExercises, workoutPlans } from "@/lib/db/schema";
 import { zOptionalNumber, zWeekdays } from "@/lib/validation";
 
 /**
- * Alterações nas fichas de treino, compartilhadas entre o atleta (app) e o instrutor
- * (link de compartilhamento). Toda função confere que a ficha pertence ao atleta.
+ * Alterações nas fichas de treino, compartilhadas entre a pessoa (app) e o profissional
+ * (link de compartilhamento). Toda função confere que a ficha pertence à conta.
  */
 
+/** "atleta" e "instrutor" são os valores gravados no banco (mantidos por compatibilidade). */
 export type Actor = { kind: "atleta" | "instrutor"; name: string | null };
 
 export const PLAN_COLORS = ["blue", "cyan", "violet", "amber", "green", "rose"] as const;

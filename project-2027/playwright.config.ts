@@ -11,7 +11,7 @@ import { E2E } from "./tests/e2e/env";
  * Remoto (npm run test:e2e:remoto, com E2E_BASE_URL): roda contra o app publicado, sem tocar em
  * outros dados — cria uma conta de teste, usa e a exclui no final. Veja tests/e2e/env.ts.
  */
-const athleteSession = { storageState: E2E.storageState };
+const personSession = { storageState: E2E.storageState };
 // Atrás de um proxy HTTPS (variável HTTPS_PROXY), as requisições que os testes fazem fora do
 // navegador (`request`, `page.request`) também precisam passar por ele no modo remoto.
 const proxyServer = process.env.HTTPS_PROXY || process.env.https_proxy;
@@ -42,16 +42,16 @@ export default defineConfig({
       name: "android",
       dependencies: ["setup"],
       testIgnore: [/auth\.setup\.ts/, /conta\.teardown\.ts/, /iphone\.spec\.ts/],
-      use: { ...devices["Pixel 7"], ...athleteSession },
+      use: { ...devices["Pixel 7"], ...personSession },
     },
     {
       // Safari do iPhone emulado no Chromium (tela, user agent e toque do iPhone 13 Pro Max).
       name: "iphone",
       dependencies: ["setup"],
       testMatch: /iphone\.spec\.ts/,
-      use: { ...iphone, ...athleteSession },
+      use: { ...iphone, ...personSession },
     },
-    { name: "cleanup", testMatch: /conta\.teardown\.ts/, use: { ...devices["Pixel 7"], ...athleteSession } },
+    { name: "cleanup", testMatch: /conta\.teardown\.ts/, use: { ...devices["Pixel 7"], ...personSession } },
   ],
   webServer: E2E.remote
     ? undefined
@@ -66,7 +66,9 @@ export default defineConfig({
         env: {
           DATABASE_URL: E2E.databaseUrl,
           APP_SECRET: "e2e-only-secret-e2e-only-secret-0123456789",
-          SIGNUP_CODE: E2E.signupCode,
+          // Cadastro aberto ao público (sem código de convite), como em produção.
+          SIGNUP_MODE: "aberto",
+          SIGNUP_CODE: "",
           CRON_SECRET: E2E.cronSecret,
           // Sem chaves externas: o assistente roda no modo básico e as integrações ficam desligadas.
           AI_API_KEY: "",

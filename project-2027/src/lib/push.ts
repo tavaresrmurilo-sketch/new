@@ -53,7 +53,7 @@ export async function countSubscriptions(userId: string): Promise<number> {
 }
 
 /**
- * Envia a notificação para todos os aparelhos do atleta. Inscrições expiradas (404/410) são
+ * Envia a notificação para todos os aparelhos da pessoa. Inscrições expiradas (404/410) são
  * removidas na hora; outras falhas só depois de muitas tentativas seguidas sem sucesso.
  */
 export async function sendPush(userId: string, payload: PushPayload): Promise<{ sent: number; failed: number }> {

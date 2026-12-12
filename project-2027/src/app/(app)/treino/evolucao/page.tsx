@@ -135,7 +135,7 @@ export default async function StrengthProgressPage({ searchParams }: PageProps<"
               />
             )}
             <p className="mt-4 text-xs leading-relaxed text-dim">
-              O 1RM estimado (fórmula de Epley) é só uma referência de progresso calculada das suas séries. Não faça testes de carga máxima sem a supervisão do instrutor.
+              O 1RM estimado (fórmula de Epley) é só uma referência de progresso calculada das suas séries. Não faça testes de carga máxima sem a supervisão de um profissional.
             </p>
           </CardBody>
         </Card>

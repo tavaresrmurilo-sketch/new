@@ -3,6 +3,7 @@ import { and, asc, count, desc, eq, gte } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { aiConversations, aiMessages, type AssistantActionView, type Profile } from "@/lib/db/schema";
 import { aiConfig } from "@/lib/env";
+import { ADULT_AGE } from "@/lib/profile-options";
 import { AiTurnError, runAnthropicTurn } from "./anthropic";
 import { runLocalTurn } from "./local";
 import { runOpenAiTurn } from "./openai";
@@ -13,25 +14,31 @@ export const MESSAGES_PER_HOUR = 60;
 
 export type AssistantMode =
   | { mode: "ia"; provider: "anthropic" | "openai"; model: string }
-  | { mode: "basico"; reason: "sem_chave" | "desativado" };
+  | { mode: "basico"; reason: "sem_chave" | "desativado" | "idade" | "sem_consentimento" };
 
-/** Como o assistente vai responder para este atleta (sem expor a chave). */
-export function assistantMode(profile: Pick<Profile, "aiEnabled">): AssistantMode {
+/**
+ * Como o assistente vai responder para esta pessoa (sem expor a chave). A IA externa só é usada
+ * por maiores de 18 anos que consentiram com o envio dos dados (regras do provedor e LGPD);
+ * nos demais casos, o modo básico responde dentro do app, sem enviar nada para fora.
+ */
+export function assistantMode(profile: Pick<Profile, "aiEnabled" | "aiConsentAt">, age: number | null): AssistantMode {
   const config = aiConfig();
   if (!config) return { mode: "basico", reason: "sem_chave" };
+  if (age === null || age < ADULT_AGE) return { mode: "basico", reason: "idade" };
   if (!profile.aiEnabled) return { mode: "basico", reason: "desativado" };
+  if (!profile.aiConsentAt) return { mode: "basico", reason: "sem_consentimento" };
   return { mode: "ia", provider: config.provider, model: config.model };
 }
 
 const STATUS_NOTE: Record<AssistantActionView["status"], string> = {
   pendente: "aguardando confirmação",
-  confirmada: "confirmada pelo atleta",
-  cancelada: "cancelada pelo atleta",
+  confirmada: "confirmada pela pessoa",
+  cancelada: "cancelada pela pessoa",
   expirada: "expirou sem confirmação",
   falhou: "falhou",
 };
 
-/** Últimas mensagens da conversa no formato da API (alternando papéis, começando pelo atleta). */
+/** Últimas mensagens da conversa no formato da API (alternando papéis, começando pela pessoa). */
 export async function loadHistory(userId: string, conversationId: string, limit = 20): Promise<ChatTurn[]> {
   const rows = await db
     .select({ role: aiMessages.role, content: aiMessages.content, actions: aiMessages.actions })
@@ -57,7 +64,7 @@ export async function loadHistory(userId: string, conversationId: string, limit 
     else turns.push({ role, content });
   }
   while (turns.length > 0 && turns[0].role !== "user") turns.shift();
-  // A nova mensagem do atleta entra depois: o histórico precisa terminar com o assistente.
+  // A nova mensagem da pessoa entra depois: o histórico precisa terminar com o assistente.
   while (turns.length > 0 && turns[turns.length - 1].role === "user") turns.pop();
   return turns;
 }
@@ -126,7 +133,7 @@ export async function runAssistantTurn(ctx: ToolContext, history: ChatTurn[], me
     return { text: streamed, actions: streamedActions, engine: "local", notice };
   };
 
-  const mode = assistantMode(ctx.profile);
+  const mode = assistantMode(ctx.profile, ctx.age);
   const config = aiConfig();
   if (mode.mode === "basico" || !config) return local();
 

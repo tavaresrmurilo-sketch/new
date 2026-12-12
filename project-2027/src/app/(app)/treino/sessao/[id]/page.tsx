@@ -43,7 +43,7 @@ export default async function SessionPage({ params }: PageProps<"/treino/sessao/
         measure: s.exercise.measure,
         instructions: d?.instructions ?? "",
         safetyTips: d?.safetyTips ?? "",
-        divingBenefit: d?.divingBenefit ?? "",
+        benefit: d?.benefit ?? "",
         notes: planNotes.get(s.exerciseId) ?? "",
         last: lastPerf ? { loadKg: lastPerf.loadKg, reps: lastPerf.reps, date: lastPerf.date } : null,
         sets: [],

@@ -1,6 +1,6 @@
 "use client";
 
-import { BedDouble, CalendarDays, CheckSquare, Dumbbell, Moon, Sunrise, Trophy, UtensilsCrossed } from "lucide-react";
+import { BedDouble, CalendarDays, CheckSquare, Dumbbell, Moon, Sunrise, UtensilsCrossed } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { EventForm, type EventDefaults } from "@/app/(app)/agenda/_components/event-form";
@@ -20,8 +20,6 @@ function iconFor(item: AgendaItem) {
       return item.title === "Acordar" ? <Sunrise className={cls} /> : <Moon className={cls} />;
     case "tarefa":
       return <CheckSquare className={cls} />;
-    case "competicao":
-      return <Trophy className={cls} />;
     case "descanso":
       return <BedDouble className={cls} />;
     default:
@@ -31,7 +29,6 @@ function iconFor(item: AgendaItem) {
 
 function colorFor(item: AgendaItem): string {
   if (item.kind === "treino") return "var(--color-accent)";
-  if (item.kind === "competicao") return "var(--color-gold)";
   if (item.kind === "refeicao" || item.kind === "sono") return "var(--color-dim)";
   if (item.kind === "google") return "var(--color-silver)";
   return categoryColor(item.category);

@@ -8,12 +8,10 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader, SectionTitle } from "@/components/ui/page-header";
 import { SheetButton } from "@/components/ui/sheet";
 import { getContext } from "@/lib/context";
-import { bestCompetitionTotals, getCompetitions, getDiveScores, getPersonalRecords } from "@/lib/data/sports";
+import { getPersonalRecords } from "@/lib/data/sports";
 import { getStrengthBests } from "@/lib/data/training";
 import { formatDateBr, formatDateShort } from "@/lib/dates";
 import { labelOf, PR_CATEGORIES } from "@/lib/labels";
-import { DIVE_EVENT_LABEL } from "@/lib/profile-defaults";
-import { formatScore } from "@/lib/sports/dive";
 import { deleteRecord } from "../actions";
 import { EvoNav } from "../_components/evo-nav";
 import { RecordForm } from "../_components/forms";
@@ -24,7 +22,7 @@ const fmt = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 2 
 
 export default async function RecordsPage() {
   const { user, today } = await getContext();
-  const [records, competitions, dives, strength] = await Promise.all([getPersonalRecords(user.id), getCompetitions(user.id), getDiveScores(user.id), getStrengthBests(user.id)]);
+  const [records, strength] = await Promise.all([getPersonalRecords(user.id), getStrengthBests(user.id)]);
 
   const groups = new Map<string, typeof records>();
   for (const r of records) groups.set(r.name, [...(groups.get(r.name) ?? []), r]);
@@ -36,22 +34,14 @@ export default async function RecordsPage() {
     return { name, list: [...list].sort((a, b) => b.date.localeCompare(a.date)), best, first };
   });
 
-  const compBests = [...bestCompetitionTotals(competitions).entries()];
-  const diveBests = new Map<string, { code: string; event: string; total: number; date: string }>();
-  for (const d of dives) {
-    const key = `${d.event}:${d.diveCode}`;
-    const current = diveBests.get(key);
-    if (!current || d.totalScore > current.total) diveBests.set(key, { code: d.diveCode, event: d.event, total: d.totalScore, date: d.date });
-  }
-  const topDives = [...diveBests.values()].sort((a, b) => b.total - a.total).slice(0, 5);
-  const topStrength = [...strength].sort((a, b) => b.e1rm - a.e1rm).slice(0, 5);
+  const topStrength = [...strength].sort((a, b) => b.e1rm - a.e1rm).slice(0, 8);
 
   return (
     <div>
       <PageHeader
         eyebrow="Evolução"
         title="Recordes"
-        subtitle="Suas melhores marcas: as que você registra (testes físicos, listas de saltos) e as calculadas dos seus registros."
+        subtitle="Suas melhores marcas: as que você registra (corrida, prancha, flexibilidade, cargas) e as calculadas dos seus treinos."
         actions={
           <SheetButton title="Nova marca" label="Nova" icon={<Plus className="size-4" />}>
             <RecordForm today={today} />
@@ -60,71 +50,30 @@ export default async function RecordsPage() {
       />
       <EvoNav />
 
-      <SectionTitle className="mt-0">Calculados dos seus registros</SectionTitle>
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card>
-          <CardHeader label="Competições" title="Melhor nota por prova" />
-          <CardBody className="pt-2">
-            {compBests.length === 0 ? (
-              <p className="py-3 text-sm text-muted">Aparece quando você registrar resultados com nota total.</p>
-            ) : (
-              <ul className="divide-y divide-line">
-                {compBests.map(([event, b]) => (
-                  <li key={event} className="py-2.5">
-                    <div className="flex items-baseline justify-between gap-3">
-                      <span className="text-sm text-fg">{DIVE_EVENT_LABEL[event] ?? event}</span>
-                      <span className="num text-xl font-bold text-fg">{formatScore(b.total)}</span>
-                    </div>
-                    <p className="truncate text-[11px] text-dim">
-                      {b.competition} · {formatDateBr(b.date)}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardBody>
-        </Card>
-        <Card>
-          <CardHeader label="Saltos" title="Maiores notas" href="/evolucao/saltos" hrefLabel="Saltos" />
-          <CardBody className="pt-2">
-            {topDives.length === 0 ? (
-              <p className="py-3 text-sm text-muted">Aparece quando você registrar notas de saltos.</p>
-            ) : (
-              <ul className="divide-y divide-line">
-                {topDives.map((d) => (
-                  <li key={`${d.event}-${d.code}`} className="flex items-baseline justify-between gap-3 py-2.5">
-                    <span className="min-w-0">
-                      <span className="num text-lg font-bold text-fg">{d.code}</span>
-                      <span className="ml-2 text-[11px] text-dim">
-                        {DIVE_EVENT_LABEL[d.event] ?? d.event} · {formatDateShort(d.date)}
-                      </span>
+      <SectionTitle className="mt-0">Força · calculado dos seus treinos</SectionTitle>
+      <Card>
+        <CardHeader label="1RM estimado" title="Melhores cargas" href="/treino/evolucao" hrefLabel="Evolução da força" />
+        <CardBody className="pt-2">
+          {topStrength.length === 0 ? (
+            <p className="py-3 text-sm text-muted">Aparece quando você concluir treinos com carga registrada.</p>
+          ) : (
+            <ul className="grid gap-x-6 divide-y divide-line sm:grid-cols-2 sm:divide-y-0">
+              {topStrength.map((s) => (
+                <li key={s.exerciseId} className="flex items-center justify-between gap-3 py-2.5 sm:border-b sm:border-line">
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm text-fg">{s.name}</span>
+                    <span className="block text-[11px] text-dim">
+                      {s.reps}×{fmt(s.bestLoad)} kg · {formatDateShort(s.date)}
                     </span>
-                    <span className="num text-xl font-bold text-fg">{formatScore(d.total)}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardBody>
-        </Card>
-        <Card>
-          <CardHeader label="Academia" title="1RM estimado" href="/treino/evolucao" hrefLabel="Força" />
-          <CardBody className="pt-2">
-            {topStrength.length === 0 ? (
-              <p className="py-3 text-sm text-muted">Aparece quando você concluir treinos com carga registrada.</p>
-            ) : (
-              <ul className="divide-y divide-line">
-                {topStrength.map((s) => (
-                  <li key={s.exerciseId} className="flex items-baseline justify-between gap-3 py-2.5">
-                    <span className="min-w-0 truncate text-sm text-fg">{s.name}</span>
-                    <span className="num shrink-0 text-lg font-bold text-fg">{fmt(s.e1rm)} kg</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <p className="mt-2 text-[11px] leading-relaxed text-dim">Referência calculada das séries, não um teste de carga máxima.</p>
-          </CardBody>
-        </Card>
-      </div>
+                  </span>
+                  <span className="num shrink-0 text-lg font-bold text-fg">{fmt(s.e1rm)} kg</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-2 text-[11px] leading-relaxed text-dim">Referência calculada das suas séries, não um teste de carga máxima.</p>
+        </CardBody>
+      </Card>
 
       <SectionTitle>Marcas registradas</SectionTitle>
       {manual.length === 0 ? (
@@ -132,7 +81,7 @@ export default async function RecordsPage() {
           <EmptyState
             icon={<TrendingUp />}
             title="Nenhuma marca registrada"
-            description="Registre testes físicos (impulsão vertical, prancha, flexibilidade) e outras marcas pessoais para acompanhar a evolução."
+            description="Registre marcas pessoais — tempo de corrida, prancha, flexões, flexibilidade — e acompanhe a sua evolução."
           />
         </Card>
       ) : (

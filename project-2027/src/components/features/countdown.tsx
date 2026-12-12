@@ -10,7 +10,7 @@ function parts(ms: number) {
   return { days, hours, minutes };
 }
 
-/** Contagem regressiva ao vivo até o retorno (o instante vem do servidor, no fuso do atleta). */
+/** Contagem regressiva ao vivo até o marco pessoal (o instante vem do servidor, no fuso da pessoa). */
 export function Countdown({ targetIso, initialNowIso }: { targetIso: string; initialNowIso: string }) {
   const target = new Date(targetIso).getTime();
   const now = useNow(new Date(initialNowIso).getTime(), 30_000);

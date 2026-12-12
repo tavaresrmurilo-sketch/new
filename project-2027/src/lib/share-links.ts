@@ -5,8 +5,9 @@ import { db } from "@/lib/db";
 import { profiles, shareLinks, users } from "@/lib/db/schema";
 
 /**
- * Links de acesso do instrutor às fichas de treino. O token (32 bytes aleatórios) aparece
- * uma única vez para o atleta; no banco fica só o hash SHA-256.
+ * Links de acesso do profissional (personal, professor) às fichas de treino. O token
+ * (32 bytes aleatórios) aparece uma única vez para a pessoa; no banco fica só o hash SHA-256.
+ * O link expõe apenas o nome, o nível, o local de treino, as fichas e o histórico de treinos.
  */
 
 export const MAX_ACTIVE_LINKS = 5;
@@ -26,8 +27,8 @@ export type ResolvedShareLink = {
   label: string;
   expiresAt: Date;
   athleteName: string;
-  club: string | null;
-  coachName: string | null;
+  experienceLevel: string;
+  trainingPlace: string;
   timezone: string;
 };
 
@@ -43,8 +44,8 @@ export async function resolveShareLink(token: string): Promise<ResolvedShareLink
       expiresAt: shareLinks.expiresAt,
       lastUsedAt: shareLinks.lastUsedAt,
       athleteName: users.name,
-      club: profiles.club,
-      coachName: profiles.coachName,
+      experienceLevel: profiles.experienceLevel,
+      trainingPlace: profiles.trainingPlace,
       timezone: profiles.timezone,
     })
     .from(shareLinks)

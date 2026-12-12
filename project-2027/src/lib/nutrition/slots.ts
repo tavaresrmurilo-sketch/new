@@ -45,7 +45,7 @@ export function timeToMinutes(time: string): number {
 export type SlotSchedule = { slot: MealSlot; time: string; minutes: number };
 
 /**
- * Horários de refeição do dia, em ordem. Pré e pós-treino só entram em dias de academia;
+ * Horários de refeição do dia, em ordem. Pré e pós-treino só entram em dias de treino;
  * nesses dias o lanche da tarde dá lugar a eles quando os horários coincidem.
  */
 export function daySchedule(mealTimes: MealTimes, isGymDay: boolean): SlotSchedule[] {

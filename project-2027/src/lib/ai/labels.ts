@@ -8,7 +8,7 @@ export const TOOL_LABEL: Record<string, string> = {
   ver_receita: "Abrindo a receita",
   ver_geladeira: "Olhando a geladeira",
   ver_resumo_semanal: "Calculando a semana",
-  ver_evolucao_esportiva: "Consultando a evolução",
+  ver_evolucao: "Consultando a evolução",
   ver_recuperacao: "Consultando a recuperação",
   propor_tarefa: "Preparando a tarefa",
   propor_compromisso: "Preparando o compromisso",

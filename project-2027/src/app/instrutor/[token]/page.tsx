@@ -9,6 +9,7 @@ import { SheetButton } from "@/components/ui/sheet";
 import { getExerciseOptions, getHistory, getPlansWithItems, getStrengthBests } from "@/lib/data/training";
 import { addDays, formatDateBr, formatDateShort, weekdayLong, zonedNow } from "@/lib/dates";
 import { resolveShareLink } from "@/lib/share-links";
+import { LEVEL_LABEL, placePhrase } from "@/lib/profile-options";
 import { MUSCLE_GROUP_LABEL } from "@/lib/training/exercise-library";
 import { AddPlanItemForm, PlanItemRow, type PlanItemActions } from "@/app/(app)/treino/_components/plan-item-forms";
 import { PlanForm } from "@/app/(app)/treino/_components/plan-form";
@@ -16,7 +17,7 @@ import { planColor } from "@/app/(app)/treino/_components/plan-color";
 import { instructorAddItem, instructorCreatePlan, instructorMoveItem, instructorRemoveItem, instructorUpdateItem, instructorUpdatePlan } from "./actions";
 
 export const metadata: Metadata = {
-  title: "Fichas de treino · acesso do instrutor",
+  title: "Fichas de treino · acesso do profissional",
   referrer: "no-referrer",
   robots: { index: false, follow: false },
 };
@@ -32,7 +33,7 @@ function Shell({ children }: { children: React.ReactNode }) {
           <LogoMark className="size-8" />
           <Wordmark className="text-[18px]" />
           <Badge tone="accent" className="ml-auto">
-            Acesso do instrutor
+            Acesso do profissional
           </Badge>
         </div>
       </header>
@@ -64,7 +65,7 @@ export default async function InstructorPage({ params }: PageProps<"/instrutor/[
           <EmptyState
             icon={<Link2Off />}
             title="Link inválido ou expirado"
-            description="Este acesso não está mais disponível. Peça ao atleta um novo link (ele pode gerar em Ajustes › Acesso do instrutor)."
+            description="Este acesso não está mais disponível. Peça um novo link a quem compartilhou (é gerado em Ajustes › Acesso do profissional)."
           />
         </Card>
       </Shell>
@@ -93,10 +94,10 @@ export default async function InstructorPage({ params }: PageProps<"/instrutor/[
 
   return (
     <Shell>
-      <p className="label-caps text-accent-bright">Fichas de academia</p>
+      <p className="label-caps text-accent-bright">Fichas de treino</p>
       <h1 className="num mt-2 text-[40px] font-bold uppercase leading-none tracking-tight text-fg">{link.athleteName}</h1>
       <p className="mt-3 text-sm text-muted">
-        {[link.club, link.coachName ? `Técnico: ${link.coachName}` : null].filter(Boolean).join(" · ") || "Atleta de saltos ornamentais"}
+        Nível {(LEVEL_LABEL[link.experienceLevel] ?? "iniciante").toLowerCase()} · treina {placePhrase(link.trainingPlace)}
       </p>
       <p className="mt-1 text-xs text-dim">
         Link “{link.label}” · válido até {formatDateBr(zonedNow(link.timezone, link.expiresAt).date)}
@@ -105,7 +106,7 @@ export default async function InstructorPage({ params }: PageProps<"/instrutor/[
       <div className="mt-5 flex items-start gap-3 rounded-2xl border border-line bg-surface px-4 py-3 text-xs leading-relaxed text-muted">
         <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent-bright" />
         <span>
-          Atleta adolescente de saltos ornamentais em preparação para 2027. Priorize técnica correta, progressão gradual de carga, descanso e trabalho de aterrissagem, core e mobilidade. As alterações aparecem para {firstName} como feitas por “{link.label}”.
+          Priorize técnica correta, progressão gradual de carga, aquecimento e dias de descanso. As alterações aparecem para {firstName} como feitas por “{link.label}”.
         </span>
       </div>
 
@@ -153,7 +154,7 @@ export default async function InstructorPage({ params }: PageProps<"/instrutor/[
                     {plan.notes && <p className="mt-3 whitespace-pre-line rounded-2xl bg-surface-2 px-4 py-3 text-sm leading-relaxed text-muted">{plan.notes}</p>}
                     <p className="mt-3 text-[11px] text-dim">
                       Atualizada em {fmt.format(plan.updatedAt)}
-                      {plan.updatedBy === "instrutor" ? ` por ${plan.updatedByName ?? "instrutor"}` : ` por ${firstName}`}
+                      {plan.updatedBy === "instrutor" ? ` por ${plan.updatedByName ?? "profissional"}` : ` por ${firstName}`}
                     </p>
                   </CardBody>
                 </Card>
@@ -186,7 +187,7 @@ export default async function InstructorPage({ params }: PageProps<"/instrutor/[
       )}
       {archivedCount > 0 && (
         <p className="mt-3 text-xs text-dim">
-          {archivedCount} {archivedCount === 1 ? "ficha arquivada pelo atleta não aparece" : "fichas arquivadas pelo atleta não aparecem"} aqui.
+          {archivedCount} {archivedCount === 1 ? "ficha arquivada não aparece" : "fichas arquivadas não aparecem"} aqui.
         </p>
       )}
 
@@ -223,7 +224,7 @@ export default async function InstructorPage({ params }: PageProps<"/instrutor/[
                         </li>
                       ))}
                     </ul>
-                    {s.notes && <p className="mt-3 whitespace-pre-line rounded-xl bg-surface-2 px-3 py-2 text-xs leading-relaxed text-muted">Observação do atleta: {s.notes}</p>}
+                    {s.notes && <p className="mt-3 whitespace-pre-line rounded-xl bg-surface-2 px-3 py-2 text-xs leading-relaxed text-muted">Observação de {firstName}: {s.notes}</p>}
                   </div>
                 </details>
               </li>
@@ -254,7 +255,7 @@ export default async function InstructorPage({ params }: PageProps<"/instrutor/[
       )}
 
       <p className="mt-10 text-center text-[11px] leading-relaxed text-dim">
-        Acesso restrito às fichas e ao histórico de treinos. O atleta pode revogar este link a qualquer momento.
+        Acesso restrito às fichas e ao histórico de treinos. {firstName} pode revogar este link a qualquer momento.
       </p>
     </Shell>
   );

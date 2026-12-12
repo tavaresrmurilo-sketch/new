@@ -2,7 +2,7 @@
   "name": "project-2027",
   "version": "1.0.0",
   "private": true,
-  "description": "PROJECT 2027 — rotina, preparação física, alimentação e evolução esportiva de um atleta de saltos ornamentais.",
+  "description": "PROJECT 2027 — plataforma de saúde, alimentação, atividade física e hábitos saudáveis.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -19,7 +19,8 @@
     "db:studio": "drizzle-kit studio",
     "vapid": "tsx scripts/generate-vapid.ts",
     "secret": "node -e \"console.log(require('crypto').randomBytes(32).toString('base64'))\"",
-    "icons": "tsx scripts/generate-icons.ts"
+    "icons": "tsx scripts/generate-icons.ts",
+    "test:integracao": "vitest run --config vitest.integration.config.mts"
   },
   "engines": {
     "node": ">=20.9.0"

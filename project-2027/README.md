@@ -1,8 +1,8 @@
 # PROJECT 2027
 
-App pessoal de preparação para um atleta de saltos ornamentais: rotina, academia, alimentação, sono, recuperação e evolução esportiva até a volta às piscinas em 2027. Funciona no celular como app instalado (PWA), com os dados na nuvem: não depende de computador ligado.
+Plataforma pública de saúde, alimentação, atividade física e hábitos saudáveis. Qualquer pessoa a partir de 13 anos cria a própria conta (de 13 a 17, com a ciência do responsável legal) e recebe uma configuração inicial conforme objetivos, idade, rotina, local de treino e preferências alimentares. Funciona no navegador e no celular como app instalado (PWA), com os dados na nuvem.
 
-> **Cuidados de saúde.** A alimentação prioriza comer o suficiente, de forma variada e adequada ao crescimento e ao esporte. O app **não** tem metas de emagrecimento, déficit calórico, jejum, dietas restritivas nem contagem de calorias. Alergias bloqueiam receitas e substituições. Os treinos priorizam técnica, descanso e progressão gradual com supervisão profissional. Nada aqui substitui nutricionista, médico ou treinador.
+> **Cuidados de saúde.** As recomendações seguem a faixa etária: para menores de 18 anos não há metas de emagrecimento, déficit calórico, jejum, dietas restritivas nem contagem de calorias, e o sono de referência é de 8 a 10 h. Para adultos, mudanças são sempre graduais. Alergias e restrições bloqueiam receitas e substituições. Os treinos priorizam técnica, descanso e progressão gradual. Nada aqui substitui médico, nutricionista ou profissional de educação física.
 
 - [O que tem no app](#o-que-tem-no-app)
 - [Publicar na Vercel com Neon](#publicar-na-vercel-com-neon) (passo a passo)
@@ -16,14 +16,16 @@ App pessoal de preparação para um atleta de saltos ornamentais: rotina, academ
 
 | Área | O que faz |
 |---|---|
-| **Hoje** | Saudação, agenda do dia, próxima refeição sugerida, treino do dia, tarefas pendentes, hábitos, prontidão, hidratação, resumo da semana e contagem regressiva configurável. |
+| **Início (público)** | Página de apresentação, Termos de Uso e Política de Privacidade (LGPD). |
+| **Hoje** | Painel: progresso do dia (água, hábitos, refeições e treino), calendário da semana, próximo treino, próxima refeição, hábitos, meta de hidratação, agenda, tarefas, prontidão e evolução individual. Marco pessoal opcional com contagem regressiva. |
 | **Agenda** | Calendário, compromissos (com repetição e lembrete), tarefas (prioridade, categoria, repetição), rotina com horários de refeições, academia e sono, e hábitos. Google Agenda opcional. |
-| **Treino** | Fichas editáveis por você ou pelo instrutor, sessão com séries, repetições e cargas (salva a cada série), cronômetro de descanso, histórico, evolução de força, biblioteca de exercícios com execução, cuidados de segurança e benefício para os saltos, e recomendações de recuperação. |
-| **Nutrição** | Sugestões para café da manhã, lanches, almoço, pré e pós-treino, jantar e ceia conforme seus horários e o treino do dia; geladeira, armário e freezer; "com o que tenho"; receitas com passo a passo e substituições seguras; lista de compras automática; receitas novas com IA (opcional). |
+| **Treino** | Planos prontos por nível (iniciante, intermediário, avançado) para academia, casa, aeróbico e alongamento; fichas editáveis por você ou por um profissional (link sem conta); sessão com séries, repetições e cargas (salva a cada série), cronômetro de descanso, histórico, evolução de força, biblioteca de exercícios com execução e cuidados de segurança, dias de descanso e recomendações de recuperação. |
+| **Alimentação** | Planejamento automático da semana (só preenche horários vazios, varia as receitas e respeita alergias, padrão alimentar e preferências), sugestões conforme objetivos e horários, registro de refeições, hidratação, geladeira e armário, "com o que tenho", biblioteca de receitas saudáveis com substituições seguras, lista de compras automática e receitas novas com IA (opcional). |
 | **Assistente** | Responde "O que posso comer agora?", "O que posso preparar com o que tenho?", "Qual é meu treino de hoje?", "Quais são meus compromissos?", "Como posso organizar meu dia?", "Como foi minha evolução nesta semana?". Cria tarefas, compromissos, refeições planejadas, itens da lista de compras e da geladeira e dias de descanso **somente depois que você confirma**. Sem chave de IA, funciona em modo básico com os seus dados. |
-| **Evolução** | Competições e resultados, galeria de medalhas, notas por salto (com descarte da maior e da menor nota), recordes, índices, metas para 2027, diário de treino, relatório semanal e gráficos. |
-| **Recuperação** | Sono, check-in de prontidão (energia, dor muscular, humor, estresse), hidratação, dias de descanso e rotinas de mobilidade guiadas. |
-| **Ajustes** | Perfil, preparação, rotina, alimentação e alergias, notificações, Google Agenda, link do instrutor, assistente, senha e aparelhos conectados, exportação e exclusão dos dados. |
+| **Evolução** | Constância semana a semana (treinos, hábitos, hidratação e sono), metas, recordes pessoais, força estimada dos treinos, diário e relatório semanal. |
+| **Recuperação** | Sono com referência por idade, check-in de prontidão (energia, dor muscular, humor, estresse), hidratação, dias de descanso e rotinas de alongamento e mobilidade guiadas. |
+| **Lembretes** | Água, refeições, treino, movimento nos dias sem treino, alongamento, hábitos pendentes, check-in, compromissos, tarefas e hora de dormir — cada um ligável e com horário próprio. |
+| **Ajustes** | Perfil, objetivos, rotina, alimentação e alergias, notificações, marco pessoal, Google Agenda, link do profissional, assistente, senha e aparelhos conectados, exportação e exclusão dos dados. |
 
 ## Publicar na Vercel com Neon
 
@@ -51,15 +53,15 @@ As tabelas são criadas automaticamente a cada deploy: o `vercel.json` manda a V
    |---|---|
    | `DATABASE_URL` | a connection string da Neon (se não usou a integração do passo 1) |
    | `APP_SECRET` | um segredo com 32+ caracteres: rode `npm run secret` ou `openssl rand -base64 32` |
-   | `SIGNUP_CODE` | um código só seu, por exemplo `saltos-2027-xyz` (recomendado) |
+   | `PRIVACY_CONTACT` | contato do encarregado de dados, exibido na Política de Privacidade (recomendado) |
 
 5. **Deploy.** O app sai da branch de produção do projeto (normalmente a `main`).
 
 ### 3. Primeiro acesso
 
-1. Abra o endereço do projeto (em produção: `https://project-2027-app.vercel.app`). Na primeira vez aparece **Vamos começar**: crie a conta principal (com o `SIGNUP_CODE`, se você definiu).
-2. Responda o onboarding: atleta e provas, datas da preparação, rotina e dias de academia, alimentação e alergias. Ele pode importar fichas iniciais de treino e hábitos.
-3. Depois disso o cadastro fica fechado (ou exige o `SIGNUP_CODE`).
+1. Abra o endereço do projeto (em produção: `https://project-2027-app.vercel.app`): aparece a página de apresentação. Toque em **Criar conta**.
+2. A configuração inicial pergunta objetivos, idade, nível, local e dias de treino, rotina, alimentação e alergias, e já cria um plano de treino adequado e hábitos iniciais.
+3. O cadastro é aberto ao público, com proteções contra abuso (veja [Cadastro e proteção contra abuso](#cadastro-e-proteção-contra-abuso)).
 
 ### 4. Instalar no celular
 
@@ -71,7 +73,7 @@ As tabelas são criadas automaticamente a cada deploy: o `vercel.json` manda a V
 
 **Android:** no Chrome, menu **⋮ → Instalar app** (ou **Adicionar à tela inicial**).
 
-Instalado, ele abre em tela cheia, com atalhos para Hoje, Treino, Assistente e Recuperação (no Android, segurando o ícone), e mostra uma tela própria quando estiver sem internet.
+Instalado, ele abre em tela cheia, com atalhos para Hoje, Treino, Assistente e Alimentação (no Android, segurando o ícone), e mostra uma tela própria quando estiver sem internet. O ícone (coração em duas fitas, esmeralda e turquesa) é gerado por `npm run icons` a partir de `src/lib/brand.ts`.
 
 > **Mudou alguma variável na Vercel?** Ela só vale depois de um novo deploy: **Deployments → ⋯ → Redeploy**.
 
@@ -98,7 +100,7 @@ O assistente e as receitas com IA funcionam com dois tipos de provedor. A produ�
 
 3. Redeploy e, no app, **Ajustes → Assistente → Testar conexão**.
 
-Na camada gratuita, o Google pode usar as conversas para melhorar os produtos dele (inclusive com revisão humana). Evite escrever no assistente dados que você não quer compartilhar; o app só envia a pergunta e os dados que o assistente consultar (agenda, treinos, refeições), nunca e-mail ou senha.
+Na camada gratuita, o Google pode usar as conversas para melhorar os produtos dele (inclusive com revisão humana). Por isso o assistente com IA externa só fica disponível para maiores de 18 anos que consentirem em **Ajustes → Assistente**; o app envia a pergunta, a faixa etária e os dados que o assistente consultar, nunca nome, e-mail, data de nascimento ou senha. Para uso público em escala, prefira um plano pago do provedor (e defina `AI_PAID_TIER=true`, que ajusta o aviso de privacidade).
 
 **Anthropic (Claude, pago por uso):** crie uma chave no [Claude Console](https://console.anthropic.com) (com créditos em **Billing**), defina `ANTHROPIC_API_KEY` e remova `AI_PROVIDER`/`AI_BASE_URL`. Opcionais: `AI_MODEL` (padrão `claude-opus-5-5`; `claude-haiku-5-5` custa bem menos) e `AI_EFFORT` (`low` por padrão).
 
@@ -116,7 +118,7 @@ Gere as chaves uma vez só. Se precisar trocá-las, cada aparelho que já tinha 
 
 ### Lembretes no horário (agendador)
 
-As notificações de refeições, academia, compromissos, tarefas, água e sono saem quando um agendador chama o app **a cada 15 minutos**, 24 h por dia: cada lembrete sai na execução mais próxima do horário (no máximo ~8 minutos antes ou ~7 depois; os textos usam horário absoluto, como "Começa às 16:00"). O plano gratuito da Vercel só permite agendamentos diários, por isso é usado um serviço externo gratuito. Não use intervalo menor: veja a cota da Neon no passo 1.
+As notificações de refeições, treino, movimento, alongamento, hábitos, compromissos, tarefas, água e sono saem quando um agendador chama o app **a cada 15 minutos**, 24 h por dia: cada lembrete sai na execução mais próxima do horário (no máximo ~8 minutos antes ou ~7 depois; os textos usam horário absoluto, como "Começa às 16:00"). O plano gratuito da Vercel só permite agendamentos diários, por isso é usado um serviço externo gratuito. Não use intervalo menor: veja a cota da Neon no passo 1.
 
 1. Gere um segredo (`npm run secret` ou `openssl rand -hex 32`) e crie `CRON_SECRET` na Vercel. Faça Redeploy.
 2. Em [cron-job.org](https://cron-job.org), crie uma conta e um **cronjob**:
@@ -144,13 +146,22 @@ O app pode mostrar os eventos do Google na agenda e enviar compromissos do app p
 
 Em modo *Teste*, o Google invalida a autorização a cada 7 dias (você precisaria reconectar toda semana). Para evitar, em **Público-alvo** mude o status para **Em produção**. Como o app não passou pela verificação do Google, aparece um aviso de "app não verificado" ao conectar; por ser o seu próprio app, você pode continuar em **Avançado**.
 
-### Link do instrutor
+### Link do profissional
 
-Em **Ajustes → Instrutor**, gere um link (válido por 7, 30 ou 90 dias) e envie ao professor da academia. Sem criar conta, ele pode criar e editar fichas (exercícios, séries, repetições, cargas e descanso) e ver os treinos das últimas 6 semanas e as melhores marcas. Nada além disso fica visível. O link pode ser revogado a qualquer momento (até 5 ativos).
+Em **Ajustes → Acesso do profissional**, gere um link (válido por 7, 30 ou 90 dias) e envie ao personal trainer ou professor. Sem criar conta, ele pode criar e editar fichas (exercícios, séries, repetições, cargas e descanso) e ver os treinos das últimas 6 semanas e as melhores marcas. Nada além disso fica visível. O link pode ser revogado a qualquer momento (até 5 ativos).
 
-### Mais contas
+### Cadastro e proteção contra abuso
 
-Depois da conta principal, o cadastro fica fechado. Com `SIGNUP_CODE` definido, quem tiver o código consegue criar a própria conta (cada conta tem dados totalmente separados).
+O cadastro é aberto a qualquer pessoa a partir de 13 anos, sem código de convite. Cada conta tem dados totalmente separados (todas as consultas filtram pela conta conectada). Proteções:
+
+- campo invisível contra robôs e token assinado no formulário (envios em menos de 3 segundos ou com mais de 2 horas são recusados);
+- limite por IP de tentativas com erro (10 por hora) e de contas criadas (8 por dia), com o IP guardado só como HMAC;
+- limite global de contas novas por hora (`SIGNUP_HOURLY_LIMIT`, padrão 200) e bloqueio de e-mails descartáveis;
+- login com mensagem genérica (não indica se o erro foi no e-mail ou na senha) e limite de tentativas por IP e por e-mail.
+
+Em caso de ataque, `SIGNUP_MODE=convite` (exige `SIGNUP_CODE`) ou `SIGNUP_MODE=fechado` interrompem novos cadastros sem afetar quem já usa o app.
+
+**Contas criadas antes do cadastro público** passam uma vez pela configuração inicial, já preenchida com a rotina e as preferências salvas, para informar a data de nascimento e os objetivos e aceitar os Termos, a Política de Privacidade e o uso dos dados de saúde. O histórico, os planos e o início da jornada continuam os mesmos.
 
 ## Todas as variáveis
 
@@ -161,7 +172,11 @@ Modelo comentado: [`.env.example`](./.env.example).
 | `DATABASE_URL` | sim | PostgreSQL (Neon na nuvem, de preferência a URL com pool; qualquer Postgres no computador). |
 | `DATABASE_URL_UNPOOLED` | não | Conexão direta, usada só nas migrations (a integração Neon da Vercel cria sozinha). |
 | `APP_SECRET` | sim | 32+ caracteres. Cifra os tokens do Google e protege valores internos. Não troque depois de conectar o Google. |
-| `SIGNUP_CODE` | recomendada | Código de convite para criar contas (inclusive a primeira, se definido antes). |
+| `SIGNUP_MODE` | não | `aberto` (padrão: qualquer pessoa cria conta), `convite` (exige `SIGNUP_CODE`) ou `fechado`. |
+| `SIGNUP_CODE` | só com `convite` | Código exigido no cadastro quando `SIGNUP_MODE=convite`. |
+| `SIGNUP_HOURLY_LIMIT` | não | Máximo de contas novas por hora em todo o app (padrão 200). |
+| `PRIVACY_CONTACT` | recomendada | Contato do encarregado de dados (e-mail ou página), exibido na Política de Privacidade. |
+| `AI_PAID_TIER` | não | `true` quando a chave de IA é de plano pago (ajusta o aviso de privacidade do assistente). |
 | `APP_URL` | para Google com domínio próprio | Endereço público, sem barra no final. Na Vercel, o domínio de produção é usado se ela faltar. |
 | `ANTHROPIC_API_KEY` (ou `AI_API_KEY`) | não | Liga o assistente e as receitas com IA. |
 | `AI_PROVIDER` | não | `anthropic` (padrão) ou `openai` (qualquer API compatível). |
@@ -194,13 +209,16 @@ O service worker (modo offline e notificações) só roda na versão de produç�
 |---|---|
 | `npm run lint` | ESLint |
 | `npm run typecheck` | Tipos do TypeScript (inclui as rotas do Next.js) |
-| `npm test` | Testes unitários (Vitest): datas, recorrência, refeições, alergias, receitas, notas de saltos, prontidão, lembretes, segurança |
+| `npm test` | Testes unitários (Vitest): datas, recorrência, refeições, alergias, receitas, objetivos, planos de treino, idade, prontidão, lembretes, progresso do dia, cadastro e segurança |
+| `npm run test:integracao` | Testes de integração com PostgreSQL: cadastro e proteções contra abuso, configuração inicial por idade e objetivos, isolamento de dados entre contas, link do profissional, exportação e exclusão da conta, plano alimentar da semana e lembretes do cron |
 | `npm run test:e2e` | Build de produção + testes ponta a ponta no navegador (Playwright: Android e iPhone 13 Pro Max) |
 | `npm run test:e2e:remoto` | Os mesmos testes contra o app publicado, com uma conta de teste que é excluída no final (veja abaixo) |
 | `npm run check` | lint + tipos + unitários + build |
 | `npm run db:generate` | Gera uma migration depois de mudar `src/lib/db/schema.ts` |
 
-**Testes ponta a ponta:** precisam de um PostgreSQL local e do navegador do Playwright (`npx playwright install chromium` na primeira vez). Usam o banco de `E2E_DATABASE_URL` (padrão `postgresql://p27:p27@localhost:5432/project2027_test`), que é **apagado e recriado** a cada execução; por segurança, o nome precisa terminar em `_test`. Eles percorrem cadastro e onboarding, agenda, treino, geladeira, receitas e alergias, lista de compras, recuperação, evolução, assistente com confirmação, link do instrutor, segurança das rotas, cron, PWA, exportação e exclusão da conta (sempre no final). Qualquer erro de JavaScript na página reprova o teste.
+**Testes de integração:** rodam as ações do servidor de verdade (com cookies e IP simulados) contra o banco de `INTEGRATION_DATABASE_URL` (padrão `postgresql://p27:p27@localhost:5432/project2027_integration_test`), que também é **apagado e recriado** a cada execução (o nome precisa terminar em `_test`). Uma conta tenta ler, alterar e apagar os dados de outra em todas as telas, usando os ids certos, e nada pode mudar; o envio de notificações usa um serviço de push simulado.
+
+**Testes ponta a ponta:** precisam de um PostgreSQL local e do navegador do Playwright (`npx playwright install chromium` na primeira vez). Usam o banco de `E2E_DATABASE_URL` (padrão `postgresql://p27:p27@localhost:5432/project2027_test`), que é **apagado e recriado** a cada execução; por segurança, o nome precisa terminar em `_test`. Eles percorrem a página pública, cadastro e configuração inicial, painel, agenda, treino, alimentação (planejamento da semana, receitas e alergias, lista de compras), recuperação, evolução, assistente com confirmação, link do profissional, segurança das rotas, cron, PWA, exportação e exclusão da conta (sempre no final). Qualquer erro de JavaScript na página reprova o teste.
 
 O perfil **iPhone 13 Pro Max** usa a tela, o toque e o navegador do iPhone emulados no Chromium, com as áreas seguras reais do aparelho (entalhe e barra de início). Ele confere o que o Safari lê para instalar o app (ícone 180 × 180, manifesto, abertura em tela cheia), que nenhuma tela role para o lado, que o conteúdo não fique sob a barra de status nem o menu sob a barra de início, que os campos tenham fonte de 16 px ou mais (abaixo disso o Safari dá zoom ao tocar) e as orientações de notificação no Safari e no app instalado. A instalação de verdade só dá para fazer no próprio aparelho.
 
@@ -208,38 +226,40 @@ O perfil **iPhone 13 Pro Max** usa a tela, o toque e o navegador do iPhone emula
 
 ```bash
 E2E_BASE_URL=https://project-2027-app.vercel.app \
-E2E_SIGNUP_CODE='valor do SIGNUP_CODE' E2E_CRON_SECRET='valor do CRON_SECRET' \
+E2E_CRON_SECRET='valor do CRON_SECRET' \
 E2E_EXPECT_PUSH=1 E2E_EXPECT_AI=1 E2E_EXPECT_GOOGLE=1 \
 npm run test:e2e:remoto
 ```
 
-`E2E_EXPECT_*` dizem quais integrações devem estar configuradas no servidor (deixe de fora as que ainda não estão): o teste confere o estado real e, com `E2E_EXPECT_AI=1`, conversa com a IA de verdade e gera receitas. Cada execução cria uma conta nova (`atleta.e2e.…@example.com`), usa o app como um atleta e a exclui pela tela de Ajustes no final, mesmo se algum teste falhar.
+`E2E_EXPECT_*` dizem quais integrações devem estar configuradas no servidor (deixe de fora as que ainda não estão): o teste confere o estado real e, com `E2E_EXPECT_AI=1`, conversa com a IA de verdade e gera receitas. Cada execução cria uma conta nova (`e2e.…@example.com`), usa o app como uma pessoa comum e a exclui pela tela de Ajustes no final, mesmo se algum teste falhar. Se o cadastro estiver em modo `convite`, informe também `E2E_SIGNUP_CODE`.
 
 ### Estrutura
 
 ```
 project-2027/
+├── src/app/(site)/          apresentação, termos e privacidade (públicas)
 ├── src/app/(auth)/          entrar e cadastro
 ├── src/app/onboarding/      configuração inicial
 ├── src/app/(app)/           hoje, agenda, treino, nutricao, assistente, evolucao, recuperacao, ajustes
-├── src/app/instrutor/       página do link do instrutor (sem login)
+├── src/app/instrutor/       página do link do profissional (sem login)
 ├── src/app/api/             assistente, cron, push, google, export, health
-├── src/lib/                 regras do app (datas, refeições, nutrição, saltos, prontidão,
-│                            lembretes), banco (Drizzle), IA, autenticação e segurança
+├── src/lib/                 regras do app (datas, idade, refeições, nutrição, treinos,
+│                            prontidão, lembretes), banco (Drizzle), IA, autenticação e segurança
 ├── drizzle/                 migrations SQL
 ├── public/sw.js             service worker: tela offline e notificações
 ├── scripts/                 migrate, vapid, ícones
-└── tests/                   unit/ (Vitest) e e2e/ (Playwright)
+└── tests/                   unit/ (Vitest), integration/ (Vitest + PostgreSQL) e e2e/ (Playwright)
 ```
 
 Tecnologias: Next.js 16 (App Router, Server Actions), React 19, TypeScript, Tailwind CSS 4, Framer Motion, Recharts, Drizzle ORM com PostgreSQL (Neon em produção, driver node-postgres), SDK oficial da Anthropic e Web Push.
 
 ## Segurança e privacidade
 
-- Senhas com scrypt; sessões guardadas no banco, com cookie `httpOnly`, `secure` e `SameSite=Lax`; limite de tentativas de login e de cadastro.
+- Senhas com scrypt; sessões guardadas no banco, com cookie `httpOnly`, `secure` e `SameSite=Lax`; limite de tentativas de login e de cadastro e as proteções descritas em [Cadastro e proteção contra abuso](#cadastro-e-proteção-contra-abuso).
+- Dados de saúde tratados com consentimento específico (LGPD art. 11); regras próprias para menores de 18 anos; Termos de Uso em `/termos` e Política de Privacidade em `/privacidade`.
 - Em **Ajustes → Segurança**: troca de senha e lista de aparelhos conectados, com opção de desconectar cada um.
 - Todo dado enviado é validado no servidor e sempre filtrado pelo usuário logado.
-- Tokens do Google cifrados com AES-256-GCM; o link do instrutor é aleatório, guardado só como hash, com validade e revogação.
+- Tokens do Google cifrados com AES-256-GCM; o link do profissional é aleatório, guardado só como hash, com validade e revogação.
 - Cabeçalhos de segurança: Content-Security-Policy com nonce, HSTS, `X-Frame-Options: DENY`, `Referrer-Policy`.
 - **Ajustes → Seus dados:** exportação completa em JSON e exclusão definitiva da conta.
 - Segredos só em variáveis de ambiente; `.env*` fica fora do Git.
@@ -252,7 +272,8 @@ Tecnologias: Next.js 16 (App Router, Server Actions), React 19, TypeScript, Tail
 | "Notificações não configuradas no servidor" | Faltam `VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY` (ou o Redeploy depois de criá-las). |
 | "Notificações bloqueadas neste navegador" | Libere em Configurações do Android → Apps → Chrome (ou PROJECT 2027) → Notificações, ou no cadeado ao lado do endereço. |
 | Lembretes não chegam | Veja o histórico do cronjob no cron-job.org: `401` = `CRON_SECRET` diferente; `503` = `CRON_SECRET` não definido na Vercel. Confira também se o lembrete está ligado em **Ajustes → Notificações**. |
-| App fora do ar perto do fim do mês, com erro de banco | A cota gratuita da Neon (100 CU-horas) acabou: confira o consumo no Neon Console. Não reduza o intervalo do agendador abaixo de 15 minutos. |
+| App fora do ar perto do fim do mês, com erro de banco | A cota gratuita da Neon (100 CU-horas) acabou: confira o consumo no Neon Console. Com muitos usuários, migre para um plano pago da Neon (e, se preciso, da Vercel). Não reduza o intervalo do agendador abaixo de 15 minutos. |
+| Muitas contas novas suspeitas | Defina `SIGNUP_MODE=convite` (com `SIGNUP_CODE`) ou `SIGNUP_MODE=fechado` e faça Redeploy; reduza `SIGNUP_HOURLY_LIMIT`. |
 | Assistente diz "Limite de uso da API atingido" | A cota diária gratuita do Gemini acabou; volta sozinha no dia seguinte (o app tenta o modelo reserva antes de desistir). |
 | Google: `redirect_uri_mismatch` | O URI no Google Cloud precisa ser exatamente `APP_URL` + `/api/google/callback` (mesmo domínio, `https`, sem barra extra). |
 | Google desconecta toda semana | O app do Google Cloud está em modo *Teste*: mude para **Em produção** (veja [Google Agenda](#google-agenda)). |

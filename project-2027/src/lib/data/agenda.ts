@@ -3,7 +3,6 @@ import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, ne, or } from "driz
 import { addDays, formatDuration, minutesToTime, timeToMinutes, weekdayOf } from "@/lib/dates";
 import { db } from "@/lib/db";
 import {
-  competitions,
   events,
   meals,
   restDays,
@@ -17,9 +16,10 @@ import {
 } from "@/lib/db/schema";
 import { getGoogleAccount, listGoogleEvents } from "@/lib/google";
 import { daySchedule, SLOT_LABEL } from "@/lib/nutrition/slots";
+import { workoutNoun } from "@/lib/profile-options";
 import { occurrencesInRange } from "@/lib/recurrence";
 
-export type AgendaKind = "evento" | "treino" | "refeicao" | "sono" | "tarefa" | "google" | "competicao" | "descanso";
+export type AgendaKind = "evento" | "treino" | "refeicao" | "sono" | "tarefa" | "google" | "descanso";
 
 export type AgendaItem = {
   key: string;
@@ -73,7 +73,7 @@ export async function getRestDaysBetween(userId: string, start: string, end: str
     .where(and(eq(restDays.userId, userId), gte(restDays.date, start), lte(restDays.date, end)));
 }
 
-/** Dias de academia programados: dias da semana do perfil, menos os descansos marcados. */
+/** Dias de treino programados: dias da semana do perfil, menos os descansos marcados. */
 export function isGymDay(profile: Profile, date: string, restDates: Set<string>): boolean {
   return profile.gymDays.includes(weekdayOf(date)) && !restDates.has(date);
 }
@@ -103,7 +103,7 @@ export async function getAgendaRange(
   options: RangeOptions = {},
 ): Promise<Map<string, DayAgenda>> {
   const { includeMeals = true, includeRoutine = true, includeGoogle = false } = options;
-  const [eventRows, plans, rests, sessionRows, taskRows, mealRows, compRows, googleRows] = await Promise.all([
+  const [eventRows, plans, rests, sessionRows, taskRows, mealRows, googleRows] = await Promise.all([
     getEventsBetween(userId, start, end),
     getActivePlans(userId),
     getRestDaysBetween(userId, start, end),
@@ -118,17 +118,6 @@ export async function getAgendaRange(
     includeMeals
       ? db.select().from(meals).where(and(eq(meals.userId, userId), gte(meals.date, start), lte(meals.date, end)))
       : Promise.resolve([]),
-    db
-      .select()
-      .from(competitions)
-      .where(
-        and(
-          eq(competitions.userId, userId),
-          ne(competitions.status, "cancelada"),
-          lte(competitions.startDate, end),
-          or(gte(competitions.startDate, start), gte(competitions.endDate, start)),
-        ),
-      ),
     includeGoogle ? listGoogleEvents(userId, start, end, profile.timezone) : Promise.resolve([]),
   ]);
 
@@ -164,25 +153,6 @@ export async function getAgendaRange(
       recurring: event.recurrence !== "none",
       href: `/agenda?d=${date}`,
     });
-  }
-
-  for (const comp of compRows) {
-    const last = comp.endDate ?? comp.startDate;
-    for (let d = comp.startDate < start ? start : comp.startDate; d <= last && d <= end; d = addDays(d, 1)) {
-      result.get(d)?.items.push({
-        key: `comp:${comp.id}:${d}`,
-        kind: "competicao",
-        title: comp.name,
-        date: d,
-        start: null,
-        end: null,
-        allDay: true,
-        category: "competicao",
-        location: comp.location,
-        sourceId: comp.id,
-        href: `/evolucao/competicoes/${comp.id}`,
-      });
-    }
   }
 
   for (const task of taskRows) {
@@ -241,13 +211,13 @@ export async function getAgendaRange(
       day.items.push({
         key: `gym:${date}`,
         kind: "treino",
-        title: day.plan ? day.plan.name : "Academia",
+        title: day.plan ? day.plan.name : workoutNoun(profile.trainingPlace).title,
         date,
         start: profile.gymTime,
         end: minutesToTime(endMin),
         allDay: false,
         category: "treino",
-        meta: `Academia · ${formatDuration(profile.gymDurationMin)}`,
+        meta: `${workoutNoun(profile.trainingPlace).title} · ${formatDuration(profile.gymDurationMin)}`,
         done: day.sessionDone,
         href: "/treino",
       });

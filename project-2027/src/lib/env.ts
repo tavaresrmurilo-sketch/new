@@ -46,6 +46,33 @@ export function signupCode(): string | undefined {
   return read("SIGNUP_CODE");
 }
 
+/**
+ * Modo de cadastro: "aberto" (padrão, qualquer pessoa cria conta), "convite" (exige SIGNUP_CODE)
+ * ou "fechado" (nenhuma conta nova). Aceita também open/code/closed.
+ */
+export function signupMode(): "open" | "code" | "closed" {
+  const mode = (read("SIGNUP_MODE") ?? "aberto").toLowerCase();
+  if (mode === "convite" || mode === "code") return "code";
+  if (mode === "fechado" || mode === "closed") return "closed";
+  return "open";
+}
+
+/** Máximo de contas novas por hora em todo o app (SIGNUP_HOURLY_LIMIT, padrão 200). */
+export function signupHourlyLimit(): number {
+  const n = Number(read("SIGNUP_HOURLY_LIMIT"));
+  return Number.isInteger(n) && n > 0 ? Math.min(n, 100_000) : 200;
+}
+
+/** AI_PAID_TIER=true indica que a chave de IA usa um plano pago (muda o aviso de privacidade). */
+export function aiPaidTier(): boolean {
+  return ["1", "true", "sim", "yes"].includes((read("AI_PAID_TIER") ?? "").toLowerCase());
+}
+
+/** Contato do responsável pelo tratamento de dados (opcional; exibido na Política de Privacidade). */
+export function privacyContact(): string | undefined {
+  return read("PRIVACY_CONTACT");
+}
+
 export type AiProviderName = "anthropic" | "openai";
 
 export type AiConfig = {

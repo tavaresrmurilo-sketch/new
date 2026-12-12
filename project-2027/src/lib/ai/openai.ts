@@ -123,7 +123,7 @@ export async function runOpenAiTurn(
 
     const validCalls = finishedToolCalls(calls, round);
     if (finish === "content_filter") {
-      if (!text.trim()) emit("Não posso ajudar com isso. Posso ajudar com treino, alimentação, rotina, sono e evolução nos saltos.");
+      if (!text.trim()) emit("Não posso ajudar com isso. Posso ajudar com alimentação, treinos, hábitos, sono e organização da rotina.");
       break;
     }
     if (finish === "length") {

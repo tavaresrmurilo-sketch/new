@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Segmented } from "@/components/ui/field";
 import { createShareLink } from "../actions";
 
-/** Cria o link do instrutor e mostra o endereço uma única vez (só o hash fica guardado). */
+/** Cria o link do profissional e mostra o endereço uma única vez (só o hash fica guardado). */
 export function ShareLinkCreator({ disabled }: { disabled: boolean }) {
   const [url, setUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -28,7 +28,7 @@ export function ShareLinkCreator({ disabled }: { disabled: boolean }) {
   async function share() {
     if (!url) return;
     try {
-      await navigator.share({ title: "Fichas de treino — PROJECT 2027", text: "Acesso às minhas fichas de academia:", url });
+      await navigator.share({ title: "Fichas de treino — PROJECT 2027", text: "Acesso às minhas fichas de treino:", url });
     } catch {
       // compartilhamento cancelado
     }
@@ -38,11 +38,11 @@ export function ShareLinkCreator({ disabled }: { disabled: boolean }) {
     return (
       <div className="rounded-2xl border border-accent/40 bg-accent/10 p-4">
         <p className="text-sm font-semibold text-fg">Link pronto</p>
-        <p className="mt-1 text-xs leading-relaxed text-muted">Ele aparece só agora. Envie ao instrutor por um canal privado: quem tiver o link pode editar suas fichas até a validade.</p>
+        <p className="mt-1 text-xs leading-relaxed text-muted">Ele aparece só agora. Envie ao profissional por um canal privado: quem tiver o link pode editar suas fichas até a validade.</p>
         <input
           readOnly
           value={url}
-          aria-label="Link do instrutor"
+          aria-label="Link do profissional"
           onFocus={(e) => e.currentTarget.select()}
           className="mt-3 h-11 w-full rounded-xl border border-line bg-surface px-3 font-mono text-base text-fg focus:border-accent focus:outline-none"
         />
@@ -73,8 +73,8 @@ export function ShareLinkCreator({ disabled }: { disabled: boolean }) {
         if (token) setUrl(`${window.location.origin}/instrutor/${token}`);
       }}
     >
-      <Field label="Para quem é o link" htmlFor="share-label" hint="Aparece nas fichas quando o instrutor fizer alterações.">
-        <Input id="share-label" name="label" required minLength={2} maxLength={60} placeholder="Ex.: Prof. Carlos (academia)" disabled={disabled} />
+      <Field label="Para quem é o link" htmlFor="share-label" hint="Aparece nas fichas quando o profissional fizer alterações.">
+        <Input id="share-label" name="label" required minLength={2} maxLength={60} placeholder="Ex.: Personal Ana" disabled={disabled} />
       </Field>
       <Field label="Validade">
         <Segmented

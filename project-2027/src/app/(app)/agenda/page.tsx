@@ -98,7 +98,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
               {grid.map((date) => {
                 const info = range.get(date);
                 const inMonth = parseDate(date).m === currentMonth;
-                const markers = (info?.items ?? []).filter((i) => i.kind === "evento" || i.kind === "google" || i.kind === "competicao" || i.kind === "tarefa");
+                const markers = (info?.items ?? []).filter((i) => i.kind === "evento" || i.kind === "google" || i.kind === "tarefa");
                 const isSelected = date === selected;
                 const isToday = date === today;
                 return (
@@ -126,10 +126,10 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
               })}
             </div>
             <ul className="mt-5 flex flex-wrap gap-x-4 gap-y-2 border-t border-line pt-4 text-[11px] text-muted">
-              <li className="flex items-center gap-1.5"><span className="h-1 w-2.5 rounded-full bg-accent" /> Academia</li>
+              <li className="flex items-center gap-1.5"><span className="h-1 w-2.5 rounded-full bg-accent" /> Treino</li>
               <li className="flex items-center gap-1.5"><span className="h-1 w-2.5 rounded-full bg-ok" /> Treino feito</li>
-              <li className="flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-cyan" /> Escola</li>
-              <li className="flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-gold" /> Competição</li>
+              <li className="flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-cyan" /> Estudos e trabalho</li>
+              <li className="flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-ok" /> Saúde</li>
               <li className="flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-silver" /> Outros</li>
             </ul>
           </CardBody>

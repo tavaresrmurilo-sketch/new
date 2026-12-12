@@ -180,3 +180,44 @@ export function Toggle({
     </label>
   );
 }
+
+/** Caixa de seleção com área de toque ampla (aceites, confirmações). */
+export function Checkbox({
+  name,
+  label,
+  required,
+  defaultChecked,
+  id,
+}: {
+  name: string;
+  label: ReactNode;
+  required?: boolean;
+  defaultChecked?: boolean;
+  id?: string;
+}) {
+  return (
+    <label htmlFor={id} className="flex min-h-11 cursor-pointer items-start gap-3 py-1.5">
+      <span className="relative mt-0.5 inline-flex shrink-0">
+        <input
+          id={id}
+          type="checkbox"
+          name={name}
+          required={required}
+          defaultChecked={defaultChecked}
+          className="peer size-6 cursor-pointer appearance-none rounded-lg border border-line-strong bg-surface-2 transition-colors checked:border-accent checked:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        />
+        <svg
+          className="pointer-events-none absolute inset-0 m-auto size-4 text-white opacity-0 peer-checked:opacity-100"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="3"
+          aria-hidden
+        >
+          <path d="m5 12.5 4.5 4.5L19 7.5" />
+        </svg>
+      </span>
+      <span className="text-sm leading-relaxed text-muted">{label}</span>
+    </label>
+  );
+}

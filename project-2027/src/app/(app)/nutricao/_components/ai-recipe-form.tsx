@@ -44,7 +44,7 @@ export function AiRecipeForm({ allergiesLabel }: { allergiesLabel: string }) {
             </Select>
           </Field>
         </div>
-        <Field label="Pedido (opcional)" htmlFor="ai-request" hint="Ex.: algo com frango e sem forno; lanche para levar à escola.">
+        <Field label="Pedido (opcional)" htmlFor="ai-request" hint="Ex.: algo com frango e sem forno; lanche para levar ao trabalho ou à escola.">
           <Input id="ai-request" name="request" maxLength={200} />
         </Field>
         <div className="rounded-2xl border border-line bg-surface-2 px-4">

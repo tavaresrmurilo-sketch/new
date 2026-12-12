@@ -35,6 +35,7 @@ export type MealTimes = Record<MealSlot, { time: string; enabled: boolean }>;
 export type NotificationPrefs = {
   agenda: boolean;
   tasks: boolean;
+  /** Lembrete do treino do dia (academia, casa ou ao ar livre). */
   gym: boolean;
   gymMinutesBefore: number;
   meals: boolean;
@@ -44,6 +45,15 @@ export type NotificationPrefs = {
   sleepMinutesBefore: number;
   dailySummary: boolean;
   checkin: boolean;
+  /** Alongamento diário no horário escolhido. */
+  stretch: boolean;
+  stretchTime: string;
+  /** Hábitos do dia ainda não marcados, no horário escolhido. */
+  habits: boolean;
+  habitsTime: string;
+  /** Dias sem treino: convite para se movimentar (caminhada leve etc.). */
+  movement: boolean;
+  movementTime: string;
 };
 
 export type RecipeIngredient = {
@@ -77,6 +87,14 @@ export const users = pgTable("users", {
   name: text("name").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   passwordChangedAt: timestamp("password_changed_at", { withTimezone: true }),
+  /** Data de nascimento informada no cadastro (define a faixa etária e as regras para menores). */
+  birthDate: date("birth_date", { mode: "string" }),
+  /** Aceite dos Termos de Uso e da Política de Privacidade. */
+  termsAcceptedAt: timestamp("terms_accepted_at", { withTimezone: true }),
+  /** Consentimento específico para dados de saúde (LGPD, art. 11). */
+  healthConsentAt: timestamp("health_consent_at", { withTimezone: true }),
+  /** De 13 a 17 anos: declaração de ciência e autorização do responsável legal. */
+  guardianConsentAt: timestamp("guardian_consent_at", { withTimezone: true }),
 });
 
 export const sessions = pgTable(
@@ -121,7 +139,7 @@ export const profiles = pgTable("profiles", {
   prepStartDate: date("prep_start_date", { mode: "string" }).notNull().default("2026-12-05"),
   returnDate: date("return_date", { mode: "string" }),
   returnTime: text("return_time").notNull().default("08:00"),
-  returnLabel: text("return_label").notNull().default("Retorno aos treinos na piscina"),
+  returnLabel: text("return_label").notNull().default("Meu marco"),
   gymDays: integer("gym_days").array().notNull().default(sql`'{1,3,5}'::integer[]`),
   gymTime: text("gym_time").notNull().default("16:00"),
   gymDurationMin: integer("gym_duration_min").notNull().default(75),
@@ -134,7 +152,16 @@ export const profiles = pgTable("profiles", {
   dislikes: text("dislikes").array().notNull().default(sql`'{}'::text[]`),
   likes: text("likes").array().notNull().default(sql`'{}'::text[]`),
   notificationPrefs: jsonb("notification_prefs").$type<NotificationPrefs>().notNull(),
+  /** Objetivos escolhidos no onboarding (ver lib/profile-options). */
+  goals: text("goals").array().notNull().default(sql`'{}'::text[]`),
+  experienceLevel: text("experience_level").notNull().default("iniciante"),
+  trainingPlace: text("training_place").notNull().default("academia"),
+  activities: text("activities").array().notNull().default(sql`'{}'::text[]`),
+  /** Limitações ou cuidados informados pela pessoa (texto livre, opcional). */
+  limitations: text("limitations"),
   aiEnabled: boolean("ai_enabled").notNull().default(true),
+  /** Consentimento para enviar dados ao provedor de IA (só maiores de 18). */
+  aiConsentAt: timestamp("ai_consent_at", { withTimezone: true }),
   onboardedAt: timestamp("onboarded_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
@@ -243,7 +270,8 @@ export const exercises = pgTable(
     equipment: text("equipment").notNull().default("Peso corporal"),
     instructions: text("instructions").notNull().default(""),
     safetyTips: text("safety_tips").notNull().default(""),
-    divingBenefit: text("diving_benefit").notNull().default(""),
+    /** Benefício do exercício (coluna mantida com o nome original). */
+    benefit: text("diving_benefit").notNull().default(""),
     measure: text("measure").notNull().default("reps"),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -265,6 +293,7 @@ export const workoutPlans = pgTable(
     color: text("color").notNull().default("blue"),
     isActive: boolean("is_active").notNull().default(true),
     sortOrder: integer("sort_order").notNull().default(0),
+    /** "atleta" = a própria pessoa (valor histórico mantido), "instrutor" = profissional pelo link. */
     updatedBy: text("updated_by").notNull().default("atleta"),
     updatedByName: text("updated_by_name"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -436,7 +465,7 @@ export const meals = pgTable(
 );
 
 /* -------------------------------------------------------------------------- */
-/* Evolução esportiva                                                          */
+/* Evolução (metas, recordes e diário; competições ficam guardadas no banco)   */
 /* -------------------------------------------------------------------------- */
 
 export const personalRecords = pgTable(
@@ -446,10 +475,10 @@ export const personalRecords = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    category: text("category").notNull().default("salto"),
+    category: text("category").notNull().default("forca"),
     name: text("name").notNull(),
     value: real("value").notNull(),
-    unit: text("unit").notNull().default("pontos"),
+    unit: text("unit").notNull().default("kg"),
     betterDirection: text("better_direction").notNull().default("maior"),
     date: date("date", { mode: "string" }).notNull(),
     notes: text("notes"),
@@ -528,7 +557,7 @@ export const goals = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
     description: text("description"),
-    category: text("category").notNull().default("esportiva"),
+    category: text("category").notNull().default("saude"),
     targetValue: real("target_value"),
     currentValue: real("current_value"),
     unit: text("unit"),

@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 const SESSION_COOKIE = "p27_session";
 
 /** Rotas acessíveis sem login. */
-const PUBLIC_PREFIXES = ["/entrar", "/cadastro", "/offline", "/instrutor"];
+const PUBLIC_PREFIXES = ["/entrar", "/cadastro", "/offline", "/instrutor", "/privacidade", "/termos"];
 
 function isPublic(pathname: string): boolean {
   return PUBLIC_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
@@ -59,7 +59,7 @@ export const config = {
   matcher: [
     {
       source:
-        "/((?!api|_next/static|_next/image|favicon.ico|sw.js|offline.html|icons/|manifest.webmanifest|robots.txt|apple-icon|icon).*)",
+        "/((?!api|_next/static|_next/image|favicon.ico|sw.js|offline.html|icons/|manifest.webmanifest|robots.txt|sitemap.xml|apple-icon|icon).*)",
       missing: [
         { type: "header", key: "next-router-prefetch" },
         { type: "header", key: "purpose", value: "prefetch" },

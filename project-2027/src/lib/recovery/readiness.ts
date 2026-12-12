@@ -1,6 +1,6 @@
 /**
  * Prontidão do dia calculada de forma transparente a partir do check-in e do sono
- * registrados pelo próprio atleta. Não é diagnóstico — é um resumo para orientar o dia.
+ * registrados pela própria pessoa. Não é diagnóstico — é um resumo para orientar o dia.
  */
 
 export type ReadinessInput = {
@@ -11,6 +11,8 @@ export type ReadinessInput = {
   pain?: boolean | null;
   sleepMinutes?: number | null;
   sleepQuality?: number | null; // 1 – 5
+  /** Mínimo de horas de sono recomendado para a idade (padrão: adulto, 7 h). */
+  sleepMinHours?: number | null;
 };
 
 export type ReadinessComponent = { key: string; label: string; weight: number; value: number | null };
@@ -23,9 +25,10 @@ export type Readiness = {
   recommendations: string[];
 };
 
-/** Referência de sono para adolescentes (13–18 anos): 8 a 10 horas. */
+/** Referência de sono para adolescentes (13–17 anos): 8 a 10 horas. Adultos: 7 a 9 h (ver profile-options). */
 export const TEEN_SLEEP_MIN_HOURS = 8;
 export const TEEN_SLEEP_MAX_HOURS = 10;
+export const ADULT_SLEEP_MIN_HOURS = 7;
 
 function scale(value: number | null | undefined, invert = false): number | null {
   if (value === null || value === undefined || !Number.isFinite(value)) return null;
@@ -35,8 +38,8 @@ function scale(value: number | null | undefined, invert = false): number | null 
 }
 
 export function computeReadiness(input: ReadinessInput): Readiness {
-  const sleepRatio =
-    input.sleepMinutes && input.sleepMinutes > 0 ? Math.min(1, input.sleepMinutes / (TEEN_SLEEP_MIN_HOURS * 60)) : null;
+  const minHours = input.sleepMinHours && input.sleepMinHours > 0 ? input.sleepMinHours : ADULT_SLEEP_MIN_HOURS;
+  const sleepRatio = input.sleepMinutes && input.sleepMinutes > 0 ? Math.min(1, input.sleepMinutes / (minHours * 60)) : null;
   const components: ReadinessComponent[] = [
     { key: "sleep", label: "Horas de sono", weight: 30, value: sleepRatio },
     { key: "sleepQuality", label: "Qualidade do sono", weight: 15, value: scale(input.sleepQuality) },
@@ -60,16 +63,16 @@ export function computeReadiness(input: ReadinessInput): Readiness {
 
   const recommendations: string[] = [];
   if (painFlag) {
-    recommendations.push("Você registrou dor. Não treine com dor: avise seu técnico/instrutor e procure um profissional de saúde.");
+    recommendations.push("Você registrou dor. Não treine com dor: descanse e procure um profissional de saúde se continuar.");
   }
-  if (input.sleepMinutes && input.sleepMinutes < TEEN_SLEEP_MIN_HOURS * 60) {
-    recommendations.push("Dormiu menos de 8 h. Tente deitar mais cedo hoje — o sono é parte do treino.");
+  if (input.sleepMinutes && input.sleepMinutes < minHours * 60) {
+    recommendations.push(`Dormiu menos de ${minHours} h. Tente deitar mais cedo hoje — o sono faz parte da recuperação.`);
   }
   if ((input.soreness ?? 0) >= 4) {
     recommendations.push("Dor muscular alta: prefira mobilidade e recuperação ativa e não aumente cargas hoje.");
   }
   if ((input.energy ?? 5) <= 2) {
-    recommendations.push("Energia baixa: capriche na refeição pré-treino e na hidratação.");
+    recommendations.push("Energia baixa: capriche nas refeições e na hidratação, e vá com calma no treino.");
   }
   if ((input.stress ?? 0) >= 4) {
     recommendations.push("Estresse alto: respiração lenta por 5 minutos e uma pausa de telas ajudam.");

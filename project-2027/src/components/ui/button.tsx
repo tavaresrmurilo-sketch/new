@@ -9,7 +9,7 @@ const base =
   "inline-flex select-none items-center justify-center gap-2 whitespace-nowrap font-semibold transition-[background-color,border-color,color,transform,opacity] duration-200 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-45";
 
 const variants: Record<ButtonVariant, string> = {
-  primary: "bg-accent text-white hover:bg-[#4a8dff] shadow-[0_8px_24px_-12px_rgb(47_124_255/0.8)]",
+  primary: "bg-[linear-gradient(135deg,#0c9a78_0%,#0a9099_100%)] text-white hover:brightness-110 shadow-[0_8px_24px_-12px_rgb(16_185_170/0.8)]",
   secondary: "bg-surface-3 text-fg hover:bg-surface-4",
   ghost: "text-muted hover:bg-surface-2 hover:text-fg",
   danger: "bg-danger-soft text-danger hover:bg-danger/25",

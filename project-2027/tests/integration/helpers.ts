@@ -1,0 +1,148 @@
+import { expect } from "vitest";
+import { registerAction } from "@/app/(auth)/actions";
+import { completeOnboarding } from "@/app/onboarding/actions";
+import { SESSION_COOKIE } from "@/lib/auth/session";
+import { issueFormToken } from "@/lib/auth/form-token";
+import { appSecret } from "@/lib/env";
+import { zonedNow } from "@/lib/dates";
+import { request } from "./request";
+
+export const TZ = "America/Sao_Paulo";
+export const today = () => zonedNow(TZ).date;
+
+let counter = 0;
+const runId = Date.now().toString(36);
+
+/** IP de documentação (RFC 5737) diferente a cada chamada: os limites por IP não se misturam. */
+export function freshIp(): string {
+  counter += 1;
+  return `203.0.${113 + Math.floor(counter / 250)}.${(counter % 250) + 1}`;
+}
+
+export function uniqueEmail(prefix = "pessoa"): string {
+  counter += 1;
+  return `${prefix}.${runId}.${counter}@example.com`;
+}
+
+/** Data de nascimento de quem tem `age` anos hoje (aniversário já passou neste ano). */
+export function birthDateForAge(age: number): string {
+  const [y, m, d] = today().split("-").map(Number) as [number, number, number];
+  const date = new Date(Date.UTC(y - age, m - 1, d));
+  date.setUTCDate(date.getUTCDate() - 10);
+  return date.toISOString().slice(0, 10);
+}
+
+export function form(values: Record<string, string | string[] | undefined>): FormData {
+  const fd = new FormData();
+  for (const [key, value] of Object.entries(values)) {
+    if (value === undefined) continue;
+    for (const v of Array.isArray(value) ? value : [value]) fd.append(key, v);
+  }
+  return fd;
+}
+
+/** Token do formulário emitido há `ageMs` (padrão: 10 s, como uma pessoa preenchendo). */
+export function formToken(ageMs = 10_000): string {
+  return issueFormToken(appSecret(), "signup", Date.now() - ageMs);
+}
+
+export type SignupInput = Record<string, string | string[] | undefined>;
+
+export function signupForm(overrides: SignupInput = {}): FormData {
+  return form({
+    name: "Pessoa Teste",
+    email: uniqueEmail(),
+    password: "senha-forte-2027",
+    birthDate: birthDateForAge(30),
+    acceptTerms: "on",
+    healthConsent: "on",
+    timezone: TZ,
+    formToken: formToken(),
+    website: "",
+    ...overrides,
+  });
+}
+
+/** Erro de redirecionamento do Next (redirect()): devolve o destino. */
+export function redirectTarget(error: unknown): string | null {
+  const digest = (error as { digest?: unknown } | null)?.digest;
+  if (typeof digest !== "string" || !digest.startsWith("NEXT_REDIRECT")) return null;
+  return digest.split(";")[2] ?? null;
+}
+
+/** Executa a ação e devolve para onde ela redirecionou (ou falha se não redirecionou). */
+export async function expectRedirect(run: Promise<unknown>, to: string | RegExp): Promise<void> {
+  let result: unknown;
+  try {
+    result = await run;
+  } catch (error) {
+    const target = redirectTarget(error);
+    if (target === null) throw error;
+    if (typeof to === "string") expect(target).toBe(to);
+    else expect(target).toMatch(to);
+    return;
+  }
+  throw new Error(`Esperava redirecionar para ${to}, mas a ação devolveu ${JSON.stringify(result)}`);
+}
+
+export function signOut(): void {
+  request.cookies.clear();
+}
+
+export type TestUser = { id: string; email: string; password: string; token: string; ip: string };
+
+/** Entra como `user` (cookie de sessão) nas próximas ações. */
+export function actAs(user: TestUser): void {
+  request.cookies.clear();
+  request.cookies.set(SESSION_COOKIE, user.token);
+  request.ip = user.ip;
+}
+
+/** Cadastro pela ação real (com todas as barreiras); devolve a conta com a sessão criada. */
+export async function register(overrides: SignupInput = {}, ip = freshIp()): Promise<TestUser> {
+  signOut();
+  request.ip = ip;
+  const fd = signupForm(overrides);
+  await expectRedirect(registerAction(fd), "/onboarding");
+  const token = request.cookies.get(SESSION_COOKIE);
+  expect(token, "o cadastro deve criar a sessão").toBeTruthy();
+  const { db } = await import("@/lib/db");
+  const { users } = await import("@/lib/db/schema");
+  const { eq } = await import("drizzle-orm");
+  const email = String(fd.get("email")).toLowerCase();
+  const [row] = await db.select({ id: users.id }).from(users).where(eq(users.email, email));
+  return { id: row!.id, email, password: String(fd.get("password")), token: token!, ip };
+}
+
+export function onboardingForm(overrides: SignupInput = {}): FormData {
+  return form({
+    name: "Pessoa Teste",
+    goals: ["saude_geral", "condicionamento"],
+    experienceLevel: "iniciante",
+    trainingPlace: "academia",
+    activities: [],
+    limitations: "",
+    wakeTime: "07:00",
+    sleepTime: "23:00",
+    gymDays: ["1", "3", "5"],
+    gymTime: "18:00",
+    gymDurationMin: "60",
+    dietaryPattern: "onivoro",
+    allergies: [],
+    dislikes: "",
+    likes: "",
+    hydrationGoalMl: "2000",
+    timezone: TZ,
+    createHabits: "on",
+    importTemplates: "on",
+    ...overrides,
+  });
+}
+
+/** Cadastro + configuração inicial completos. */
+export async function createUser(options: { signup?: SignupInput; onboarding?: SignupInput } = {}): Promise<TestUser> {
+  const user = await register(options.signup);
+  actAs(user);
+  await expectRedirect(completeOnboarding(onboardingForm(options.onboarding)), "/hoje");
+  return user;
+}

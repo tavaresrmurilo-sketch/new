@@ -28,7 +28,7 @@ export function CheckinForm({ defaults }: { defaults?: CheckinDefaults | null })
         <span className="text-[15px] font-medium text-fg">Estou com alguma dor (não é só cansaço muscular)</span>
       </label>
       {pain && (
-        <Field label="Onde dói e como começou?" htmlFor="painNotes" hint="Com dor, não treine. Avise seu técnico e procure um profissional de saúde.">
+        <Field label="Onde dói e como começou?" htmlFor="painNotes" hint="Com dor, não treine. Se continuar, procure um profissional de saúde.">
           <Textarea id="painNotes" name="painNotes" defaultValue={defaults?.painNotes ?? ""} rows={2} maxLength={500} />
         </Field>
       )}

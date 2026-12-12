@@ -16,11 +16,11 @@ import { resolveShareLink } from "@/lib/share-links";
 import { formToObject, zUuid } from "@/lib/validation";
 
 /**
- * Ações do link do instrutor. O token vem ligado a cada ação (bind no servidor) e é
+ * Ações do link do profissional. O token vem ligado a cada ação (bind no servidor) e é
  * conferido de novo a cada chamada: link revogado ou vencido para de funcionar na hora.
  */
 
-const EXPIRED = "Este link expirou ou foi revogado. Peça um novo ao atleta.";
+const EXPIRED = "Este link expirou ou foi revogado. Peça um novo a quem compartilhou.";
 
 async function access(token: string): Promise<{ userId: string; actor: Actor } | null> {
   if (typeof token !== "string") return null;

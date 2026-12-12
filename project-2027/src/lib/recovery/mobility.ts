@@ -1,6 +1,6 @@
 /**
- * Rotinas de mobilidade guiadas. Movimentos suaves, sem dor, para preparar o corpo antes da
- * academia e ajudar na recuperação. Siga as orientações do técnico e do fisioterapeuta.
+ * Rotinas de mobilidade guiadas. Movimentos suaves, sem dor, para preparar o corpo antes do
+ * treino e ajudar na recuperação. Não substituem a orientação de um profissional.
  */
 
 export type MobilityStep = {
@@ -21,8 +21,8 @@ export const MOBILITY_ROUTINES: MobilityRoutine[] = [
   {
     slug: "ombros-toracica",
     name: "Ombros e coluna torácica",
-    when: "Antes da academia ou do treino de saídas",
-    focus: "Preparar ombros e coluna para movimentos acima da cabeça e entradas.",
+    when: "Antes do treino",
+    focus: "Preparar ombros e coluna para movimentos acima da cabeça e para o dia a dia.",
     steps: [
       { name: "Círculos de braço", durationSec: 45, cue: "Comece com círculos pequenos e aumente aos poucos, nos dois sentidos." },
       { name: "Gato-camelo", durationSec: 60, cue: "Em quatro apoios, arredonde e estenda a coluna devagar, acompanhando a respiração." },
@@ -36,8 +36,8 @@ export const MOBILITY_ROUTINES: MobilityRoutine[] = [
   {
     slug: "quadril-posterior",
     name: "Quadril e posteriores",
-    when: "Antes dos treinos de pernas e de posições carpada/grupada",
-    focus: "Amplitude de quadril e flexibilidade para a posição carpada.",
+    when: "Antes dos treinos de pernas ou depois de muito tempo sentado",
+    focus: "Amplitude de quadril e flexibilidade de posteriores de coxa.",
     steps: [
       { name: "Mobilidade 90/90", durationSec: 60, cue: "Troque o lado dos joelhos devagar, mantendo o tronco alto." },
       { name: "Avanço com rotação — direita", durationSec: 45, cue: "Passo à frente, mão no chão por dentro do pé e gire o tronco abrindo o braço." },
@@ -52,7 +52,7 @@ export const MOBILITY_ROUTINES: MobilityRoutine[] = [
   {
     slug: "tornozelos-pes",
     name: "Tornozelos e pés",
-    when: "Antes de pliometria e de treinos no trampolim",
+    when: "Antes de treinos com saltos, corrida ou pliometria",
     focus: "Tornozelos preparados para impulsão e aterrissagem.",
     steps: [
       { name: "Círculos de tornozelo", durationSec: 45, cue: "Sentado ou em pé, desenhe círculos amplos com cada pé." },
@@ -94,7 +94,7 @@ export const MOBILITY_ROUTINES: MobilityRoutine[] = [
   {
     slug: "volta-a-calma",
     name: "Volta à calma pós-treino",
-    when: "Logo depois da academia",
+    when: "Logo depois do treino",
     focus: "Baixar a frequência cardíaca e alongar o que foi trabalhado.",
     steps: [
       { name: "Caminhada leve", durationSec: 90, cue: "Respire pelo nariz, ritmo tranquilo." },

@@ -219,7 +219,7 @@ export default async function RecipePage({ params }: PageProps<"/nutricao/receit
         </div>
       )}
       <p className="mt-6 text-xs leading-relaxed text-dim">
-        Sugestão de preparo caseiro. Para quantidades ajustadas às suas necessidades de atleta em crescimento, procure um nutricionista.
+        Sugestão de preparo caseiro. Para quantidades ajustadas às suas necessidades, procure um nutricionista.
       </p>
     </div>
   );

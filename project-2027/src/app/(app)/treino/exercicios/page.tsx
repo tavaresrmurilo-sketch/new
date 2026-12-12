@@ -21,7 +21,7 @@ export default async function ExercisesPage() {
       <PageHeader
         eyebrow="Treino"
         title="Exercícios"
-        subtitle="Biblioteca pensada para saltos ornamentais: potência, core, ombros estáveis e mobilidade. Toque para ver a execução e os cuidados."
+        subtitle="Musculação, treinos em casa, aeróbicos e alongamentos. Toque para ver a execução, os benefícios e os cuidados."
         actions={
           <SheetButton title="Novo exercício" label="Novo" icon={<Plus className="size-4" />} size="md">
             <ExerciseForm />
@@ -39,7 +39,7 @@ export default async function ExercisesPage() {
           measure: e.measure,
           instructions: e.instructions,
           safetyTips: e.safetyTips,
-          divingBenefit: e.divingBenefit,
+          benefit: e.benefit,
           custom: Boolean(e.userId),
           usedInPlans: usage.get(e.id) ?? 0,
         }))}
