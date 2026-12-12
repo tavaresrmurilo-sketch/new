@@ -137,6 +137,45 @@ export function goalMatch(recipe: Pick<RecipeLike, "ingredients">, goals: string
 }
 
 /** Características derivadas dos ingredientes (não dependem do perfil). */
+/** Ingredientes básicos que costumam ser baratos no Brasil (filtro "Acessível"; preços variam). */
+const BUDGET_KEYS = new Set([
+  "ovo",
+  "frango",
+  "sardinha",
+  "feijao",
+  "lentilha",
+  "leite",
+  "arroz",
+  "aveia",
+  "macarrao",
+  "farinha_trigo",
+  "tapioca",
+  "cuscuz",
+  "milho",
+  "batata",
+  "batata_doce",
+  "mandioca",
+  "pao",
+  "banana",
+  "mamao",
+  "laranja",
+  "tomate",
+  "cenoura",
+  "couve",
+  "folhas",
+  "abobora",
+  "beterraba",
+  "molho_tomate",
+]);
+/** Temperos e itens usados em pouca quantidade não pesam no custo. */
+const SEASONING_KEYS = new Set(["sal", "agua", "pimenta", "oregano", "alho", "cebola", "cheiro_verde", "fermento", "canela", "curcuma", "azeite", "limao", "shoyu"]);
+
+/** Receita feita só com ingredientes básicos e baratos (os temperos não contam). */
+export function isBudgetFriendly(recipe: Pick<RecipeLike, "ingredients">): boolean {
+  const main = recipe.ingredients.filter((i) => !i.optional && !SEASONING_KEYS.has(i.key)).map((i) => i.key);
+  return main.length > 0 && main.every((k) => BUDGET_KEYS.has(k));
+}
+
 export function recipeTraits(recipe: Pick<RecipeLike, "ingredients" | "prepMinutes">) {
   const required = recipe.ingredients.filter((i) => !i.optional).map((i) => i.key);
   const allergens = new Set<Allergen>();
@@ -150,6 +189,7 @@ export function recipeTraits(recipe: Pick<RecipeLike, "ingredients" | "prepMinut
     glutenFree: !allergens.has("gluten"),
     lactoseFree: !allergens.has("lactose"),
     quick: recipe.prepMinutes <= 10,
+    budget: isBudgetFriendly(recipe),
   };
 }
 
@@ -289,6 +329,7 @@ export function computeRecipeTags(recipe: Pick<RecipeLike, "ingredients" | "prep
   if (traits.glutenFree) tags.add("sem_gluten");
   if (traits.lactoseFree) tags.add("sem_lactose");
   if (traits.quick) tags.add("rapido");
+  if (traits.budget) tags.add("acessivel");
   return [...tags];
 }
 
@@ -298,6 +339,7 @@ export const TAG_LABEL: Record<string, string> = {
   sem_gluten: "Sem glúten",
   sem_lactose: "Sem lactose",
   rapido: "Rápido",
+  acessivel: "Acessível",
   sem_fogao: "Sem fogão",
   marmita: "Bom para marmita",
   forno: "Forno",

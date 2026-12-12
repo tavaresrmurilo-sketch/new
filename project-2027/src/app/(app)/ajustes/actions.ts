@@ -3,6 +3,7 @@
 import { and, eq, isNull, ne } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { waterGoalRange } from "@/lib/hydration";
 import { EQUIPMENT_OPTIONS, sanitizeEquipment, type EquipmentTag } from "@/lib/training/equipment";
 import { done, fail, parse, revalidateApp, type ActionResult } from "@/lib/actions";
 import { hashPassword, passwordProblem, verifyPassword } from "@/lib/auth/password";
@@ -131,13 +132,15 @@ const foodSchema = z.object({
   allergies: z.array(z.enum(Object.keys(ALLERGEN_LABEL) as [string, ...string[]])).max(12),
   dislikes: z.string().max(600).optional(),
   likes: z.string().max(600).optional(),
-  hydrationGoalMl: zIntIn(500, 6000, "Meta de hidratação"),
+  hydrationGoalMl: zIntIn(1000, 4000, "Meta de hidratação"),
 });
 
 export async function updateFood(formData: FormData): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user, age } = await getContext();
   const parsed = parse(foodSchema, formToObject(formData, ["allergies"]));
   if (!parsed.ok) return fail(parsed.error);
+  const range = waterGoalRange(age);
+  if (parsed.data.hydrationGoalMl > range.max) return fail(`Para a sua idade, a meta de água vai até ${range.max} ml por dia.`);
   await saveProfile(user.id, {
     dietaryPattern: parsed.data.dietaryPattern,
     allergies: parsed.data.allergies,

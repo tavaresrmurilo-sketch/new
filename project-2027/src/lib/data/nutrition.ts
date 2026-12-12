@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, or } from "drizzle-orm";
 import { addDays } from "@/lib/dates";
 import { db } from "@/lib/db";
-import { meals, pantryItems, recipeFavorites, recipes, shoppingItems, type MealSlot, type Profile, type Recipe } from "@/lib/db/schema";
+import { foodEntries, meals, pantryItems, recipeFavorites, recipes, shoppingItems, type MealSlot, type Profile, type Recipe } from "@/lib/db/schema";
 import { evaluateRecipe, pantryKeySet, suggestRecipes, type NutritionProfile, type RecipeEvaluation, type RecipeLike } from "@/lib/nutrition/engine";
 
 export function nutritionProfile(profile: Profile): NutritionProfile {
@@ -129,4 +129,13 @@ export async function getRecipesByIds(userId: string, ids: string[]): Promise<Re
 
 export async function getUserRecipes(userId: string): Promise<Recipe[]> {
   return db.select().from(recipes).where(eq(recipes.userId, userId)).orderBy(desc(recipes.createdAt));
+}
+
+/** Alimentos registrados no diário entre as datas (inclusive), na ordem do registro. */
+export async function getFoodEntriesBetween(userId: string, start: string, end: string) {
+  return db
+    .select()
+    .from(foodEntries)
+    .where(and(eq(foodEntries.userId, userId), gte(foodEntries.date, start), lte(foodEntries.date, end)))
+    .orderBy(asc(foodEntries.date), asc(foodEntries.createdAt));
 }

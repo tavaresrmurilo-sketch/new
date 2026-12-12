@@ -35,7 +35,8 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Dados de saúde e bem-estar (dados sensíveis):</strong> sono, hidratação, check-ins de energia, dor muscular, humor e estresse, treinos, séries e
-            cargas (com a duração e os recordes calculados a partir deles), refeições, hábitos, metas, recordes e anotações do diário.
+            cargas (com a duração e os recordes calculados a partir deles), refeições e diário alimentar (alimentos e quantidades que você registrar), hábitos,
+            metas, recordes e anotações do diário.
           </li>
           <li>
             <strong>Organização:</strong> compromissos, tarefas e, se você conectar, eventos do Google Agenda.
@@ -97,6 +98,11 @@ export default function PrivacyPage() {
           Quando o provedor é o Google Gemini no plano gratuito, o Google pode usar o conteúdo enviado para melhorar os próprios serviços, inclusive com revisão humana.
           Por isso, não escreva no chat informações que você não queira compartilhar. O provedor em uso é informado em Ajustes › Assistente.
         </p>
+        <p>
+          <strong>Alimentos por foto:</strong> com as mesmas condições (maior de 18 anos, IA ativada e consentimento), a foto de uma refeição que você escolher
+          enviar é reduzida no seu aparelho e mandada ao provedor de IA só para estimar os alimentos e as porções. O app não guarda a imagem: fica salvo apenas o que
+          você confirmar no diário, marcado como estimativa.
+        </p>
       </LegalSection>
 
       <LegalSection title="6. Com quem compartilhamos">
@@ -120,6 +126,12 @@ export default function PrivacyPage() {
             (confirmação de e-mail, nova senha, aviso de alteração de senha e pedido de autorização do responsável). Nenhum dado de saúde vai por e-mail.
           </li>
         </ul>
+        <p>
+          Duas funções usam serviços públicos sem enviar dados pessoais: ao consultar um <strong>código de barras</strong>, nosso servidor envia ao Open Food Facts
+          (base aberta de rótulos de alimentos) apenas o número do código — nada sobre você; e o <strong>registro de água por voz</strong> usa o reconhecimento de
+          fala do próprio navegador (Google no Chrome, Apple no Safari), que devolve ao app só o texto da frase. O app não grava áudio nem vídeo: a imagem da câmera
+          usada para ler o código de barras fica no seu aparelho.
+        </p>
         <p>
           Alguns desses fornecedores podem processar dados fora do Brasil; nesses casos, a transferência segue o art. 33 da LGPD, com garantias contratuais dos
           próprios fornecedores. Também podemos fornecer dados quando exigido por lei ou ordem judicial.

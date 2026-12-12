@@ -5,6 +5,7 @@ import * as ajustes from "@/app/(app)/ajustes/actions";
 import * as assistente from "@/app/(app)/assistente/actions";
 import * as evolucao from "@/app/(app)/evolucao/actions";
 import * as nutricao from "@/app/(app)/nutricao/actions";
+import * as diario from "@/app/(app)/nutricao/diary-actions";
 import * as recuperacao from "@/app/(app)/recuperacao/actions";
 import * as treino from "@/app/(app)/treino/actions";
 import { GET as exportData } from "@/app/api/export/route";
@@ -50,6 +51,7 @@ async function snapshot(userId: string) {
     journal: await db.select().from(t.journalEntries).where(eq(t.journalEntries.userId, userId)),
     sleep: await db.select().from(t.sleepLogs).where(eq(t.sleepLogs.userId, userId)),
     water: await db.select().from(t.hydrationLogs).where(eq(t.hydrationLogs.userId, userId)),
+    foodDiary: await db.select().from(t.foodEntries).where(eq(t.foodEntries.userId, userId)),
     rest: await db.select().from(t.restDays).where(eq(t.restDays.userId, userId)),
     mobility: await db.select().from(t.mobilityLogs).where(eq(t.mobilityLogs.userId, userId)),
     conversations: await db.select().from(t.aiConversations).where(eq(t.aiConversations.userId, userId)),
@@ -93,6 +95,7 @@ async function seed(user: TestUser, out: Record<string, string>) {
   out.journal = (await db.insert(t.journalEntries).values({ userId: uid, date: d, content: "Anotação íntima" }).returning())[0]!.id;
   out.sleep = (await db.insert(t.sleepLogs).values({ userId: uid, date: d, bedtime: "23:00", wakeTime: "07:00", durationMin: 480 }).returning())[0]!.id;
   out.water = (await db.insert(t.hydrationLogs).values({ userId: uid, date: d, amountMl: 300 }).returning())[0]!.id;
+  out.foodEntry = (await db.insert(t.foodEntries).values({ userId: uid, date: d, slot: "almoco", source: "taco", foodRef: "3", name: "Arroz, tipo 1, cozido", quantityG: 100, kcal: 128 }).returning())[0]!.id;
   out.rest = (await db.insert(t.restDays).values({ userId: uid, date: addDays(d, 1) }).returning())[0]!.id;
   out.mobility = (await db.insert(t.mobilityLogs).values({ userId: uid, date: d, routineSlug: "pescoco-e-ombros", durationMin: 8 }).returning())[0]!.id;
   out.conversation = (await db.insert(t.aiConversations).values({ userId: uid, title: "Conversa privada" }).returning())[0]!.id;
@@ -185,6 +188,7 @@ describe("isolamento entre contas", () => {
       ["deleteJournal", () => evolucao.deleteJournal(b.journal)],
       // Sono, água e recuperação
       ["deleteWater", () => recuperacao.deleteWater(b.water)],
+      ["deleteFoodEntry", () => diario.deleteFoodEntry(b.foodEntry), notFound],
       ["deleteSleep", () => recuperacao.deleteSleep(b.sleep)],
       ["removeRestDay", () => recuperacao.removeRestDay(b.rest)],
       ["deleteMobilityLog", () => recuperacao.deleteMobilityLog(b.mobility)],

@@ -174,7 +174,7 @@ export function computeReminders(input: ReminderInput): Reminder[] {
         at,
         title: "Hora de beber água",
         body: `Você registrou ${liters(input.hydrationMl)} de ${liters(input.hydrationGoalMl)} L hoje.`,
-        url: "/recuperacao",
+        url: "/nutricao/agua",
         tag: "agua",
       });
     }

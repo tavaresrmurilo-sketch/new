@@ -16,6 +16,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { WaterContainer } from "@/lib/hydration";
 import type { WorkoutRecord } from "@/lib/training/records";
 
 /* -------------------------------------------------------------------------- */
@@ -227,6 +228,10 @@ export const profiles = pgTable("profiles", {
   sleepTime: text("sleep_time").notNull().default("22:30"),
   mealTimes: jsonb("meal_times").$type<MealTimes>().notNull(),
   hydrationGoalMl: integer("hydration_goal_ml").notNull().default(2000),
+  waterContainers: jsonb("water_containers")
+    .$type<WaterContainer[]>()
+    .notNull()
+    .default(sql`'[{"label":"Copo","ml":200},{"label":"Caneca","ml":300},{"label":"Garrafa","ml":500}]'::jsonb`),
   dietaryPattern: text("dietary_pattern").notNull().default("onivoro"),
   allergies: text("allergies").array().notNull().default(sql`'{}'::text[]`),
   dislikes: text("dislikes").array().notNull().default(sql`'{}'::text[]`),
@@ -717,6 +722,50 @@ export const sleepLogs = pgTable(
   (t) => [uniqueIndex("sleep_user_date_idx").on(t.userId, t.date)],
 );
 
+/** Diário alimentar: cada alimento registrado, com os valores calculados na hora do registro. */
+export const foodEntries = pgTable(
+  "food_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    date: date("date", { mode: "string" }).notNull(),
+    slot: text("slot").notNull(),
+    /** "taco" (tabela), "rotulo" (código de barras), "foto" (estimativa por IA) ou "manual". */
+    source: text("source").notNull(),
+    /** Id da TACO ou código de barras. */
+    foodRef: text("food_ref"),
+    name: text("name").notNull(),
+    brand: text("brand"),
+    quantityG: real("quantity_g"),
+    portionLabel: text("portion_label"),
+    kcal: real("kcal"),
+    proteinG: real("protein_g"),
+    carbsG: real("carbs_g"),
+    fatG: real("fat_g"),
+    fiberG: real("fiber_g"),
+    sodiumMg: real("sodium_mg"),
+    /** Porção ou valores estimados (foto, registro manual) — nunca apresentados como medição. */
+    estimated: boolean("estimated").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("food_entries_user_date_idx").on(t.userId, t.date)],
+);
+
+/** Cache das consultas ao Open Food Facts (dados públicos do rótulo, sem dados de pessoas). */
+export const foodProducts = pgTable("food_products", {
+  barcode: text("barcode").primaryKey(),
+  found: boolean("found").notNull(),
+  name: text("name"),
+  brand: text("brand"),
+  quantity: text("quantity"),
+  servingG: real("serving_g"),
+  per100: jsonb("per100").$type<Record<string, number | null>>(),
+  imageUrl: text("image_url"),
+  fetchedAt: timestamp("fetched_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
 export const hydrationLogs = pgTable(
   "hydration_logs",
   {
@@ -953,6 +1002,7 @@ export type Recipe = typeof recipes.$inferSelect;
 export type PantryItem = typeof pantryItems.$inferSelect;
 export type ShoppingItem = typeof shoppingItems.$inferSelect;
 export type Meal = typeof meals.$inferSelect;
+export type FoodEntry = typeof foodEntries.$inferSelect;
 export type PersonalRecord = typeof personalRecords.$inferSelect;
 export type Competition = typeof competitions.$inferSelect;
 export type CompetitionResult = typeof competitionResults.$inferSelect;

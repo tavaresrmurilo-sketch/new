@@ -5,7 +5,7 @@ import { getHabitsWithLogs } from "@/lib/data/habits";
 import { getHydrationTotal, getReadiness } from "@/lib/data/recovery";
 import { timeToMinutes, zonedNow } from "@/lib/dates";
 import { db } from "@/lib/db";
-import { adminAuditLog, authAttempts, cronRuns, dailyActivity, emailLog, errorLog, featureUsage, mobilityLogs, notificationLog, profiles, pushSubscriptions, sessions, users, type MealSlot, type Profile } from "@/lib/db/schema";
+import { adminAuditLog, authAttempts, cronRuns, dailyActivity, emailLog, errorLog, featureUsage, foodProducts, type MealSlot, mobilityLogs, notificationLog, type Profile, profiles, pushSubscriptions, sessions, users } from "@/lib/db/schema";
 import { purgeEmailTokens } from "@/lib/auth/email-tokens";
 import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
 import { ageGroupOf, ageOn, sleepRange } from "@/lib/profile-options";
@@ -174,6 +174,9 @@ export async function dailyCleanup(now = new Date()): Promise<void> {
     db.delete(adminAuditLog).where(lt(adminAuditLog.createdAt, new Date(now.getTime() - 365 * 86_400_000))),
     db.delete(dailyActivity).where(lt(dailyActivity.date, new Date(now.getTime() - 400 * 86_400_000).toISOString().slice(0, 10))),
     db.delete(featureUsage).where(lt(featureUsage.date, new Date(now.getTime() - 400 * 86_400_000).toISOString().slice(0, 10))),
+    // Cache público do código de barras: "não encontrado" por 7 dias; produtos por 120 dias.
+    db.delete(foodProducts).where(and(eq(foodProducts.found, false), lt(foodProducts.fetchedAt, weekAgo))),
+    db.delete(foodProducts).where(lt(foodProducts.fetchedAt, new Date(now.getTime() - 120 * 86_400_000))),
     // Cadastros que exigiam confirmação e não foram confirmados em 7 dias liberam o e-mail.
     db.delete(users).where(and(eq(users.verificationRequired, true), isNull(users.emailVerifiedAt), lt(users.createdAt, weekAgo))),
   ]);
