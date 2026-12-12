@@ -8,6 +8,7 @@ import {
   planItemSchema,
   planSchema,
   removePlanItemFor,
+  replacePlanItemExerciseFor,
   updatePlanFor,
   updatePlanItemFor,
   type Actor,
@@ -77,6 +78,19 @@ export async function instructorUpdateItem(token: string, formData: FormData): P
   if (!(await updatePlanItemFor(a.userId, a.actor, id.data, parsed.data))) return fail("Item não encontrado.");
   revalidateApp();
   return done("Exercício atualizado.");
+}
+
+export async function instructorReplaceItem(token: string, formData: FormData): Promise<ActionResult> {
+  const a = await access(token);
+  if (!a) return fail(EXPIRED);
+  const id = parse(zUuid, formData.get("id"));
+  const exerciseId = parse(zUuid, formData.get("exerciseId"));
+  if (!id.ok) return fail("Item não encontrado.");
+  if (!exerciseId.ok) return fail("Escolha um exercício.");
+  const result = await replacePlanItemExerciseFor(a.userId, a.actor, id.data, exerciseId.data);
+  if (result !== "ok") return fail(result === "item" ? "Item não encontrado." : "Exercício não encontrado.");
+  revalidateApp();
+  return done("Exercício trocado na ficha.");
 }
 
 export async function instructorRemoveItem(token: string, itemId: string): Promise<ActionResult> {

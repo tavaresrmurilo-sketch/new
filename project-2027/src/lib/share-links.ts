@@ -29,6 +29,8 @@ export type ResolvedShareLink = {
   athleteName: string;
   experienceLevel: string;
   trainingPlace: string;
+  /** Equipamentos informados pela pessoa (para o profissional ver o que dá para fazer). */
+  equipment: string[];
   timezone: string;
 };
 
@@ -46,6 +48,7 @@ export async function resolveShareLink(token: string): Promise<ResolvedShareLink
       athleteName: users.name,
       experienceLevel: profiles.experienceLevel,
       trainingPlace: profiles.trainingPlace,
+      equipment: profiles.equipment,
       timezone: profiles.timezone,
     })
     .from(shareLinks)

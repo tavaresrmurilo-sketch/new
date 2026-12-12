@@ -49,6 +49,24 @@ export function bestSet(sets: SetLike[]): BestSet | null {
   return best;
 }
 
+/**
+ * Duração automática do treino, em segundos: do início até a última série feita (quem esquece de
+ * tocar em "Concluir" não fica com um treino de horas). Se o treino foi aberto muito antes da
+ * primeira série (mais de 30 min), conta a partir de 5 min antes dela. Sem séries feitas, vai até
+ * a conclusão. Entre 1 minuto e 5 horas.
+ */
+export function sessionDurationSec(startedAt: Date, completedAts: readonly Date[], finishedAt: Date): number {
+  const times = completedAts.map((d) => d.getTime()).filter((t) => Number.isFinite(t)).sort((a, b) => a - b);
+  let start = startedAt.getTime();
+  let end = finishedAt.getTime();
+  if (times.length > 0) {
+    const first = times[0];
+    if (first - start > 30 * 60_000) start = first - 5 * 60_000;
+    end = Math.min(end, times[times.length - 1]);
+  }
+  return Math.min(5 * 3600, Math.max(60, Math.round((end - start) / 1000)));
+}
+
 export function formatKg(value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return "—";
   return `${value.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} kg`;

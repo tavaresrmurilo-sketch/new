@@ -29,6 +29,13 @@
       "when": 1797053702435,
       "tag": "0003_admin_metrics",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797074166000,
+      "tag": "0004_training_pro",
+      "breakpoints": true
     }
   ]
 }

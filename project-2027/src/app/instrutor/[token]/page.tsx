@@ -11,11 +11,13 @@ import { addDays, formatDateBr, formatDateShort, weekdayLong, zonedNow } from "@
 import { isEnabled } from "@/lib/flags";
 import { resolveShareLink } from "@/lib/share-links";
 import { LEVEL_LABEL, placePhrase } from "@/lib/profile-options";
+import { availableEquipment } from "@/lib/training/equipment";
 import { MUSCLE_GROUP_LABEL } from "@/lib/training/exercise-library";
+import { toExerciseDetails, toExerciseOption } from "@/lib/training/options";
 import { AddPlanItemForm, PlanItemRow, type PlanItemActions } from "@/app/(app)/treino/_components/plan-item-forms";
 import { PlanForm } from "@/app/(app)/treino/_components/plan-form";
 import { planColor } from "@/app/(app)/treino/_components/plan-color";
-import { instructorAddItem, instructorCreatePlan, instructorMoveItem, instructorRemoveItem, instructorUpdateItem, instructorUpdatePlan } from "./actions";
+import { instructorAddItem, instructorCreatePlan, instructorMoveItem, instructorRemoveItem, instructorReplaceItem, instructorUpdateItem, instructorUpdatePlan } from "./actions";
 
 export const metadata: Metadata = {
   title: "Fichas de treino · acesso do profissional",
@@ -82,12 +84,16 @@ export default async function InstructorPage({ params }: PageProps<"/instrutor/[
   ]);
   const active = plans.filter((p) => p.isActive);
   const archivedCount = plans.length - active.length;
-  const options = exercises.map((e) => ({ id: e.id, name: e.name, muscleGroup: e.muscleGroup, equipment: e.equipment, measure: e.measure, custom: Boolean(e.userId) }));
+  const options = exercises.map(toExerciseOption);
+  const byId = new Map(exercises.map((e) => [e.id, e]));
+  const equipment = availableEquipment(link.equipment, link.trainingPlace);
+  const swap = { options, equipment: [...equipment.tags], equipmentInformed: equipment.informed };
   const actions: PlanItemActions = {
     add: instructorAddItem.bind(null, token),
     update: instructorUpdateItem.bind(null, token),
     remove: instructorRemoveItem.bind(null, token),
     move: instructorMoveItem.bind(null, token),
+    replace: instructorReplaceItem.bind(null, token),
   };
   const firstName = link.athleteName.split(" ")[0];
   const fmt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: link.timezone });
@@ -171,6 +177,9 @@ export default async function InstructorPage({ params }: PageProps<"/instrutor/[
                           muscleLabel={MUSCLE_GROUP_LABEL[item.exercise.muscleGroup as keyof typeof MUSCLE_GROUP_LABEL] ?? item.exercise.muscleGroup}
                           equipment={item.exercise.equipment}
                           actions={actions}
+                          info={byId.has(item.exerciseId) ? toExerciseDetails(byId.get(item.exerciseId)!) : undefined}
+                          target={{ id: item.exerciseId, name: item.exercise.name, muscleGroup: item.exercise.muscleGroup, category: byId.get(item.exerciseId)?.category ?? "forca", equipment: item.exercise.equipment, measure: item.exercise.measure }}
+                          swap={swap}
                         />
                       </li>
                     ))}

@@ -11,9 +11,10 @@ import { cn } from "@/lib/cn";
 import { getContext } from "@/lib/context";
 import { getAgendaRange } from "@/lib/data/agenda";
 import { getCheckin, getSleepFor } from "@/lib/data/recovery";
-import { getActiveSession, getLastPerformance, getPlansWithItems, getRecentSessions } from "@/lib/data/training";
+import { getActiveSession, getLastPerformance, getPlansWithItems, getRecentExerciseSessions, getRecentSessions } from "@/lib/data/training";
 import { addDays, diffDays, formatDateShort, formatDuration, relativeDayLabel, startOfWeek, weekdayOf, weekdayShort } from "@/lib/dates";
 import { formatKg, recoveryRecommendations } from "@/lib/training/progress";
+import { suggestProgression } from "@/lib/training/progression";
 import { TreinoNav } from "./_components/treino-nav";
 import { planColor } from "./_components/plan-color";
 
@@ -22,7 +23,7 @@ export const metadata: Metadata = { title: "Treino" };
 const TONE_CLASS = { ok: "border-ok/25 bg-ok-soft text-ok", warn: "border-warn/25 bg-warn-soft text-warn", danger: "border-danger/30 bg-danger-soft text-danger", info: "border-line bg-surface-2 text-muted" } as const;
 
 export default async function TrainingPage() {
-  const { user, profile, today, tz } = await getContext();
+  const { user, profile, today, tz, ageGroup } = await getContext();
   const weekStart = startOfWeek(today);
   const [range, plans, active, recent, checkin, sleep] = await Promise.all([
     getAgendaRange(user.id, profile, weekStart, addDays(weekStart, 6), { includeMeals: false, includeRoutine: false }),
@@ -34,7 +35,8 @@ export default async function TrainingPage() {
   ]);
   const day = range.get(today)!;
   const plan = day.plan ? plans.find((p) => p.id === day.plan!.id) ?? null : null;
-  const last = plan ? await getLastPerformance(user.id, plan.items.map((i) => i.exerciseId)) : new Map();
+  const planExerciseIds = plan ? plan.items.map((i) => i.exerciseId) : [];
+  const [last, history] = await Promise.all([getLastPerformance(user.id, planExerciseIds), getRecentExerciseSessions(user.id, planExerciseIds, 2)]);
 
   // Dias seguidos com treino (terminando hoje ou ontem).
   const doneDates = new Set(recent.map((s) => s.date));
@@ -118,6 +120,7 @@ export default async function TrainingPage() {
                 <ol className="mt-4 divide-y divide-line rounded-2xl border border-line">
                   {plan.items.map((item, i) => {
                     const prev = last.get(item.exerciseId);
+                    const suggestion = suggestProgression({ measure: item.exercise.measure, target: item.reps, history: history.get(item.exerciseId) ?? [], ageGroup });
                     return (
                       <li key={item.id} className="flex items-center gap-3 px-4 py-3">
                         <span className="num w-5 text-sm font-bold text-dim">{i + 1}</span>
@@ -127,6 +130,7 @@ export default async function TrainingPage() {
                             {item.sets} × {item.reps} · descanso {item.restSeconds}s
                             {prev?.loadKg ? ` · última: ${formatKg(prev.loadKg)}` : item.targetLoadKg ? ` · alvo: ${formatKg(item.targetLoadKg)}` : ""}
                           </p>
+                          {suggestion && suggestion.kind !== "manter" && <p className="mt-0.5 text-xs font-medium text-accent-bright">Sugestão: {suggestion.title.charAt(0).toLowerCase() + suggestion.title.slice(1)}</p>}
                         </div>
                       </li>
                     );

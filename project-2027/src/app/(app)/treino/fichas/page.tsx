@@ -1,4 +1,4 @@
-import { ClipboardList, Plus, Sparkles, UserRound } from "lucide-react";
+import { AlertTriangle, ClipboardList, Plus, Sparkles, UserRound } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -10,7 +10,7 @@ import { PageHeader, SectionTitle } from "@/components/ui/page-header";
 import { SheetButton } from "@/components/ui/sheet";
 import { getContext } from "@/lib/context";
 import { getPlansWithItems } from "@/lib/data/training";
-import { weekdayShort } from "@/lib/dates";
+import { weekdayLong, weekdayShort } from "@/lib/dates";
 import { LEVEL_LABEL, PLACE_LABEL } from "@/lib/profile-options";
 import { TEMPLATE_BY_KEY, TEMPLATE_SETS, templateSetFor, type TemplateSet } from "@/lib/training/templates";
 import { importSuggestedPlans } from "../actions";
@@ -71,6 +71,62 @@ function TemplatePicker({ recommended, compact = false }: { recommended: Templat
   );
 }
 
+const WEEK = [1, 2, 3, 4, 5, 6, 0];
+
+/** Organização da semana: a ficha de cada dia, conflitos e fichas fora dos dias de treino. */
+function WeekOverview({ plans, gymDays }: { plans: Array<{ id: string; name: string; color: string; weekdays: number[]; sortOrder: number }>; gymDays: number[] }) {
+  const days = WEEK.map((d) => ({
+    day: d,
+    gym: gymDays.includes(d),
+    plans: plans.filter((p) => p.weekdays.includes(d)).sort((a, b) => a.sortOrder - b.sortOrder),
+  }));
+  const conflicts = days.filter((d) => d.gym && d.plans.length > 1);
+  const outside = days.filter((d) => !d.gym && d.plans.length > 0);
+  return (
+    <Card className="mb-5">
+      <CardBody className="pt-5">
+        <p className="label-caps mb-3">Sua semana</p>
+        <ol className="grid grid-cols-7 gap-1.5">
+          {days.map((d) => {
+            const plan = d.gym ? d.plans[0] : undefined;
+            return (
+              <li
+                key={d.day}
+                className="flex min-h-[86px] flex-col items-center gap-1.5 rounded-2xl border border-line bg-surface-2/50 px-1 py-2.5 text-center"
+                aria-label={`${weekdayLong(d.day)}: ${plan ? plan.name : d.gym ? "treino livre" : "descanso"}`}
+              >
+                <span className={d.gym ? "text-[11px] font-semibold uppercase text-accent-bright" : "text-[11px] font-semibold uppercase text-dim"}>{weekdayShort(d.day)}</span>
+                {plan ? (
+                  <>
+                    <span className="h-1.5 w-6 rounded-full" style={{ background: planColor(plan.color) }} aria-hidden />
+                    <span className="line-clamp-3 text-[11px] font-medium leading-tight text-fg">{plan.name}</span>
+                  </>
+                ) : (
+                  <span className="mt-auto text-[10.5px] leading-tight text-dim">{d.gym ? "Livre" : "Descanso"}</span>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+        {conflicts.length > 0 && (
+          <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-warn">
+            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+            {conflicts.map((d) => `${weekdayLong(d.day)}: ${d.plans.length} fichas — vale a primeira da lista (${d.plans[0].name})`).join(" · ")}. Ajuste os dias nas fichas.
+          </p>
+        )}
+        {outside.length > 0 && (
+          <p className="mt-2 text-xs leading-relaxed text-dim">
+            {outside.map((d) => weekdayLong(d.day)).join(", ")} {outside.length === 1 ? "tem ficha, mas não é dia" : "têm ficha, mas não são dias"} de treino na sua rotina.{" "}
+            <Link href="/ajustes#rotina" className="text-accent-bright hover:underline">
+              Ajustar dias de treino
+            </Link>
+          </p>
+        )}
+      </CardBody>
+    </Card>
+  );
+}
+
 export default async function PlansPage() {
   const { user, profile, tz } = await getContext();
   const recommended = templateSetFor(profile.trainingPlace, profile.experienceLevel);
@@ -106,6 +162,7 @@ export default async function PlansPage() {
         </Card>
       ) : (
         <>
+          <WeekOverview plans={active} gymDays={profile.gymDays} />
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {active.map((p) => (
               <Link key={p.id} href={`/treino/fichas/${p.id}`} className="group">

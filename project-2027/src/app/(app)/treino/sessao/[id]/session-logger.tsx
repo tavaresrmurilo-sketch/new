@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, Info, Minus, Plus, Smartphone, SmartphoneNfc, Timer, Volume2, VolumeX } from "lucide-react";
+import { Check, Info, Minus, Plus, Repeat2, Smartphone, SmartphoneNfc, Timer, TrendingDown, TrendingUp, Volume2, VolumeX } from "lucide-react";
 import { startTransition, useCallback, useEffect, useMemo, useOptimistic, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
@@ -10,10 +10,15 @@ import { ActionButton, ConfirmButton } from "@/components/ui/confirm-button";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { Sheet, SheetButton } from "@/components/ui/sheet";
 import { cn } from "@/lib/cn";
+import { ExerciseInfo } from "@/components/features/exercise-info";
 import { formatClock, playBeep, useNow, usePreference, useStoredString, useWakeLock, useWakeLockSupported } from "@/lib/client/timer";
+import type { EquipmentTag } from "@/lib/training/equipment";
+import type { ExerciseDetails } from "@/lib/training/options";
 import { formatKg } from "@/lib/training/progress";
-import { addExerciseToSession, addSet, discardSession, finishSession, removeSet, saveSet } from "../../actions";
+import type { Suggestion } from "@/lib/training/progression";
+import { addExerciseToSession, addSet, applySuggestedLoad, discardSession, finishSession, removeSet, replaceSessionExercise, saveSet } from "../../actions";
 import { ExercisePicker, type ExerciseOption } from "../../_components/exercise-picker";
+import { SubstituteList } from "../../_components/substitute-list";
 
 export type LoggerSet = {
   id: string;
@@ -29,15 +34,19 @@ export type LoggerSet = {
 export type LoggerExercise = {
   key: string;
   exerciseId: string;
+  /** Posição no treino (as séries de um exercício ficam agrupadas por posição). */
+  position: number;
   name: string;
+  /** Rótulo do grupo muscular (para exibir) e a chave (para buscar substitutos). */
   muscleGroup: string;
+  muscleGroupKey: string;
+  category: string;
   equipment: string;
   measure: string;
-  instructions: string;
-  safetyTips: string;
-  benefit: string;
+  details: ExerciseDetails;
   notes: string;
   last: { loadKg: number | null; reps: number | null; date: string } | null;
+  suggestion: Suggestion | null;
   sets: LoggerSet[];
 };
 
@@ -84,6 +93,9 @@ export function SessionLogger({
   nowIso,
   exercises,
   options,
+  equipment,
+  equipmentInformed,
+  minor,
 }: {
   sessionId: string;
   planName: string;
@@ -91,6 +103,10 @@ export function SessionLogger({
   nowIso: string;
   exercises: LoggerExercise[];
   options: ExerciseOption[];
+  equipment: EquipmentTag[];
+  equipmentInformed: boolean;
+  /** Menor de 18 anos: lembrete extra de técnica e supervisão. */
+  minor: boolean;
 }) {
   const startedAt = useMemo(() => new Date(startedAtIso).getTime(), [startedAtIso]);
   const now = useNow(new Date(nowIso).getTime(), 1000);
@@ -107,6 +123,7 @@ export function SessionLogger({
   const wakeLockSupported = useWakeLockSupported();
   useWakeLock(keepAwake);
   const [info, setInfo] = useState<LoggerExercise | null>(null);
+  const [swap, setSwap] = useState<LoggerExercise | null>(null);
 
   const valuesOf = (s: LoggerSet): Values => values[s.id] ?? fromSet(s);
   const completedCount = allSets.filter((s) => done[s.id]).length;
@@ -151,6 +168,23 @@ export function SessionLogger({
     const v = valuesOf(set);
     const last = savedRef.current[set.id] ?? fromSet(set);
     if (!sameValues(v, last)) persist(set, v, Boolean(done[set.id]));
+  }
+
+  /** Usa a carga sugerida nas séries pendentes: no servidor e já nos campos da tela. */
+  async function applySuggestion(exercise: LoggerExercise, loadKg: number) {
+    const result = await applySuggestedLoad(sessionId, exercise.exerciseId, exercise.position, loadKg);
+    if (result.ok) {
+      const pending = exercise.sets.filter((s) => !done[s.id]);
+      setValues((prev) => {
+        const next = { ...prev };
+        for (const set of pending) {
+          next[set.id] = { ...(prev[set.id] ?? fromSet(set)), loadKg: numberText(loadKg) };
+          savedRef.current[set.id] = next[set.id];
+        }
+        return next;
+      });
+    }
+    return result;
   }
 
   function toggleSet(exercise: LoggerExercise, set: LoggerSet) {
@@ -255,10 +289,28 @@ export function SessionLogger({
                       </p>
                     )}
                   </div>
-                  <button type="button" onClick={() => setInfo(exercise)} className={buttonClasses("ghost", "icon-sm")} aria-label={`Como fazer: ${exercise.name}`}>
-                    <Info className="size-4" />
-                  </button>
+                  <div className="flex shrink-0 gap-1">
+                    {!exerciseDone && (
+                      <button type="button" onClick={() => setSwap(exercise)} className={buttonClasses("ghost", "icon-sm")} aria-label={`Trocar ${exercise.name}`}>
+                        <Repeat2 className="size-4" />
+                      </button>
+                    )}
+                    <button type="button" onClick={() => setInfo(exercise)} className={buttonClasses("ghost", "icon-sm")} aria-label={`Como fazer: ${exercise.name}`}>
+                      <Info className="size-4" />
+                    </button>
+                  </div>
                 </div>
+                {exercise.suggestion && !exerciseDone && (
+                  <SuggestionRow
+                    suggestion={exercise.suggestion}
+                    canApply={
+                      exercise.suggestion.loadKg !== null &&
+                      exercise.measure !== "tempo" &&
+                      exercise.sets.some((set) => !done[set.id] && Number(valuesOf(set).loadKg.replace(",", ".")) !== exercise.suggestion!.loadKg)
+                    }
+                    apply={() => applySuggestion(exercise, exercise.suggestion!.loadKg!)}
+                  />
+                )}
                 {exercise.notes && <p className="mt-3 rounded-xl bg-surface-2 px-3 py-2 text-[13px] leading-relaxed text-muted">{exercise.notes}</p>}
 
                 <div className="mt-4">
@@ -364,38 +416,59 @@ export function SessionLogger({
       </div>
       <p className="mt-4 text-center text-xs leading-relaxed text-dim">
         Técnica antes da carga. Se sentir dor, pare o exercício.
+        {minor && " Menores de 18 anos: sem cargas máximas e com orientação de um professor."}
       </p>
 
       <RestTimer rest={rest} setRest={setRest} soundOn={soundOn} setSoundOn={setSoundOn} audioRef={audioRef} />
 
       <Sheet open={info !== null} onClose={() => setInfo(null)} title={info?.name ?? "Exercício"}>
-        {info && (
-          <div className="space-y-5 text-sm leading-relaxed">
-            <p className="text-xs text-muted">
-              {info.muscleGroup} · {info.equipment}
-            </p>
-            {info.instructions && (
-              <div>
-                <p className="label-caps mb-1.5">Como executar</p>
-                <p className="whitespace-pre-line text-fg/90">{info.instructions}</p>
-              </div>
-            )}
-            {info.safetyTips && (
-              <div>
-                <p className="label-caps mb-1.5 text-warn">Segurança</p>
-                <p className="whitespace-pre-line text-muted">{info.safetyTips}</p>
-              </div>
-            )}
-            {info.benefit && (
-              <div>
-                <p className="label-caps mb-1.5 text-accent-bright">Benefícios</p>
-                <p className="whitespace-pre-line text-muted">{info.benefit}</p>
-              </div>
-            )}
-            {!info.instructions && !info.safetyTips && !info.benefit && <p className="text-muted">Exercício personalizado, sem instruções cadastradas.</p>}
-          </div>
+        {info && <ExerciseInfo exercise={info.details} />}
+      </Sheet>
+
+      <Sheet
+        open={swap !== null}
+        onClose={() => setSwap(null)}
+        title={swap ? `Trocar ${swap.name}` : "Trocar exercício"}
+        description="Aparelho ocupado, falta de equipamento ou desconforto? As séries que faltam passam para o exercício escolhido. A ficha não muda."
+      >
+        {swap && (
+          <SubstituteList
+            target={{ id: swap.exerciseId, name: swap.name, muscleGroup: swap.muscleGroupKey, category: swap.category, equipment: swap.equipment, measure: swap.measure }}
+            options={options}
+            equipment={equipment}
+            equipmentInformed={equipmentInformed}
+            onPick={async (exerciseId) => {
+              const result = await replaceSessionExercise(sessionId, swap.exerciseId, swap.position, exerciseId);
+              if (result.ok) {
+                // As séries que faltavam passaram para o novo exercício (mesmos ids): sem valores antigos na tela.
+                const moved = swap.sets.filter((set) => !done[set.id]).map((set) => set.id);
+                setValues((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => !moved.includes(id))));
+                for (const id of moved) delete savedRef.current[id];
+                setSwap(null);
+              }
+              return result;
+            }}
+          />
         )}
       </Sheet>
+    </div>
+  );
+}
+
+function SuggestionRow({ suggestion, canApply, apply }: { suggestion: Suggestion; canApply: boolean; apply: () => Promise<{ ok: true; message?: string } | { ok: false; error: string }> }) {
+  const Icon = suggestion.kind === "reduzir" ? TrendingDown : TrendingUp;
+  return (
+    <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-accent-line/60 bg-accent-soft px-3 py-2.5">
+      <Icon className="mt-0.5 size-4 shrink-0 text-accent-bright" aria-hidden />
+      <div className="min-w-0 flex-1">
+        <p className="text-[13px] font-semibold text-fg">Sugestão: {suggestion.title}</p>
+        <p className="mt-0.5 text-xs leading-relaxed text-muted">{suggestion.detail}</p>
+      </div>
+      {canApply && (
+        <ActionButton action={apply} variant="secondary" size="sm" ariaLabel={`Usar ${suggestion.loadKg ? formatKg(suggestion.loadKg) : "a sugestão"} nas próximas séries`}>
+          Usar
+        </ActionButton>
+      )}
     </div>
   );
 }

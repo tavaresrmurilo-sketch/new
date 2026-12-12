@@ -35,6 +35,8 @@ export const FEATURES = {
   habito: "Marcar hábito",
   treino_iniciado: "Iniciar treino",
   treino_concluido: "Concluir treino",
+  exercicio_trocado: "Trocar exercício",
+  ficha_duplicada: "Duplicar ficha",
   mobilidade: "Mobilidade e alongamento",
   sono: "Registrar sono",
   checkin: "Check-in de bem-estar",

@@ -13,6 +13,7 @@ import { getContext } from "@/lib/context";
 import { getExerciseHistory, getLoggedExercises, getSessionsBetween, getStrengthBests } from "@/lib/data/training";
 import { addDays, formatDateBr, formatDateShort, formatDayMonth, startOfWeek } from "@/lib/dates";
 import { MUSCLE_GROUP_LABEL } from "@/lib/training/exercise-library";
+import { formatRecord, parseStoredRecords, RECORD_LABEL } from "@/lib/training/records";
 import { TreinoNav } from "../_components/treino-nav";
 
 export const metadata: Metadata = { title: "Evolução de força" };
@@ -44,6 +45,8 @@ export default async function StrengthProgressPage({ searchParams }: PageProps<"
   const daysIntoWeek = Math.min(7, Math.max(1, (new Date(`${today}T12:00:00Z`).getTime() - new Date(`${currentWeek}T12:00:00Z`).getTime()) / 86400000 + 1));
   const lastWeekSamePeriod = sessions.filter((s) => s.date >= addDays(currentWeek, -7) && s.date <= addDays(currentWeek, -7 + daysIntoWeek - 1));
   const hasLoad = history.some((p) => p.bestLoad > 0);
+  // Recordes guardados em cada treino concluído (mais recentes primeiro).
+  const recentRecords = sessions.flatMap((s) => parseStoredRecords(s.records).map((r) => ({ ...r, date: s.date, sessionId: s.id })));
   const firstPoint = history.find((p) => p.e1rm > 0);
   const lastPoint = [...history].reverse().find((p) => p.e1rm > 0);
   const e1rmChange = firstPoint && lastPoint && firstPoint.date !== lastPoint.date ? Math.round((lastPoint.e1rm - firstPoint.e1rm) * 10) / 10 : null;
@@ -171,6 +174,27 @@ export default async function StrengthProgressPage({ searchParams }: PageProps<"
           </CardBody>
         </Card>
       </div>
+
+      {recentRecords.length > 0 && (
+        <Card className="mt-4">
+          <CardHeader label="Recordes pessoais" title={`Batidos nas últimas ${WEEKS} semanas`} />
+          <CardBody className="pt-2">
+            <ul className="divide-y divide-line">
+              {recentRecords.slice(0, 12).map((r) => (
+                <li key={`${r.sessionId}-${r.exerciseId}-${r.kind}`} className="flex items-baseline justify-between gap-3 py-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-[15px] text-fg">{r.name}</p>
+                    <p className="mt-0.5 text-xs text-dim">
+                      {RECORD_LABEL[r.kind]} · {formatDateShort(r.date)}
+                    </p>
+                  </div>
+                  <p className="num shrink-0 text-right text-[15px] font-semibold tabular-nums text-fg">{formatRecord(r)}</p>
+                </li>
+              ))}
+            </ul>
+          </CardBody>
+        </Card>
+      )}
 
       {bests.length > 0 && (
         <Card className="mt-4">

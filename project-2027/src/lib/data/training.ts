@@ -14,6 +14,8 @@ import {
   type WorkoutSet,
 } from "@/lib/db/schema";
 import { bestSet, estimatedOneRepMax, summarizeSets, type SessionSummary } from "@/lib/training/progress";
+import type { HistorySession as ProgressionSession } from "@/lib/training/progression";
+import type { PreviousBest } from "@/lib/training/records";
 
 export type PlanItemView = WorkoutPlanExercise & { exercise: Pick<Exercise, "id" | "name" | "muscleGroup" | "equipment" | "measure"> };
 export type PlanView = WorkoutPlan & { items: PlanItemView[] };
@@ -281,4 +283,82 @@ export async function getHistory(userId: string, start: string, end: string): Pr
     }
     return { ...session, exercises: groups };
   });
+}
+
+/**
+ * As últimas `perExercise` sessões concluídas de cada exercício, com as séries feitas (da mais
+ * recente para a mais antiga) — base das sugestões de progressão. Uma consulta só, com janela
+ * por exercício, para não carregar o histórico inteiro.
+ */
+export async function getRecentExerciseSessions(userId: string, exerciseIds: string[], perExercise = 2): Promise<Map<string, ProgressionSession[]>> {
+  const out = new Map<string, ProgressionSession[]>();
+  if (exerciseIds.length === 0) return out;
+  const ids = sql.join(
+    exerciseIds.map((id) => sql`${id}::uuid`),
+    sql`, `,
+  );
+  const result = await db.execute<{
+    exercise_id: string;
+    session_id: string;
+    date: string;
+    effort: number | null;
+    reps: number | null;
+    load_kg: number | null;
+    duration_sec: number | null;
+  }>(sql`
+    select t.exercise_id, t.session_id, t.date::text as date, t.effort, t.reps, t.load_kg, t.duration_sec
+    from (
+      select s.exercise_id, s.session_id, ws.date, ws.perceived_effort as effort, s.reps, s.load_kg, s.duration_sec, s.set_number, ws.started_at,
+        dense_rank() over (partition by s.exercise_id order by ws.date desc, ws.started_at desc, ws.id desc) as rk
+      from ${workoutSets} s
+      join ${workoutSessions} ws on ws.id = s.session_id
+      where ws.user_id = ${userId} and ws.status = 'concluida' and s.completed = true and s.exercise_id in (${ids})
+    ) t
+    where t.rk <= ${perExercise}
+    order by t.exercise_id, t.rk, t.set_number
+  `);
+  const bySession = new Map<string, ProgressionSession>();
+  for (const r of result.rows) {
+    const key = `${r.exercise_id}:${r.session_id}`;
+    let session = bySession.get(key);
+    if (!session) {
+      session = { date: r.date, effort: r.effort === null ? null : Number(r.effort), sets: [] };
+      bySession.set(key, session);
+      out.set(r.exercise_id, [...(out.get(r.exercise_id) ?? []), session]);
+    }
+    session.sets.push({
+      reps: r.reps === null ? null : Number(r.reps),
+      loadKg: r.load_kg === null ? null : Number(r.load_kg),
+      durationSec: r.duration_sec === null ? null : Number(r.duration_sec),
+    });
+  }
+  return out;
+}
+
+/** Melhores marcas de cada exercício em todos os treinos concluídos, exceto `excludeSessionId`. */
+export async function getPreviousBests(userId: string, exerciseIds: string[], excludeSessionId: string): Promise<Map<string, PreviousBest>> {
+  const out = new Map<string, PreviousBest>();
+  if (exerciseIds.length === 0) return out;
+  const rows = await db
+    .select({
+      exerciseId: workoutSets.exerciseId,
+      maxLoad: sql<number | null>`max(${workoutSets.loadKg}) filter (where ${workoutSets.reps} >= 1 and ${workoutSets.loadKg} > 0)`,
+      maxBodyweightReps: sql<number | null>`max(${workoutSets.reps}) filter (where coalesce(${workoutSets.loadKg}, 0) = 0)`,
+      maxDuration: sql<number | null>`max(${workoutSets.durationSec})`,
+    })
+    .from(workoutSets)
+    .innerJoin(workoutSessions, eq(workoutSessions.id, workoutSets.sessionId))
+    .where(
+      and(
+        eq(workoutSessions.userId, userId),
+        eq(workoutSessions.status, "concluida"),
+        eq(workoutSets.completed, true),
+        inArray(workoutSets.exerciseId, exerciseIds),
+        sql`${workoutSessions.id} <> ${excludeSessionId}`,
+      ),
+    )
+    .groupBy(workoutSets.exerciseId);
+  const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+  for (const r of rows) out.set(r.exerciseId, { maxLoad: num(r.maxLoad), maxBodyweightReps: num(r.maxBodyweightReps), maxDuration: num(r.maxDuration) });
+  return out;
 }

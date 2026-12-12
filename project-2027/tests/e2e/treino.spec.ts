@@ -1,4 +1,4 @@
-import { expect, serverAction, test } from "./fixtures";
+import { expect, serverAction, snap, test } from "./fixtures";
 
 test.describe("Academia", () => {
   test("registra um treino da ficha com séries, descanso e esforço percebido", async ({ page }) => {
@@ -32,6 +32,110 @@ test.describe("Academia", () => {
     await sheet.getByRole("button", { name: "Salvar treino" }).click();
     await page.waitForURL(/\/treino\/historico/);
     await expect(page.getByText(planName).first()).toBeVisible();
+  });
+
+  test("modo profissional: demonstração, alternativas, duplicar e trocar na ficha, sugestão, troca no treino e recorde", async ({ page }) => {
+    const toast = page.locator("[data-sonner-toast]");
+
+    // Biblioteca: demonstração animada original, filtros e alternativas.
+    await page.goto("/treino/exercicios");
+    const total = await page.locator("main li button").count();
+    await page.getByText("Só o que dá para fazer com os meus equipamentos").click();
+    await expect.poll(() => page.locator("main li button").count()).toBeLessThanOrEqual(total);
+    await page.getByText("Só o que dá para fazer com os meus equipamentos").click();
+    await page.getByRole("button", { name: /Agachamento goblet/ }).first().click();
+    let dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("img", { name: /^Demonstração animada de Agachamento goblet/ })).toBeVisible();
+    await expect(dialog.getByRole("list", { name: "Alternativas para Agachamento goblet" }).locator("li").first()).toBeVisible();
+    await snap(page, "treino-biblioteca-demonstracao");
+    await dialog.getByRole("button", { name: "Pausar a demonstração" }).click();
+    await expect(dialog.getByRole("button", { name: "Continuar a demonstração" })).toBeVisible();
+    await dialog.getByRole("button", { name: "Fechar" }).click();
+
+    // Fichas: semana organizada; duplicar a primeira ficha e trocar um exercício da cópia.
+    await page.goto("/treino/fichas");
+    await expect(page.getByText("Sua semana")).toBeVisible();
+    await snap(page, "treino-fichas-semana");
+    await page.locator('a[href^="/treino/fichas/"]').first().click();
+    await page.waitForURL(/\/treino\/fichas\/[0-9a-f-]{36}$/);
+    const originalUrl = page.url();
+    const originalName = ((await page.locator("h1").first().textContent()) ?? "").trim();
+    await serverAction(page, () => page.getByRole("button", { name: "Duplicar ficha" }).click());
+    await page.waitForURL(/\?copia=1$/);
+    await expect(page.locator("h1").first()).toHaveText(`${originalName} (cópia)`);
+    await expect(page.getByText("Cópia criada.")).toBeVisible();
+
+    await page.getByRole("button", { name: /^Como fazer:/ }).first().click();
+    dialog = page.getByRole("dialog");
+    await expect(dialog.getByText(/Como executar|Exercício personalizado/).first()).toBeVisible();
+    await dialog.getByRole("button", { name: "Fechar" }).click();
+
+    const firstName = (await page.locator("ol li p.font-semibold").first().innerText()).trim();
+    await page.getByRole("button", { name: `Editar ${firstName}` }).click();
+    dialog = page.getByRole("dialog");
+    await expect(dialog.getByText("Trocar exercício")).toBeVisible();
+    await dialog.getByText("Trocar exercício").scrollIntoViewIfNeeded();
+    await snap(page, "treino-ficha-trocar-exercicio");
+    const swapTo = dialog.getByRole("button", { name: /^Trocar por / }).first();
+    const newName = ((await swapTo.getAttribute("aria-label")) ?? "").replace(/^Trocar por /, "");
+    await serverAction(page, () => swapTo.click());
+    await expect(toast.getByText("Exercício trocado na ficha.")).toBeVisible();
+    await expect(page.locator("ol li p.font-semibold").first()).toHaveText(newName);
+
+    await page.getByRole("button", { name: "Excluir ficha" }).click();
+    await page.getByRole("button", { name: "Excluir a ficha?" }).click();
+    await page.waitForURL(/\/treino\/fichas$/);
+
+    // Treino da ficha original: sugestão de progressão, demonstração, troca e recorde.
+    await page.goto(originalUrl);
+    await page.getByRole("button", { name: "Iniciar" }).first().click();
+    await page.waitForURL(/\/treino\/sessao\//);
+    const cards = page.locator("main ol > li");
+    const first = cards.first();
+    await expect(first.getByText(/^Sugestão:/)).toBeVisible();
+    await snap(page, "treino-ao-vivo-sugestao");
+
+    // Carga diferente da sugerida → o botão "Usar" volta a carga sugerida às séries pendentes.
+    const load = first.locator('input[id^="load-"]').nth(1);
+    await load.fill("20");
+    await serverAction(page, () => load.blur());
+    const use = first.getByRole("button", { name: /^Usar / });
+    await expect(use).toBeVisible();
+    await serverAction(page, () => use.click());
+    await expect(toast.getByText(/nas próximas séries/)).toBeVisible();
+    await expect(load).not.toHaveValue("20");
+
+    // "Como fazer" com demonstração no segundo exercício e troca dele por uma alternativa.
+    const second = cards.nth(1);
+    const secondName = (await second.locator("h2").innerText()).trim();
+    await second.getByRole("button", { name: `Como fazer: ${secondName}` }).click();
+    dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("heading", { name: secondName })).toBeVisible();
+    await snap(page, "treino-ao-vivo-como-fazer");
+    await dialog.getByRole("button", { name: "Fechar" }).click();
+    await second.getByRole("button", { name: `Trocar ${secondName}` }).click();
+    dialog = page.getByRole("dialog");
+    const pick = dialog.getByRole("button", { name: /^Trocar por / }).first();
+    await expect(pick).toBeVisible();
+    await snap(page, "treino-ao-vivo-trocar");
+    const replacement = ((await pick.getAttribute("aria-label")) ?? "").replace(/^Trocar por /, "");
+    await serverAction(page, () => pick.click());
+    await expect(toast.getByText(`${secondName} trocado por ${replacement} neste treino.`)).toBeVisible();
+    await expect(cards.nth(1).locator("h2")).toHaveText(replacement);
+
+    // Mais carga que no treino anterior → recorde pessoal ao concluir.
+    const row = first.locator('input[id^="load-"]').first().locator("xpath=ancestor::li[1]");
+    await row.locator('input[id^="load-"]').fill("15");
+    await row.locator('input[id^="reps-"]').fill("10");
+    await serverAction(page, () => row.getByRole("button", { name: /como feita/ }).click());
+    await page.getByRole("button", { name: "Concluir" }).click();
+    const sheet = page.getByRole("dialog");
+    await sheet.locator('label:has(input[name=perceivedEffort][value="6"])').click();
+    await sheet.getByRole("button", { name: "Salvar treino" }).click();
+    await page.waitForURL(/\/treino\/historico\?concluido=/);
+    await expect(page.getByText(/Recorde pessoal ·/).first()).toBeVisible();
+    await expect(page.getByText(/15 kg \(antes: 12,5 kg\)/).first()).toBeVisible();
+    await snap(page, "treino-recorde-pessoal");
   });
 
   test("biblioteca de exercícios traz instruções de segurança", async ({ page }) => {

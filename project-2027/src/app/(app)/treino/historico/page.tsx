@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, PartyPopper } from "lucide-react";
+import { ChevronLeft, ChevronRight, PartyPopper, Trophy } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { StatTile } from "@/components/charts/stat-tile";
@@ -11,6 +11,7 @@ import { getContext } from "@/lib/context";
 import { getHistory, getPlansWithItems, getRecentSessions, getSessionDetail } from "@/lib/data/training";
 import { addMonths, capitalize, endOfMonth, formatDateShort, formatMonthYear, startOfMonth, weekdayShort, weekdayOf } from "@/lib/dates";
 import { formatKg } from "@/lib/training/progress";
+import { formatRecord, parseStoredRecords, RECORD_LABEL } from "@/lib/training/records";
 import { isUuid } from "@/lib/validation";
 import { deleteSession } from "../actions";
 import { planColor } from "../_components/plan-color";
@@ -18,9 +19,12 @@ import { TreinoNav } from "../_components/treino-nav";
 
 export const metadata: Metadata = { title: "Histórico de treinos" };
 
-function minutesBetween(a: Date, b: Date | null): number | null {
-  if (!b) return null;
-  return Math.max(1, Math.round((b.getTime() - a.getTime()) / 60000));
+/** Duração calculada ao concluir; para treinos antigos (sem ela), do início à conclusão. */
+function sessionMinutes(s: { durationSec: number | null; startedAt: Date; finishedAt: Date | null }): number | null {
+  if (s.durationSec) return Math.max(1, Math.round(s.durationSec / 60));
+  if (!s.finishedAt) return null;
+  const m = Math.round((s.finishedAt.getTime() - s.startedAt.getTime()) / 60000);
+  return m > 0 && m < 600 ? m : null;
 }
 
 export default async function HistoryPage({ searchParams }: PageProps<"/treino/historico">) {
@@ -71,8 +75,21 @@ export default async function HistoryPage({ searchParams }: PageProps<"/treino/h
             {justDone.summary.completedSets} {justDone.summary.completedSets === 1 ? "série" : "séries"} · {justDone.summary.exercises}{" "}
             {justDone.summary.exercises === 1 ? "exercício" : "exercícios"}
             {justDone.summary.volumeKg > 0 ? ` · ${justDone.summary.volumeKg.toLocaleString("pt-BR")} kg de volume` : ""}
-            {minutesBetween(justDone.startedAt, justDone.finishedAt) ? ` · ${minutesBetween(justDone.startedAt, justDone.finishedAt)} min` : ""}
+            {sessionMinutes(justDone) ? ` · ${sessionMinutes(justDone)} min` : ""}
           </p>
+          {parseStoredRecords(justDone.records).length > 0 && (
+            <ul className="mt-3 space-y-1.5" aria-label="Recordes pessoais neste treino">
+              {parseStoredRecords(justDone.records).map((r) => (
+                <li key={`${r.exerciseId}-${r.kind}`} className="flex items-start gap-2 text-sm text-fg">
+                  <Trophy className="mt-0.5 size-4 shrink-0 text-gold" aria-hidden />
+                  <span>
+                    <span className="font-semibold">Recorde pessoal · {r.name}</span>
+                    <span className="text-muted"> — {RECORD_LABEL[r.kind].toLowerCase()}: {formatRecord(r)}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
           {comparison && Math.round(comparison.volumeDelta * 100) === 0 && (
             <p className="mt-3 text-sm text-fg">Mesmo volume do treino de {formatDateShort(comparison.previousDate)}. Consistência também é evolução.</p>
           )}
@@ -118,7 +135,8 @@ export default async function HistoryPage({ searchParams }: PageProps<"/treino/h
       ) : (
         <ul className="space-y-3">
           {sessions.map((s) => {
-            const minutes = minutesBetween(s.startedAt, s.finishedAt);
+            const minutes = sessionMinutes(s);
+            const records = parseStoredRecords(s.records);
             return (
               <li key={s.id} id={s.id}>
                 <Card className="p-4 sm:p-5">
@@ -138,6 +156,15 @@ export default async function HistoryPage({ searchParams }: PageProps<"/treino/h
                         {s.summary.volumeKg > 0 ? ` · ${s.summary.volumeKg.toLocaleString("pt-BR")} kg` : ""}
                         {s.perceivedEffort ? ` · esforço ${s.perceivedEffort}/10` : ""}
                       </p>
+                      {records.length > 0 && (
+                        <p className="mt-1.5 flex flex-wrap gap-1.5">
+                          {records.map((r) => (
+                            <span key={`${r.exerciseId}-${r.kind}`} className="inline-flex items-center gap-1 rounded-full bg-gold/15 px-2.5 py-1 text-[11px] font-semibold text-gold" title={`${RECORD_LABEL[r.kind]}: ${formatRecord(r)}`}>
+                              <Trophy className="size-3" aria-hidden /> {r.name}: {formatRecord(r).replace(/ \(antes.*\)$/, "")}
+                            </span>
+                          ))}
+                        </p>
+                      )}
                     </div>
                     <ConfirmButton action={deleteSession.bind(null, s.id)} confirmLabel="Excluir?" ariaLabel={`Excluir treino ${s.planName} de ${formatDateShort(s.date)}`}>
                       Excluir

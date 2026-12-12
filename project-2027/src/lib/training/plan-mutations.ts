@@ -48,12 +48,23 @@ async function touch(planId: string, actor: Actor) {
 }
 
 async function exerciseAllowed(userId: string, exerciseId: string): Promise<boolean> {
+  return Boolean(await allowedExercise(userId, exerciseId));
+}
+
+/** Exercício da biblioteca ou da própria pessoa (não arquivado), com a forma de registro. */
+async function allowedExercise(userId: string, exerciseId: string): Promise<{ id: string; measure: string } | null> {
   const [row] = await db
-    .select({ id: exercises.id })
+    .select({ id: exercises.id, measure: exercises.measure })
     .from(exercises)
-    .where(and(eq(exercises.id, exerciseId), or(isNull(exercises.userId), eq(exercises.userId, userId))))
+    .where(and(eq(exercises.id, exerciseId), or(isNull(exercises.userId), eq(exercises.userId, userId)), isNull(exercises.archivedAt)))
     .limit(1);
-  return Boolean(row);
+  return row ?? null;
+}
+
+/** Meta padrão quando a troca muda a forma de registro (repetições ↔ tempo). */
+export function targetForMeasure(current: string, fromMeasure: string, toMeasure: string): string {
+  if (fromMeasure === toMeasure) return current;
+  return toMeasure === "tempo" ? "30s" : "10";
 }
 
 export async function createPlanFor(userId: string, actor: Actor, data: z.output<typeof planSchema>): Promise<string> {
@@ -148,4 +159,77 @@ export async function movePlanItemFor(userId: string, actor: Actor, itemId: stri
   }
   await touch(item.planId, actor);
   return true;
+}
+
+/**
+ * Duplica uma ficha com todos os exercícios. A cópia fica sem dias fixos (para não haver duas
+ * fichas no mesmo dia) e com "(cópia)" no nome. Devolve o id da nova ficha.
+ */
+export async function duplicatePlanFor(userId: string, actor: Actor, planId: string): Promise<string | null> {
+  const [plan] = await db
+    .select()
+    .from(workoutPlans)
+    .where(and(eq(workoutPlans.id, planId), eq(workoutPlans.userId, userId)))
+    .limit(1);
+  if (!plan) return null;
+  const items = await db.select().from(workoutPlanExercises).where(eq(workoutPlanExercises.planId, plan.id)).orderBy(asc(workoutPlanExercises.position));
+  const suffix = " (cópia)";
+  const name = plan.name.length + suffix.length > 80 ? `${plan.name.slice(0, 80 - suffix.length).trimEnd()}${suffix}` : `${plan.name}${suffix}`;
+  return db.transaction(async (tx) => {
+    const [row] = await tx.select({ top: max(workoutPlans.sortOrder) }).from(workoutPlans).where(eq(workoutPlans.userId, userId));
+    const [copy] = await tx
+      .insert(workoutPlans)
+      .values({
+        userId,
+        name,
+        focus: plan.focus,
+        notes: plan.notes,
+        weekdays: [],
+        color: plan.color,
+        isActive: true,
+        sortOrder: (row?.top ?? -1) + 1,
+        updatedBy: actor.kind,
+        updatedByName: actor.name,
+      })
+      .returning({ id: workoutPlans.id });
+    if (items.length > 0) {
+      await tx.insert(workoutPlanExercises).values(
+        items.map((item) => ({
+          planId: copy.id,
+          exerciseId: item.exerciseId,
+          position: item.position,
+          sets: item.sets,
+          reps: item.reps,
+          targetLoadKg: item.targetLoadKg,
+          restSeconds: item.restSeconds,
+          notes: item.notes,
+        })),
+      );
+    }
+    return copy.id;
+  });
+}
+
+/**
+ * Troca o exercício de um item da ficha mantendo séries e descanso. A carga-alvo é limpa (outro
+ * exercício, outra carga) e a meta muda se a forma de registro mudar (repetições ↔ tempo).
+ */
+export async function replacePlanItemExerciseFor(userId: string, actor: Actor, itemId: string, exerciseId: string): Promise<"ok" | "item" | "exercise"> {
+  const [item] = await db
+    .select({ id: workoutPlanExercises.id, planId: workoutPlanExercises.planId, reps: workoutPlanExercises.reps, exerciseId: workoutPlanExercises.exerciseId, measure: exercises.measure })
+    .from(workoutPlanExercises)
+    .innerJoin(workoutPlans, eq(workoutPlans.id, workoutPlanExercises.planId))
+    .innerJoin(exercises, eq(exercises.id, workoutPlanExercises.exerciseId))
+    .where(and(eq(workoutPlanExercises.id, itemId), eq(workoutPlans.userId, userId)))
+    .limit(1);
+  if (!item) return "item";
+  const target = await allowedExercise(userId, exerciseId);
+  if (!target) return "exercise";
+  if (target.id === item.exerciseId) return "ok";
+  await db
+    .update(workoutPlanExercises)
+    .set({ exerciseId: target.id, targetLoadKg: null, reps: targetForMeasure(item.reps, item.measure, target.measure) })
+    .where(eq(workoutPlanExercises.id, item.id));
+  await touch(item.planId, actor);
+  return "ok";
 }
