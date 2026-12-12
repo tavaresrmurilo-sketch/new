@@ -180,7 +180,7 @@ export function JournalForm({ defaults, today }: { defaults?: JournalDefaults; t
           placeholder="Como se sentiu, o que fez pela sua saúde hoje, o que aprendeu e o que quer melhorar amanhã."
         />
       </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <MiniScale name="mood" label="Humor" defaultValue={defaults?.mood ?? null} hint={["Pra baixo", "Ótimo"]} />
         <MiniScale name="energy" label="Energia" defaultValue={defaults?.energy ?? null} hint={["Sem energia", "Elétrico"]} />
       </div>

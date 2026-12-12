@@ -39,7 +39,7 @@ export default async function MobilityPage() {
       </div>
 
       <SectionTitle>Rotinas</SectionTitle>
-      <ul className="grid gap-3 md:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {MOBILITY_ROUTINES.map((r) => {
           const last = lastBySlug.get(r.slug);
           return (

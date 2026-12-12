@@ -34,7 +34,7 @@ export default async function JournalPage({ searchParams }: PageProps<"/evolucao
       <PageHeader eyebrow="Evolução" title="Diário" subtitle="Escrever sobre o seu dia ajuda a enxergar padrões, celebrar conquistas e ajustar a rotina." />
       <EvoNav />
 
-      <div className="grid gap-4 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <Card className="lg:col-span-5">
           <CardHeader label={wroteToday ? "Mais um registro" : "Hoje"} title="Como foi o dia?" />
           <CardBody>

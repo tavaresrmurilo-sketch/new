@@ -25,7 +25,7 @@ export function AnnouncementForm() {
       <Field label="Mensagem" htmlFor="an-body" hint="Até 600 caracteres. Aparece no topo do app.">
         <Textarea id="an-body" name="body" rows={3} required minLength={5} maxLength={600} />
       </Field>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Field label="Público" htmlFor="an-aud">
           <Select id="an-aud" name="audience" defaultValue="todos">
             <option value="todos">Todas as pessoas</option>

@@ -72,7 +72,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
       />
       <AgendaNav />
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <Card>
           <CardBody className="pt-5">
             <div className="mb-4 flex items-center justify-between">

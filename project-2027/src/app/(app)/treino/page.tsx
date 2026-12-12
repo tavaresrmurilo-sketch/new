@@ -107,7 +107,7 @@ export default async function TrainingPage() {
         </CardBody>
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <Card>
           <CardHeader label={day.gymDay ? "Treino de hoje" : "Hoje"} title={plan?.name ?? (day.gymDay ? "Treino livre" : day.restDay ? "Dia de descanso" : "Sem academia hoje")} />
           <CardBody>

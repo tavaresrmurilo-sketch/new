@@ -74,7 +74,7 @@ export default async function RecoveryPage() {
         </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <Card className="lg:col-span-7">
           <CardHeader
             label="Prontidão de hoje"

@@ -76,7 +76,7 @@ export default async function EvolutionOverviewPage() {
       <PageHeader eyebrow="Evolução" title="Sua evolução" subtitle="Constância, metas e recordes — comparando você só com você." />
       <EvoNav />
 
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <Card className="flex flex-col p-5">
           <p className="label-caps flex items-center gap-2 text-muted">
             <Flag className="size-3.5" /> Jornada
@@ -199,7 +199,7 @@ export default async function EvolutionOverviewPage() {
           cta="Definir metas"
         />
       ) : (
-        <ul className="grid gap-3 md:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-3 md:grid-cols-3">
           {activeGoals.slice(0, 3).map((g) => {
             const measurable = g.targetValue !== null && g.targetValue !== 0;
             const ratio = measurable && g.currentValue !== null ? g.currentValue / (g.targetValue as number) : null;

@@ -43,7 +43,7 @@ export default async function AchievementsPage() {
       />
       <EvoNav />
 
-      <div className="grid gap-4 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <MissionsCard level={g.level} streak={g.streak} missions={g.missions} className="lg:col-span-5" showLink={false} />
 
         <Card className="lg:col-span-7">
@@ -79,7 +79,7 @@ export default async function AchievementsPage() {
         <Card className="lg:col-span-12">
           <CardHeader label="Medalhas" icon={<Trophy className="size-3.5" />} title={`${unlocked.length} de ${g.achievements.length} conquistadas`} />
           <CardBody className="pt-3">
-            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {[...unlocked, ...locked].map((a) => {
                 const Icon = ICON[a.icon];
                 return (

@@ -24,7 +24,7 @@ export default async function RoutinePage() {
     <div>
       <PageHeader eyebrow="Organização" title="Rotina e hábitos" subtitle="Horários que organizam o seu dia e os hábitos que sustentam a sua saúde." />
       <AgendaNav />
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader
             label="Hábitos"

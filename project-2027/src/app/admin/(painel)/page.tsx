@@ -34,7 +34,7 @@ export default async function AdminOverviewPage() {
         <StatTile label="Suspensas" value={o.suspended.toLocaleString("pt-BR")} hint={`${o.admins} ${o.admins === 1 ? "administrador" : "administradores"}`} />
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card>
           <CardHeader label="Últimos 30 dias" title="Pessoas ativas e cadastros por dia" />
           <CardBody>
@@ -63,7 +63,7 @@ export default async function AdminOverviewPage() {
         </Card>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card>
           <CardHeader label="Retenção" title="Quem volta nas semanas seguintes ao cadastro" />
           <CardBody>

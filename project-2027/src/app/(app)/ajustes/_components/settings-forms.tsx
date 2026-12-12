@@ -45,7 +45,7 @@ export function BasicsForm({ defaults }: { defaults: { name: string; email: stri
   const zones = BR_TIMEZONES.some((z) => z.value === defaults.timezone) ? BR_TIMEZONES : [{ value: defaults.timezone, label: defaults.timezone }, ...BR_TIMEZONES];
   return (
     <ActionForm action={updateBasics} className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Nome" htmlFor="s-name">
           <Input id="s-name" name="name" defaultValue={defaults.name} required minLength={2} maxLength={60} autoComplete="name" />
         </Field>
@@ -231,7 +231,7 @@ export function PasswordForm({ passwordSet = true }: { passwordSet?: boolean }) 
       ) : (
         <p className="text-sm leading-relaxed text-muted">Sua conta foi criada com o Google. Crie uma senha para também poder entrar com e-mail e senha.</p>
       )}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <PasswordInput id="pw-next" name="next" label="Nova senha" autoComplete="new-password" />
         <PasswordInput id="pw-confirm" name="confirm" label="Confirmar nova senha" autoComplete="new-password" />
       </div>
