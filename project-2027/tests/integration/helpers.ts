@@ -13,10 +13,14 @@ export const today = () => zonedNow(TZ).date;
 let counter = 0;
 const runId = Date.now().toString(36);
 
-/** IP de documentação (RFC 5737) diferente a cada chamada: os limites por IP não se misturam. */
+// Prefixo de documentação IPv6 (RFC 3849) único por processo de teste: os arquivos de teste
+// compartilham o banco, então os IPs não podem se repetir entre eles.
+const ipPrefix = `2001:db8:${process.pid.toString(16)}:${Math.floor(Math.random() * 0xffff).toString(16)}`;
+
+/** IP diferente a cada chamada: os limites por IP não se misturam entre testes. */
 export function freshIp(): string {
   counter += 1;
-  return `203.0.${113 + Math.floor(counter / 250)}.${(counter % 250) + 1}`;
+  return `${ipPrefix}::${counter.toString(16)}`;
 }
 
 export function uniqueEmail(prefix = "pessoa"): string {

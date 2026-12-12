@@ -18,9 +18,17 @@ export type SessionUser = {
   birthDate: string | null;
   /** Aceitou os Termos/Privacidade e autorizou o uso de dados de saúde (contas antigas podem não ter). */
   consented: boolean;
+  /** E-mail confirmado pelo link (ou pelo Google). */
+  emailVerified: boolean;
+  /** false nas contas criadas pelo Google que ainda não definiram senha. */
+  passwordSet: boolean;
+  /** Menor de idade aguardando a confirmação do responsável pelo e-mail enviado. */
+  guardianPending: boolean;
 };
 
-export async function createSession(userId: string): Promise<void> {
+export type SessionMethod = "senha" | "google" | "link";
+
+export async function createSession(userId: string, method: SessionMethod = "senha"): Promise<void> {
   const token = randomToken(32);
   const h = await headers();
   await db.insert(sessions).values({
@@ -28,6 +36,7 @@ export async function createSession(userId: string): Promise<void> {
     tokenHash: hashToken(token),
     expiresAt: new Date(Date.now() + SESSION_DAYS * 86_400_000),
     userAgent: h.get("user-agent")?.slice(0, 300) ?? null,
+    method,
   });
   const jar = await cookies();
   jar.set(SESSION_COOKIE, token, {
@@ -55,14 +64,18 @@ export const getSession = cache(async (): Promise<{ sessionId: string; user: Ses
       birthDate: users.birthDate,
       termsAcceptedAt: users.termsAcceptedAt,
       healthConsentAt: users.healthConsentAt,
+      emailVerifiedAt: users.emailVerifiedAt,
+      passwordSet: users.passwordSet,
+      guardianEmail: users.guardianEmail,
+      guardianConfirmedAt: users.guardianConfirmedAt,
     })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
     .where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, new Date())))
     .limit(1);
   if (!row) return null;
-  // Expiração deslizante: renova a sessão no máximo uma vez por hora.
-  if (Date.now() - row.lastSeenAt.getTime() > 3_600_000) {
+  // Expiração deslizante e "visto por último" (usado em "ativos agora"): no máximo a cada 5 minutos.
+  if (Date.now() - row.lastSeenAt.getTime() > 5 * 60_000) {
     await db
       .update(sessions)
       .set({ lastSeenAt: new Date(), expiresAt: new Date(Date.now() + SESSION_DAYS * 86_400_000) })
@@ -70,7 +83,16 @@ export const getSession = cache(async (): Promise<{ sessionId: string; user: Ses
   }
   return {
     sessionId: row.sessionId,
-    user: { id: row.id, email: row.email, name: row.name, birthDate: row.birthDate, consented: Boolean(row.termsAcceptedAt && row.healthConsentAt) },
+    user: {
+      id: row.id,
+      email: row.email,
+      name: row.name,
+      birthDate: row.birthDate,
+      consented: Boolean(row.termsAcceptedAt && row.healthConsentAt),
+      emailVerified: Boolean(row.emailVerifiedAt),
+      passwordSet: row.passwordSet,
+      guardianPending: Boolean(row.guardianEmail && !row.guardianConfirmedAt),
+    },
   };
 });
 
@@ -106,6 +128,14 @@ export async function destroySession(): Promise<void> {
   const token = jar.get(SESSION_COOKIE)?.value;
   if (token) await db.delete(sessions).where(eq(sessions.tokenHash, hashToken(token)));
   jar.delete(SESSION_COOKIE);
+}
+
+/** Encerra todas as sessões da conta (todos os aparelhos, inclusive o atual). */
+export async function destroyAllSessions(userId: string): Promise<number> {
+  const removed = await db.delete(sessions).where(eq(sessions.userId, userId)).returning({ id: sessions.id });
+  const jar = await cookies();
+  jar.delete(SESSION_COOKIE);
+  return removed.length;
 }
 
 export async function destroyOtherSessions(userId: string, currentSessionId: string): Promise<number> {

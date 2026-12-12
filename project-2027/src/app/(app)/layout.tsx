@@ -1,4 +1,7 @@
+import { Suspense } from "react";
+import { AccountNotices } from "@/components/shell/account-notices";
 import { AssistantFab } from "@/components/shell/assistant-fab";
+import { FlashMessages } from "@/components/shell/flash-messages";
 import { BottomNav } from "@/components/shell/bottom-nav";
 import { PushSync } from "@/components/shell/push-sync";
 import { Sidebar } from "@/components/shell/sidebar";
@@ -13,8 +16,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <Sidebar userName={user.name} logout={logoutAction} />
       <div className="lg:pl-[248px]">
         <main className="mx-auto w-full max-w-[1180px] px-4 pb-[calc(120px+env(safe-area-inset-bottom))] pt-[calc(1.25rem+env(safe-area-inset-top))] sm:px-6 lg:px-10 lg:pb-16 lg:pt-10">
+          <AccountNotices user={user} />
           {children}
         </main>
+        <Suspense fallback={null}>
+          <FlashMessages />
+        </Suspense>
       </div>
       <AssistantFab />
       <BottomNav logout={logoutAction} />

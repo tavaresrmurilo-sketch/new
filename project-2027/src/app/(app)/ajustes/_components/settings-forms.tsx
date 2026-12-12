@@ -11,6 +11,7 @@ import { ACTIVITIES, goalsForAge, LEVELS, MAX_GOALS, PLACES } from "@/lib/profil
 import {
   changePassword,
   deleteAccount,
+  resendGuardianEmail,
   updateAssistant,
   updateBasics,
   updateFood,
@@ -226,21 +227,38 @@ function PasswordInput({ id, name, label, autoComplete }: { id: string; name: st
   );
 }
 
-export function PasswordForm() {
+export function PasswordForm({ passwordSet = true }: { passwordSet?: boolean }) {
   return (
     <ActionForm action={changePassword} resetOnSuccess className="space-y-4">
-      <PasswordInput id="pw-current" name="current" label="Senha atual" autoComplete="current-password" />
+      {passwordSet ? (
+        <PasswordInput id="pw-current" name="current" label="Senha atual" autoComplete="current-password" />
+      ) : (
+        <p className="text-sm leading-relaxed text-muted">Sua conta foi criada com o Google. Crie uma senha para também poder entrar com e-mail e senha.</p>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <PasswordInput id="pw-next" name="next" label="Nova senha" autoComplete="new-password" />
         <PasswordInput id="pw-confirm" name="confirm" label="Confirmar nova senha" autoComplete="new-password" />
       </div>
       <p className="text-xs text-dim">Mínimo de 8 caracteres, com letras e números. Os outros aparelhos serão desconectados.</p>
-      <SubmitButton>Alterar senha</SubmitButton>
+      <SubmitButton>{passwordSet ? "Alterar senha" : "Criar senha"}</SubmitButton>
     </ActionForm>
   );
 }
 
-export function DeleteAccountForm() {
+export function GuardianEmailForm({ current }: { current: string | null }) {
+  return (
+    <ActionForm action={resendGuardianEmail} className="space-y-3">
+      <Field label="E-mail do responsável" htmlFor="g-email" hint="Enviamos um link para a pessoa responsável confirmar a autorização.">
+        <Input id="g-email" name="guardianEmail" type="email" inputMode="email" defaultValue={current ?? ""} autoComplete="off" />
+      </Field>
+      <SubmitButton variant="secondary" size="sm">
+        Enviar pedido de autorização
+      </SubmitButton>
+    </ActionForm>
+  );
+}
+
+export function DeleteAccountForm({ passwordSet = true }: { passwordSet?: boolean }) {
   return (
     <ActionForm action={deleteAccount} className="space-y-4" confirmMessage="Excluir a conta e todos os dados? Isso não pode ser desfeito.">
       <p className="text-sm leading-relaxed text-muted">
@@ -249,7 +267,13 @@ export function DeleteAccountForm() {
       <Field label="Digite EXCLUIR para confirmar" htmlFor="del-confirm">
         <Input id="del-confirm" name="confirmation" required autoComplete="off" autoCapitalize="characters" />
       </Field>
-      <PasswordInput id="del-password" name="password" label="Sua senha" autoComplete="current-password" />
+      {passwordSet ? (
+        <PasswordInput id="del-password" name="password" label="Sua senha" autoComplete="current-password" />
+      ) : (
+        <Field label="Digite o e-mail da conta" htmlFor="del-email">
+          <Input id="del-email" name="email" type="email" inputMode="email" required autoComplete="off" />
+        </Field>
+      )}
       <SubmitButton variant="danger" className="w-full">
         Excluir minha conta
       </SubmitButton>

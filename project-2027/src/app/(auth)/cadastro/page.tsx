@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { issueFormToken } from "@/lib/auth/form-token";
+import { googleLoginAvailable } from "@/lib/auth/google-login";
+import { emailAvailable } from "@/lib/email/send";
 import { registrationState } from "@/lib/auth/registration";
 import { getSession } from "@/lib/auth/session";
 import { appSecret } from "@/lib/env";
-import { RegisterForm } from "../auth-forms";
+import { GoogleButton, OrDivider, RegisterForm } from "../auth-forms";
 
 export const metadata: Metadata = { title: "Criar conta" };
 
@@ -24,7 +26,13 @@ export default async function RegisterPage({ searchParams }: PageProps<"/cadastr
       </p>
       {state !== "closed" && (
         <div className="mt-8">
-          <RegisterForm needsCode={state === "code"} formToken={issueFormToken(appSecret(), "signup")} />
+          {googleLoginAvailable() && (
+            <>
+              <GoogleButton label="Criar conta com Google" />
+              <OrDivider />
+            </>
+          )}
+          <RegisterForm needsCode={state === "code"} formToken={issueFormToken(appSecret(), "signup")} emailMode={emailAvailable()} />
         </div>
       )}
       <p className="mt-8 text-center text-sm text-muted">

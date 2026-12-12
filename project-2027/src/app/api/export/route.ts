@@ -86,12 +86,39 @@ export async function GET() {
     sessionIds.length ? db.select().from(t.workoutSets).where(inArray(t.workoutSets.sessionId, sessionIds)) : [],
   ]);
 
+  const [[account], logins] = await Promise.all([
+    db
+      .select({
+        birthDate: t.users.birthDate,
+        emailVerifiedAt: t.users.emailVerifiedAt,
+        termsAcceptedAt: t.users.termsAcceptedAt,
+        healthConsentAt: t.users.healthConsentAt,
+        guardianEmail: t.users.guardianEmail,
+        guardianConfirmedAt: t.users.guardianConfirmedAt,
+        createdAt: t.users.createdAt,
+      })
+      .from(t.users)
+      .where(eq(t.users.id, userId))
+      .limit(1),
+    db.select({ provider: t.oauthAccounts.provider, email: t.oauthAccounts.email, createdAt: t.oauthAccounts.createdAt }).from(t.oauthAccounts).where(eq(t.oauthAccounts.userId, userId)),
+  ]);
   const tz = profile?.timezone ?? "America/Sao_Paulo";
   const today = zonedNow(tz).date;
   const payload = {
     app: "PROJECT 2027",
     exportedAt: new Date().toISOString(),
-    user: { name: session.user.name, email: session.user.email },
+    user: {
+      name: session.user.name,
+      email: session.user.email,
+      birthDate: account?.birthDate ?? null,
+      emailVerifiedAt: account?.emailVerifiedAt ?? null,
+      termsAcceptedAt: account?.termsAcceptedAt ?? null,
+      healthConsentAt: account?.healthConsentAt ?? null,
+      guardianEmail: account?.guardianEmail ?? null,
+      guardianConfirmedAt: account?.guardianConfirmedAt ?? null,
+      createdAt: account?.createdAt ?? null,
+      linkedLogins: logins,
+    },
     profile,
     agenda: { tasks, events, habits, habitLogs },
     training: { customExercises: exercises, plans, planItems, sessions, sets },

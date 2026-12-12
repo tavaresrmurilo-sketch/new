@@ -11,7 +11,7 @@ export default function TermsPage() {
   return (
     <LegalPage
       title="Termos de Uso"
-      updated="11 de dezembro de 2026"
+      updated="12 de dezembro de 2026"
       intro={
         <p>
           Ao criar uma conta no PROJECT 2027, você concorda com estes termos. Eles existem para que a plataforma seja segura, útil e justa para todas as pessoas que a
@@ -45,7 +45,10 @@ export default function TermsPage() {
       <LegalSection title="3. Quem pode usar">
         <ul>
           <li>Pessoas a partir de 13 anos.</li>
-          <li>Entre 13 e 17 anos, somente com a ciência e a concordância do responsável legal, que deve acompanhar o uso.</li>
+          <li>
+            Entre 13 e 17 anos, somente com a ciência e a concordância do responsável legal, que deve acompanhar o uso. Quando o envio de e-mails está ativo, o
+            responsável confirma a autorização por um link; se não autorizar, a conta é excluída.
+          </li>
           <li>Para menores, o app aplica regras próprias: sem dietas restritivas, contagem de calorias ou metas de emagrecimento, e sem assistente com IA externa.</li>
         </ul>
       </LegalSection>
@@ -53,7 +56,11 @@ export default function TermsPage() {
       <LegalSection title="4. Sua conta">
         <ul>
           <li>Informe dados verdadeiros, em especial a data de nascimento: ela define as recomendações adequadas à sua idade.</li>
-          <li>Cada conta é pessoal e intransferível. Guarde sua senha com cuidado; se suspeitar de acesso indevido, troque a senha e use “Desconectar os outros” em Ajustes › Segurança.</li>
+          <li>
+            Cada conta é pessoal e intransferível. Guarde sua senha com cuidado; se suspeitar de acesso indevido, troque a senha (ou peça uma nova em “Esqueci minha
+            senha”) e use “Sair de todos os aparelhos” em Ajustes › Segurança.
+          </li>
+          <li>Quando o envio de e-mails está ativo, contas novas precisam confirmar o e-mail antes de entrar. Você também pode entrar com o Google, se disponível.</li>
           <li>Você pode exportar seus dados ou excluir a conta a qualquer momento, em Ajustes.</li>
         </ul>
       </LegalSection>

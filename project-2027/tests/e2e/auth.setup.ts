@@ -1,5 +1,6 @@
 import { expect, test as setup } from "./fixtures";
 import { birthDateForAge, E2E } from "./env";
+import { linkFromInbox } from "./mail";
 
 const { person } = E2E;
 
@@ -38,7 +39,17 @@ setup("cria a conta, conclui a configuração inicial e chega ao painel", async 
 
   await page.fill("#password", person.password);
   await page.locator("button[type=submit]").click();
-  await page.waitForURL("**/onboarding");
+  await page.waitForURL(/\/(onboarding|confirme-seu-email)/);
+
+  // Com o envio de e-mails ativo, a conta só é liberada depois de confirmar o endereço.
+  if (page.url().includes("/confirme-seu-email")) {
+    await expect(page.getByRole("heading", { name: "Confira seu e-mail" })).toBeVisible();
+    await expect(page.getByText(/pe•••@example\.com|e2•••@example\.com/)).toBeVisible();
+    const link = await linkFromInbox(page.request, person.email, "/verificar-email");
+    await page.goto(link);
+    await page.getByRole("button", { name: "Confirmar meu e-mail" }).click();
+    await page.waitForURL("**/onboarding");
+  }
 
   // Etapa 1: objetivos e experiência (para adultos, inclusive perda de peso).
   await expect(page.getByRole("heading", { name: "Sobre você" })).toBeVisible();

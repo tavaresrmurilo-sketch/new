@@ -146,6 +146,37 @@ O app pode mostrar os eventos do Google na agenda e enviar compromissos do app p
 
 Em modo *Teste*, o Google invalida a autorização a cada 7 dias (você precisaria reconectar toda semana). Para evitar, em **Público-alvo** mude o status para **Em produção**. Como o app não passou pela verificação do Google, aparece um aviso de "app não verificado" ao conectar; por ser o seu próprio app, você pode continuar em **Avançado**.
 
+### E-mails: confirmação de conta, nova senha e autorização do responsável
+
+Sem um serviço de e-mail, o app funciona, mas não confirma e-mails, não oferece "Esqueci minha senha" (a tela explica isso) e não pede a autorização do responsável por e-mail. Com ele, liga sozinho:
+
+- **confirmação de e-mail** no cadastro (contas novas só entram depois de confirmar; contas antigas continuam entrando e veem um aviso);
+- **cadastro que não revela e-mails cadastrados**: a resposta é sempre "confira seu e-mail"; se o endereço já tem conta, o dono recebe um aviso com o caminho para entrar ou criar nova senha;
+- **"Esqueci minha senha"** com link de uso único (1 hora), que desconecta todos os aparelhos e avisa por e-mail;
+- **autorização do responsável** (13 a 17 anos): o responsável recebe um link para autorizar; se recusar, a conta e os dados são excluídos;
+- limites: no máximo 3 e-mails por hora para o mesmo endereço e teto diário (`EMAIL_DAILY_LIMIT`, padrão 250).
+
+**Brevo (gratuito, 300 e-mails por dia, sem domínio próprio):**
+
+1. Crie a conta em [brevo.com](https://www.brevo.com).
+2. **Senders, Domains & Dedicated IPs → Senders → Add a sender:** use o e-mail que vai aparecer como remetente e confirme o código que chega nele.
+3. **SMTP & API → API Keys → Generate a new API key.**
+4. Na Vercel: `BREVO_API_KEY` = a chave e `EMAIL_FROM` = `PROJECT 2027 <o-email-verificado>`. Faça Redeploy.
+
+**Resend** também funciona (`RESEND_API_KEY`), mas só envia para qualquer pessoa depois de verificar um domínio próprio.
+
+Os links e o teto diário ficam no banco (tabelas `email_tokens` e `email_log`, com o destinatário guardado só como HMAC). Nenhum dado de saúde vai por e-mail.
+
+### Login com Google (e por que não há login com Apple)
+
+Usa o mesmo cliente OAuth do Google Agenda. No Google Cloud Console, no cliente "Aplicativo da Web", acrescente o URI de redirecionamento `https://SEU-ENDERECO/api/auth/google/callback` (além de `/api/google/callback`, do Agenda). Com `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` na Vercel, os botões "Continuar com Google" aparecem nas telas de entrada e cadastro. Antes disso, eles não aparecem. O login pede só `openid email profile` (escopos não sensíveis): não exige a verificação do Google.
+
+- Conta nova pelo Google: a pessoa informa data de nascimento e os aceites antes de a conta ser criada (as mesmas regras de idade do cadastro).
+- E-mail já cadastrado: o Google confirma o dono e o login é vinculado à conta existente.
+- Em **Ajustes → Segurança**, dá para vincular ou desvincular o Google e criar uma senha própria.
+
+**Login com Apple não está disponível:** o "Sign in with Apple" na web exige uma conta paga do Apple Developer Program (US$ 99 por ano), o que foge da regra de usar só serviços gratuitos.
+
 ### Link do profissional
 
 Em **Ajustes → Acesso do profissional**, gere um link (válido por 7, 30 ou 90 dias) e envie ao personal trainer ou professor. Sem criar conta, ele pode criar e editar fichas (exercícios, séries, repetições, cargas e descanso) e ver os treinos das últimas 6 semanas e as melhores marcas. Nada além disso fica visível. O link pode ser revogado a qualquer momento (até 5 ativos).
@@ -188,7 +219,12 @@ Modelo comentado: [`.env.example`](./.env.example).
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | para notificações | Par gerado com `npm run vapid`. |
 | `VAPID_SUBJECT` | não | `mailto:` ou `https://` do remetente. Padrão: `APP_URL`. |
 | `CRON_SECRET` | para lembretes | Protege `/api/cron/*`. Enviado como `Authorization: Bearer ...`. |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | para Google Agenda | Cliente OAuth "Aplicativo da Web". |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | para Google Agenda e login com Google | Cliente OAuth "Aplicativo da Web". |
+| `BREVO_API_KEY` (ou `RESEND_API_KEY`) | para e-mails | Liga confirmação de e-mail, nova senha e autorização do responsável. |
+| `EMAIL_FROM` | com a chave acima | Remetente verificado no provedor, ex.: `PROJECT 2027 <contato@exemplo.com>`. |
+| `EMAIL_PROVIDER` | não | `brevo` ou `resend` (escolhido pela chave presente se faltar). |
+| `EMAIL_DAILY_LIMIT` | não | Teto de e-mails por dia (padrão 250; a Brevo gratuita permite 300). |
+| `E2E_OUTBOX_SECRET` | só testes | Libera `/api/test/outbox`, que mostra só e-mails para domínios de teste (example.com). Sem ela, a rota não existe. |
 | `E2E_DATABASE_URL` | só testes | Banco descartável dos testes ponta a ponta (nome terminando em `_test`). |
 
 ## Desenvolvimento e testes

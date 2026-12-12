@@ -95,6 +95,18 @@ export const users = pgTable("users", {
   healthConsentAt: timestamp("health_consent_at", { withTimezone: true }),
   /** De 13 a 17 anos: declaração de ciência e autorização do responsável legal. */
   guardianConsentAt: timestamp("guardian_consent_at", { withTimezone: true }),
+  /** E-mail confirmado pelo link enviado (ou pelo Google, no login com Google). */
+  emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
+  /**
+   * Contas criadas com o e-mail ativo só entram depois de confirmar o endereço (evita que alguém
+   * ocupe o e-mail de outra pessoa). Contas antigas continuam entrando e só veem um aviso.
+   */
+  verificationRequired: boolean("verification_required").notNull().default(false),
+  /** false nas contas criadas pelo Google que ainda não definiram uma senha própria. */
+  passwordSet: boolean("password_set").notNull().default(true),
+  /** Menores de 18: e-mail do responsável que confirma a autorização pelo link enviado. */
+  guardianEmail: text("guardian_email"),
+  guardianConfirmedAt: timestamp("guardian_confirmed_at", { withTimezone: true }),
 });
 
 export const sessions = pgTable(
@@ -109,8 +121,67 @@ export const sessions = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).defaultNow().notNull(),
     userAgent: text("user_agent"),
+    /** Como entrou: "senha", "google" ou "link" (link de e-mail). */
+    method: text("method").notNull().default("senha"),
   },
   (t) => [index("sessions_user_idx").on(t.userId)],
+);
+
+/** Links enviados por e-mail (confirmação, nova senha, autorização do responsável). Só o hash fica no banco. */
+export const emailTokens = pgTable(
+  "email_tokens",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    purpose: text("purpose").notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    email: text("email").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("email_tokens_user_idx").on(t.userId, t.purpose)],
+);
+
+/** Contas externas vinculadas (login com Google). */
+export const oauthAccounts = pgTable(
+  "oauth_accounts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    provider: text("provider").notNull(),
+    subject: text("subject").notNull(),
+    email: text("email"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("oauth_provider_subject_idx").on(t.provider, t.subject), index("oauth_user_idx").on(t.userId)],
+);
+
+/**
+ * Registro dos e-mails enviados (para limites diários e o painel). O destinatário é guardado só
+ * como HMAC. Para domínios reservados a testes (example.com, .test), o conteúdo fica aqui em vez
+ * de ser enviado (caixa de saída de testes, lida só com segredo — ver /api/test/outbox).
+ */
+export const emailLog = pgTable(
+  "email_log",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    kind: text("kind").notNull(),
+    toHash: text("to_hash").notNull(),
+    provider: text("provider").notNull(),
+    status: text("status").notNull(),
+    error: text("error"),
+    /** Só para destinatários de teste (example.com, .test): assunto e corpo, apagados em 1 dia. */
+    testTo: text("test_to"),
+    testBody: text("test_body"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("email_log_created_idx").on(t.createdAt), index("email_log_test_to_idx").on(t.testTo)],
 );
 
 export const authAttempts = pgTable(

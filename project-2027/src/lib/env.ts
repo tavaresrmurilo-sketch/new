@@ -73,6 +73,50 @@ export function privacyContact(): string | undefined {
   return read("PRIVACY_CONTACT");
 }
 
+export type EmailProviderName = "brevo" | "resend";
+
+export type EmailConfig = {
+  provider: EmailProviderName;
+  apiKey: string;
+  fromEmail: string;
+  fromName: string;
+};
+
+/**
+ * Envio de e-mails (confirmação de conta, nova senha, autorização do responsável). Opcional:
+ * sem configuração, o app funciona sem esses recursos e avisa isso nas telas. Brevo tem plano
+ * gratuito com remetente verificado (sem domínio próprio); Resend exige domínio verificado.
+ */
+export function emailConfig(): EmailConfig | null {
+  const explicit = read("EMAIL_PROVIDER")?.toLowerCase();
+  const brevoKey = read("BREVO_API_KEY");
+  const resendKey = read("RESEND_API_KEY");
+  const provider: EmailProviderName | null =
+    explicit === "brevo" || explicit === "resend" ? explicit : brevoKey ? "brevo" : resendKey ? "resend" : null;
+  if (!provider) return null;
+  const apiKey = provider === "brevo" ? brevoKey : resendKey;
+  const from = read("EMAIL_FROM");
+  if (!apiKey || !from) return null;
+  // Aceita "Nome <email@dominio>" ou só o e-mail.
+  const match = /^\s*(.*?)\s*<([^>]+)>\s*$/.exec(from);
+  const fromEmail = (match ? match[2] : from).trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fromEmail)) return null;
+  const fromName = (match?.[1] || read("EMAIL_FROM_NAME") || "PROJECT 2027").trim();
+  return { provider, apiKey, fromEmail, fromName };
+}
+
+/** Teto diário de e-mails (o plano gratuito da Brevo permite 300 por dia). */
+export function emailDailyLimit(): number {
+  const n = Number(read("EMAIL_DAILY_LIMIT"));
+  return Number.isInteger(n) && n > 0 ? Math.min(n, 100_000) : 250;
+}
+
+/** Segredo que libera a leitura da caixa de saída de testes (só e-mails para domínios de teste). */
+export function e2eOutboxSecret(): string | undefined {
+  const value = read("E2E_OUTBOX_SECRET");
+  return value && value.length >= 24 ? value : undefined;
+}
+
 export type AiProviderName = "anthropic" | "openai";
 
 export type AiConfig = {

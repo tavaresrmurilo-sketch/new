@@ -1,0 +1,34 @@
+"use client";
+
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect } from "react";
+import { toast } from "sonner";
+
+const MESSAGES: Record<string, Record<string, string>> = {
+  email: { confirmado: "E-mail confirmado. Obrigado!" },
+  senha: { alterada: "Senha alterada. Os outros aparelhos foram desconectados." },
+};
+
+/** Mostra uma vez as confirmações que chegam pela URL (ex.: ?email=confirmado) e limpa o endereço. */
+export function FlashMessages() {
+  const params = useSearchParams();
+  const pathname = usePathname();
+  const router = useRouter();
+  useEffect(() => {
+    let shown = false;
+    for (const [key, values] of Object.entries(MESSAGES)) {
+      const message = values[params.get(key) ?? ""];
+      if (message) {
+        toast.success(message);
+        shown = true;
+      }
+    }
+    if (shown) {
+      const next = new URLSearchParams(params);
+      for (const key of Object.keys(MESSAGES)) next.delete(key);
+      const query = next.toString();
+      router.replace(`${pathname}${query ? `?${query}` : ""}`, { scroll: false });
+    }
+  }, [params, pathname, router]);
+  return null;
+}
