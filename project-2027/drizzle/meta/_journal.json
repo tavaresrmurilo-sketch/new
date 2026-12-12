@@ -43,6 +43,13 @@
       "when": 1797075914485,
       "tag": "0005_food_diary_hydration",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797093061182,
+      "tag": "0006_snoozed_reminders",
+      "breakpoints": true
     }
   ]
 }

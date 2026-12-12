@@ -1,16 +1,16 @@
 import "server-only";
-import { and, count, eq, inArray, isNotNull, isNull, lt } from "drizzle-orm";
+import { and, count, eq, gte, inArray, isNotNull, isNull, lt, lte } from "drizzle-orm";
 import { getEventsBetween, getDayAgenda } from "@/lib/data/agenda";
 import { getHabitsWithLogs } from "@/lib/data/habits";
 import { getHydrationTotal, getReadiness } from "@/lib/data/recovery";
-import { timeToMinutes, zonedNow } from "@/lib/dates";
+import { addDays, timeToMinutes, zonedNow } from "@/lib/dates";
 import { db } from "@/lib/db";
-import { adminAuditLog, authAttempts, cronRuns, dailyActivity, emailLog, errorLog, featureUsage, foodProducts, type MealSlot, mobilityLogs, notificationLog, type Profile, profiles, pushSubscriptions, sessions, users } from "@/lib/db/schema";
+import { adminAuditLog, authAttempts, cronRuns, dailyActivity, emailLog, errorLog, featureUsage, foodProducts, type MealSlot, mobilityLogs, notificationLog, type Profile, profiles, pushSubscriptions, sessions, snoozedReminders, users, workoutSessions } from "@/lib/db/schema";
 import { purgeEmailTokens } from "@/lib/auth/email-tokens";
 import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
 import { ageGroupOf, ageOn, sleepRange } from "@/lib/profile-options";
 import { sendPush } from "@/lib/push";
-import { computeReminders, selectDue, withinAwakeWindow, type Reminder, type ReminderItem } from "@/lib/reminders";
+import { applyDailyCap, computeReminders, selectDue, withinAwakeWindow, type Reminder, type ReminderItem } from "@/lib/reminders";
 
 type Recipient = { profile: Profile; birthDate: string | null };
 
@@ -37,11 +37,12 @@ async function forEachLimited<T>(items: T[], limit: number, fn: (item: T) => Pro
   await Promise.all(workers);
 }
 
-async function remindersFor({ profile, birthDate }: Recipient, now: Date): Promise<{ reminders: Reminder[]; nowMinutes: number }> {
+async function remindersFor({ profile, birthDate }: Recipient, now: Date): Promise<{ reminders: Reminder[]; nowMinutes: number; cap: number; dayStart: Date }> {
   const zn = zonedNow(profile.timezone, now);
   const prefs = { ...DEFAULT_NOTIFICATION_PREFS, ...profile.notificationPrefs };
   const sleep = sleepRange(ageGroupOf(ageOn(birthDate, zn.date)));
-  const [day, events, water, readiness, habitList, mobility] = await Promise.all([
+  const yesterday = addDays(zn.date, -1);
+  const [day, events, water, readiness, habitList, mobility, intense] = await Promise.all([
     getDayAgenda(profile.userId, profile, zn.date, { includeMeals: true, includeRoutine: false, includeGoogle: false }),
     getEventsBetween(profile.userId, zn.date, zn.date),
     getHydrationTotal(profile.userId, zn.date),
@@ -52,6 +53,12 @@ async function remindersFor({ profile, birthDate }: Recipient, now: Date): Promi
           .select({ n: count() })
           .from(mobilityLogs)
           .where(and(eq(mobilityLogs.userId, profile.userId), eq(mobilityLogs.date, zn.date)))
+      : Promise.resolve([{ n: 0 }]),
+    prefs.recovery !== false
+      ? db
+          .select({ n: count() })
+          .from(workoutSessions)
+          .where(and(eq(workoutSessions.userId, profile.userId), eq(workoutSessions.date, yesterday), eq(workoutSessions.status, "concluida"), gte(workoutSessions.perceivedEffort, 9)))
       : Promise.resolve([{ n: 0 }]),
   ]);
   const pendingHabits = habitList.filter((h) => h.targetDays.includes(zn.weekday) && !h.doneDates.includes(zn.date)).map((h) => h.name);
@@ -89,15 +96,38 @@ async function remindersFor({ profile, birthDate }: Recipient, now: Date): Promi
     sleepRange: sleep,
     pendingHabits,
     stretchDone: (mobility[0]?.n ?? 0) > 0,
+    weekday: zn.weekday,
+    intenseYesterday: (intense[0]?.n ?? 0) > 0,
   });
-  return { reminders, nowMinutes: zn.minutes };
+  return { reminders, nowMinutes: zn.minutes, cap: prefs.maxPerDay ?? 0, dayStart: new Date(now.getTime() - zn.minutes * 60_000 - (now.getUTCSeconds() * 1000 + now.getUTCMilliseconds())) };
+}
+
+/** Quantos lembretes já saíram hoje para a conta (para o limite diário). */
+async function sentSince(userId: string, since: Date): Promise<number> {
+  const [row] = await db
+    .select({ n: count() })
+    .from(notificationLog)
+    .where(and(eq(notificationLog.userId, userId), gte(notificationLog.sentAt, since)));
+  return row?.n ?? 0;
+}
+
+/** Entrega os lembretes adiados que venceram (uma tentativa cada). */
+async function deliverSnoozed(now: Date): Promise<number> {
+  const due = await db.select().from(snoozedReminders).where(lte(snoozedReminders.sendAt, now)).limit(200);
+  let sent = 0;
+  for (const r of due) {
+    await db.delete(snoozedReminders).where(eq(snoozedReminders.id, r.id));
+    const result = await sendPush(r.userId, { title: r.title, body: r.body, url: r.url, tag: r.tag ?? undefined, snooze: true });
+    sent += result.sent;
+  }
+  return sent;
 }
 
 /** Envia um lembrete só se ainda não tiver saído (chave única por conta). */
 async function deliver(userId: string, r: Reminder): Promise<number> {
   const claimed = await db.insert(notificationLog).values({ userId, key: r.key }).onConflictDoNothing().returning({ key: notificationLog.key });
   if (claimed.length === 0) return 0;
-  const result = await sendPush(userId, { title: r.title, body: r.body, url: r.url, tag: r.tag });
+  const result = await sendPush(userId, { title: r.title, body: r.body, url: r.url, tag: r.tag, snooze: true });
   // Nenhum aparelho recebeu por falha temporária: libera para nova tentativa na próxima execução.
   if (result.sent === 0 && result.failed > 0) {
     await db.delete(notificationLog).where(and(eq(notificationLog.userId, userId), eq(notificationLog.key, r.key)));
@@ -110,15 +140,21 @@ async function deliver(userId: string, r: Reminder): Promise<number> {
  * que estão acordadas são puladas sem consulta; as demais são processadas em paralelo, com
  * poucas conexões simultâneas (o pool serverless tem 5), e uma falha numa conta não afeta as outras.
  */
-export async function runReminders(now = new Date()): Promise<{ users: number; checked: number; due: number; sent: number }> {
+export async function runReminders(now = new Date()): Promise<{ users: number; checked: number; due: number; sent: number; snoozed: number }> {
+  const snoozed = await deliverSnoozed(now).catch((err) => {
+    console.error("[lembretes] falha nos adiados", err);
+    return 0;
+  });
   const recipients = await usersWithDevices();
   const awake = recipients.filter((r) => withinAwakeWindow(r.profile, now));
   let due = 0;
   let sent = 0;
   await forEachLimited(awake, 4, async (recipient) => {
     try {
-      const { reminders, nowMinutes } = await remindersFor(recipient, now);
-      for (const r of selectDue(reminders, nowMinutes)) {
+      const { reminders, nowMinutes, cap, dayStart } = await remindersFor(recipient, now);
+      let list = selectDue(reminders, nowMinutes);
+      if (cap > 0 && list.length > 0) list = applyDailyCap(list, await sentSince(recipient.profile.userId, dayStart), cap);
+      for (const r of list) {
         due += 1;
         sent += await deliver(recipient.profile.userId, r);
       }
@@ -126,7 +162,7 @@ export async function runReminders(now = new Date()): Promise<{ users: number; c
       console.error("[lembretes] falha para uma conta", err);
     }
   });
-  return { users: recipients.length, checked: awake.length, due, sent };
+  return { users: recipients.length, checked: awake.length, due, sent, snoozed };
 }
 
 /**

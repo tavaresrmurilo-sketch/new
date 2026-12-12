@@ -349,6 +349,9 @@ const notificationSchema = z.object({
   stretchTime: zTime,
   habitsTime: zTime,
   movementTime: zTime,
+  quietStart: zTime,
+  quietEnd: zTime,
+  maxPerDay: zIntIn(0, 20, "Máximo de lembretes por dia"),
 });
 
 export async function updateNotificationPrefs(formData: FormData): Promise<ActionResult> {
@@ -369,7 +372,11 @@ export async function updateNotificationPrefs(formData: FormData): Promise<Actio
     stretch: checkbox(formData, "stretch"),
     habits: checkbox(formData, "habits"),
     movement: checkbox(formData, "movement"),
+    quietHours: checkbox(formData, "quietHours"),
+    weeklyReview: checkbox(formData, "weeklyReview"),
+    recovery: checkbox(formData, "recovery"),
   };
+  if (prefs.quietHours && prefs.quietStart === prefs.quietEnd) return fail("O horário silencioso precisa ter início e fim diferentes.");
   await saveProfile(user.id, { notificationPrefs: prefs });
   return done("Lembretes atualizados.");
 }

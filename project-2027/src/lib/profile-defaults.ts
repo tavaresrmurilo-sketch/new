@@ -18,6 +18,12 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
   habitsTime: "20:00",
   movement: false,
   movementTime: "18:00",
+  quietHours: false,
+  quietStart: "22:00",
+  quietEnd: "07:00",
+  maxPerDay: 0,
+  weeklyReview: true,
+  recovery: true,
 };
 
 export function isValidTimezone(tz: string): boolean {
