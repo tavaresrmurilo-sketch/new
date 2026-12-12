@@ -26,7 +26,9 @@ test.describe("Conquistas e lembretes", () => {
     const section = page.locator("#notificacoes");
     const quiet = section.getByRole("checkbox", { name: /Horário silencioso/ });
     await expect(section.getByText("Compromissos e tarefas com horário que você marcou continuam avisando.")).toBeVisible();
-    if (!(await quiet.isChecked())) await quiet.check({ force: true });
+    // Clica no rótulo visível (a caixa é visualmente oculta), como a pessoa faria.
+    if (!(await quiet.isChecked())) await section.locator('label:has(input[name="quietHours"])').click();
+    await expect(quiet).toBeChecked();
     await section.locator('input[name="quietStart"]').fill("22:30");
     await section.locator('input[name="quietEnd"]').fill("06:45");
     await section.locator('select[name="maxPerDay"]').selectOption("5");
