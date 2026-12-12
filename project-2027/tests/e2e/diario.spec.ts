@@ -92,7 +92,7 @@ test.describe("Diário alimentar e hidratação", () => {
     await expect(toast.getByText("Hidratação atualizada.")).toBeVisible();
 
     const before = (await glass.getAttribute("aria-label")) ?? "";
-    await serverAction(page, () => page.getByRole("button", { name: "Registrar garrafinha de 350 ml" }).first().click());
+    await serverAction(page, () => page.getByRole("button", { name: "Registrar 350 ml Garrafinha" }).first().click());
     await expect(glass).not.toHaveAttribute("aria-label", before);
     await snap(page, "hidratacao");
     await serverAction(page, () => page.getByRole("button", { name: "Desfazer último" }).first().click());
@@ -103,6 +103,6 @@ test.describe("Diário alimentar e hidratação", () => {
     await label.fill(original);
     await ml.fill(originalMl);
     await serverAction(page, () => page.getByRole("button", { name: "Salvar hidratação" }).click());
-    await expect(page.getByRole("button", { name: `Registrar ${original.toLowerCase()} de ${originalMl} ml` }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: `Registrar ${originalMl} ml ${original}` }).first()).toBeVisible();
   });
 });

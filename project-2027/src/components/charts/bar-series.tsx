@@ -47,7 +47,7 @@ export function BarSeries({
             <YAxis tick={axisTick} tickLine={false} axisLine={false} width={40} allowDecimals={false} tickFormatter={(v: number) => formatAxis(v)} domain={yDomain ?? [0, "auto"]} />
             {line && <ReferenceLine y={line.y} stroke={CHART.inkMuted} strokeDasharray="0" strokeWidth={1} ifOverflow="extendDomain" />}
             <Tooltip
-              cursor={{ fill: "rgb(255 255 255 / 0.04)" }}
+              cursor={{ fill: "var(--color-line)" }}
               content={(props) => (
                 <ChartTooltip
                   active={props.active}

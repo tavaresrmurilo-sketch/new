@@ -20,8 +20,8 @@ function render(subject: string, heading: string, blocks: Block[], footer: strin
   const htmlBlocks = blocks
     .map((b) => {
       if (b.kind === "button") {
-        return `<p style="margin:28px 0"><a href="${escapeHtml(b.url)}" style="display:inline-block;background:#0c9a78;color:#ffffff;text-decoration:none;font-weight:600;padding:14px 22px;border-radius:12px;font-size:16px">${escapeHtml(b.label)}</a></p>
-<p style="margin:0 0 16px;font-size:13px;color:#6b7280">Se o botão não funcionar, copie e cole este endereço no navegador:<br><span style="word-break:break-all;color:#0a9099">${escapeHtml(b.url)}</span></p>`;
+        return `<p style="margin:28px 0"><a href="${escapeHtml(b.url)}" style="display:inline-block;background:#0a8466;color:#ffffff;text-decoration:none;font-weight:600;padding:14px 22px;border-radius:12px;font-size:16px">${escapeHtml(b.label)}</a></p>
+<p style="margin:0 0 16px;font-size:13px;color:#6b7280">Se o botão não funcionar, copie e cole este endereço no navegador:<br><span style="word-break:break-all;color:#08808a">${escapeHtml(b.url)}</span></p>`;
       }
       if (b.kind === "small") return `<p style="margin:16px 0 0;font-size:13px;line-height:1.5;color:#6b7280">${escapeHtml(b.text)}</p>`;
       return `<p style="margin:0 0 14px;font-size:16px;line-height:1.55;color:#1f2937">${escapeHtml(b.text)}</p>`;

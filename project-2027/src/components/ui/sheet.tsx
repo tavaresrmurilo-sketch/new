@@ -136,7 +136,7 @@ export function Sheet({
               onPointerDown={(e) => dragControls.start(e)}
               aria-hidden
             >
-              <span className="h-1.5 w-10 rounded-full bg-white/20" />
+              <span className="h-1.5 w-10 rounded-full bg-fg/20" />
             </div>
             <div className="flex shrink-0 items-start justify-between gap-4 px-6 pb-2 pt-2 sm:pt-6">
               <div className="min-w-0">

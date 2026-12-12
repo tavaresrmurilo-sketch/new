@@ -105,14 +105,16 @@ export function Segmented({
   options,
   defaultValue,
   className,
+  ariaLabel,
 }: {
   name: string;
   options: Array<{ value: string; label: string }>;
   defaultValue?: string;
   className?: string;
+  ariaLabel?: string;
 }) {
   return (
-    <div className={cn("flex rounded-2xl border border-line bg-surface-2 p-1", className)}>
+    <div role="radiogroup" aria-label={ariaLabel} className={cn("flex rounded-2xl border border-line bg-surface-2 p-1", className)}>
       {options.map((o) => (
         <label key={o.value} className="flex-1 cursor-pointer">
           <input type="radio" name={name} value={o.value} defaultChecked={defaultValue === o.value} className="peer sr-only" />

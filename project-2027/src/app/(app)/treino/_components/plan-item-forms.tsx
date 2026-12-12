@@ -98,7 +98,7 @@ function SwapSection({ item, target, swap, replace }: { item: PlanItemData; targ
           </SubmitButton>
         </ActionForm>
       ) : (
-        <button type="button" onClick={() => setOther(true)} className="mt-3 text-[13px] font-semibold text-accent-bright hover:underline">
+        <button type="button" onClick={() => setOther(true)} className="mt-3 text-[13px] font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
           Escolher outro exercício da lista
         </button>
       )}

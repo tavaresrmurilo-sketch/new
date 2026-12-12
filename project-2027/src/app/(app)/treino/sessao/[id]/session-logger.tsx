@@ -232,7 +232,7 @@ export function SessionLogger({
 
   return (
     <div className="pb-24">
-      <header className="sticky top-0 z-30 -mx-4 mb-5 border-b border-line bg-black/85 px-4 pb-4 pt-[max(env(safe-area-inset-top),12px)] backdrop-blur-xl sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:px-0 lg:pt-0 lg:backdrop-blur-none">
+      <header className="sticky top-0 z-30 -mx-4 mb-5 border-b border-line bg-bg/85 px-4 pb-4 pt-[max(env(safe-area-inset-top),12px)] backdrop-blur-xl sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:px-0 lg:pt-0 lg:backdrop-blur-none">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="label-caps flex items-center gap-2 text-accent-bright">
@@ -576,7 +576,7 @@ function RestTimer({
           role="timer"
           aria-live="polite"
         >
-          <div className={cn("overflow-hidden rounded-[1.25rem] border shadow-[0_20px_60px_-20px_rgba(0,0,0,0.9)] backdrop-blur-xl", finished ? "border-ok/40 bg-[#07170f]/95" : "border-accent-line bg-surface-2/95")}>
+          <div className={cn("overflow-hidden rounded-[1.25rem] border shadow-[0_20px_60px_-20px_rgba(0,0,0,0.9)] backdrop-blur-xl", finished ? "border-ok/40 bg-surface-2/95" : "border-accent-line bg-surface-2/95")}>
             <div className="flex items-center gap-3 px-4 py-3">
               <Timer className={cn("size-5 shrink-0", finished ? "text-ok" : "text-accent-bright")} />
               <div className="min-w-0 flex-1">

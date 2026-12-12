@@ -26,7 +26,7 @@ test.describe("Painel principal", () => {
 
   test("calendário da semana com os 7 dias e o dia de hoje destacado", async ({ page }) => {
     await page.goto("/hoje");
-    const days = page.getByRole("link", { name: /^(Seg|Ter|Qua|Qui|Sex|Sáb|Dom) \d{1,2}: / });
+    const days = page.getByRole("link", { name: /^(Seg|Ter|Qua|Qui|Sex|Sáb|Dom|Hoje) \d{1,2} ?: / });
     await expect(days).toHaveCount(7);
     await expect(page.locator('a[aria-current="date"]')).toHaveCount(1);
   });

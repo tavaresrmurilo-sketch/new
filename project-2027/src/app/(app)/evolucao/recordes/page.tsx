@@ -130,7 +130,7 @@ export default async function RecordsPage() {
         </ul>
       )}
       <p className="mt-4 text-xs text-dim">
-        Para registrar uma nova marca de um teste já existente, use o mesmo nome. <Link href="/evolucao/metas" className="text-accent-bright hover:underline">Transforme marcas em metas</Link>.
+        Para registrar uma nova marca de um teste já existente, use o mesmo nome. <Link href="/evolucao/metas" className="text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">Transforme marcas em metas</Link>.
       </p>
     </div>
   );

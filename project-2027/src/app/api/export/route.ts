@@ -49,6 +49,7 @@ export async function GET() {
     messages,
     shareLinks,
     foodDiary,
+    memories,
   ] = await Promise.all([
     db.select().from(t.tasks).where(eq(t.tasks.userId, userId)),
     db.select().from(t.events).where(eq(t.events.userId, userId)),
@@ -81,6 +82,7 @@ export async function GET() {
       .from(t.shareLinks)
       .where(eq(t.shareLinks.userId, userId)),
     db.select().from(t.foodEntries).where(eq(t.foodEntries.userId, userId)),
+    db.select({ id: t.aiMemories.id, content: t.aiMemories.content, createdAt: t.aiMemories.createdAt }).from(t.aiMemories).where(eq(t.aiMemories.userId, userId)),
   ]);
 
   const planIds = plans.map((p) => p.id);
@@ -129,7 +131,7 @@ export async function GET() {
     nutrition: { recipes, favorites, pantry, shopping, meals, foodDiary },
     sports: { competitions, results, dives, records, goals, standards, journal },
     recovery: { sleep, hydration, checkins, restDays, mobility },
-    assistant: { conversations, messages },
+    assistant: { conversations, messages, memories },
     instructorLinks: shareLinks,
   };
   return new NextResponse(JSON.stringify(payload, null, 2), {

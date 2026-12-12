@@ -42,6 +42,10 @@ export default function PrivacyPage() {
             <strong>Organização:</strong> compromissos, tarefas e, se você conectar, eventos do Google Agenda.
           </li>
           <li>
+            <strong>Assistente:</strong> as conversas com o assistente e as lembranças que você pedir para ele guardar (no máximo 30 frases curtas, só depois da sua
+            confirmação), que você pode ver e apagar em Ajustes › Assistente.
+          </li>
+          <li>
             <strong>Dados técnicos:</strong> cookie de sessão, aparelho e navegador de cada sessão (para você ver e desconectar aparelhos), inscrições de notificação
             do aparelho e registros de tentativas de acesso, cadastro e envio de e-mails (com o endereço IP e o e-mail transformados em códigos irreversíveis),
             usados para segurança e proteção contra abuso.
@@ -99,6 +103,11 @@ export default function PrivacyPage() {
           Por isso, não escreva no chat informações que você não queira compartilhar. O provedor em uso é informado em Ajustes › Assistente.
         </p>
         <p>
+          <strong>Memória do assistente:</strong> as lembranças que você confirmar ficam só na sua conta e servem para personalizar as respostas; no modo com IA
+          externa, elas vão junto com o pedido, como o restante do contexto. Nenhuma lembrança é guardada sem a sua confirmação, e todas podem ser apagadas a qualquer
+          momento.
+        </p>
+        <p>
           <strong>Alimentos por foto:</strong> com as mesmas condições (maior de 18 anos, IA ativada e consentimento), a foto de uma refeição que você escolher
           enviar é reduzida no seu aparelho e mandada ao provedor de IA só para estimar os alimentos e as porções. O app não guarda a imagem: fica salvo apenas o que
           você confirmar no diário, marcado como estimativa.
@@ -128,8 +137,9 @@ export default function PrivacyPage() {
         </ul>
         <p>
           Duas funções usam serviços públicos sem enviar dados pessoais: ao consultar um <strong>código de barras</strong>, nosso servidor envia ao Open Food Facts
-          (base aberta de rótulos de alimentos) apenas o número do código — nada sobre você; e o <strong>registro de água por voz</strong> usa o reconhecimento de
-          fala do próprio navegador (Google no Chrome, Apple no Safari), que devolve ao app só o texto da frase. O app não grava áudio nem vídeo: a imagem da câmera
+          (base aberta de rótulos de alimentos) apenas o número do código — nada sobre você; e o <strong>registro de água por voz</strong> e o{" "}
+          <strong>ditado no assistente</strong> usam o reconhecimento de fala do próprio navegador (Google no Chrome, Apple no Safari), que devolve ao app só o texto
+          da frase. O app não grava áudio nem vídeo: a imagem da câmera
           usada para ler o código de barras fica no seu aparelho.
         </p>
         <p>
@@ -186,7 +196,14 @@ export default function PrivacyPage() {
       </LegalSection>
 
       <LegalSection title="10. Cookies">
-        <p>Usamos apenas um cookie essencial de sessão, para manter você conectado com segurança. Não usamos cookies de publicidade nem de rastreamento.</p>
+        <p>
+          Usamos um cookie essencial de sessão, para manter você conectado com segurança, e um cookie de preferência que guarda apenas o tema escolhido (escuro,
+          claro ou automático). Não usamos cookies de publicidade nem de rastreamento.
+        </p>
+        <p>
+          Quando você registra água sem internet, o registro fica guardado no próprio aparelho (armazenamento local do navegador) até ser enviado, o que acontece
+          automaticamente quando a conexão volta.
+        </p>
       </LegalSection>
 
       <LegalSection id="contato" title="11. Contato">
@@ -203,7 +220,7 @@ export default function PrivacyPage() {
         )}
         <p>
           Se esta política mudar de forma relevante, avisaremos no app antes de a mudança valer. Veja também os{" "}
-          <Link href="/termos" className="font-semibold text-accent-bright hover:underline">
+          <Link href="/termos" className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
             Termos de Uso
           </Link>
           .

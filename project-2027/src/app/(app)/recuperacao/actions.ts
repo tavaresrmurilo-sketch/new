@@ -5,18 +5,24 @@ import { z } from "zod";
 import { trackFeature } from "@/lib/activity";
 import { done, fail, parse, revalidateApp, type ActionResult } from "@/lib/actions";
 import { getContext } from "@/lib/context";
-import { isValidDate, sleepDurationMinutes } from "@/lib/dates";
+import { addDays, isValidDate, sleepDurationMinutes } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { hydrationLogs, mobilityLogs, profiles, restDays, sleepLogs, wellnessCheckins } from "@/lib/db/schema";
 import { sanitizeContainers, waterGoalRange } from "@/lib/hydration";
 import { findRoutine } from "@/lib/recovery/mobility";
 import { checkbox, formToObject, zDate, zIntIn, zOptionalText, zTime, zUuid } from "@/lib/validation";
 
-export async function addWater(amountMl: number, date?: string): Promise<ActionResult> {
+/**
+ * Registra água. `clientId` (gerado no aparelho) torna o registro idempotente: se ele foi feito
+ * offline e é reenviado ao reconectar, não duplica.
+ */
+export async function addWater(amountMl: number, date?: string, clientId?: string): Promise<ActionResult> {
   const { user, today } = await getContext();
-  const day = date && isValidDate(date) && date <= today ? date : today;
+  const day = date && isValidDate(date) && date <= today && date >= addDays(today, -2) ? date : today;
   if (!Number.isInteger(amountMl) || amountMl < 50 || amountMl > 2000) return fail("Quantidade inválida.");
-  await db.insert(hydrationLogs).values({ userId: user.id, date: day, amountMl });
+  const cid = typeof clientId === "string" && /^[A-Za-z0-9-]{8,64}$/.test(clientId) ? clientId : null;
+  const inserted = await db.insert(hydrationLogs).values({ userId: user.id, date: day, amountMl, clientId: cid }).onConflictDoNothing().returning({ id: hydrationLogs.id });
+  if (inserted.length === 0) return done(); // já registrado (reenvio)
   await trackFeature(user.id, "agua");
   revalidateApp();
   return done(`+${amountMl} ml registrados.`);

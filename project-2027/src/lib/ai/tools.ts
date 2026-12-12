@@ -1,12 +1,12 @@
 import "server-only";
 import { z } from "zod";
 import { getAgendaRange, getOpenTasks, getRestDaysBetween, hasGoogleConnected, isGymDay, planForWeekday } from "@/lib/data/agenda";
-import { getMealsBetween, getNutritionKit, getRecipe, getShoppingList, suggestForSlot, toRecipeLike } from "@/lib/data/nutrition";
+import { getFoodEntriesBetween, getMealsBetween, getNutritionKit, getRecipe, getShoppingList, suggestForSlot, toRecipeLike } from "@/lib/data/nutrition";
 import { getHydrationTotal, getReadiness, getSleepLogs, getUpcomingRestDays } from "@/lib/data/recovery";
 import { getProgressOverview } from "@/lib/data/progress";
 import { getGoals, getPersonalRecords } from "@/lib/data/sports";
 import { getWeeklySummary } from "@/lib/data/summary";
-import { getActiveSession, getLastPerformance, getPlansWithItems, getSessionsBetween, getStrengthBests } from "@/lib/data/training";
+import { getActiveSession, getExerciseOptions, getLastPerformance, getPlansWithItems, getSessionsBetween, getStrengthBests } from "@/lib/data/training";
 import { addDays, diffDays, formatDateBr, isValidDate, startOfWeek, weekdayLong, weekdayOf } from "@/lib/dates";
 import type { MealSlot } from "@/lib/db/schema";
 import { EVENT_CATEGORIES, labelOf, TASK_CATEGORIES } from "@/lib/labels";
@@ -14,7 +14,16 @@ import { evaluateRecipe, pantryKeySet, safeSubstitutions } from "@/lib/nutrition
 import { ALLERGEN_LABEL, type Allergen } from "@/lib/nutrition/ingredients";
 import { getPantry } from "@/lib/data/nutrition";
 import { daySchedule, MEAL_SLOTS, SLOT_LABEL, slotForNow } from "@/lib/nutrition/slots";
-import { ageGroupOf, sleepRange } from "@/lib/profile-options";
+import { sumNutrients } from "@/lib/nutrition/foods";
+import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
+import { ageGroupOf, isMinorOrUnknown, sleepRange } from "@/lib/profile-options";
+import { countSubscriptions } from "@/lib/push";
+import { availableEquipment, canDoWith, EQUIPMENT_LABEL, findSubstitutes, missingEquipment } from "@/lib/training/equipment";
+import { CATEGORY_LABEL, EXERCISE_LIBRARY, MUSCLE_GROUP_LABEL, type ExerciseCategory, type MuscleGroup } from "@/lib/training/exercise-library";
+import { bestExerciseMatch, searchExercises } from "@/lib/training/exercise-search";
+import { demoPatternFor } from "@/lib/training/demo-patterns";
+import { findTemplateSet, TEMPLATE_BY_KEY, TEMPLATE_SETS, assignWeekdays } from "@/lib/training/templates";
+import { cleanMemory, MAX_MEMORIES, memoryKey } from "./memory";
 import { createPendingAction } from "./pending";
 import type { ToolContext, ToolOutcome } from "./types";
 
@@ -489,6 +498,303 @@ const proporDescanso = tool({
   },
 });
 
+/* ------------------------- Treino, alimentação e memória ------------------------- */
+
+const WEEKDAY_SHORT = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+const daysText = (days: number[]) => (days.length ? [...days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => WEEKDAY_SHORT[d]).join(", ") : "sem dia fixo");
+const groupLabel = (g: string) => MUSCLE_GROUP_LABEL[g as MuscleGroup] ?? g;
+const zWeekday = z.number().int().min(0).max(6);
+const MUSCLE_GROUPS = Object.keys(MUSCLE_GROUP_LABEL) as [MuscleGroup, ...MuscleGroup[]];
+const TEMPLATE_KEYS: [string, ...string[]] = ["misto-iniciante", "misto-intermediario", "misto-avancado", ...TEMPLATE_SETS.map((t) => t.key)];
+const LIBRARY_BY_SLUG = new Map(EXERCISE_LIBRARY.map((e) => [e.slug, e]));
+
+const buscarExercicios = tool({
+  name: "buscar_exercicios",
+  description:
+    "Procura exercícios na biblioteca do app (e nos criados pela pessoa) por nome ou grupo muscular e informa se dá para fazer cada um com os equipamentos dela. Use para sugerir exercícios e, antes de propor_ficha, para obter os códigos (slug) — só exercícios da biblioteca têm slug.",
+  schema: z.object({
+    busca: z.string().max(80).optional().describe("Nome ou parte do nome (ex.: agachamento, remada, prancha)."),
+    grupo: z.enum(MUSCLE_GROUPS).optional().describe("Grupo muscular."),
+    so_possiveis: z.boolean().optional().describe("true para mostrar só o que dá para fazer com os equipamentos da pessoa."),
+  }),
+  async run(ctx, input) {
+    const pool = await getExerciseOptions(ctx.userId);
+    const { tags, informed } = availableEquipment(ctx.profile.equipment, ctx.profile.trainingPlace);
+    let list = input.grupo ? pool.filter((e) => e.muscleGroup === input.grupo) : pool;
+    if (input.busca?.trim()) list = searchExercises(list, input.busca, 40);
+    if (input.so_possiveis) list = list.filter((e) => canDoWith(e.equipment, tags));
+    return json({
+      equipamentos: informed ? "informados pela pessoa em Ajustes" : "padrão para o local de treino (a pessoa não informou os seus)",
+      total: list.length,
+      exercicios: list.slice(0, 20).map((e) => {
+        const missing = missingEquipment(e.equipment, tags);
+        return {
+          slug: e.userId ? undefined : (e.slug ?? undefined),
+          nome: e.name,
+          grupo: groupLabel(e.muscleGroup),
+          categoria: CATEGORY_LABEL[e.category as ExerciseCategory] ?? e.category,
+          equipamento: e.equipment,
+          registro: e.measure === "tempo" ? "tempo" : "repetições",
+          possivel: missing.length === 0,
+          faltando: missing.length ? missing.map((t) => EQUIPMENT_LABEL[t]) : undefined,
+          criadoPelaPessoa: e.userId ? true : undefined,
+        };
+      }),
+    });
+  },
+});
+
+const explicarExercicio = tool({
+  name: "explicar_exercicio",
+  description:
+    "Explica um exercício com os textos da biblioteca do app: como fazer, cuidados de segurança, benefício, equipamento e alternativas possíveis com os equipamentos da pessoa. Use para 'como faço…?' e 'para que serve…?'. Baseie a explicação nesses textos e não invente variações arriscadas.",
+  schema: z.object({ exercicio: z.string().min(2).max(80).describe("Nome do exercício, como a pessoa escreveu.") }),
+  async run(ctx, input) {
+    const pool = await getExerciseOptions(ctx.userId);
+    const match = bestExerciseMatch(pool, input.exercicio);
+    if (!match) {
+      return json({
+        encontrado: false,
+        parecidos: searchExercises(pool, input.exercicio, 5).map((e) => e.name),
+        observacao: "O exercício não está na biblioteca do app. Se explicar, deixe claro que é uma orientação geral e recomende a orientação de um profissional de educação física.",
+      });
+    }
+    const { tags } = availableEquipment(ctx.profile.equipment, ctx.profile.trainingPlace);
+    const missing = missingEquipment(match.equipment, tags);
+    const alternatives = findSubstitutes(match, pool, tags, 4).filter((s) => s.doable);
+    return json({
+      encontrado: true,
+      nome: match.name,
+      grupo: groupLabel(match.muscleGroup),
+      categoria: CATEGORY_LABEL[match.category as ExerciseCategory] ?? match.category,
+      equipamento: match.equipment,
+      registro: match.measure === "tempo" ? "tempo" : "repetições",
+      comoFazer: match.instructions || undefined,
+      seguranca: match.safetyTips || undefined,
+      beneficio: match.benefit || undefined,
+      possivelComSeusEquipamentos: missing.length === 0,
+      faltando: missing.length ? missing.map((t) => EQUIPMENT_LABEL[t]) : undefined,
+      alternativas: alternatives.map((a) => a.name),
+      demonstracaoAnimadaNoApp: !match.userId && demoPatternFor(match.slug) ? "Treino › Exercícios" : undefined,
+      outrosParecidos: searchExercises(pool, input.exercicio, 4).filter((e) => e.id !== match.id).map((e) => e.name),
+    });
+  },
+});
+
+const proporFicha = tool({
+  name: "propor_ficha",
+  description: `Propõe criar fichas de treino; nada é criado até a pessoa confirmar. Duas formas: (1) plano_pronto — conjunto revisado do app, distribuído nos dias de treino da pessoa (prefira esta opção para iniciantes). Códigos: ${TEMPLATE_SETS.map((t) => `${t.key} (${t.description})`).join("; ")}; misto-<nível> combina academia e casa. (2) ficha personalizada — nome, dias e exercícios da biblioteca (slugs obtidos com buscar_exercicios). Respeite nível, local, equipamentos e limitações do perfil.`,
+  schema: z.object({
+    plano_pronto: z.enum(TEMPLATE_KEYS).optional(),
+    nome: z.string().min(2).max(80).optional().describe("Nome da ficha personalizada."),
+    foco: z.string().max(160).optional(),
+    dias: z.array(zWeekday).max(7).optional().describe("Dias da semana da ficha personalizada: 0 domingo, 1 segunda … 6 sábado."),
+    exercicios: z
+      .array(
+        z.object({
+          slug: z.string().min(1).max(80),
+          series: z.number().int().min(1).max(12),
+          repeticoes: z.string().min(1).max(20).describe('Ex.: "8-12", "10" ou "30s".'),
+          descanso_seg: z.number().int().min(0).max(600),
+        }),
+      )
+      .max(12)
+      .optional(),
+  }),
+  async run(ctx, input) {
+    if (input.plano_pronto) {
+      const set = findTemplateSet(input.plano_pronto);
+      if (!set) return error("Plano pronto não encontrado.");
+      const distribution = assignWeekdays(set, ctx.profile.gymDays);
+      const lines = distribution.map((d) => `${TEMPLATE_BY_KEY.get(d.key)?.name ?? d.key} — ${daysText(d.weekdays)}`);
+      const summary = `Criar as fichas do plano “${set.name}”`;
+      const action = await createPendingAction(ctx.userId, ctx.conversationId, "ficha", { templateSet: set.key, plan: null }, summary, lines);
+      return { content: `Proposta registrada (${summary}: ${lines.join("; ")}). Aguardando confirmação.`, action };
+    }
+    if (!input.nome || !input.exercicios?.length) return error("Informe plano_pronto ou nome e exercicios da ficha personalizada.");
+    const unknown = input.exercicios.filter((i) => !LIBRARY_BY_SLUG.has(i.slug)).map((i) => i.slug);
+    if (unknown.length) return error(`Slugs que não existem na biblioteca: ${unknown.join(", ")}. Use buscar_exercicios.`);
+    const { tags } = availableEquipment(ctx.profile.equipment, ctx.profile.trainingPlace);
+    const notDoable = input.exercicios.map((i) => LIBRARY_BY_SLUG.get(i.slug)!).filter((e) => !canDoWith(e.equipment, tags)).map((e) => e.name);
+    const days = [...new Set(input.dias ?? [])];
+    const lines = input.exercicios.map((i) => `${LIBRARY_BY_SLUG.get(i.slug)!.name} — ${i.series} × ${i.repeticoes}`);
+    const summary = `Criar a ficha “${input.nome}” (${daysText(days)}) com ${lines.length} ${lines.length === 1 ? "exercício" : "exercícios"}`;
+    const action = await createPendingAction(
+      ctx.userId,
+      ctx.conversationId,
+      "ficha",
+      {
+        templateSet: null,
+        plan: {
+          name: input.nome,
+          focus: input.foco ?? "",
+          weekdays: days,
+          items: input.exercicios.map((i) => ({ slug: i.slug, sets: i.series, reps: i.repeticoes, restSeconds: i.descanso_seg })),
+        },
+      },
+      summary,
+      lines,
+    );
+    const warning = notDoable.length ? ` Atenção: pelos equipamentos informados, a pessoa pode não conseguir fazer ${notDoable.join(", ")}.` : "";
+    return { content: `Proposta registrada (${summary}). Aguardando confirmação.${warning}`, action };
+  },
+});
+
+const REMINDER_FIELDS = {
+  agua: "hydration",
+  agua_intervalo_min: "hydrationIntervalMin",
+  alongamento: "stretch",
+  alongamento_horario: "stretchTime",
+  habitos: "habits",
+  habitos_horario: "habitsTime",
+  sono: "sleep",
+  sono_antecedencia_min: "sleepMinutesBefore",
+  refeicoes: "meals",
+  treino: "gym",
+  treino_antecedencia_min: "gymMinutesBefore",
+  movimento: "movement",
+  movimento_horario: "movementTime",
+  silencio: "quietHours",
+  silencio_inicio: "quietStart",
+  silencio_fim: "quietEnd",
+  maximo_por_dia: "maxPerDay",
+} as const;
+
+const onOff = (v: boolean) => (v ? "ligado" : "desligado");
+
+const proporLembretes = tool({
+  name: "propor_lembretes",
+  description:
+    "Propõe ligar, desligar ou ajustar lembretes (água, alongamento, hábitos, sono, refeições, treino, movimento em dias sem treino), o horário silencioso e o limite diário. Só muda o que for informado; nada muda até a pessoa confirmar. Os lembretes chegam como notificação nos aparelhos em que ela ativou as notificações (Ajustes › Notificações).",
+  schema: z.object({
+    agua: z.boolean().optional(),
+    agua_intervalo_min: z.number().int().min(60).max(240).optional().describe("Intervalo entre lembretes de água, em minutos."),
+    alongamento: z.boolean().optional(),
+    alongamento_horario: zTime.optional(),
+    habitos: z.boolean().optional(),
+    habitos_horario: zTime.optional(),
+    sono: z.boolean().optional(),
+    sono_antecedencia_min: z.number().int().min(0).max(120).optional().describe("Minutos antes do horário de dormir."),
+    refeicoes: z.boolean().optional(),
+    treino: z.boolean().optional(),
+    treino_antecedencia_min: z.number().int().min(0).max(180).optional().describe("Minutos antes do treino."),
+    movimento: z.boolean().optional().describe("Convite para se movimentar nos dias sem treino."),
+    movimento_horario: zTime.optional(),
+    silencio: z.boolean().optional().describe("Horário silencioso (compromissos e tarefas com horário continuam avisando)."),
+    silencio_inicio: zTime.optional(),
+    silencio_fim: zTime.optional(),
+    maximo_por_dia: z.number().int().min(0).max(20).optional().describe("Máximo de lembretes por dia (0 = sem limite)."),
+  }),
+  async run(ctx, input) {
+    const changes: Record<string, boolean | number | string> = {};
+    for (const [key, field] of Object.entries(REMINDER_FIELDS)) {
+      const value = input[key as keyof typeof input];
+      if (value !== undefined) changes[field] = value;
+    }
+    if (Object.keys(changes).length === 0) return error("Nenhuma alteração informada.");
+    const merged = { ...DEFAULT_NOTIFICATION_PREFS, ...ctx.profile.notificationPrefs, ...changes };
+    if (merged.quietHours && merged.quietStart === merged.quietEnd) return error("O horário silencioso precisa ter início e fim diferentes.");
+    const lines: string[] = [];
+    if (input.agua !== undefined || input.agua_intervalo_min !== undefined) lines.push(`Água: ${onOff(merged.hydration)}${merged.hydration ? `, a cada ${merged.hydrationIntervalMin} min` : ""}`);
+    if (input.alongamento !== undefined || input.alongamento_horario) lines.push(`Alongamento: ${onOff(merged.stretch)}${merged.stretch ? ` às ${merged.stretchTime}` : ""}`);
+    if (input.habitos !== undefined || input.habitos_horario) lines.push(`Hábitos: ${onOff(merged.habits)}${merged.habits ? ` às ${merged.habitsTime}` : ""}`);
+    if (input.sono !== undefined || input.sono_antecedencia_min !== undefined) lines.push(`Hora de dormir: ${onOff(merged.sleep)}${merged.sleep ? `, ${merged.sleepMinutesBefore} min antes` : ""}`);
+    if (input.refeicoes !== undefined) lines.push(`Refeições: ${onOff(merged.meals)}`);
+    if (input.treino !== undefined || input.treino_antecedencia_min !== undefined) lines.push(`Treino: ${onOff(merged.gym)}${merged.gym ? `, ${merged.gymMinutesBefore} min antes` : ""}`);
+    if (input.movimento !== undefined || input.movimento_horario) lines.push(`Movimento em dias sem treino: ${onOff(merged.movement)}${merged.movement ? ` às ${merged.movementTime}` : ""}`);
+    if (input.silencio !== undefined || input.silencio_inicio || input.silencio_fim) lines.push(`Horário silencioso: ${merged.quietHours ? `${merged.quietStart}–${merged.quietEnd}` : "desligado"}`);
+    if (input.maximo_por_dia !== undefined) lines.push(`Limite diário: ${merged.maxPerDay ? `${merged.maxPerDay} lembretes` : "sem limite"}`);
+    const devices = await countSubscriptions(ctx.userId);
+    const summary = "Atualizar lembretes";
+    const action = await createPendingAction(ctx.userId, ctx.conversationId, "lembretes", { changes }, summary, lines);
+    const note = devices === 0 ? " Observação: nenhum aparelho com notificações ativadas nesta conta; oriente a ativar em Ajustes › Notificações." : "";
+    return { content: `Proposta registrada (${lines.join("; ")}). Aguardando confirmação.${note}`, action };
+  },
+});
+
+const proporRotinaTreino = tool({
+  name: "propor_rotina_treino",
+  description:
+    "Propõe definir os dias da semana e o horário dos treinos (e, se informado, a duração). Isso muda a agenda, o lembrete de treino e a distribuição das fichas. Consulte a agenda antes para evitar conflitos. Nada muda até a pessoa confirmar.",
+  schema: z.object({
+    dias: z.array(zWeekday).min(1).max(7).describe("0 domingo, 1 segunda … 6 sábado."),
+    horario: zTime,
+    duracao_min: z.number().int().min(10).max(240).optional(),
+  }),
+  async run(ctx, input) {
+    const days = [...new Set(input.dias)].sort((a, b) => a - b);
+    const summary = `Treinar ${daysText(days)} às ${input.horario}${input.duracao_min ? ` (${input.duracao_min} min)` : ""}`;
+    const action = await createPendingAction(ctx.userId, ctx.conversationId, "rotina_treino", { gymDays: days, gymTime: input.horario, gymDurationMin: input.duracao_min ?? null }, summary);
+    return { content: `Proposta registrada (${summary}). Aguardando confirmação.`, action };
+  },
+});
+
+const verDiarioAlimentar = tool({
+  name: "ver_diario_alimentar",
+  description:
+    "Mostra o que a pessoa registrou no diário alimentar, por refeição, em um dia ou em até 7 dias. Para adultos inclui valores aproximados de energia e macronutrientes; para menores de 18 anos (ou idade não informada) mostra só os alimentos, sem calorias. Use para analisar a alimentação registrada e sugerir ajustes gerais.",
+  schema: z.object({
+    inicio: zDate.optional().describe("Primeiro dia (AAAA-MM-DD). Padrão: hoje."),
+    fim: zDate.optional().describe("Último dia (AAAA-MM-DD), no máximo 6 dias depois do início."),
+  }),
+  async run(ctx, input) {
+    const end = [input.fim ?? input.inicio ?? ctx.today, ctx.today].sort()[0];
+    let start = input.inicio && input.inicio <= end ? input.inicio : end;
+    if (diffDays(start, end) > 6) start = addDays(end, -6);
+    const minor = isMinorOrUnknown(ctx.age);
+    const entries = await getFoodEntriesBetween(ctx.userId, start, end);
+    const dates = [...new Set(entries.map((e) => e.date))].sort();
+    return json({
+      periodo: { inicio: start, fim: end },
+      diasComRegistro: dates.length,
+      dias: dates.map((date) => {
+        const list = entries.filter((e) => e.date === date);
+        const slots = MEAL_SLOTS.filter((slot) => list.some((e) => e.slot === slot));
+        const day: Record<string, unknown> = {
+          data: date,
+          refeicoes: slots.map((slot) => ({
+            refeicao: SLOT_LABEL[slot],
+            itens: list
+              .filter((e) => e.slot === slot)
+              .map((e) => ({ alimento: e.name, porcao: e.portionLabel ?? undefined, estimado: e.estimated || undefined, kcal: minor || e.kcal === null ? undefined : Math.round(e.kcal) })),
+          })),
+        };
+        if (!minor) {
+          const { totals, incomplete } = sumNutrients(list.map((e) => ({ kcal: e.kcal, proteinG: e.proteinG, carbsG: e.carbsG, fatG: e.fatG, fiberG: e.fiberG, sodiumMg: e.sodiumMg, calciumMg: 0, ironMg: 0 })));
+          day.totaisAproximados = {
+            kcal: Math.round(totals.kcal),
+            proteinaG: Math.round(totals.proteinG),
+            carboidratosG: Math.round(totals.carbsG),
+            gorduraG: Math.round(totals.fatG),
+            fibraG: Math.round(totals.fiberG),
+            incompleto: incomplete || undefined,
+          };
+        }
+        return day;
+      }),
+      observacao: minor
+        ? "Pessoa menor de 18 anos (ou idade não informada): sem calorias nem macronutrientes. Fale de variedade, regularidade e grupos de alimentos."
+        : "Valores aproximados (TACO e rótulos); registros por foto ou manuais são estimativas, não medições.",
+    });
+  },
+});
+
+const proporLembranca = tool({
+  name: "propor_lembranca",
+  description:
+    "Propõe guardar na memória do assistente uma preferência ou informação duradoura que a pessoa pediu para lembrar (ex.: 'prefiro treinar de manhã', 'trabalho em turnos'). Use só quando ela pedir ou concordar. Não guarde senhas, documentos, dados de outras pessoas nem detalhes de saúde além do que ela pediu. A memória vale só para esta conta e pode ser apagada em Ajustes › Assistente. Nada é guardado até a pessoa confirmar.",
+  schema: z.object({ lembranca: z.string().min(3).max(200).describe("Frase curta e objetiva.") }),
+  async run(ctx, input) {
+    const content = cleanMemory(input.lembranca);
+    if (content.length < 3) return error("Lembrança vazia.");
+    if (ctx.memories.some((m) => memoryKey(m) === memoryKey(content))) return json({ jaGuardada: true });
+    if (ctx.memories.length >= MAX_MEMORIES) return error(`A memória está cheia (${MAX_MEMORIES} lembranças). Peça para a pessoa apagar algumas em Ajustes › Assistente.`);
+    const summary = `Lembrar: “${content}”`;
+    const action = await createPendingAction(ctx.userId, ctx.conversationId, "memoria", { content }, summary);
+    return { content: `Proposta registrada (${summary}). Aguardando confirmação.`, action };
+  },
+});
+
 export const ASSISTANT_TOOLS: AnyTool[] = [
   verAgenda,
   verTarefas,
@@ -500,12 +806,19 @@ export const ASSISTANT_TOOLS: AnyTool[] = [
   verResumoSemanal,
   verEvolucao,
   verRecuperacao,
+  verDiarioAlimentar,
+  buscarExercicios,
+  explicarExercicio,
   proporTarefa,
   proporCompromisso,
   proporRefeicao,
   proporCompras,
   proporGeladeira,
   proporDescanso,
+  proporFicha,
+  proporRotinaTreino,
+  proporLembretes,
+  proporLembranca,
 ];
 
 const BY_NAME = new Map(ASSISTANT_TOOLS.map((t) => [t.name, t]));

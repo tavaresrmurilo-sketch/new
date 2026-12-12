@@ -11,7 +11,7 @@ test.describe("App instalável (PWA)", () => {
     expect(manifest.name).toBe("PROJECT 2027");
     expect(manifest.description).toMatch(/saúde|alimentação|treinos|hábitos/i);
     expect(manifest.categories).toEqual(expect.arrayContaining(["health", "fitness"]));
-    expect(manifest.shortcuts.map((s: { url: string }) => s.url)).toEqual(expect.arrayContaining(["/hoje", "/treino", "/nutricao"]));
+    expect(manifest.shortcuts.map((s: { url: string }) => s.url)).toEqual(["/treino", "/nutricao/agua", "/nutricao", "/assistente"]);
 
     // Ícones: SVG, PNG 192/512 e versões "maskable" (Android recorta em círculo ou gota).
     const icons = manifest.icons as Array<{ src: string; sizes: string; type: string; purpose?: string }>;

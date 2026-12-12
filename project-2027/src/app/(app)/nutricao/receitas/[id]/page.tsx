@@ -152,6 +152,7 @@ export default async function RecipePage({ params }: PageProps<"/nutricao/receit
                 return (
                   <li key={`${ing.key}-${i}`} className="flex items-center gap-3 py-2.5">
                     <span
+                      role="img"
                       className={cn(
                         "flex size-6 shrink-0 items-center justify-center rounded-full border",
                         ing.optional ? "border-line text-dim" : missing ? "border-warn/50 text-warn" : "border-ok/40 bg-ok/15 text-ok",

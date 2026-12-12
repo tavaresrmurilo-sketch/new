@@ -2,8 +2,11 @@
 
 import { and, eq, isNull, ne } from "drizzle-orm";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { waterGoalRange } from "@/lib/hydration";
+import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { EQUIPMENT_OPTIONS, sanitizeEquipment, type EquipmentTag } from "@/lib/training/equipment";
 import { done, fail, parse, revalidateApp, type ActionResult } from "@/lib/actions";
 import { hashPassword, passwordProblem, verifyPassword } from "@/lib/auth/password";
@@ -448,4 +451,15 @@ export async function revokeShareLink(id: string): Promise<ActionResult> {
   if (updated.length === 0) return fail("Link não encontrado.");
   revalidateApp();
   return done("Link revogado. Ele deixou de funcionar.");
+}
+
+/* -------------------------------- Aparência -------------------------------- */
+
+/** Tema claro, escuro ou automático (guardado num cookie do aparelho; aplicado já no servidor). */
+export async function setThemeAction(formData: FormData): Promise<ActionResult> {
+  await getContext();
+  const theme = parseTheme(String(formData.get("theme") ?? ""));
+  (await cookies()).set(THEME_COOKIE, theme, { path: "/", maxAge: 400 * 86_400, sameSite: "lax", httpOnly: true, secure: process.env.NODE_ENV === "production" });
+  revalidatePath("/", "layout");
+  return done(theme === "claro" ? "Tema claro ativado." : theme === "auto" ? "O tema agora segue o aparelho." : "Tema escuro ativado.");
 }

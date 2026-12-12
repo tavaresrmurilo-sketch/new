@@ -1,9 +1,10 @@
 import "server-only";
 import { addDays, formatDuration, minutesToTime, relativeDayLabel, timeToMinutes, weekdayOf } from "@/lib/dates";
 import type { AssistantActionView } from "@/lib/db/schema";
-import { ageGroupOf, sleepRange } from "@/lib/profile-options";
+import { ageGroupOf, LEVEL_LABEL, placePhrase, sleepRange } from "@/lib/profile-options";
+import { templateSetFor } from "@/lib/training/templates";
 import { runTool } from "./tools";
-import { findDate, findTime, normalizeMessage, type Span } from "./text-parse";
+import { findDate, findTime, normalizeMessage, parseWeekdays, type Span } from "./text-parse";
 import type { ToolContext } from "./types";
 
 export { findDate, findTime, normalizeMessage };
@@ -526,6 +527,144 @@ async function progress(ctx: ToolContext): Promise<string> {
   return lines.join("\n");
 }
 
+/* ------------------------ Memória, exercícios e rotina ------------------------ */
+
+/** "lembre que…", "lembre-se de que…", "guarde que…", "memorize que…", "não esqueça que…". */
+const MEMORY_PREFIX =
+  /^(?:(?:oi|ola|ei)[,!\s]+)?(?:por favor,?\s*)?(?:(?:voce pode|pode)\s+)?(?:lembr(?:e|a|ar)(?:-se|\s+se)?(?:\s+de)?|guard(?:e|a|ar)|memoriz(?:e|a|ar)|nao esquec(?:a|e|er)(?:\s+de)?)\s+(?:que|isto|isso|disso)\s*:?\s+/;
+
+async function remember(ctx: ToolContext, original: string, start: number): Promise<{ text: string; actions: AssistantActionView[] }> {
+  const content = cleanTitle(original.slice(start)).replace(/[.!]+$/, "");
+  if (content.length < 3) return { text: "O que você quer que eu lembre? Diga, por exemplo: **lembre que eu prefiro treinar de manhã**.", actions: [] };
+  const r = await call<{ jaGuardada?: boolean }>(ctx, "propor_lembranca", { lembranca: content });
+  if (r.error) return { text: r.error, actions: [] };
+  if (r.data?.jaGuardada) return { text: "Isso já está guardado na minha memória.", actions: [] };
+  return {
+    text: `Posso guardar isto para personalizar as próximas respostas: **“${content}”**. Confirme abaixo. As lembranças valem só para a sua conta, e você pode apagá-las em [Ajustes › Assistente](/ajustes#assistente).`,
+    actions: r.action ? [r.action] : [],
+  };
+}
+
+function memoriesText(ctx: ToolContext): string {
+  if (ctx.memories.length === 0) {
+    return "Ainda não guardei nenhuma lembrança sua. Diga, por exemplo: **lembre que eu prefiro treinar de manhã** — eu peço sua confirmação antes de guardar.";
+  }
+  return ["Estas são as lembranças que você confirmou:", "", ...ctx.memories.map((m) => `- ${m}`), "", "Para apagar, vá em [Ajustes › Assistente](/ajustes#assistente)."].join("\n");
+}
+
+type ExplainOut = {
+  encontrado: boolean;
+  parecidos?: string[];
+  nome?: string;
+  grupo?: string;
+  equipamento?: string;
+  comoFazer?: string;
+  seguranca?: string;
+  beneficio?: string;
+  possivelComSeusEquipamentos?: boolean;
+  faltando?: string[];
+  alternativas?: string[];
+  demonstracaoAnimadaNoApp?: string;
+  outrosParecidos?: string[];
+};
+
+const EXPLAIN =
+  /\b(?:como (?:eu )?(?:faco|fazer|se faz|executo|executar|realizo|realizar)|como e (?:o|a) (?:exercicio |movimento )?|explique|explica|explicar|me ensina|me ensine|ensina|ensine|para que serve|pra que serve)\s+(?:o |a |um |uma |os |as )?(?:exercicio |movimento )?(?:de |do |da )?(.+)$/;
+const EXPLAIN_FILLER = /\b(corretamente|direito|certo|certinho|correto|correta|da forma (?:certa|correta)|do jeito (?:certo|correto)|com seguranca|sem me machucar|por favor|pf|pfv)\b/g;
+
+async function explainExercise(ctx: ToolContext, n: string): Promise<string | null> {
+  const m = EXPLAIN.exec(n);
+  if (!m) return null;
+  const query = m[1].replace(EXPLAIN_FILLER, " ").replace(/[?!.,;:]+/g, " ").replace(/\s+/g, " ").trim();
+  if (query.length < 3) return null;
+  const r = await call<ExplainOut>(ctx, "explicar_exercicio", { exercicio: query });
+  const d = r.data;
+  if (!d?.encontrado || !d.nome) return null;
+  const lines = [`**${d.nome}** · ${d.grupo} · ${d.equipamento}`, ""];
+  if (d.comoFazer) lines.push(`**Como fazer:** ${d.comoFazer}`);
+  if (d.seguranca) lines.push(`**Cuidados:** ${d.seguranca}`);
+  if (d.beneficio) lines.push(`**Benefício:** ${d.beneficio}`);
+  if (d.possivelComSeusEquipamentos === false && d.faltando?.length) lines.push("", `Pelos equipamentos informados, falta: ${d.faltando.join(", ").toLowerCase()}.`);
+  if (d.alternativas?.length) lines.push("", `**Alternativas possíveis com o que você tem:** ${d.alternativas.join(", ")}.`);
+  const others = (d.outrosParecidos ?? []).filter((name) => !d.alternativas?.includes(name));
+  if (others.length) lines.push(`Outras variações na biblioteca: ${others.join(", ")}.`);
+  lines.push("", `${d.demonstracaoAnimadaNoApp ? "Veja a demonstração animada" : "Veja a biblioteca completa"} em [Treino › Exercícios](/treino/exercicios). Dor (diferente de cansaço muscular) é sinal para parar.`);
+  return lines.join("\n");
+}
+
+const PLAN_REQUEST = /\b(mont|cri|fac|faz|ger|sugir|suger|prepar|quero|preciso|me de|me da)\w*\b.*\b(ficha|fichas|plano de treino|programa de treino|treino novo|novo treino|divisao de treino)\b/;
+
+async function proposePlan(ctx: ToolContext): Promise<{ text: string; actions: AssistantActionView[] }> {
+  const set = templateSetFor(ctx.profile.trainingPlace, ctx.profile.experienceLevel);
+  const r = await call(ctx, "propor_ficha", { plano_pronto: set.key });
+  if (r.error) return { text: r.error, actions: [] };
+  const days = ctx.profile.gymDays.length
+    ? `Elas são distribuídas nos seus dias de treino (${ctx.profile.gymDays.map((d) => WEEKDAY_NAMES[d]).join(", ")}).`
+    : "Você ainda não definiu dias de treino, então as fichas ficam sem dia fixo — defina os dias em [Ajustes › Rotina](/ajustes#rotina).";
+  return {
+    text: [
+      `Para o seu nível (${(LEVEL_LABEL[ctx.profile.experienceLevel] ?? ctx.profile.experienceLevel).toLowerCase()}) e treinando ${placePhrase(ctx.profile.trainingPlace)}, o plano recomendado é **${set.name}**: ${set.description}`,
+      "",
+      `${days} Confirme abaixo para criar; depois você ajusta exercícios, séries e cargas em [Treino › Fichas](/treino/fichas).`,
+    ].join("\n"),
+    actions: r.action ? [r.action] : [],
+  };
+}
+
+const WEEKDAY_NAMES = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+const ROUTINE_TOPIC = /\b(treinar|treino|treinos|academia)\b/;
+const ROUTINE_CHANGE = /\b(mud\w*|alter\w*|defin\w*|troc\w*|passar a|passe a|ajust\w*)\b/;
+const ROUTINE_REQUEST = { test: (n: string) => ROUTINE_TOPIC.test(n) && (ROUTINE_CHANGE.test(n) || /\b(quero|prefiro|vou)\b/.test(n)) };
+
+async function proposeRoutine(ctx: ToolContext, n: string): Promise<{ text: string; actions: AssistantActionView[] } | null> {
+  const days = parseWeekdays(n);
+  // "vou treinar na sexta" é um plano pontual; mudar a rotina pede verbo de mudança ou vários dias.
+  if (days.length === 0 || (days.length < 2 && !ROUTINE_CHANGE.test(n))) return null;
+  const time = findTime(n)?.time ?? ctx.profile.gymTime;
+  const duration = /\b(\d{2,3})\s*(?:min|minutos)\b/.exec(n);
+  const r = await call(ctx, "propor_rotina_treino", { dias: days, horario: time, ...(duration ? { duracao_min: Number(duration[1]) } : {}) });
+  if (r.error) return { text: r.error, actions: [] };
+  return {
+    text: `Posso mudar seus treinos para **${days.map((d) => WEEKDAY_NAMES[d]).join(", ")}** às **${time}**${duration ? ` (${duration[1]} min)` : ""}. Isso atualiza a agenda, o lembrete de treino e a distribuição das fichas. Confirme abaixo.`,
+    actions: r.action ? [r.action] : [],
+  };
+}
+
+const REMINDER_KIND: Array<[RegExp, string, string]> = [
+  [/\b(agua|hidrat\w*|beber)\b/, "agua", "água"],
+  [/\balongamento\w*|\balongar\b/, "alongamento", "alongamento"],
+  [/\bhabitos?\b/, "habitos", "hábitos"],
+  [/\b(sono|dormir)\b/, "sono", "hora de dormir"],
+  [/\brefeic\w*|\bcomer\b/, "refeicoes", "refeições"],
+  [/\b(treino|treinar|academia)\b/, "treino", "treino"],
+  [/\bmoviment\w*|\bcaminhad\w*/, "movimento", "movimento em dias sem treino"],
+];
+const REMINDER_REQUEST = /\b(ativ|lig|desativ|deslig|par[ae]|parar|tir[ae]|quero|mud|alter|configur|coloc|program)\w*\b.*\b(lembrete|lembretes|notificac\w*|aviso|avisos|alerta|alertas)\b/;
+
+async function proposeReminders(ctx: ToolContext, n: string): Promise<{ text: string; actions: AssistantActionView[] } | null> {
+  const kinds = REMINDER_KIND.filter(([re]) => re.test(n));
+  if (kinds.length === 0) return null;
+  const off = /\b(desativ|deslig|par[ae] de|parar de|tir[ae]|sem)\w*/.test(n);
+  const input: Record<string, boolean | number | string> = {};
+  const time = findTime(n)?.time;
+  for (const [, key] of kinds) {
+    input[key] = !off;
+    if (!off && time && ["alongamento", "habitos", "movimento"].includes(key)) input[`${key}_horario`] = time;
+  }
+  const every = /\ba cada (\d{1,3})\s*(min|minutos|h|hora|horas)\b/.exec(n);
+  if (!off && every && input.agua !== undefined) {
+    const value = Number(every[1]) * (every[2].startsWith("h") ? 60 : 1);
+    input.agua_intervalo_min = Math.min(240, Math.max(60, value));
+  }
+  const r = await call(ctx, "propor_lembretes", input);
+  if (r.error) return { text: r.error, actions: [] };
+  const names = kinds.map(([, , label]) => label).join(", ");
+  return {
+    text: `${off ? "Posso desligar" : "Posso ligar"} o lembrete de **${names}**. Confirme abaixo. Os lembretes chegam como notificação nos aparelhos em que você ativou as notificações ([Ajustes › Notificações](/ajustes#notificacoes)).`,
+    actions: r.action ? [r.action] : [],
+  };
+}
+
 function help(ctx: ToolContext): string {
   return [
     `Oi, ${ctx.userName.split(" ")[0]}! Posso responder com base nos seus dados do app. Experimente:`,
@@ -538,12 +677,33 @@ function help(ctx: ToolContext): string {
     "- Como foi minha evolução nesta semana?",
     "- Criar tarefa fazer compras amanhã às 18h",
     "- Marcar dentista dia 15/12 às 14h",
+    "- Como faço prancha?",
+    "- Monte uma ficha de treino para mim",
+    "- Quero treinar segunda, quarta e sexta às 7h",
+    "- Ligue o lembrete de água a cada 90 minutos",
+    "- Lembre que eu prefiro treinar de manhã",
   ].join("\n");
 }
 
 export async function runLocalTurn(ctx: ToolContext, message: string): Promise<{ text: string; actions: AssistantActionView[] }> {
   const original = message.normalize("NFC").trim();
   const n = normalizeMessage(original);
+
+  // Lembrança sem data nem horário ("lembre que eu prefiro treinar de manhã"); com data, vira tarefa.
+  const memory = MEMORY_PREFIX.exec(n);
+  if (memory && !findDate(n, ctx.today) && !findTime(n)) return remember(ctx, original, memory[0].length);
+  if (/\b(o que|oque)\s+(voce\s+)?(lembra|sabe|guardou|memorizou)\b.*\b(mim|eu)\b|\b(suas|tuas) lembrancas\b|\bsua memoria\b/.test(n)) return { text: memoriesText(ctx), actions: [] };
+  if (REMINDER_REQUEST.test(n)) {
+    const out = await proposeReminders(ctx, n);
+    if (out) return out;
+  }
+  if (ROUTINE_REQUEST.test(n) && !/\b(ficha|fichas)\b/.test(n)) {
+    const out = await proposeRoutine(ctx, n);
+    if (out) return out;
+  }
+  if (PLAN_REQUEST.test(n)) return proposePlan(ctx);
+  const explained = await explainExercise(ctx, n);
+  if (explained) return { text: explained, actions: [] };
 
   const wantsCreate = /\b(cri(e|ar|a)|adicion(e|ar|a)|anot(e|ar|a)|coloc(e|ar|a)|agend(e|ar|a)|marc(e|ar|a)|bot(e|ar|a))\b/.test(n);
   if (/\btarefa\b|\blembrete\b|\blembr(e|ar|a)(-me)? (de|que)\b/.test(n) && (wantsCreate || /^(me )?lembr|^lembrete|^tarefa\s*:/.test(n))) {

@@ -42,7 +42,7 @@ export default async function DiaryPage() {
             title="Nenhum alimento registrado"
             description="Registre o que comeu na tela Hoje (botão “Alimento”): pela busca na tabela brasileira de alimentos, pelo código de barras ou manualmente."
             action={
-              <Link href="/nutricao" className="text-sm font-semibold text-accent-bright hover:underline">
+              <Link href="/nutricao" className="text-sm font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
                 Ir para Hoje
               </Link>
             }

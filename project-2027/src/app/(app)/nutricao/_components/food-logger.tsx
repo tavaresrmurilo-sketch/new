@@ -151,7 +151,7 @@ function SearchTab({ date, slot, minor }: { date: string; slot: MealSlot; minor:
             <p className="text-[15px] font-semibold text-fg">{food.name}</p>
             <p className="text-xs text-muted">{food.category}</p>
           </div>
-          <button type="button" onClick={() => setFood(null)} className="shrink-0 text-[13px] font-semibold text-accent-bright hover:underline">
+          <button type="button" onClick={() => setFood(null)} className="shrink-0 text-[13px] font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
             Trocar
           </button>
         </div>
@@ -282,7 +282,7 @@ function BarcodeTab({ date, slot }: { date: string; slot: MealSlot }) {
               <p className="text-[15px] font-semibold text-fg">{product.name}</p>
               <p className="text-xs text-muted">{[product.brand, product.quantity, product.barcode].filter(Boolean).join(" · ")}</p>
             </div>
-            <button type="button" onClick={() => setProduct(null)} className="shrink-0 text-[13px] font-semibold text-accent-bright hover:underline">
+            <button type="button" onClick={() => setProduct(null)} className="shrink-0 text-[13px] font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
               Outro
             </button>
           </div>

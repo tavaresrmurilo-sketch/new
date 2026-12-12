@@ -50,11 +50,11 @@ test.describe("Alimentação", () => {
     await page.goto("/nutricao/receitas");
     await page.getByRole("link", { name: "Acessíveis" }).click();
     await page.waitForURL(/acessivel=1/);
-    await expect(page.getByRole("link", { name: "Acessíveis" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("link", { name: "Acessíveis" })).toHaveAttribute("aria-current", "true");
     await expect(page.locator('a[href^="/nutricao/receitas/"]').first()).toBeVisible();
     await page.getByRole("link", { name: "Veganas" }).click();
     await page.waitForURL(/vegano=1/);
-    await expect(page.getByRole("link", { name: "Veganas" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("link", { name: "Veganas" })).toHaveAttribute("aria-current", "true");
     await expect(page.locator("main").getByText(/\bovos?\b|frango|leite de vaca/i)).toHaveCount(0);
   });
 

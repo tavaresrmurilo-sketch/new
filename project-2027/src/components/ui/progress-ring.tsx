@@ -9,7 +9,7 @@ export function ProgressRing({
   size = 96,
   stroke = 9,
   color = "var(--color-accent)",
-  track = "rgb(255 255 255 / 0.07)",
+  track = "var(--color-line-strong)",
   children,
   label,
 }: {

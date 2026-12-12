@@ -16,7 +16,7 @@ export default function TermsPage() {
         <p>
           Ao criar uma conta no PROJECT 2027, você concorda com estes termos. Eles existem para que a plataforma seja segura, útil e justa para todas as pessoas que a
           usam. Leia também a{" "}
-          <Link href="/privacidade" className="font-semibold text-accent-bright hover:underline">
+          <Link href="/privacidade" className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
             Política de Privacidade
           </Link>
           .

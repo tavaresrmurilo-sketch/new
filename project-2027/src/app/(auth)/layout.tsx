@@ -28,7 +28,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         <ul className="grid grid-cols-2 gap-x-8 gap-y-6">
           {PILLARS.map((p) => (
             <li key={p.n} className="border-t border-line pt-4">
-              <span className="num text-sm font-bold text-accent">{p.n}</span>
+              <span className="num text-sm font-bold text-accent-bright">{p.n}</span>
               <p className="mt-1 text-[15px] font-semibold text-fg">{p.title}</p>
               <p className="mt-1 text-sm leading-relaxed text-dim">{p.text}</p>
             </li>

@@ -7,9 +7,14 @@ import {
   CalendarDays,
   CalendarPlus,
   Check,
+  BellRing,
+  Brain,
   ChefHat,
+  CircleHelp,
+  ClipboardList,
   Dumbbell,
   ListChecks,
+  Mic,
   Refrigerator,
   ShoppingCart,
   Sparkles,
@@ -19,10 +24,11 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { toast } from "sonner";
 import { Markdown } from "@/components/assistant/markdown";
 import { Spinner } from "@/components/ui/spinner";
+import { noSubscribe, recognitionCtor, speechErrorMessage, type Recognition } from "@/lib/client/speech";
 import { cn } from "@/lib/cn";
 import type { AssistantActionView } from "@/lib/db/schema";
 import { cancelAssistantAction, confirmAssistantAction } from "./actions";
@@ -36,7 +42,7 @@ export type ChatMessageView = {
   pending?: boolean;
 };
 
-const SUGGESTION_ICONS = [UtensilsCrossed, ChefHat, Dumbbell, CalendarDays, ListChecks, TrendingUp];
+const SUGGESTION_ICONS = [UtensilsCrossed, ChefHat, Dumbbell, CalendarDays, ListChecks, TrendingUp, CircleHelp, ClipboardList];
 
 const ACTION_ICON: Record<string, typeof ListChecks> = {
   tarefa: ListChecks,
@@ -45,6 +51,10 @@ const ACTION_ICON: Record<string, typeof ListChecks> = {
   compras: ShoppingCart,
   geladeira: Refrigerator,
   descanso: BedDouble,
+  ficha: ClipboardList,
+  rotina_treino: Dumbbell,
+  lembretes: BellRing,
+  memoria: Brain,
 };
 
 const STATUS_LABEL: Record<AssistantActionView["status"], string> = {
@@ -118,7 +128,7 @@ function ActionCard({ action, onChange }: { action: AssistantActionView; onChang
             type="button"
             disabled={pending}
             onClick={() => run("confirm")}
-            className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-accent text-[13px] font-semibold text-white transition-colors hover:bg-[#0b9ea8] disabled:opacity-50"
+            className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-accent text-[13px] font-semibold text-white transition-colors hover:bg-accent-deep disabled:opacity-50"
           >
             {pending ? <Spinner /> : <Check className="size-4" strokeWidth={2.6} />} Confirmar
           </button>
@@ -151,6 +161,84 @@ function Thinking({ label }: { label: string | null }) {
       </span>
       {label ? `${label}…` : "Pensando…"}
     </div>
+  );
+}
+
+/**
+ * Ditado por voz: o texto aparece na caixa enquanto a pessoa fala e é enviado ao final.
+ * Só aparece quando o navegador oferece reconhecimento de fala.
+ */
+function VoiceInputButton({ disabled, onInterim, onFinal }: { disabled: boolean; onInterim: (text: string) => void; onFinal: (text: string) => void }) {
+  const supported = useSyncExternalStore(noSubscribe, () => recognitionCtor() !== null, () => false);
+  const [listening, setListening] = useState(false);
+  const rec = useRef<Recognition | null>(null);
+  const handlers = useRef({ onInterim, onFinal });
+  useEffect(() => {
+    handlers.current = { onInterim, onFinal };
+  });
+  useEffect(() => () => rec.current?.stop(), []);
+
+  if (!supported) return null;
+
+  function toggle() {
+    if (listening) {
+      rec.current?.stop();
+      return;
+    }
+    const Ctor = recognitionCtor();
+    if (!Ctor) return;
+    const r = new Ctor();
+    r.lang = "pt-BR";
+    r.interimResults = true;
+    r.continuous = false;
+    r.maxAlternatives = 1;
+    let finalText = "";
+    r.onresult = (e) => {
+      let interim = "";
+      finalText = "";
+      for (let i = 0; i < e.results.length; i++) {
+        const result = e.results[i];
+        const text = result[0]?.transcript ?? "";
+        if (result.isFinal) finalText += text;
+        else interim += text;
+      }
+      handlers.current.onInterim(`${finalText}${interim}`.trim());
+    };
+    r.onerror = (e) => {
+      const message = speechErrorMessage(e.error);
+      if (message) toast.error(message);
+    };
+    r.onend = () => {
+      setListening(false);
+      const text = finalText.trim();
+      finalText = "";
+      rec.current = null;
+      if (text) handlers.current.onFinal(text);
+    };
+    rec.current = r;
+    setListening(true);
+    try {
+      r.start();
+    } catch {
+      setListening(false);
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      disabled={disabled && !listening}
+      aria-pressed={listening}
+      aria-label={listening ? "Ouvindo… toque para parar" : "Falar com o assistente"}
+      title={listening ? "Ouvindo… toque para parar" : "Falar"}
+      className={cn(
+        "flex size-11 shrink-0 items-center justify-center rounded-full transition-[background-color,color,opacity] disabled:opacity-35",
+        listening ? "bg-accent text-white" : "text-muted hover:bg-surface-3 hover:text-fg",
+      )}
+    >
+      <Mic className={cn("size-5", listening && "motion-safe:animate-pulse")} />
+    </button>
   );
 }
 
@@ -341,7 +429,8 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
                 <span className="text-accent-bright">ajudar, {firstName}?</span>
               </h1>
               <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-muted">
-                Respondo com os seus dados reais: agenda, treinos, receitas, geladeira, sono e evolução. Quando eu sugerir criar ou mudar algo, você confirma antes.
+                Respondo com os seus dados reais: agenda, treinos, receitas, diário alimentar, sono e evolução. Posso montar fichas, ajustar lembretes e lembrar suas
+                preferências — sempre com a sua confirmação antes.
               </p>
             </motion.div>
             <ul className="mt-8 grid gap-2.5 sm:grid-cols-2">
@@ -430,11 +519,12 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
             placeholder={streaming ? "Respondendo…" : "Pergunte ou peça algo…"}
             className="max-h-40 min-h-[44px] flex-1 resize-none bg-transparent py-2.5 text-base leading-relaxed text-fg placeholder:text-dim focus:outline-none"
           />
+          <VoiceInputButton disabled={streaming} onInterim={setInput} onFinal={(text) => void send(text)} />
           <button
             type="submit"
             disabled={streaming || !input.trim()}
             aria-label="Enviar"
-            className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-white transition-[background-color,opacity,transform] hover:bg-[#0b9ea8] active:scale-95 disabled:opacity-35"
+            className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-white transition-[background-color,opacity,transform] hover:bg-accent-deep active:scale-95 disabled:opacity-35"
           >
             {streaming ? <Spinner /> : <ArrowUp className="size-5" strokeWidth={2.4} />}
           </button>

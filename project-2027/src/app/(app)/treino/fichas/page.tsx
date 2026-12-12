@@ -36,7 +36,7 @@ function TemplatePicker({ recommended, compact = false }: { recommended: Templat
   return (
     <div className={compact ? "" : "mt-2"}>
       <div className="rounded-[var(--radius-card)] border border-accent/30 bg-accent-soft p-4">
-        <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">
+        <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-accent-bright">
           <Sparkles className="size-3.5" aria-hidden /> Recomendado para você
         </p>
         <p className="mt-2 font-semibold text-fg">{recommended.name}</p>
@@ -93,16 +93,16 @@ function WeekOverview({ plans, gymDays }: { plans: Array<{ id: string; name: str
               <li
                 key={d.day}
                 className="flex min-h-[86px] flex-col items-center gap-1.5 rounded-2xl border border-line bg-surface-2/50 px-1 py-2.5 text-center"
-                aria-label={`${weekdayLong(d.day)}: ${plan ? plan.name : d.gym ? "treino livre" : "descanso"}`}
               >
-                <span className={d.gym ? "text-[11px] font-semibold uppercase text-accent-bright" : "text-[11px] font-semibold uppercase text-dim"}>{weekdayShort(d.day)}</span>
+                <span className="sr-only">{`${weekdayLong(d.day)}: ${plan ? "" : d.gym ? "treino livre" : "descanso"}`}</span>
+                <span aria-hidden className={d.gym ? "text-[11px] font-semibold uppercase text-accent-bright" : "text-[11px] font-semibold uppercase text-dim"}>{weekdayShort(d.day)}</span>
                 {plan ? (
                   <>
                     <span className="h-1.5 w-6 rounded-full" style={{ background: planColor(plan.color) }} aria-hidden />
                     <span className="line-clamp-3 text-[11px] font-medium leading-tight text-fg">{plan.name}</span>
                   </>
                 ) : (
-                  <span className="mt-auto text-[10.5px] leading-tight text-dim">{d.gym ? "Livre" : "Descanso"}</span>
+                  <span aria-hidden className="mt-auto text-[10.5px] leading-tight text-dim">{d.gym ? "Livre" : "Descanso"}</span>
                 )}
               </li>
             );
@@ -117,7 +117,7 @@ function WeekOverview({ plans, gymDays }: { plans: Array<{ id: string; name: str
         {outside.length > 0 && (
           <p className="mt-2 text-xs leading-relaxed text-dim">
             {outside.map((d) => weekdayLong(d.day)).join(", ")} {outside.length === 1 ? "tem ficha, mas não é dia" : "têm ficha, mas não são dias"} de treino na sua rotina.{" "}
-            <Link href="/ajustes#rotina" className="text-accent-bright hover:underline">
+            <Link href="/ajustes#rotina" className="text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
               Ajustar dias de treino
             </Link>
           </p>

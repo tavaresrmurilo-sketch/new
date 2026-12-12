@@ -1,8 +1,13 @@
 import "server-only";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { aiPendingActions, events, restDays, tasks, type AssistantActionView, type MealSlot, type Profile } from "@/lib/db/schema";
+import { aiPendingActions, events, exercises, profiles, restDays, tasks, type AssistantActionView, type MealSlot, type Profile } from "@/lib/db/schema";
+import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
+import { addPlanItemFor, createPlanFor, planItemSchema, planSchema } from "@/lib/training/plan-mutations";
+import { importTemplateSet } from "@/lib/training/service";
+import { findTemplateSet } from "@/lib/training/templates";
+import { addMemory } from "./memory";
 import { addToPantry, addToShopping, planMealFor } from "@/lib/nutrition/service";
 
 /**
@@ -43,6 +48,43 @@ export const PAYLOADS = {
   compras: z.object({ items: z.array(z.object({ name: z.string().min(1).max(60), quantity: z.string().max(40).nullable() })).min(1).max(30) }),
   geladeira: z.object({ items: z.array(z.string().min(1).max(60)).min(1).max(30) }),
   descanso: z.object({ date: zDate, type: z.enum(["total", "ativo"]), notes: z.string().max(300).nullable() }),
+  memoria: z.object({ content: z.string().min(3).max(200) }),
+  ficha: z.object({
+    templateSet: z.string().max(60).nullable(),
+    plan: z
+      .object({
+        name: z.string().min(1).max(80),
+        focus: z.string().max(160),
+        weekdays: z.array(z.number().int().min(0).max(6)).max(7),
+        items: z.array(z.object({ slug: z.string().min(1).max(80), sets: z.number().int().min(1).max(12), reps: z.string().min(1).max(20), restSeconds: z.number().int().min(0).max(600) })).min(1).max(15),
+      })
+      .nullable(),
+  }),
+  lembretes: z.object({
+    changes: z
+      .object({
+        hydration: z.boolean(),
+        hydrationIntervalMin: z.number().int().min(60).max(240),
+        stretch: z.boolean(),
+        stretchTime: zTime,
+        habits: z.boolean(),
+        habitsTime: zTime,
+        sleep: z.boolean(),
+        sleepMinutesBefore: z.number().int().min(0).max(120),
+        meals: z.boolean(),
+        gym: z.boolean(),
+        gymMinutesBefore: z.number().int().min(0).max(180),
+        movement: z.boolean(),
+        movementTime: zTime,
+        quietHours: z.boolean(),
+        quietStart: zTime,
+        quietEnd: zTime,
+        maxPerDay: z.number().int().min(0).max(20),
+      })
+      .partial()
+      .refine((c) => Object.keys(c).length > 0),
+  }),
+  rotina_treino: z.object({ gymDays: z.array(z.number().int().min(0).max(6)).min(1).max(7), gymTime: zTime, gymDurationMin: z.number().int().min(10).max(240).nullable() }),
 } as const;
 
 export type ActionType = keyof typeof PAYLOADS;
@@ -108,6 +150,55 @@ async function execute(userId: string, profile: Profile, type: string, payload: 
         .values({ userId, date: p.date, type: p.type, notes: p.notes })
         .onConflictDoUpdate({ target: [restDays.userId, restDays.date], set: { type: p.type, notes: p.notes } });
       return { ok: true, message: "Dia de descanso marcado." };
+    }
+    case "memoria": {
+      const p = PAYLOADS.memoria.parse(payload);
+      const result = await addMemory(userId, p.content);
+      if (result === "full") return { ok: false, error: "A memória do assistente está cheia. Apague lembranças antigas em Ajustes › Assistente." };
+      if (result === "invalid") return { ok: false, error: "Lembrança vazia." };
+      return { ok: true, message: result === "duplicate" ? "Essa lembrança já estava guardada." : "Lembrança guardada. Você pode apagar em Ajustes › Assistente." };
+    }
+    case "ficha": {
+      const p = PAYLOADS.ficha.parse(payload);
+      if (p.templateSet) {
+        const set = findTemplateSet(p.templateSet);
+        if (!set) return { ok: false, error: "Plano pronto não encontrado." };
+        const count = await importTemplateSet(userId, set, profile.gymDays);
+        return { ok: true, message: `${count} ${count === 1 ? "ficha criada" : "fichas criadas"} (${set.name}).` };
+      }
+      if (!p.plan) return { ok: false, error: "Ficha vazia." };
+      const library = await db
+        .select({ id: exercises.id, slug: exercises.slug })
+        .from(exercises)
+        .where(and(isNull(exercises.userId), isNull(exercises.archivedAt), inArray(exercises.slug, p.plan.items.map((i) => i.slug))));
+      const bySlug = new Map(library.map((e) => [e.slug, e.id]));
+      const items = p.plan.items.filter((i) => bySlug.has(i.slug));
+      if (items.length === 0) return { ok: false, error: "Nenhum exercício da ficha foi encontrado na biblioteca." };
+      const actor = { kind: "atleta" as const, name: null };
+      const plan = planSchema.parse({ name: p.plan.name, focus: p.plan.focus, notes: "Criada com o assistente. Ajuste cargas e volumes ao seu ritmo.", weekdays: p.plan.weekdays });
+      const planId = await createPlanFor(userId, actor, plan);
+      let added = 0;
+      for (const item of items) {
+        const data = planItemSchema.parse({ sets: item.sets, reps: item.reps, restSeconds: item.restSeconds });
+        if ((await addPlanItemFor(userId, actor, planId, bySlug.get(item.slug)!, data)) === "ok") added++;
+      }
+      return { ok: true, message: `Ficha “${plan.name}” criada com ${added} ${added === 1 ? "exercício" : "exercícios"}.` };
+    }
+    case "lembretes": {
+      const p = PAYLOADS.lembretes.parse(payload);
+      const [row] = await db.select({ prefs: profiles.notificationPrefs }).from(profiles).where(eq(profiles.userId, userId)).limit(1);
+      const next = { ...DEFAULT_NOTIFICATION_PREFS, ...(row?.prefs ?? {}), ...p.changes };
+      if (next.quietHours && next.quietStart === next.quietEnd) return { ok: false, error: "O horário silencioso precisa ter início e fim diferentes." };
+      await db.update(profiles).set({ notificationPrefs: next, updatedAt: new Date() }).where(eq(profiles.userId, userId));
+      return { ok: true, message: "Lembretes atualizados." };
+    }
+    case "rotina_treino": {
+      const p = PAYLOADS.rotina_treino.parse(payload);
+      await db
+        .update(profiles)
+        .set({ gymDays: [...new Set(p.gymDays)].sort((a, b) => a - b), gymTime: p.gymTime, ...(p.gymDurationMin ? { gymDurationMin: p.gymDurationMin } : {}), updatedAt: new Date() })
+        .where(eq(profiles.userId, userId));
+      return { ok: true, message: "Dias e horário de treino atualizados." };
     }
     default:
       return { ok: false, error: "Tipo de ação desconhecido." };

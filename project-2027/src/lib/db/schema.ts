@@ -785,9 +785,11 @@ export const hydrationLogs = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     date: date("date", { mode: "string" }).notNull(),
     amountMl: integer("amount_ml").notNull(),
+    /** Id gerado no aparelho: o mesmo registro reenviado depois de ficar offline não duplica. */
+    clientId: text("client_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [index("hydration_user_date_idx").on(t.userId, t.date)],
+  (t) => [index("hydration_user_date_idx").on(t.userId, t.date), uniqueIndex("hydration_user_client_idx").on(t.userId, t.clientId)],
 );
 
 export const wellnessCheckins = pgTable(
@@ -895,6 +897,20 @@ export const snoozedReminders = pgTable(
 /* -------------------------------------------------------------------------- */
 /* Assistente com IA                                                           */
 /* -------------------------------------------------------------------------- */
+
+/** O que a pessoa pediu para o assistente lembrar (só com a confirmação dela; apagável em Ajustes). */
+export const aiMemories = pgTable(
+  "ai_memories",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    content: text("content").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("ai_memories_user_idx").on(t.userId)],
+);
 
 export const aiConversations = pgTable(
   "ai_conversations",

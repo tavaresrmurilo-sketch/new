@@ -235,7 +235,7 @@ export default async function TodayPage() {
                 {!todayPlan && plans.length === 0 && (
                   <p className="mt-3 text-xs text-dim">
                     Nenhuma ficha para hoje.{" "}
-                    <Link href="/treino/fichas" className="text-accent-bright hover:underline">
+                    <Link href="/treino/fichas" className="text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
                       Escolher um plano pronto
                     </Link>
                   </p>
@@ -448,13 +448,14 @@ export default async function TodayPage() {
               </div>
               <ol className="flex h-24 items-end gap-2" aria-label="Treinos concluídos nas últimas 6 semanas">
                 {weekBars.map((b, i) => (
-                  <li key={b.start} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5" aria-label={`Semana de ${formatDayMonth(b.start)}: ${b.count} treinos`}>
-                    <span className="num text-xs font-semibold text-muted">{b.count}</span>
+                  <li key={b.start} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
+                    <span className="sr-only">{`Semana de ${formatDayMonth(b.start)}: ${b.count} ${b.count === 1 ? "treino" : "treinos"}`}</span>
+                    <span aria-hidden className="num text-xs font-semibold text-muted">{b.count}</span>
                     <span
                       className={i === weekBars.length - 1 ? "w-full rounded-lg bg-accent" : "w-full rounded-lg bg-accent/35"}
                       style={{ height: `${Math.max(4, Math.round((b.count / barMax) * 64))}px` }}
                     />
-                    <span className="text-[10px] text-dim">{b.label}</span>
+                    <span aria-hidden className="text-[10px] text-dim">{b.label}</span>
                   </li>
                 ))}
               </ol>

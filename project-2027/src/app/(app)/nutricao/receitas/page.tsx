@@ -41,8 +41,9 @@ function Chip({ href, active, children }: { href: string; active: boolean; child
     <Link
       href={href}
       scroll={false}
-      aria-pressed={active}
-      className={cn("inline-flex h-9 shrink-0 items-center rounded-full px-4 text-[13px] font-semibold transition-colors", active ? "bg-fg text-black" : "bg-surface-3 text-muted hover:text-fg")}
+      // Link de filtro: "aria-current" marca o filtro ativo (aria-pressed só vale para botões).
+      aria-current={active ? "true" : undefined}
+      className={cn("inline-flex h-9 shrink-0 items-center rounded-full px-4 text-[13px] font-semibold transition-colors", active ? "bg-fg text-bg" : "bg-surface-3 text-muted hover:text-fg")}
     >
       {children}
     </Link>
@@ -171,7 +172,7 @@ export default async function RecipesPage({ searchParams }: PageProps<"/nutricao
         {anyFilter && (
           <>
             {" · "}
-            <Link href="/nutricao/receitas" className="font-semibold text-accent-bright hover:underline">
+            <Link href="/nutricao/receitas" className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
               limpar filtros
             </Link>
           </>

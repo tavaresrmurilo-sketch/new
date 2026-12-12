@@ -78,3 +78,31 @@ export function findTime(n: string): { time: string; span: Span } | null {
   return null;
 }
 
+const WEEKDAY_WORDS: Array<[RegExp, number]> = [
+  [/\bdomingos?\b/, 0],
+  [/\bsegundas?(?:-feira)?\b/, 1],
+  [/\btercas?(?:-feira)?\b/, 2],
+  [/\bquartas?(?:-feira)?\b/, 3],
+  [/\bquintas?(?:-feira)?\b/, 4],
+  [/\bsextas?(?:-feira)?\b/, 5],
+  [/\bsabados?\b/, 6],
+];
+
+/** Dias da semana citados: "segunda, quarta e sexta", "de segunda a sexta", "todos os dias". */
+export function parseWeekdays(n: string): number[] {
+  if (/\btodos os dias\b|\btodo dia\b|\bdiariamente\b/.test(n)) return [0, 1, 2, 3, 4, 5, 6];
+  if (/\bdias (?:de semana|uteis)\b/.test(n)) return [1, 2, 3, 4, 5];
+  const range = /\bde (segunda|terca|quarta|quinta|sexta|sabado|domingo)\w*(?:-feira)? (?:a|ate) (segunda|terca|quarta|quinta|sexta|sabado|domingo)/.exec(n);
+  const order = ["domingo", "segunda", "terca", "quarta", "quinta", "sexta", "sabado"];
+  if (range) {
+    const from = order.indexOf(range[1]);
+    const to = order.indexOf(range[2]);
+    const out: number[] = [];
+    for (let d = from; ; d = (d + 1) % 7) {
+      out.push(d);
+      if (d === to || out.length > 7) break;
+    }
+    return [...new Set(out)].sort((a, b) => a - b);
+  }
+  return WEEKDAY_WORDS.filter(([re]) => re.test(n)).map(([, d]) => d);
+}

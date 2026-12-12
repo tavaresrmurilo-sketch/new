@@ -36,7 +36,6 @@ export function WeekStrip({ days, today }: { days: WeekDayInfo[]; today: string 
               <Link
                 href={`/agenda?d=${d.date}`}
                 aria-current={isToday ? "date" : undefined}
-                aria-label={`${weekdayShort(weekdayOf(d.date))} ${Number(d.date.slice(8, 10))}: ${status}${habitsText}`}
                 className={cn(
                   "flex flex-col items-center gap-1.5 rounded-2xl border px-1 py-2.5 transition-colors",
                   isToday ? "border-accent-line bg-accent-soft" : "border-line bg-surface-2/60 hover:border-line-strong",
@@ -64,6 +63,8 @@ export function WeekStrip({ days, today }: { days: WeekDayInfo[]; today: string 
                 <span className="h-1 w-7 overflow-hidden rounded-full bg-surface-4" aria-hidden>
                   {d.habits !== null && d.habits > 0 && <span className="block h-full rounded-full bg-accent" style={{ width: `${Math.round(d.habits * 100)}%` }} />}
                 </span>
+                {/* O nome do link é o próprio texto visível ("Seg 7"), completado para leitores de tela. */}
+                <span className="sr-only">{`: ${status}${habitsText}`}</span>
               </Link>
             </li>
           );

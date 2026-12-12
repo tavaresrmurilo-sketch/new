@@ -169,7 +169,7 @@ export default async function StrengthProgressPage({ searchParams }: PageProps<"
               tableCaption="Treinos concluídos por semana"
             />
             <p className="mt-2 flex items-center gap-2 text-[11px] text-muted">
-              <span className="inline-block h-px w-4 bg-[#9ba1ab]" aria-hidden /> Planejado: {profile.gymDays.length} por semana
+              <span className="inline-block h-px w-4 bg-muted" aria-hidden /> Planejado: {profile.gymDays.length} por semana
             </p>
           </CardBody>
         </Card>
