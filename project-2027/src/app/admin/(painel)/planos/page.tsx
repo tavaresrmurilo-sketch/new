@@ -18,7 +18,7 @@ export default async function AdminPlansPage() {
       <p className="rounded-2xl border border-line bg-surface px-4 py-3 text-sm text-muted" role="status">
         Bloqueio por plano: <strong className="text-fg">{PREMIUM_ENFORCED ? "ativo" : "desligado"}</strong>. Hoje todas as pessoas têm acesso a tudo. O plano de cada conta pode ser alterado em Usuários.
       </p>
-      <div className="grid gap-5 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
         {keys.map((k) => (
           <Card key={k}>
             <CardHeader label={`${counts[k] ?? 0} ${(counts[k] ?? 0) === 1 ? "conta" : "contas"}`} title={PLANS[k].label} />

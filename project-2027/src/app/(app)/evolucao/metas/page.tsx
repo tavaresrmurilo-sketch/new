@@ -66,7 +66,7 @@ export default async function GoalsPage() {
       )}
 
       {active.length > 0 && (
-        <ul className="grid gap-3 md:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {active.map((g) => {
             const measurable = g.targetValue !== null && g.targetValue !== 0;
             const ratio = measurable && g.currentValue !== null ? g.currentValue / (g.targetValue as number) : 0;

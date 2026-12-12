@@ -133,7 +133,7 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
         )}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-8">
           <Card>
             <CardBody className="pt-5">

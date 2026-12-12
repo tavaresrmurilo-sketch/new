@@ -53,7 +53,7 @@ export default async function AdminSystemPage() {
         </CardBody>
       </Card>
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card>
           <CardHeader label="Banco de dados" title={`${mb(stats.sizeBytes)} de 512 MB do plano gratuito`} />
           <CardBody>
@@ -156,7 +156,7 @@ export default async function AdminSystemPage() {
         <p className="px-5 pb-4 pt-2 text-xs text-dim">Limites de referência de dezembro de 2026. Confirme nos painéis de cada provedor antes de crescer.</p>
       </Card>
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card>
           <CardHeader label="Agendamentos" title="Últimas execuções" />
           <CardBody>

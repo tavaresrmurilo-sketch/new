@@ -128,7 +128,7 @@ export default async function SleepPage() {
       )}
 
       <SectionTitle>Dicas para dormir melhor</SectionTitle>
-      <ul className="grid gap-3 md:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {[
           ["Telas longe na última hora", "A luz do celular atrasa o sono. Deixe-o carregando fora da cama."],
           ["Mesmo horário todo dia", "Inclusive nas férias e fins de semana: o corpo aprende a hora de dormir."],

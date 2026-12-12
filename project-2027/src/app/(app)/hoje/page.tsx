@@ -182,7 +182,7 @@ export default async function TodayPage() {
         </Card>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Progresso de hoje */}
         <Card className="overflow-hidden lg:col-span-7">
           <div className="pointer-events-none absolute -left-20 -top-24 size-72 rounded-full bg-accent/10 blur-3xl" aria-hidden />

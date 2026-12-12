@@ -57,7 +57,7 @@ export default async function PantryPage() {
       <PageHeader eyebrow="Nutrição" title="Geladeira" subtitle="O que você tem em casa. As sugestões de refeições e a lista de compras partem daqui." />
       <NutriNav />
 
-      <div className="grid gap-4 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-7">
           <Card>
             <CardHeader label="Adicionar" title="Chegou comida em casa?" />

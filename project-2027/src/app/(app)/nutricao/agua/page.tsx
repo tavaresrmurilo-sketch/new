@@ -41,7 +41,7 @@ export default async function WaterPage() {
       <PageHeader eyebrow="Nutrição" title="Hidratação" subtitle="Registre em um toque ou por voz, acompanhe a semana e ajuste a meta e os seus recipientes." />
       <NutriNav />
 
-      <div className="grid gap-4 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <Card className="lg:col-span-7">
           <CardHeader label="Hoje" title={`${liters(total)} de ${liters(goal)} L`} icon={<Droplet className="size-3.5" />} />
           <CardBody>
