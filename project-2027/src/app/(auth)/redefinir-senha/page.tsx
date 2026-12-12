@@ -23,7 +23,7 @@ export default async function ResetPasswordPage({ searchParams }: PageProps<"/re
           <p className="rounded-2xl border border-line bg-surface px-4 py-3 text-sm leading-relaxed text-muted" role="status">
             Este link expirou ou já foi usado. Os links para criar uma nova senha valem por 1 hora e funcionam uma única vez.
           </p>
-          <Link href="/recuperar-senha" className="font-semibold text-accent-bright hover:underline">
+          <Link href="/recuperar-senha" className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
             Pedir um novo link
           </Link>
         </div>

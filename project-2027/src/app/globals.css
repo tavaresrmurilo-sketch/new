@@ -26,7 +26,8 @@
   --color-dim: #858b95;
 
   /* Identidade: esmeralda → turquesa. O acento sólido mantém contraste com texto branco. */
-  --color-accent: #0a9099;
+  /* #08808a: texto branco sobre o destaque com contraste AA (4,7:1). */
+  --color-accent: #08808a;
   --color-accent-bright: #40e0d0;
   --color-accent-deep: #076d74;
   --color-accent-soft: rgb(20 190 200 / 0.13);

@@ -564,11 +564,11 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
               <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent-bright" />
               <span>
                 Leia os{" "}
-                <a href="/termos" className="font-semibold text-accent-bright hover:underline">
+                <a href="/termos" className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
                   Termos de Uso
                 </a>{" "}
                 e a{" "}
-                <a href="/privacidade" className="font-semibold text-accent-bright hover:underline">
+                <a href="/privacidade" className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
                   Política de Privacidade
                 </a>
                 .

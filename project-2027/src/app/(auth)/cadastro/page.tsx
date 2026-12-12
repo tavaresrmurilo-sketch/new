@@ -37,7 +37,7 @@ export default async function RegisterPage({ searchParams }: PageProps<"/cadastr
       )}
       <p className="mt-8 text-center text-sm text-muted">
         Já tem conta?{" "}
-        <Link href="/entrar" className="font-semibold text-accent-bright hover:underline">
+        <Link href="/entrar" className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
           Entrar
         </Link>
       </p>

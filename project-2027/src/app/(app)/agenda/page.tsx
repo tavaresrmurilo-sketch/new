@@ -111,7 +111,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
                     className={cn(
                       "relative flex aspect-square flex-col items-center justify-start rounded-2xl pt-1.5 transition-colors sm:pt-2",
                       isSelected ? "bg-accent text-white" : isToday ? "bg-accent-soft text-accent-bright" : "hover:bg-surface-2",
-                      !inMonth && !isSelected && "opacity-35",
+                      !inMonth && !isSelected && "opacity-55",
                     )}
                   >
                     <span className="num text-[17px] font-semibold leading-none tabular-nums">{parseDate(date).d}</span>
@@ -169,7 +169,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
             {!googleConnected && (
               <p className="mt-5 text-xs leading-relaxed text-dim">
                 Quer ver também os eventos do Google Agenda? Conecte em{" "}
-                <Link href="/ajustes#integracoes" className="text-accent-bright hover:underline">
+                <Link href="/ajustes#integracoes" className="text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
                   Ajustes › Integrações
                 </Link>
                 .

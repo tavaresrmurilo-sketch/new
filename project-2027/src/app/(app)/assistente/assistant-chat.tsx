@@ -128,7 +128,7 @@ function ActionCard({ action, onChange }: { action: AssistantActionView; onChang
             type="button"
             disabled={pending}
             onClick={() => run("confirm")}
-            className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-accent text-[13px] font-semibold text-white transition-colors hover:bg-[#0b9ea8] disabled:opacity-50"
+            className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-accent text-[13px] font-semibold text-white transition-colors hover:bg-accent-deep disabled:opacity-50"
           >
             {pending ? <Spinner /> : <Check className="size-4" strokeWidth={2.6} />} Confirmar
           </button>
@@ -211,6 +211,8 @@ function VoiceInputButton({ disabled, onInterim, onFinal }: { disabled: boolean;
     r.onend = () => {
       setListening(false);
       const text = finalText.trim();
+      finalText = "";
+      rec.current = null;
       if (text) handlers.current.onFinal(text);
     };
     rec.current = r;
@@ -522,7 +524,7 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
             type="submit"
             disabled={streaming || !input.trim()}
             aria-label="Enviar"
-            className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-white transition-[background-color,opacity,transform] hover:bg-[#0b9ea8] active:scale-95 disabled:opacity-35"
+            className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-white transition-[background-color,opacity,transform] hover:bg-accent-deep active:scale-95 disabled:opacity-35"
           >
             {streaming ? <Spinner /> : <ArrowUp className="size-5" strokeWidth={2.4} />}
           </button>

@@ -38,7 +38,7 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/usuari
   return (
     <div className="space-y-5">
       <p className="text-sm">
-        <Link href="/admin/usuarios" className="font-semibold text-accent-bright hover:underline">
+        <Link href="/admin/usuarios" className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
           ← Usuários
         </Link>
       </p>

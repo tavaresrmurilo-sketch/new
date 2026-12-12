@@ -22,7 +22,7 @@ export default async function GoogleSignupPage() {
           <p className="rounded-2xl border border-line bg-surface px-4 py-3 text-sm text-muted" role="status">
             O tempo para concluir o cadastro acabou. Comece de novo.
           </p>
-          <Link href="/cadastro" className="font-semibold text-accent-bright hover:underline">
+          <Link href="/cadastro" className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
             Voltar ao cadastro
           </Link>
         </div>

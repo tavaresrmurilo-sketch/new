@@ -33,11 +33,11 @@ export default async function GuardianPage({ searchParams }: PageProps<"/respons
             </ul>
             <p>
               Leia os{" "}
-              <Link href="/termos" target="_blank" className="font-semibold text-accent-bright hover:underline">
+              <Link href="/termos" target="_blank" className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
                 Termos de Uso
               </Link>{" "}
               e a{" "}
-              <Link href="/privacidade" target="_blank" className="font-semibold text-accent-bright hover:underline">
+              <Link href="/privacidade" target="_blank" className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
                 Política de Privacidade
               </Link>
               .

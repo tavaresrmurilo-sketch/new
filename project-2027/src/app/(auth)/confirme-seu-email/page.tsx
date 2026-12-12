@@ -24,7 +24,7 @@ export default async function CheckInboxPage() {
       )}
       <p className="mt-8 text-center text-sm text-muted">
         Digitou errado?{" "}
-        <Link href="/cadastro" className="font-semibold text-accent-bright hover:underline">
+        <Link href="/cadastro" className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
           Usar outro e-mail
         </Link>
       </p>

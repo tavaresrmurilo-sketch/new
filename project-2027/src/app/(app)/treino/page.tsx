@@ -94,7 +94,7 @@ export default async function TrainingPage() {
                     ) : info.restDay ? (
                       <Moon className="size-4 text-dim" aria-label="Descanso" />
                     ) : info.gymDay ? (
-                      <span className={cn("size-2.5 rounded-full", date < today ? "bg-danger/70" : "bg-accent")} aria-label={date < today ? "Treino não registrado" : "Treino previsto"} />
+                      <span role="img" className={cn("size-2.5 rounded-full", date < today ? "bg-danger/70" : "bg-accent")} aria-label={date < today ? "Treino não registrado" : "Treino previsto"} />
                     ) : (
                       <span className="size-1.5 rounded-full bg-surface-4" aria-hidden />
                     )}
@@ -103,7 +103,7 @@ export default async function TrainingPage() {
               );
             })}
           </div>
-          <p className="mt-3 text-[11px] text-dim">Azul: academia prevista · verde: treino registrado · vermelho: previsto e não registrado.</p>
+          <p className="mt-3 text-[11px] text-dim">Turquesa: treino previsto · verde: treino registrado · vermelho: previsto e não registrado.</p>
         </CardBody>
       </Card>
 
@@ -191,7 +191,7 @@ export default async function TrainingPage() {
               <p className="mt-3 text-[11px] leading-relaxed text-dim">
                 Baseado no seu check-in, sono e treinos registrados.{" "}
                 {!checkin && (
-                  <Link href="/recuperacao" className="text-accent-bright hover:underline">
+                  <Link href="/recuperacao" className="text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
                     Faça o check-in de hoje
                   </Link>
                 )}

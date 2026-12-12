@@ -4,7 +4,7 @@ import type { AssistantActionView } from "@/lib/db/schema";
 import { ageGroupOf, LEVEL_LABEL, placePhrase, sleepRange } from "@/lib/profile-options";
 import { templateSetFor } from "@/lib/training/templates";
 import { runTool } from "./tools";
-import { findDate, findTime, normalizeMessage, type Span } from "./text-parse";
+import { findDate, findTime, normalizeMessage, parseWeekdays, type Span } from "./text-parse";
 import type { ToolContext } from "./types";
 
 export { findDate, findTime, normalizeMessage };
@@ -586,7 +586,8 @@ async function explainExercise(ctx: ToolContext, n: string): Promise<string | nu
   if (d.beneficio) lines.push(`**Benefício:** ${d.beneficio}`);
   if (d.possivelComSeusEquipamentos === false && d.faltando?.length) lines.push("", `Pelos equipamentos informados, falta: ${d.faltando.join(", ").toLowerCase()}.`);
   if (d.alternativas?.length) lines.push("", `**Alternativas possíveis com o que você tem:** ${d.alternativas.join(", ")}.`);
-  if (d.outrosParecidos?.length) lines.push(`Outras variações na biblioteca: ${d.outrosParecidos.join(", ")}.`);
+  const others = (d.outrosParecidos ?? []).filter((name) => !d.alternativas?.includes(name));
+  if (others.length) lines.push(`Outras variações na biblioteca: ${others.join(", ")}.`);
   lines.push("", `${d.demonstracaoAnimadaNoApp ? "Veja a demonstração animada" : "Veja a biblioteca completa"} em [Treino › Exercícios](/treino/exercicios). Dor (diferente de cansaço muscular) é sinal para parar.`);
   return lines.join("\n");
 }
@@ -611,35 +612,6 @@ async function proposePlan(ctx: ToolContext): Promise<{ text: string; actions: A
 }
 
 const WEEKDAY_NAMES = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
-const WEEKDAY_WORDS: Array<[RegExp, number]> = [
-  [/\bdomingos?\b/, 0],
-  [/\bsegundas?(?:-feira)?\b/, 1],
-  [/\btercas?(?:-feira)?\b/, 2],
-  [/\bquartas?(?:-feira)?\b/, 3],
-  [/\bquintas?(?:-feira)?\b/, 4],
-  [/\bsextas?(?:-feira)?\b/, 5],
-  [/\bsabados?\b/, 6],
-];
-
-/** Dias da semana citados: "segunda, quarta e sexta", "de segunda a sexta", "todos os dias". */
-export function parseWeekdays(n: string): number[] {
-  if (/\btodos os dias\b|\btodo dia\b|\bdiariamente\b/.test(n)) return [0, 1, 2, 3, 4, 5, 6];
-  if (/\bdias (?:de semana|uteis)\b/.test(n)) return [1, 2, 3, 4, 5];
-  const range = /\bde (segunda|terca|quarta|quinta|sexta|sabado|domingo)\w*(?:-feira)? (?:a|ate) (segunda|terca|quarta|quinta|sexta|sabado|domingo)/.exec(n);
-  const order = ["domingo", "segunda", "terca", "quarta", "quinta", "sexta", "sabado"];
-  if (range) {
-    const from = order.indexOf(range[1]);
-    const to = order.indexOf(range[2]);
-    const out: number[] = [];
-    for (let d = from; ; d = (d + 1) % 7) {
-      out.push(d);
-      if (d === to || out.length > 7) break;
-    }
-    return [...new Set(out)].sort((a, b) => a - b);
-  }
-  return WEEKDAY_WORDS.filter(([re]) => re.test(n)).map(([, d]) => d);
-}
-
 const ROUTINE_TOPIC = /\b(treinar|treino|treinos|academia)\b/;
 const ROUTINE_CHANGE = /\b(mud\w*|alter\w*|defin\w*|troc\w*|passar a|passe a|ajust\w*)\b/;
 const ROUTINE_REQUEST = { test: (n: string) => ROUTINE_TOPIC.test(n) && (ROUTINE_CHANGE.test(n) || /\b(quero|prefiro|vou)\b/.test(n)) };

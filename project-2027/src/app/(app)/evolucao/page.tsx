@@ -22,7 +22,7 @@ const fmt = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 2 
 
 function SeeAll({ href, children = "Ver tudo" }: { href: string; children?: ReactNode }) {
   return (
-    <Link href={href} className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-accent-bright hover:underline">
+    <Link href={href} className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
       {children} <ArrowRight className="size-3.5" />
     </Link>
   );

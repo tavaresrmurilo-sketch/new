@@ -47,11 +47,11 @@ export function ExercisePicker({ options, name = "exerciseId", onPick }: { optio
         />
       </div>
       <div className="no-scrollbar -mx-1 mt-3 flex gap-1.5 overflow-x-auto px-1 pb-1">
-        <button type="button" onClick={() => setGroup("")} className={cn("h-8 shrink-0 rounded-full px-3 text-xs font-semibold", group === "" ? "bg-fg text-black" : "bg-surface-3 text-muted")}>
+        <button type="button" onClick={() => setGroup("")} className={cn("h-8 shrink-0 rounded-full px-3 text-xs font-semibold", group === "" ? "bg-fg text-bg" : "bg-surface-3 text-muted")}>
           Todos
         </button>
         {groups.map((g) => (
-          <button key={g} type="button" onClick={() => setGroup(g)} className={cn("h-8 shrink-0 rounded-full px-3 text-xs font-semibold", group === g ? "bg-fg text-black" : "bg-surface-3 text-muted")}>
+          <button key={g} type="button" onClick={() => setGroup(g)} className={cn("h-8 shrink-0 rounded-full px-3 text-xs font-semibold", group === g ? "bg-fg text-bg" : "bg-surface-3 text-muted")}>
             {MUSCLE_GROUP_LABEL[g as keyof typeof MUSCLE_GROUP_LABEL] ?? g}
           </button>
         ))}

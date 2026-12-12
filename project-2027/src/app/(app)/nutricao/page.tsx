@@ -114,7 +114,7 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
                     selected ? "border-accent bg-accent text-white" : "border-line bg-surface text-muted hover:border-line-strong",
                   )}
                 >
-                  <span className={cn("text-[10px] font-semibold uppercase tracking-wider", selected ? "text-white/80" : d === today ? "text-accent-bright" : "text-dim")}>
+                  <span className={cn("text-[10px] font-semibold uppercase tracking-wider", selected ? "text-white" : d === today ? "text-accent-bright" : "text-dim")}>
                     {d === today ? "Hoje" : weekdayShort(weekdayOf(d))}
                   </span>
                   <span className="num text-xl font-bold leading-tight">{Number(d.slice(8, 10))}</span>

@@ -13,7 +13,8 @@ export function FavoriteButton({ recipeId, favorite, withLabel = false }: { reci
     <button
       type="button"
       aria-pressed={fav}
-      aria-label={fav ? "Remover dos favoritos" : "Adicionar aos favoritos"}
+      // Só o botão sem texto precisa de rótulo; com texto, o nome é o próprio texto visível.
+      aria-label={withLabel ? undefined : fav ? "Remover dos favoritos" : "Adicionar aos favoritos"}
       onClick={() => {
         startTransition(async () => {
           setFav(!fav);
@@ -27,7 +28,7 @@ export function FavoriteButton({ recipeId, favorite, withLabel = false }: { reci
       }}
       className={cn(buttonClasses(withLabel ? "secondary" : "ghost", withLabel ? "md" : "icon-sm"), fav && "text-danger")}
     >
-      <Heart className={cn("size-4", fav && "fill-current")} />
+      <Heart className={cn("size-4", fav && "fill-current")} aria-hidden />
       {withLabel && (fav ? "Favorita" : "Favoritar")}
     </button>
   );

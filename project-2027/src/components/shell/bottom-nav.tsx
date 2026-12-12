@@ -29,7 +29,7 @@ export function BottomNav({ logout }: { logout: () => Promise<void> }) {
   return (
     <>
       <nav
-        className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/85 backdrop-blur-xl lg:hidden"
+        className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/95 backdrop-blur-xl lg:hidden"
         aria-label="Principal"
       >
         <ul className="mx-auto grid h-16 max-w-lg grid-cols-5">

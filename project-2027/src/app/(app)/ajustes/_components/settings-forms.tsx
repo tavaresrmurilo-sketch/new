@@ -439,7 +439,7 @@ export function GoogleForm({ showEvents }: { showEvents: boolean }) {
 export function ThemeForm({ current }: { current: ThemeChoice }) {
   return (
     <ActionForm action={setThemeAction} className="space-y-4">
-      <Segmented name="theme" defaultValue={current} options={THEME_OPTIONS} />
+      <Segmented name="theme" defaultValue={current} options={THEME_OPTIONS} ariaLabel="Tema do app" />
       <p className="text-xs leading-relaxed text-dim">“Automático” acompanha o modo claro ou escuro do aparelho. A escolha vale para este aparelho.</p>
       <SubmitButton variant="secondary">Salvar aparência</SubmitButton>
     </ActionForm>

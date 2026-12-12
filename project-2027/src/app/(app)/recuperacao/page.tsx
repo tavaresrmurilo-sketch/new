@@ -144,7 +144,7 @@ export default async function RecoveryPage() {
             </SheetButton>
             <p className="mt-4 border-t border-line pt-3 text-xs text-dim">
               Horários planejados: dormir {profile.sleepTime} · acordar {profile.wakeTime}.{" "}
-              <Link href="/ajustes#rotina" className="text-accent-bright hover:underline">
+              <Link href="/ajustes#rotina" className="text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
                 Ajustar
               </Link>
             </p>
@@ -152,7 +152,7 @@ export default async function RecoveryPage() {
         </Card>
 
         <Card className="lg:col-span-7">
-          <CardHeader label="Hidratação" icon={<Droplet className="size-3.5" />} action={<Link href="/ajustes#notificacoes" className="inline-flex items-center gap-1 text-xs font-semibold text-accent-bright hover:underline"><Bell className="size-3.5" /> Lembretes</Link>} />
+          <CardHeader label="Hidratação" icon={<Droplet className="size-3.5" />} action={<Link href="/ajustes#notificacoes" className="inline-flex items-center gap-1 text-xs font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright"><Bell className="size-3.5" /> Lembretes</Link>} />
           <CardBody>
             <WaterTracker total={waterTotal} goal={profile.hydrationGoalMl} containers={profile.waterContainers} />
             <div className="mt-4">
@@ -215,7 +215,7 @@ export default async function RecoveryPage() {
                       Remover
                     </ConfirmButton>
                   ) : (
-                    <SheetButton title="Marcar descanso" label="Descansar" variant="ghost" size="sm" ariaLabel={`Marcar descanso em ${formatDateShort(d.date)}`}>
+                    <SheetButton title="Marcar descanso" label="Descansar" variant="ghost" size="sm" ariaLabel={`Descansar em ${formatDateShort(d.date)}`}>
                       <RestDayForm date={d.date} minDate={today} />
                     </SheetButton>
                   )}

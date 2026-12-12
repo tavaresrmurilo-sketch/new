@@ -44,7 +44,7 @@ export default async function AdminAuditPage({ searchParams }: PageProps<"/admin
                   <td className="px-4 py-2.5 text-fg">{r.action.replaceAll("_", " ")}</td>
                   <td className="px-4 py-2.5">
                     {r.targetUserId ? (
-                      <Link href={`/admin/usuarios/${r.targetUserId}`} className="font-mono text-xs text-accent-bright hover:underline">
+                      <Link href={`/admin/usuarios/${r.targetUserId}`} className="font-mono text-xs text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
                         {r.targetUserId.slice(0, 8)}
                       </Link>
                     ) : (

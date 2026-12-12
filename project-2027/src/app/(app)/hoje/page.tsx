@@ -235,7 +235,7 @@ export default async function TodayPage() {
                 {!todayPlan && plans.length === 0 && (
                   <p className="mt-3 text-xs text-dim">
                     Nenhuma ficha para hoje.{" "}
-                    <Link href="/treino/fichas" className="text-accent-bright hover:underline">
+                    <Link href="/treino/fichas" className="text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
                       Escolher um plano pronto
                     </Link>
                   </p>

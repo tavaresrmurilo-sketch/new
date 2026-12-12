@@ -220,7 +220,7 @@ export default function PrivacyPage() {
         )}
         <p>
           Se esta política mudar de forma relevante, avisaremos no app antes de a mudança valer. Veja também os{" "}
-          <Link href="/termos" className="font-semibold text-accent-bright hover:underline">
+          <Link href="/termos" className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
             Termos de Uso
           </Link>
           .
