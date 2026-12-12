@@ -30,12 +30,12 @@ export default function PrivacyPage() {
             só para pedir a autorização dele.
           </li>
           <li>
-            <strong>Perfil e rotina:</strong> objetivos, nível de experiência, local e dias de treino, atividades preferidas, horários de sono, refeições e treino,
+            <strong>Perfil e rotina:</strong> objetivos, nível de experiência, local e dias de treino, equipamentos disponíveis, atividades preferidas, horários de sono, refeições e treino,
             preferências e restrições alimentares, alergias e limitações físicas que você informar.
           </li>
           <li>
             <strong>Dados de saúde e bem-estar (dados sensíveis):</strong> sono, hidratação, check-ins de energia, dor muscular, humor e estresse, treinos, séries e
-            cargas, refeições, hábitos, metas, recordes e anotações do diário.
+            cargas (com a duração e os recordes calculados a partir deles), refeições, hábitos, metas, recordes e anotações do diário.
           </li>
           <li>
             <strong>Organização:</strong> compromissos, tarefas e, se você conectar, eventos do Google Agenda.

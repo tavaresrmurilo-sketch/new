@@ -16,6 +16,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { WorkoutRecord } from "@/lib/training/records";
 
 /* -------------------------------------------------------------------------- */
 /* Tipos compartilhados das colunas JSON                                        */
@@ -236,6 +237,8 @@ export const profiles = pgTable("profiles", {
   experienceLevel: text("experience_level").notNull().default("iniciante"),
   trainingPlace: text("training_place").notNull().default("academia"),
   activities: text("activities").array().notNull().default(sql`'{}'::text[]`),
+  /** Equipamentos disponíveis (ver lib/training/equipment). Vazio = padrão do local de treino. */
+  equipment: text("equipment").array().notNull().default(sql`'{}'::text[]`),
   /** Limitações ou cuidados informados pela pessoa (texto livre, opcional). */
   limitations: text("limitations"),
   aiEnabled: boolean("ai_enabled").notNull().default(true),
@@ -416,6 +419,10 @@ export const workoutSessions = pgTable(
     finishedAt: timestamp("finished_at", { withTimezone: true }),
     perceivedEffort: smallint("perceived_effort"),
     notes: text("notes"),
+    /** Duração calculada ao concluir: do início até a última série feita (ou até concluir). */
+    durationSec: integer("duration_sec"),
+    /** Recordes pessoais batidos neste treino (lib/training/records). */
+    records: jsonb("records").$type<WorkoutRecord[]>().notNull().default(sql`'[]'::jsonb`),
   },
   (t) => [index("workout_sessions_user_date_idx").on(t.userId, t.date)],
 );

@@ -1,12 +1,12 @@
 "use server";
 
-import { and, asc, eq, isNull, max } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, max, or } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { trackFeature } from "@/lib/activity";
 import { done, fail, parse, revalidateApp, type ActionResult } from "@/lib/actions";
 import { getContext } from "@/lib/context";
-import { getActiveSession, getLastPerformance, getPlan } from "@/lib/data/training";
+import { getActiveSession, getLastPerformance, getPlan, getPreviousBests } from "@/lib/data/training";
 import { db } from "@/lib/db";
 import { exercises, workoutPlans, workoutSessions, workoutSets } from "@/lib/db/schema";
 import { CATEGORY_LABEL, MUSCLE_GROUP_LABEL } from "@/lib/training/exercise-library";
@@ -14,15 +14,20 @@ import {
   addPlanItemFor,
   createPlanFor,
   deletePlanFor,
+  duplicatePlanFor,
   movePlanItemFor,
   planItemSchema,
   planSchema,
   removePlanItemFor,
+  replacePlanItemExerciseFor,
   setPlanActiveFor,
+  targetForMeasure,
   updatePlanFor,
   updatePlanItemFor,
   type Actor,
 } from "@/lib/training/plan-mutations";
+import { formatKg, sessionDurationSec } from "@/lib/training/progress";
+import { detectRecords } from "@/lib/training/records";
 import { importTemplateSet } from "@/lib/training/service";
 import { findTemplateSet, templateSetFor } from "@/lib/training/templates";
 import { formToObject, isUuid, zIntIn, zOptionalNumber, zOptionalText, zUuid } from "@/lib/validation";
@@ -196,13 +201,101 @@ export async function finishSession(formData: FormData): Promise<ActionResult> {
   if (!parsed.ok) return fail(parsed.error);
   const session = await ownedSession(userId, parsed.data.sessionId);
   if (!session) return fail("Treino não encontrado.");
+  const sets = await db
+    .select({
+      exerciseId: workoutSets.exerciseId,
+      name: exercises.name,
+      measure: exercises.measure,
+      reps: workoutSets.reps,
+      loadKg: workoutSets.loadKg,
+      durationSec: workoutSets.durationSec,
+      completed: workoutSets.completed,
+      completedAt: workoutSets.completedAt,
+    })
+    .from(workoutSets)
+    .innerJoin(exercises, eq(exercises.id, workoutSets.exerciseId))
+    .where(eq(workoutSets.sessionId, session.id));
+  const done = sets.filter((x) => x.completed);
+  if (done.length === 0) return fail("Marque pelo menos uma série como feita ou descarte o treino.");
+  // Recordes: comparação com todos os outros treinos concluídos (calculada uma vez e guardada).
+  const previous = await getPreviousBests(userId, [...new Set(done.map((x) => x.exerciseId))], session.id);
+  const records = detectRecords(sets, previous);
+  const finishedAt = new Date();
+  const durationSec = sessionDurationSec(
+    session.startedAt,
+    done.map((x) => x.completedAt).filter((d): d is Date => d instanceof Date),
+    finishedAt,
+  );
   await db
     .update(workoutSessions)
-    .set({ status: "concluida", finishedAt: new Date(), perceivedEffort: parsed.data.perceivedEffort, notes: parsed.data.notes })
+    .set({ status: "concluida", finishedAt, perceivedEffort: parsed.data.perceivedEffort, notes: parsed.data.notes, durationSec, records })
     .where(eq(workoutSessions.id, session.id));
   await trackFeature(userId, "treino_concluido");
   revalidateApp();
   redirect(`/treino/historico?concluido=${session.id}`);
+}
+
+/**
+ * Troca um exercício durante o treino. As séries ainda não feitas passam para o novo exercício
+ * (com a última carga usada nele, se houver); as já feitas continuam registradas. A ficha não
+ * muda — para trocar na ficha, edite a ficha.
+ */
+export async function replaceSessionExercise(sessionId: string, fromExerciseId: string, position: number, toExerciseId: string): Promise<ActionResult> {
+  const { userId } = await actor();
+  const session = await ownedSession(userId, sessionId);
+  if (!session || session.status !== "em_andamento") return fail("Treino não encontrado.");
+  if (!isUuid(fromExerciseId) || !isUuid(toExerciseId) || !Number.isInteger(position) || position < 0 || position > 1000) return fail("Exercício não encontrado.");
+  if (fromExerciseId === toExerciseId) return done();
+  const found = await db
+    .select({ id: exercises.id, userId: exercises.userId, archivedAt: exercises.archivedAt, measure: exercises.measure, name: exercises.name })
+    .from(exercises)
+    .where(or(eq(exercises.id, toExerciseId), eq(exercises.id, fromExerciseId)));
+  const target = found.find((e) => e.id === toExerciseId);
+  const origin = found.find((e) => e.id === fromExerciseId);
+  if (!target || !origin || target.archivedAt || (target.userId && target.userId !== userId)) return fail("Exercício não encontrado.");
+  const group = await db
+    .select()
+    .from(workoutSets)
+    .where(and(eq(workoutSets.sessionId, session.id), eq(workoutSets.position, position), inArray(workoutSets.exerciseId, [fromExerciseId, toExerciseId])))
+    .orderBy(asc(workoutSets.setNumber));
+  const pending = group.filter((x) => x.exerciseId === fromExerciseId && !x.completed);
+  if (pending.length === 0) return fail("Todas as séries deste exercício já foram feitas.");
+  const base = Math.max(0, ...group.filter((x) => x.exerciseId === toExerciseId).map((x) => x.setNumber));
+  const last = await getLastPerformance(userId, [toExerciseId]);
+  const loadKg = target.measure === "tempo" ? null : (last.get(toExerciseId)?.loadKg ?? null);
+  for (const [i, set] of pending.entries()) {
+    await db
+      .update(workoutSets)
+      .set({
+        exerciseId: toExerciseId,
+        setNumber: base + i + 1,
+        targetReps: targetForMeasure(set.targetReps ?? "10", origin.measure, target.measure),
+        loadKg,
+        reps: null,
+        durationSec: null,
+      })
+      .where(eq(workoutSets.id, set.id));
+  }
+  await trackFeature(userId, "exercicio_trocado");
+  revalidateApp();
+  return done(`${origin.name} trocado por ${target.name} neste treino.`);
+}
+
+/** Aplica a carga sugerida às séries ainda não feitas de um exercício do treino. */
+export async function applySuggestedLoad(sessionId: string, exerciseId: string, position: number, loadKg: number): Promise<ActionResult> {
+  const { userId } = await actor();
+  const session = await ownedSession(userId, sessionId);
+  if (!session || session.status !== "em_andamento") return fail("Treino não encontrado.");
+  if (!isUuid(exerciseId) || !Number.isInteger(position) || position < 0) return fail("Exercício não encontrado.");
+  if (typeof loadKg !== "number" || !Number.isFinite(loadKg) || loadKg <= 0 || loadKg > 500) return fail("Carga inválida.");
+  const updated = await db
+    .update(workoutSets)
+    .set({ loadKg: Math.round(loadKg * 2) / 2 })
+    .where(and(eq(workoutSets.sessionId, session.id), eq(workoutSets.exerciseId, exerciseId), eq(workoutSets.position, position), eq(workoutSets.completed, false)))
+    .returning({ id: workoutSets.id });
+  if (updated.length === 0) return fail("Não há séries pendentes neste exercício.");
+  revalidateApp();
+  return done(`Carga de ${formatKg(loadKg)} nas próximas séries.`);
 }
 
 export async function discardSession(sessionId: string): Promise<ActionResult> {
@@ -253,6 +346,16 @@ export async function togglePlanActive(planId: string, active: boolean): Promise
   return done(active ? "Ficha ativada." : "Ficha arquivada.");
 }
 
+export async function duplicatePlan(planId: string): Promise<ActionResult> {
+  const { userId, actor: a } = await actor();
+  if (!isUuid(planId)) return fail("Ficha não encontrada.");
+  const id = await duplicatePlanFor(userId, a, planId);
+  if (!id) return fail("Ficha não encontrada.");
+  await trackFeature(userId, "ficha_duplicada");
+  revalidateApp();
+  redirect(`/treino/fichas/${id}?copia=1`);
+}
+
 export async function deletePlan(planId: string): Promise<ActionResult> {
   const { userId } = await actor();
   if (!isUuid(planId)) return fail("Ficha não encontrada.");
@@ -284,6 +387,19 @@ export async function updatePlanItem(formData: FormData): Promise<ActionResult> 
   if (!(await updatePlanItemFor(userId, a, id.data, parsed.data))) return fail("Item não encontrado.");
   revalidateApp();
   return done("Exercício atualizado.");
+}
+
+export async function replacePlanItemExercise(formData: FormData): Promise<ActionResult> {
+  const { userId, actor: a } = await actor();
+  const id = parse(zUuid, formData.get("id"));
+  const exerciseId = parse(zUuid, formData.get("exerciseId"));
+  if (!id.ok) return fail("Item não encontrado.");
+  if (!exerciseId.ok) return fail("Escolha um exercício.");
+  const result = await replacePlanItemExerciseFor(userId, a, id.data, exerciseId.data);
+  if (result !== "ok") return fail(result === "item" ? "Item não encontrado." : "Exercício não encontrado.");
+  await trackFeature(userId, "exercicio_trocado");
+  revalidateApp();
+  return done("Exercício trocado na ficha.");
 }
 
 export async function removePlanItem(itemId: string): Promise<ActionResult> {

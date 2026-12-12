@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getContext } from "@/lib/context";
-import { getExerciseOptions, getExercisesByIds, getLastPerformance, getPlan, getSessionDetail } from "@/lib/data/training";
+import { getExerciseOptions, getExercisesByIds, getLastPerformance, getPlan, getRecentExerciseSessions, getSessionDetail } from "@/lib/data/training";
+import { availableEquipment } from "@/lib/training/equipment";
 import { MUSCLE_GROUP_LABEL } from "@/lib/training/exercise-library";
+import { toExerciseDetails, toExerciseOption } from "@/lib/training/options";
+import { suggestProgression } from "@/lib/training/progression";
 import { isUuid } from "@/lib/validation";
 import { SessionLogger, type LoggerExercise } from "./session-logger";
 
@@ -11,20 +14,22 @@ export const metadata: Metadata = { title: "Treino em andamento" };
 export default async function SessionPage({ params }: PageProps<"/treino/sessao/[id]">) {
   const { id } = await params;
   if (!isUuid(id)) notFound();
-  const { user } = await getContext();
+  const { user, profile, ageGroup } = await getContext();
   const session = await getSessionDetail(user.id, id);
   if (!session) notFound();
   if (session.status !== "em_andamento") redirect("/treino/historico");
 
   const exerciseIds = [...new Set(session.sets.map((s) => s.exerciseId))];
-  const [details, last, plan, options] = await Promise.all([
+  const [details, last, plan, options, recent] = await Promise.all([
     getExercisesByIds(user.id, exerciseIds),
     getLastPerformance(user.id, exerciseIds),
     session.planId ? getPlan(user.id, session.planId) : Promise.resolve(null),
     getExerciseOptions(user.id),
+    getRecentExerciseSessions(user.id, exerciseIds, 2),
   ]);
   const detailMap = new Map(details.map((d) => [d.id, d]));
   const planNotes = new Map((plan?.items ?? []).map((i) => [i.exerciseId, i.notes]));
+  const equipment = availableEquipment(profile.equipment, profile.trainingPlace);
 
   const groups: LoggerExercise[] = [];
   const byKey = new Map<string, LoggerExercise>();
@@ -37,15 +42,19 @@ export default async function SessionPage({ params }: PageProps<"/treino/sessao/
       group = {
         key,
         exerciseId: s.exerciseId,
+        position: s.position,
         name: s.exercise.name,
+        muscleGroupKey: s.exercise.muscleGroup,
         muscleGroup: MUSCLE_GROUP_LABEL[s.exercise.muscleGroup as keyof typeof MUSCLE_GROUP_LABEL] ?? s.exercise.muscleGroup,
+        category: d?.category ?? "forca",
         equipment: s.exercise.equipment,
         measure: s.exercise.measure,
-        instructions: d?.instructions ?? "",
-        safetyTips: d?.safetyTips ?? "",
-        benefit: d?.benefit ?? "",
+        details: d
+          ? toExerciseDetails(d)
+          : { name: s.exercise.name, muscleGroup: s.exercise.muscleGroup, category: "forca", equipment: s.exercise.equipment, measure: s.exercise.measure, instructions: "", safetyTips: "", benefit: "", demo: null },
         notes: planNotes.get(s.exerciseId) ?? "",
         last: lastPerf ? { loadKg: lastPerf.loadKg, reps: lastPerf.reps, date: lastPerf.date } : null,
+        suggestion: suggestProgression({ measure: s.exercise.measure, target: s.targetReps, history: recent.get(s.exerciseId) ?? [], ageGroup }),
         sets: [],
       };
       byKey.set(key, group);
@@ -70,7 +79,10 @@ export default async function SessionPage({ params }: PageProps<"/treino/sessao/
       startedAtIso={session.startedAt.toISOString()}
       nowIso={new Date().toISOString()}
       exercises={groups}
-      options={options.map((e) => ({ id: e.id, name: e.name, muscleGroup: e.muscleGroup, equipment: e.equipment, measure: e.measure, custom: Boolean(e.userId) }))}
+      options={options.map(toExerciseOption)}
+      equipment={[...equipment.tags]}
+      equipmentInformed={equipment.informed}
+      minor={ageGroup === "adolescente"}
     />
   );
 }

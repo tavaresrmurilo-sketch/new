@@ -1,4 +1,4 @@
-import { Pencil, Plus } from "lucide-react";
+import { Copy, Pencil, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { StartWorkoutButton } from "@/components/features/start-workout";
@@ -11,9 +11,11 @@ import { SheetButton } from "@/components/ui/sheet";
 import { getContext } from "@/lib/context";
 import { getExerciseOptions, getPlan } from "@/lib/data/training";
 import { weekdayLong } from "@/lib/dates";
+import { availableEquipment } from "@/lib/training/equipment";
 import { MUSCLE_GROUP_LABEL } from "@/lib/training/exercise-library";
+import { toExerciseDetails, toExerciseOption } from "@/lib/training/options";
 import { isUuid } from "@/lib/validation";
-import { deletePlan, togglePlanActive } from "../../actions";
+import { deletePlan, duplicatePlan, togglePlanActive } from "../../actions";
 import { AddPlanItemForm, PlanItemRow } from "../../_components/plan-item-forms";
 import { PlanForm } from "../../_components/plan-form";
 import { planColor } from "../../_components/plan-color";
@@ -21,14 +23,20 @@ import { TreinoNav } from "../../_components/treino-nav";
 
 export const metadata: Metadata = { title: "Ficha" };
 
-export default async function PlanPage({ params }: PageProps<"/treino/fichas/[id]">) {
+export default async function PlanPage({ params, searchParams }: PageProps<"/treino/fichas/[id]">) {
   const { id } = await params;
   if (!isUuid(id)) notFound();
-  const { user, tz } = await getContext();
+  const sp = await searchParams;
+  const { user, profile, tz } = await getContext();
   const [plan, exercises] = await Promise.all([getPlan(user.id, id), getExerciseOptions(user.id)]);
   if (!plan) notFound();
-  const options = exercises.map((e) => ({ id: e.id, name: e.name, muscleGroup: e.muscleGroup, equipment: e.equipment, measure: e.measure, custom: Boolean(e.userId) }));
+  const options = exercises.map(toExerciseOption);
+  // Exercícios arquivados continuam na ficha: os detalhes vêm da lista completa quando existem.
+  const byId = new Map(exercises.map((e) => [e.id, e]));
+  const equipment = availableEquipment(profile.equipment, profile.trainingPlace);
+  const swap = { options, equipment: [...equipment.tags], equipmentInformed: equipment.informed };
   const days = [...plan.weekdays].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
+  const justCopied = sp.copia === "1";
 
   return (
     <div>
@@ -60,6 +68,12 @@ export default async function PlanPage({ params }: PageProps<"/treino/fichas/[id
         </span>
       </div>
 
+      {justCopied && (
+        <div className="mb-4 rounded-card border border-accent-line bg-accent-soft px-5 py-4 text-sm text-fg">
+          Cópia criada. Ela começa sem dias fixos para não coincidir com a ficha original: toque em <Pencil className="inline size-3.5" aria-label="editar" /> para escolher os dias e ajustar o nome.
+        </div>
+      )}
+
       {plan.notes && (
         <Card className="mb-4">
           <CardBody className="pt-5">
@@ -84,6 +98,9 @@ export default async function PlanPage({ params }: PageProps<"/treino/fichas/[id
                 isLast={i === plan.items.length - 1}
                 muscleLabel={MUSCLE_GROUP_LABEL[item.exercise.muscleGroup as keyof typeof MUSCLE_GROUP_LABEL] ?? item.exercise.muscleGroup}
                 equipment={item.exercise.equipment}
+                info={byId.has(item.exerciseId) ? toExerciseDetails(byId.get(item.exerciseId)!) : undefined}
+                target={{ id: item.exerciseId, name: item.exercise.name, muscleGroup: item.exercise.muscleGroup, category: byId.get(item.exerciseId)?.category ?? "forca", equipment: item.exercise.equipment, measure: item.exercise.measure }}
+                swap={swap}
               />
             </li>
           ))}
@@ -97,6 +114,9 @@ export default async function PlanPage({ params }: PageProps<"/treino/fichas/[id
       </div>
 
       <div className="mt-8 flex flex-wrap gap-2 border-t border-line pt-6">
+        <ActionButton action={duplicatePlan.bind(null, plan.id)} variant="secondary">
+          <Copy className="size-3.5" /> Duplicar ficha
+        </ActionButton>
         <ActionButton action={togglePlanActive.bind(null, plan.id, !plan.isActive)} variant="secondary">
           {plan.isActive ? "Arquivar ficha" : "Reativar ficha"}
         </ActionButton>

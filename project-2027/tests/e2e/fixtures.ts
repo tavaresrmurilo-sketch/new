@@ -65,4 +65,15 @@ export async function serverAction(page: Page, trigger: () => Promise<unknown>):
   }
 }
 
+/**
+ * Captura de tela opcional para evidências: só grava quando E2E_SCREENSHOTS aponta uma pasta
+ * (ex.: E2E_SCREENSHOTS=/tmp/capturas). Nas execuções normais não faz nada.
+ */
+export async function snap(page: Page, name: string): Promise<void> {
+  const dir = process.env.E2E_SCREENSHOTS;
+  if (!dir) return;
+  await page.waitForTimeout(400); // animações de abertura dos painéis
+  await page.screenshot({ path: `${dir}/${test.info().project.name}-${name}.png` });
+}
+
 export { expect };

@@ -196,7 +196,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
         <Section id="objetivos" title="Objetivos e atividade física" description="Personalizam o painel, as sugestões de refeição, os planos de treino e o assistente.">
           <GoalsForm
             age={age}
-            defaults={{ goals: profile.goals, experienceLevel: profile.experienceLevel, trainingPlace: profile.trainingPlace, activities: profile.activities, limitations: profile.limitations }}
+            defaults={{ goals: profile.goals, experienceLevel: profile.experienceLevel, trainingPlace: profile.trainingPlace, activities: profile.activities, limitations: profile.limitations, equipment: profile.equipment }}
           />
         </Section>
 

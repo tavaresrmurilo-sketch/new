@@ -3,6 +3,7 @@
 import { and, eq, isNull, ne } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { EQUIPMENT_OPTIONS, sanitizeEquipment, type EquipmentTag } from "@/lib/training/equipment";
 import { done, fail, parse, revalidateApp, type ActionResult } from "@/lib/actions";
 import { hashPassword, passwordProblem, verifyPassword } from "@/lib/auth/password";
 import { isRateLimited, recordAttempt } from "@/lib/auth/rate-limit";
@@ -59,12 +60,13 @@ const goalsSchema = z.object({
   experienceLevel: z.string().refine(isLevel, { error: "Escolha seu nível de experiência." }),
   trainingPlace: z.string().refine(isPlace, { error: "Escolha onde você treina." }),
   activities: z.array(z.enum(ACTIVITIES.map((a) => a.value) as [string, ...string[]])).max(12),
+  equipment: z.array(z.enum(EQUIPMENT_OPTIONS.map((e) => e.value) as [EquipmentTag, ...EquipmentTag[]])).max(EQUIPMENT_OPTIONS.length).optional().default([]),
   limitations: zOptionalText(300),
 });
 
 export async function updateGoals(formData: FormData): Promise<ActionResult> {
   const { user, today } = await getContext();
-  const parsed = parse(goalsSchema, formToObject(formData, ["goals", "activities"]));
+  const parsed = parse(goalsSchema, formToObject(formData, ["goals", "activities", "equipment"]));
   if (!parsed.ok) return fail(parsed.error);
   const [account] = await db.select({ birthDate: users.birthDate }).from(users).where(eq(users.id, user.id)).limit(1);
   const goals = sanitizeGoals(parsed.data.goals, ageOn(account?.birthDate, today));
@@ -74,6 +76,7 @@ export async function updateGoals(formData: FormData): Promise<ActionResult> {
     experienceLevel: parsed.data.experienceLevel,
     trainingPlace: parsed.data.trainingPlace,
     activities: parsed.data.activities,
+    equipment: sanitizeEquipment(parsed.data.equipment),
     limitations: parsed.data.limitations,
   });
   return done("Objetivos atualizados.");

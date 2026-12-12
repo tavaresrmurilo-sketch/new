@@ -65,6 +65,7 @@ async function seed(user: TestUser, out: Record<string, string>) {
   const uid = user.id;
   const [libExercise] = await db.select().from(t.exercises).where(eq(t.exercises.slug, "agachamento-goblet"));
   out.libExercise = libExercise!.id;
+  out.libExercise2 = (await db.select().from(t.exercises).where(eq(t.exercises.slug, "agachamento-peso-corporal")))[0]!.id;
   out.task = (await db.insert(t.tasks).values({ userId: uid, title: "Tarefa privada", dueDate: d }).returning())[0]!.id;
   out.event = (await db.insert(t.events).values({ userId: uid, title: "Consulta médica", date: d, startTime: "10:00" }).returning())[0]!.id;
   const [habit] = await db.select().from(t.habits).where(eq(t.habits.userId, uid)).limit(1);
@@ -169,6 +170,10 @@ describe("isolamento entre contas", () => {
       ["movePlanItem", () => treino.movePlanItem(b.planItem, "down"), notFound],
       ["removePlanItem", () => treino.removePlanItem(b.planItem), notFound],
       ["archiveExercise", () => treino.archiveExercise(b.exercise), notFound],
+      ["duplicatePlan", () => treino.duplicatePlan(b.plan), notFound],
+      ["replacePlanItemExercise", () => treino.replacePlanItemExercise(form({ id: b.planItem, exerciseId: b.libExercise })), notFound],
+      ["replaceSessionExercise", () => treino.replaceSessionExercise(b.session, b.libExercise, 0, b.libExercise2), notFound],
+      ["applySuggestedLoad", () => treino.applySuggestedLoad(b.session, b.libExercise, 0, 50), notFound],
       ["reorderPlans", () => treino.reorderPlans([b.plan])],
       // Evolução
       ["deleteRecord", () => evolucao.deleteRecord(b.record)],
@@ -262,6 +267,7 @@ describe("isolamento entre contas", () => {
       profissional.instructorUpdateItem(token, form({ id: b.planItem, sets: "9", reps: "1", restSeconds: "0" })),
       profissional.instructorRemoveItem(token, b.planItem),
       profissional.instructorMoveItem(token, b.planItem, "down"),
+      profissional.instructorReplaceItem(token, form({ id: b.planItem, exerciseId: b.libExercise2 })),
     ];
     for (const attack of attacks) expect(await attack).toMatchObject({ ok: false });
     expect(await snapshot(B.id)).toEqual(before);

@@ -5,7 +5,9 @@ import { useMemo, useState } from "react";
 import { cn } from "@/lib/cn";
 import { MUSCLE_GROUP_LABEL } from "@/lib/training/exercise-library";
 
-export type ExerciseOption = { id: string; name: string; muscleGroup: string; equipment: string; measure: string; custom: boolean };
+import type { ExerciseOption } from "@/lib/training/options";
+
+export type { ExerciseOption };
 
 /** Lista pesquisável de exercícios; o escolhido vai no campo oculto `exerciseId`. */
 export function ExercisePicker({ options, name = "exerciseId", onPick }: { options: ExerciseOption[]; name?: string; onPick?: (o: ExerciseOption) => void }) {

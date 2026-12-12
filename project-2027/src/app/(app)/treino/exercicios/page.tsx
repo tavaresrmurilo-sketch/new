@@ -4,6 +4,8 @@ import { PageHeader } from "@/components/ui/page-header";
 import { SheetButton } from "@/components/ui/sheet";
 import { getContext } from "@/lib/context";
 import { getExerciseOptions, getPlansWithItems } from "@/lib/data/training";
+import { availableEquipment } from "@/lib/training/equipment";
+import { toExerciseDetails } from "@/lib/training/options";
 import { ExerciseForm } from "../_components/exercise-form";
 import { ExerciseLibrary } from "../_components/exercise-library";
 import { TreinoNav } from "../_components/treino-nav";
@@ -11,7 +13,8 @@ import { TreinoNav } from "../_components/treino-nav";
 export const metadata: Metadata = { title: "Exercícios" };
 
 export default async function ExercisesPage() {
-  const { user } = await getContext();
+  const { user, profile } = await getContext();
+  const equipment = availableEquipment(profile.equipment, profile.trainingPlace);
   const [exercises, plans] = await Promise.all([getExerciseOptions(user.id), getPlansWithItems(user.id)]);
   const usage = new Map<string, number>();
   for (const plan of plans) for (const id of new Set(plan.items.map((i) => i.exerciseId))) usage.set(id, (usage.get(id) ?? 0) + 1);
@@ -21,7 +24,7 @@ export default async function ExercisesPage() {
       <PageHeader
         eyebrow="Treino"
         title="Exercícios"
-        subtitle="Musculação, treinos em casa, aeróbicos e alongamentos. Toque para ver a execução, os benefícios e os cuidados."
+        subtitle="Musculação, treinos em casa, aeróbicos e alongamentos. Toque para ver a demonstração, a execução, os cuidados e as alternativas."
         actions={
           <SheetButton title="Novo exercício" label="Novo" icon={<Plus className="size-4" />} size="md">
             <ExerciseForm />
@@ -37,12 +40,12 @@ export default async function ExercisesPage() {
           category: e.category,
           equipment: e.equipment,
           measure: e.measure,
-          instructions: e.instructions,
-          safetyTips: e.safetyTips,
-          benefit: e.benefit,
           custom: Boolean(e.userId),
           usedInPlans: usage.get(e.id) ?? 0,
+          details: toExerciseDetails(e),
         }))}
+        equipment={[...equipment.tags]}
+        equipmentInformed={equipment.informed}
       />
     </div>
   );

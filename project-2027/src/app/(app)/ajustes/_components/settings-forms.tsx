@@ -8,6 +8,7 @@ import type { MealTimes, NotificationPrefs } from "@/lib/db/schema";
 import { ALLERGEN_LABEL, DIET_LABEL } from "@/lib/nutrition/ingredients";
 import { MEAL_SLOTS, SLOT_LABEL } from "@/lib/nutrition/slots";
 import { ACTIVITIES, goalsForAge, LEVELS, MAX_GOALS, PLACES } from "@/lib/profile-options";
+import { EQUIPMENT_OPTIONS } from "@/lib/training/equipment";
 import {
   changePassword,
   deleteAccount,
@@ -86,7 +87,7 @@ export function GoalsForm({
   defaults,
   age,
 }: {
-  defaults: { goals: string[]; experienceLevel: string; trainingPlace: string; activities: string[]; limitations: string | null };
+  defaults: { goals: string[]; experienceLevel: string; trainingPlace: string; activities: string[]; limitations: string | null; equipment: string[] };
   age: number | null;
 }) {
   return (
@@ -99,6 +100,12 @@ export function GoalsForm({
       </Field>
       <Field label="Onde você treina">
         <ChipGroup name="trainingPlace" type="radio" options={PLACES} defaultValue={[defaults.trainingPlace]} />
+      </Field>
+      <Field
+        label="Equipamentos que você tem à disposição"
+        hint="Usados para sugerir substitutos e filtrar a biblioteca. Sem nenhum marcado, o app considera o seu local de treino (academia: equipamentos comuns; casa e ar livre: só o peso do corpo)."
+      >
+        <ChipGroup name="equipment" size="sm" options={EQUIPMENT_OPTIONS} defaultValue={defaults.equipment} />
       </Field>
       <Field label="Atividades de que você gosta">
         <ChipGroup name="activities" size="sm" options={ACTIVITIES} defaultValue={defaults.activities} />
