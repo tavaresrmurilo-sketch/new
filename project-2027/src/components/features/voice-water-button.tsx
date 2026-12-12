@@ -3,7 +3,7 @@
 import { Mic } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
-import { addWater } from "@/app/(app)/recuperacao/actions";
+import { registerWater } from "@/lib/client/water-queue";
 import { cn } from "@/lib/cn";
 import { parseVoiceWater, type WaterContainer } from "@/lib/hydration";
 
@@ -59,7 +59,7 @@ export function VoiceWaterButton({ containers, onAdded, className }: { container
         return;
       }
       onAdded?.(ml);
-      const result = await addWater(ml);
+      const result = await registerWater(ml);
       if (result.ok) toast.success(result.message);
       else toast.error(result.error);
     };

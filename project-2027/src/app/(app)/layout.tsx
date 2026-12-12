@@ -3,6 +3,7 @@ import { AccountNotices } from "@/components/shell/account-notices";
 import { Announcements } from "@/components/shell/announcements";
 import { AssistantFab } from "@/components/shell/assistant-fab";
 import { FlashMessages } from "@/components/shell/flash-messages";
+import { OfflineSync } from "@/components/shell/offline-sync";
 import { BottomNav } from "@/components/shell/bottom-nav";
 import { PushSync } from "@/components/shell/push-sync";
 import { Sidebar } from "@/components/shell/sidebar";
@@ -31,6 +32,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {(await isEnabled("assistente")) && <AssistantFab />}
       <BottomNav logout={logoutAction} />
       <PushSync publicKey={vapidConfig()?.publicKey ?? null} />
+      <OfflineSync />
     </div>
   );
 }

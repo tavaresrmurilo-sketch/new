@@ -1,5 +1,6 @@
 import { CalendarClock, CalendarDays, Download, Link2, LogOut, MonitorSmartphone, ShieldCheck, Sparkles, Trash2, TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import { logoutAction } from "@/app/(auth)/actions";
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +15,7 @@ import { notificationLog, oauthAccounts, sessions, users } from "@/lib/db/schema
 import { and, desc, eq, gt } from "drizzle-orm";
 import { countSubscriptions, vapidPublicKey } from "@/lib/push";
 import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
+import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { assistantMode } from "@/lib/ai/engine";
 import { aiConfig, aiPaidTier, cronSecret } from "@/lib/env";
 import { clearAssistantHistory } from "../assistente/actions";
@@ -41,6 +43,7 @@ import {
   NotificationPrefsForm,
   PasswordForm,
   RoutineForm,
+  ThemeForm,
 } from "./_components/settings-forms";
 import { googleLoginAvailable } from "@/lib/auth/google-login";
 import { emailAvailable } from "@/lib/email/send";
@@ -191,6 +194,10 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
               )}
             </div>
           )}
+        </Section>
+
+        <Section id="aparencia" title="Aparência" description="Tema escuro (padrão), claro ou automático, conforme o aparelho.">
+          <ThemeForm current={parseTheme((await cookies()).get(THEME_COOKIE)?.value)} />
         </Section>
 
         <Section id="objetivos" title="Objetivos e atividade física" description="Personalizam o painel, as sugestões de refeição, os planos de treino e o assistente.">

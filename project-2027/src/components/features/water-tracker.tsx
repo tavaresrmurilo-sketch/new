@@ -3,9 +3,10 @@
 import { Droplet, Undo2 } from "lucide-react";
 import { useOptimistic, useTransition } from "react";
 import { toast } from "sonner";
-import { addWater, undoLastWater } from "@/app/(app)/recuperacao/actions";
+import { undoLastWater } from "@/app/(app)/recuperacao/actions";
 import { Meter } from "@/components/charts/stat-tile";
 import { VoiceWaterButton } from "@/components/features/voice-water-button";
+import { registerWater } from "@/lib/client/water-queue";
 import { DEFAULT_WATER_CONTAINERS, type WaterContainer } from "@/lib/hydration";
 
 const liters = (ml: number) => (ml / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
@@ -19,7 +20,7 @@ export function WaterTracker({ total, goal, containers = DEFAULT_WATER_CONTAINER
   function register(amount: number) {
     startTransition(async () => {
       add(amount);
-      const result = await addWater(amount);
+      const result = await registerWater(amount);
       if (!result.ok) toast.error(result.error);
     });
   }

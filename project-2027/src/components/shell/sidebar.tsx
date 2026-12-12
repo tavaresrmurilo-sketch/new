@@ -10,7 +10,7 @@ import { isActive, NAV_ITEMS } from "./nav-items";
 export function Sidebar({ userName, logout }: { userName: string; logout: () => Promise<void> }) {
   const pathname = usePathname();
   return (
-    <aside className="fixed inset-y-0 left-0 z-40 hidden w-[248px] flex-col border-r border-line bg-black/80 px-4 py-6 backdrop-blur-xl lg:flex">
+    <aside className="fixed inset-y-0 left-0 z-40 hidden w-[248px] flex-col border-r border-line bg-bg/80 px-4 py-6 backdrop-blur-xl lg:flex">
       <Link href="/hoje" className="mb-8 flex items-center gap-3 px-2">
         <LogoMark />
         <Wordmark />

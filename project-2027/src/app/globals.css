@@ -22,7 +22,8 @@
 
   --color-fg: #f4f5f7;
   --color-muted: #9ba1ab;
-  --color-dim: #656b75;
+  /* Contraste AA (≥ 4,5:1) sobre o fundo e as superfícies escuras. */
+  --color-dim: #858b95;
 
   /* Identidade: esmeralda → turquesa. O acento sólido mantém contraste com texto branco. */
   --color-accent: #0a9099;
@@ -55,6 +56,73 @@
     }
     to {
       background-position: 200% 0;
+    }
+  }
+}
+
+/*
+ * Tema claro: as mesmas variáveis com outra paleta (contraste AA nos textos). Vale com a escolha
+ * "Claro" (data-theme="claro") ou "Automático" quando o aparelho está no modo claro.
+ */
+@layer base {
+  :root[data-theme="claro"] {
+    color-scheme: light;
+    --color-bg: #f4f6f8;
+    --color-surface: #ffffff;
+    --color-surface-2: #eff2f5;
+    --color-surface-3: #e4e9ee;
+    --color-surface-4: #d5dce3;
+    --color-line: rgb(15 23 42 / 0.09);
+    --color-line-strong: rgb(15 23 42 / 0.17);
+    --color-fg: #0e1726;
+    --color-muted: #475263;
+    --color-dim: #5b6676;
+    --color-accent: #08808a;
+    --color-accent-bright: #0a6b74;
+    --color-accent-deep: #065a61;
+    --color-accent-soft: rgb(8 128 138 / 0.1);
+    --color-accent-line: rgb(8 128 138 / 0.32);
+    --color-emerald: #0b9467;
+    --color-cyan: #0b84a5;
+    --color-ok: #15803d;
+    --color-ok-soft: rgb(21 128 61 / 0.12);
+    --color-warn: #a35207;
+    --color-warn-soft: rgb(180 83 9 / 0.12);
+    --color-danger: #c81e1e;
+    --color-danger-soft: rgb(200 30 30 / 0.1);
+    --color-gold: #946000;
+    --color-silver: #5b6676;
+    --color-bronze: #8f5229;
+  }
+  @media (prefers-color-scheme: light) {
+    :root[data-theme="auto"] {
+      color-scheme: light;
+      --color-bg: #f4f6f8;
+      --color-surface: #ffffff;
+      --color-surface-2: #eff2f5;
+      --color-surface-3: #e4e9ee;
+      --color-surface-4: #d5dce3;
+      --color-line: rgb(15 23 42 / 0.09);
+      --color-line-strong: rgb(15 23 42 / 0.17);
+      --color-fg: #0e1726;
+      --color-muted: #475263;
+      --color-dim: #5b6676;
+      --color-accent: #08808a;
+      --color-accent-bright: #0a6b74;
+      --color-accent-deep: #065a61;
+      --color-accent-soft: rgb(8 128 138 / 0.1);
+      --color-accent-line: rgb(8 128 138 / 0.32);
+      --color-emerald: #0b9467;
+      --color-cyan: #0b84a5;
+      --color-ok: #15803d;
+      --color-ok-soft: rgb(21 128 61 / 0.12);
+      --color-warn: #a35207;
+      --color-warn-soft: rgb(180 83 9 / 0.12);
+      --color-danger: #c81e1e;
+      --color-danger-soft: rgb(200 30 30 / 0.1);
+      --color-gold: #946000;
+      --color-silver: #5b6676;
+      --color-bronze: #8f5229;
     }
   }
 }
@@ -98,6 +166,10 @@
   input[type="time"]::-webkit-calendar-picker-indicator {
     filter: invert(0.7);
     cursor: pointer;
+  }
+  :root[data-theme="claro"] input[type="date"]::-webkit-calendar-picker-indicator,
+  :root[data-theme="claro"] input[type="time"]::-webkit-calendar-picker-indicator {
+    filter: none;
   }
 
   input[type="number"]::-webkit-inner-spin-button,

@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
 import { Toaster } from "sonner";
+import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { OfflineBanner } from "@/components/shell/offline-banner";
 import { ServiceWorkerRegister } from "@/components/shell/sw-register";
 import { barlow, barlowCondensed } from "./fonts";
@@ -22,22 +24,38 @@ export const metadata: Metadata = {
   },
 };
 
-export const viewport: Viewport = {
-  themeColor: "#000000",
-  colorScheme: "dark",
-  width: "device-width",
-  initialScale: 1,
-  viewportFit: "cover",
-};
+const DARK = "#000000";
+const LIGHT = "#f4f6f8";
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+/** Cor da barra do navegador conforme a aparência escolhida (Ajustes › Aparência). */
+export async function generateViewport(): Promise<Viewport> {
+  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
+  return {
+    themeColor:
+      theme === "auto"
+        ? [
+            { media: "(prefers-color-scheme: light)", color: LIGHT },
+            { media: "(prefers-color-scheme: dark)", color: DARK },
+          ]
+        : theme === "claro"
+          ? LIGHT
+          : DARK,
+    colorScheme: theme === "auto" ? "light dark" : theme === "claro" ? "light" : "dark",
+    width: "device-width",
+    initialScale: 1,
+    viewportFit: "cover",
+  };
+}
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
   return (
-    <html lang="pt-BR" className={`${barlow.variable} ${barlowCondensed.variable}`}>
+    <html lang="pt-BR" data-theme={theme} className={`${barlow.variable} ${barlowCondensed.variable}`}>
       <body>
         <OfflineBanner />
         {children}
         <Toaster
-          theme="dark"
+          theme={theme === "auto" ? "system" : theme === "claro" ? "light" : "dark"}
           position="top-center"
           offset={16}
           toastOptions={{

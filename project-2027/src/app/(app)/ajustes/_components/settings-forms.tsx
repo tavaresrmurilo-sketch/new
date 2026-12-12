@@ -8,20 +8,9 @@ import type { MealTimes, NotificationPrefs } from "@/lib/db/schema";
 import { ALLERGEN_LABEL, DIET_LABEL } from "@/lib/nutrition/ingredients";
 import { MEAL_SLOTS, SLOT_LABEL } from "@/lib/nutrition/slots";
 import { ACTIVITIES, goalsForAge, LEVELS, MAX_GOALS, PLACES } from "@/lib/profile-options";
+import { THEME_OPTIONS, type ThemeChoice } from "@/lib/theme";
 import { EQUIPMENT_OPTIONS } from "@/lib/training/equipment";
-import {
-  changePassword,
-  deleteAccount,
-  resendGuardianEmail,
-  updateAssistant,
-  updateBasics,
-  updateFood,
-  updateGoals,
-  updateGooglePrefs,
-  updateMilestone,
-  updateNotificationPrefs,
-  updateRoutine,
-} from "../actions";
+import { changePassword, deleteAccount, resendGuardianEmail, setThemeAction, updateAssistant, updateBasics, updateFood, updateGoals, updateGooglePrefs, updateMilestone, updateNotificationPrefs, updateRoutine } from "../actions";
 
 const WEEKDAYS = [
   { value: "1", label: "Seg" },
@@ -443,6 +432,16 @@ export function GoogleForm({ showEvents }: { showEvents: boolean }) {
         <Toggle name="showEvents" defaultChecked={showEvents} label="Mostrar eventos do Google na agenda" description="Somente leitura: aparecem no Hoje, na Agenda e nas respostas do assistente." />
       </div>
       <SubmitButton variant="secondary">Salvar</SubmitButton>
+    </ActionForm>
+  );
+}
+
+export function ThemeForm({ current }: { current: ThemeChoice }) {
+  return (
+    <ActionForm action={setThemeAction} className="space-y-4">
+      <Segmented name="theme" defaultValue={current} options={THEME_OPTIONS} />
+      <p className="text-xs leading-relaxed text-dim">“Automático” acompanha o modo claro ou escuro do aparelho. A escolha vale para este aparelho.</p>
+      <SubmitButton variant="secondary">Salvar aparência</SubmitButton>
     </ActionForm>
   );
 }

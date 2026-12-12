@@ -28,7 +28,7 @@ export function PlanForm({ defaults, action }: { defaults?: PlanDefaults; action
           {PLAN_COLOR_OPTIONS.map((c) => (
             <label key={c.value} className="cursor-pointer" title={c.label}>
               <input type="radio" name="color" value={c.value} defaultChecked={(defaults?.color ?? "blue") === c.value} className="peer sr-only" />
-              <span className="flex size-9 items-center justify-center rounded-full border-2 border-transparent peer-checked:border-white/80 peer-focus-visible:outline-2 peer-focus-visible:outline-accent">
+              <span className="flex size-9 items-center justify-center rounded-full border-2 border-transparent peer-checked:border-fg/80 peer-focus-visible:outline-2 peer-focus-visible:outline-accent">
                 <span className="size-6 rounded-full" style={{ background: planColor(c.value) }} />
               </span>
               <span className="sr-only">{c.label}</span>

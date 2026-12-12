@@ -13,7 +13,7 @@ const variants: Record<ButtonVariant, string> = {
   secondary: "bg-surface-3 text-fg hover:bg-surface-4",
   ghost: "text-muted hover:bg-surface-2 hover:text-fg",
   danger: "bg-danger-soft text-danger hover:bg-danger/25",
-  outline: "border border-line-strong text-fg hover:border-white/25 hover:bg-surface-2",
+  outline: "border border-line-strong text-fg hover:border-fg/25 hover:bg-surface-2",
   soft: "bg-accent-soft text-accent-bright hover:bg-accent/25",
 };
 
