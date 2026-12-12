@@ -1,29 +1,34 @@
 import { Suspense } from "react";
 import { AccountNotices } from "@/components/shell/account-notices";
+import { Announcements } from "@/components/shell/announcements";
 import { AssistantFab } from "@/components/shell/assistant-fab";
 import { FlashMessages } from "@/components/shell/flash-messages";
 import { BottomNav } from "@/components/shell/bottom-nav";
 import { PushSync } from "@/components/shell/push-sync";
 import { Sidebar } from "@/components/shell/sidebar";
+import { recordActivity } from "@/lib/activity";
 import { requireProfile } from "@/lib/auth/session";
+import { isEnabled } from "@/lib/flags";
 import { vapidConfig } from "@/lib/env";
 import { logoutAction } from "../(auth)/actions";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { user } = await requireProfile();
+  await recordActivity(user.id);
   return (
     <div className="app-backdrop min-h-dvh">
       <Sidebar userName={user.name} logout={logoutAction} />
       <div className="lg:pl-[248px]">
         <main className="mx-auto w-full max-w-[1180px] px-4 pb-[calc(120px+env(safe-area-inset-bottom))] pt-[calc(1.25rem+env(safe-area-inset-top))] sm:px-6 lg:px-10 lg:pb-16 lg:pt-10">
           <AccountNotices user={user} />
+          <Announcements userId={user.id} />
           {children}
         </main>
         <Suspense fallback={null}>
           <FlashMessages />
         </Suspense>
       </div>
-      <AssistantFab />
+      {(await isEnabled("assistente")) && <AssistantFab />}
       <BottomNav logout={logoutAction} />
       <PushSync publicKey={vapidConfig()?.publicKey ?? null} />
     </div>

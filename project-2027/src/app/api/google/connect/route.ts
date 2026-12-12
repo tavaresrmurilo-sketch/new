@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth/session";
+import { isEnabled } from "@/lib/flags";
 import { buildGoogleAuthUrl, googleAvailable } from "@/lib/google";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +12,7 @@ const GOOGLE_STATE_COOKIE = "p27_google_state";
 export async function GET(request: Request) {
   const session = await getSession();
   if (!session) return NextResponse.redirect(new URL("/entrar?next=/ajustes", request.url));
-  if (!googleAvailable()) return NextResponse.redirect(new URL("/ajustes?google=indisponivel#integracoes", request.url));
+  if (!googleAvailable() || !(await isEnabled("google_agenda"))) return NextResponse.redirect(new URL("/ajustes?google=indisponivel#integracoes", request.url));
   const state = randomBytes(24).toString("base64url");
   const url = buildGoogleAuthUrl(state);
   if (!url) return NextResponse.redirect(new URL("/ajustes?google=indisponivel#integracoes", request.url));

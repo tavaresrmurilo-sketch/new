@@ -5,7 +5,7 @@ import { getHabitsWithLogs } from "@/lib/data/habits";
 import { getHydrationTotal, getReadiness } from "@/lib/data/recovery";
 import { timeToMinutes, zonedNow } from "@/lib/dates";
 import { db } from "@/lib/db";
-import { authAttempts, emailLog, mobilityLogs, notificationLog, profiles, pushSubscriptions, sessions, users, type MealSlot, type Profile } from "@/lib/db/schema";
+import { adminAuditLog, authAttempts, cronRuns, dailyActivity, emailLog, errorLog, featureUsage, mobilityLogs, notificationLog, profiles, pushSubscriptions, sessions, users, type MealSlot, type Profile } from "@/lib/db/schema";
 import { purgeEmailTokens } from "@/lib/auth/email-tokens";
 import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
 import { ageGroupOf, ageOn, sleepRange } from "@/lib/profile-options";
@@ -168,6 +168,12 @@ export async function dailyCleanup(now = new Date()): Promise<void> {
     // Caixa de saída de testes some em 1 dia; o registro de envios, em 90 dias.
     db.delete(emailLog).where(and(eq(emailLog.provider, "teste"), lt(emailLog.createdAt, dayAgo))),
     db.delete(emailLog).where(lt(emailLog.createdAt, quarterAgo)),
+    // Operação: erros e execuções agendadas por 30 dias; auditoria por 1 ano; métricas por 400 dias.
+    db.delete(errorLog).where(lt(errorLog.createdAt, new Date(now.getTime() - 30 * 86_400_000))),
+    db.delete(cronRuns).where(lt(cronRuns.startedAt, new Date(now.getTime() - 30 * 86_400_000))),
+    db.delete(adminAuditLog).where(lt(adminAuditLog.createdAt, new Date(now.getTime() - 365 * 86_400_000))),
+    db.delete(dailyActivity).where(lt(dailyActivity.date, new Date(now.getTime() - 400 * 86_400_000).toISOString().slice(0, 10))),
+    db.delete(featureUsage).where(lt(featureUsage.date, new Date(now.getTime() - 400 * 86_400_000).toISOString().slice(0, 10))),
     // Cadastros que exigiam confirmação e não foram confirmados em 7 dias liberam o e-mail.
     db.delete(users).where(and(eq(users.verificationRequired, true), isNull(users.emailVerifiedAt), lt(users.createdAt, weekAgo))),
   ]);

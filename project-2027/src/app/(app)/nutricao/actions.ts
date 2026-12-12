@@ -3,6 +3,8 @@
 import { and, count, eq, gte } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { trackFeature } from "@/lib/activity";
+import { isEnabled } from "@/lib/flags";
 import { done, fail, parse, revalidateApp, type ActionResult } from "@/lib/actions";
 import { assistantMode } from "@/lib/ai/engine";
 import { generateRecipeDrafts } from "@/lib/ai/nutrition";
@@ -187,6 +189,7 @@ export async function planWeek(withShopping = false): Promise<ActionResult> {
     shoppingNote =
       shopping.added === 0 ? " Você já tem tudo em casa." : ` ${shopping.added} ${shopping.added === 1 ? "item foi" : "itens foram"} para a lista de compras.`;
   }
+  await trackFeature(user.id, "plano_semana");
   revalidateApp();
   if (result.planned === 0 && result.empty === 0) return done("A semana já está toda planejada.");
   if (result.planned === 0) {
@@ -233,6 +236,7 @@ export async function planMeal(formData: FormData): Promise<ActionResult> {
     status: parsed.data.status,
   });
   if (!result.ok) return fail(result.error);
+  await trackFeature(user.id, "refeicao");
   revalidateApp();
   return done(parsed.data.status === "feita" ? "Refeição registrada." : "Refeição planejada.");
 }
@@ -315,6 +319,7 @@ export async function createRecipe(formData: FormData): Promise<ActionResult> {
       source: "usuario",
     })
     .returning({ id: recipes.id });
+  await trackFeature(user.id, "receita");
   revalidateApp();
   redirect(`/nutricao/receitas/${row.id}`);
 }
@@ -354,6 +359,7 @@ const aiRecipeSchema = z.object({
 
 export async function generateAiRecipes(formData: FormData): Promise<ActionResult<{ recipes: Array<{ id: string; title: string }>; rejected: number }>> {
   const { user, profile, age } = await getContext();
+  if (!(await isEnabled("receitas_ia"))) return fail("As receitas com IA estão temporariamente desativadas.");
   if (assistantMode(profile, age).mode !== "ia") return fail("A IA não está disponível. Veja Ajustes › Assistente.");
   const parsed = parse(aiRecipeSchema, formToObject(formData));
   if (!parsed.ok) return fail(parsed.error);
@@ -397,6 +403,7 @@ export async function generateAiRecipes(formData: FormData): Promise<ActionResul
     saved.push(row);
   }
   if (saved.length === 0) return fail("As receitas geradas não passaram na verificação de alergias e padrão alimentar. Tente outro pedido.");
+  await trackFeature(user.id, "receitas_ia");
   revalidateApp();
   const message = `${saved.length} ${saved.length === 1 ? "receita criada" : "receitas criadas"}${rejected ? ` (${rejected} descartada${rejected > 1 ? "s" : ""} pela verificação de segurança)` : ""}.`;
   return done(message, { recipes: saved, rejected });

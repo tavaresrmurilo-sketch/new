@@ -95,7 +95,14 @@ test.describe("iPhone 13 Pro Max", () => {
         const main = document.querySelector("main")!;
         // O menu inferior (a barra lateral, do computador, fica oculta no celular).
         const nav = [...document.querySelectorAll<HTMLElement>('nav[aria-label="Principal"]')].find((el) => el.getBoundingClientRect().height > 0)!;
+        // Elementos mais largos que a tela do iPhone (o navegador "afasta" o zoom e o menu sai do lugar).
+        const wide = [...document.querySelectorAll<HTMLElement>("body *")]
+          .filter((el) => el.getBoundingClientRect().right > 429 && getComputedStyle(el).position !== "fixed")
+          .slice(0, 4)
+          .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).split(" ").slice(0, 3).join(".")} (${Math.round(el.getBoundingClientRect().right)})`);
         return {
+          layoutWidth: window.innerWidth,
+          wide,
           overflow: document.documentElement.scrollWidth - window.innerWidth,
           mainPaddingTop: parseFloat(getComputedStyle(main).paddingTop),
           navPaddingBottom: parseFloat(getComputedStyle(nav).paddingBottom),
@@ -103,6 +110,7 @@ test.describe("iPhone 13 Pro Max", () => {
           smallestTarget: Math.min(...[...nav.querySelectorAll("a, button")].map((el) => Math.min(el.getBoundingClientRect().width, el.getBoundingClientRect().height))),
         };
       });
+      expect(m.layoutWidth, `página mais larga que a tela em ${path}: ${m.wide.join(", ")}`).toBe(428);
       expect(m.overflow, `rolagem lateral em ${path}`).toBeLessThanOrEqual(0);
       expect(m.mainPaddingTop, `conteúdo encostado na barra de status em ${path}`).toBeGreaterThanOrEqual(SAFE_AREA.top + 16);
       expect(m.navPaddingBottom, `menu sob a barra de início em ${path}`).toBe(SAFE_AREA.bottom);

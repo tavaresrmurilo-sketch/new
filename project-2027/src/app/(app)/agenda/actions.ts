@@ -2,6 +2,7 @@
 
 import { and, eq, max } from "drizzle-orm";
 import { z } from "zod";
+import { trackFeature } from "@/lib/activity";
 import { done, fail, parse, revalidateApp, type ActionResult } from "@/lib/actions";
 import { getContext } from "@/lib/context";
 import { addDays, addMonths, isValidDate } from "@/lib/dates";
@@ -72,6 +73,7 @@ export async function createEvent(formData: FormData): Promise<ActionResult> {
   if (!values.ok) return fail(values.error);
   const [row] = await db.insert(events).values({ userId: user.id, ...values.data }).returning({ id: events.id });
   if (values.data.syncGoogle) await syncToGoogle(user.id, row.id, tz);
+  await trackFeature(user.id, "compromisso");
   revalidateApp();
   return done("Compromisso criado.");
 }
@@ -132,6 +134,7 @@ export async function createTask(formData: FormData): Promise<ActionResult> {
   if (!parsed.ok) return fail(parsed.error);
   if (parsed.data.repeat !== "none" && !parsed.data.dueDate) return fail("Tarefas que se repetem precisam de uma data.");
   await db.insert(tasks).values({ userId: user.id, ...parsed.data, dueTime: parsed.data.dueDate ? parsed.data.dueTime : null });
+  await trackFeature(user.id, "tarefa");
   revalidateApp();
   return done("Tarefa criada.");
 }
@@ -247,6 +250,7 @@ export async function toggleHabit(id: string, date: string, doneValue: boolean):
   } else {
     await db.delete(habitLogs).where(and(eq(habitLogs.habitId, habit.id), eq(habitLogs.date, date)));
   }
+  await trackFeature(user.id, "habito");
   revalidateApp();
   return done();
 }

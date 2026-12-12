@@ -20,6 +20,7 @@ import { DEFAULT_TZ, zonedNow } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { oauthAccounts, sessions, users } from "@/lib/db/schema";
 import { emailAvailable } from "@/lib/email/send";
+import { isEnabled } from "@/lib/flags";
 import { appSecret, signupCode } from "@/lib/env";
 import { isValidTimezone } from "@/lib/profile-defaults";
 import { ADULT_AGE, ageOn, birthDateProblem } from "@/lib/profile-options";
@@ -55,6 +56,10 @@ export async function loginAction(formData: FormData): Promise<ActionResult> {
     await recordAttempt(emailKey, false);
     await recordAttempt(`login-ip:${ip}`, false);
     return fail("E-mail ou senha incorretos.");
+  }
+  if (user.suspendedAt) {
+    await recordAttempt(emailKey, false);
+    return fail("Esta conta está suspensa. Fale com o suporte pelo contato da Política de Privacidade.");
   }
   // Conta criada com a confirmação por e-mail ativa: só entra depois de confirmar o endereço.
   if (user.verificationRequired && !user.emailVerifiedAt && emailAvailable()) {
@@ -102,7 +107,7 @@ async function signupGates(formData: FormData, input: { email: string; birthDate
     return { ok: false, error: "Muitas contas foram criadas a partir desta rede hoje. Tente novamente amanhã." };
   }
   const state = registrationState();
-  if (state === "closed") return { ok: false, error: "Novos cadastros estão temporariamente fechados." };
+  if (state === "closed" || !(await isEnabled("cadastro"))) return { ok: false, error: "Novos cadastros estão temporariamente fechados." };
   if (state === "code") {
     const expected = signupCode() ?? "";
     // Sem diferenciar maiúsculas: o teclado do celular costuma pôr a primeira letra maiúscula.

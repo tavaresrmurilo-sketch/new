@@ -1,4 +1,5 @@
 import "server-only";
+import { recordApiUsage } from "@/lib/usage";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
@@ -126,6 +127,7 @@ async function viaOpenAi(config: AiConfig, profile: Profile, req: RecipeRequest)
 
 /** Gera receitas com a IA configurada. A validação (alérgenos etc.) acontece em quem chama. */
 export async function generateRecipeDrafts(profile: Profile, req: RecipeRequest): Promise<RawAiRecipe[]> {
+  await recordApiUsage("ia", "requisicoes");
   const config = aiConfig();
   if (!config) throw new Error("A IA não está configurada.");
   try {

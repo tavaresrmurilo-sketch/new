@@ -1,0 +1,237 @@
+import "server-only";
+import { and, count, desc, eq, gte, sql } from "drizzle-orm";
+import { utcDay } from "@/lib/activity";
+import { db } from "@/lib/db";
+import { apiUsage, cronRuns, emailLog, errorLog, googleAccounts, pushSubscriptions } from "@/lib/db/schema";
+import { aiConfig, emailConfig, emailDailyLimit, googleConfig, vapidConfig } from "@/lib/env";
+import { addUtcDays } from "./metrics";
+
+/* --------------------------------- Banco ---------------------------------- */
+
+export type DbStats = {
+  latencyMs: number;
+  sizeBytes: number;
+  connections: number;
+  tables: Array<{ name: string; rows: number; bytes: number }>;
+};
+
+/** Plano gratuito da Neon: 0,5 GB de armazenamento por projeto (referência de dez/2026). */
+export const NEON_FREE_STORAGE_BYTES = 512 * 1024 * 1024;
+
+export async function dbStats(): Promise<DbStats> {
+  const started = Date.now();
+  await db.execute(sql`select 1`);
+  const latencyMs = Date.now() - started;
+  const [size, conns, tables] = await Promise.all([
+    db.execute<{ bytes: string }>(sql`select pg_database_size(current_database())::text as bytes`),
+    db.execute<{ n: string }>(sql`select count(*)::text as n from pg_stat_activity where datname = current_database()`),
+    db.execute<{ name: string; rows: string; bytes: string }>(
+      sql`select relname as name, n_live_tup::text as rows, pg_total_relation_size(relid)::text as bytes from pg_stat_user_tables order by pg_total_relation_size(relid) desc limit 12`,
+    ),
+  ]);
+  return {
+    latencyMs,
+    sizeBytes: Number(size.rows[0]?.bytes ?? 0),
+    connections: Number(conns.rows[0]?.n ?? 0),
+    tables: tables.rows.map((t) => ({ name: t.name, rows: Number(t.rows), bytes: Number(t.bytes) })),
+  };
+}
+
+/* ------------------------------ Consumo de APIs ----------------------------- */
+
+export type UsageRow = { service: string; metric: string; today: number; last30: number };
+
+export async function apiUsageSummary(now = new Date()): Promise<UsageRow[]> {
+  const today = utcDay(now);
+  const since = addUtcDays(today, -29);
+  const rows = await db
+    .select({ service: apiUsage.service, metric: apiUsage.metric, date: apiUsage.date, value: apiUsage.value })
+    .from(apiUsage)
+    .where(gte(apiUsage.date, since));
+  const map = new Map<string, UsageRow>();
+  for (const r of rows) {
+    const key = `${r.service}|${r.metric}`;
+    const row = map.get(key) ?? { service: r.service, metric: r.metric, today: 0, last30: 0 };
+    row.last30 += r.value;
+    if (r.date === today) row.today += r.value;
+    map.set(key, row);
+  }
+  return [...map.values()].sort((a, b) => a.service.localeCompare(b.service) || a.metric.localeCompare(b.metric));
+}
+
+export async function usageByDay(service: string, metric: string, days = 30, now = new Date()): Promise<Array<{ date: string; value: number }>> {
+  const today = utcDay(now);
+  const rows = await db
+    .select({ date: apiUsage.date, value: apiUsage.value })
+    .from(apiUsage)
+    .where(and(eq(apiUsage.service, service), eq(apiUsage.metric, metric), gte(apiUsage.date, addUtcDays(today, -days + 1))));
+  const byDate = new Map(rows.map((r) => [r.date, r.value]));
+  return Array.from({ length: days }, (_, i) => {
+    const date = addUtcDays(today, i - days + 1);
+    return { date, value: byDate.get(date) ?? 0 };
+  });
+}
+
+/* ------------------------------- Agendamentos ------------------------------- */
+
+export async function recentCronRuns(limit = 20) {
+  return db.select().from(cronRuns).orderBy(desc(cronRuns.startedAt)).limit(limit);
+}
+
+export async function lastCronRun(job: string) {
+  const [row] = await db.select().from(cronRuns).where(eq(cronRuns.job, job)).orderBy(desc(cronRuns.startedAt)).limit(1);
+  return row ?? null;
+}
+
+/* ---------------------------------- Erros ----------------------------------- */
+
+export async function recentErrors(limit = 30) {
+  return db.select().from(errorLog).orderBy(desc(errorLog.createdAt)).limit(limit);
+}
+
+/* ---------------------------- Status dos serviços ---------------------------- */
+
+export type ServiceStatus = { key: string; name: string; state: "ok" | "aviso" | "erro" | "desligado"; detail: string };
+
+export async function servicesStatus(now = new Date()): Promise<ServiceStatus[]> {
+  const out: ServiceStatus[] = [];
+  const dayAgo = new Date(now.getTime() - 86_400_000);
+
+  // Banco
+  try {
+    const started = Date.now();
+    await db.execute(sql`select 1`);
+    const ms = Date.now() - started;
+    out.push({ key: "banco", name: "Banco de dados (Neon)", state: ms < 1500 ? "ok" : "aviso", detail: `Respondeu em ${ms} ms.` });
+  } catch (error) {
+    out.push({ key: "banco", name: "Banco de dados (Neon)", state: "erro", detail: error instanceof Error ? error.message.slice(0, 120) : "Falha" });
+  }
+
+  // Agendador (lembretes a cada 15 min pelo cron-job.org)
+  const reminders = await lastCronRun("lembretes");
+  if (!reminders) {
+    out.push({ key: "agendador", name: "Lembretes (agendador externo)", state: "aviso", detail: "Nenhuma execução registrada ainda." });
+  } else {
+    const minutes = Math.round((now.getTime() - reminders.startedAt.getTime()) / 60_000);
+    const state = reminders.status === "erro" ? "erro" : minutes > 35 ? "aviso" : "ok";
+    out.push({ key: "agendador", name: "Lembretes (agendador externo)", state, detail: `Última execução há ${minutes} min (${reminders.status}).` });
+  }
+  const daily = await lastCronRun("diario");
+  out.push({
+    key: "diario",
+    name: "Resumo e limpeza diários (Vercel Cron)",
+    state: !daily ? "aviso" : daily.status === "erro" ? "erro" : now.getTime() - daily.startedAt.getTime() > 26 * 3_600_000 ? "aviso" : "ok",
+    detail: daily ? `Última execução em ${daily.startedAt.toISOString().slice(0, 16).replace("T", " ")} UTC (${daily.status}).` : "Nenhuma execução registrada ainda.",
+  });
+
+  // E-mail
+  const mail = emailConfig();
+  if (!mail) {
+    out.push({ key: "email", name: "E-mails transacionais", state: "desligado", detail: "Sem provedor configurado (BREVO_API_KEY ou RESEND_API_KEY + EMAIL_FROM)." });
+  } else {
+    const rows = await db
+      .select({ status: emailLog.status, n: count() })
+      .from(emailLog)
+      .where(and(gte(emailLog.createdAt, dayAgo), sql`${emailLog.provider} <> 'teste'`))
+      .groupBy(emailLog.status);
+    const by = Object.fromEntries(rows.map((r) => [r.status, r.n])) as Record<string, number>;
+    const errors = (by.erro ?? 0) + (by.limite ?? 0);
+    out.push({
+      key: "email",
+      name: `E-mails transacionais (${mail.provider === "brevo" ? "Brevo" : "Resend"})`,
+      state: errors > 0 ? "aviso" : "ok",
+      detail: `24 h: ${by.enviado ?? 0} enviados, ${by.erro ?? 0} com erro, ${by.limite ?? 0} barrados pelo teto (${emailDailyLimit()}/dia).`,
+    });
+  }
+
+  // Notificações
+  const [subs] = await db.select({ n: count() }).from(pushSubscriptions);
+  out.push(
+    vapidConfig()
+      ? { key: "push", name: "Notificações push", state: "ok", detail: `${subs?.n ?? 0} aparelhos inscritos.` }
+      : { key: "push", name: "Notificações push", state: "desligado", detail: "Sem chaves VAPID." },
+  );
+
+  // IA
+  const ai = aiConfig();
+  out.push(
+    ai
+      ? { key: "ia", name: "Assistente com IA", state: "ok", detail: `Provedor ${ai.provider === "anthropic" ? "Anthropic" : "compatível com OpenAI"}, modelo ${ai.model}.` }
+      : { key: "ia", name: "Assistente com IA", state: "desligado", detail: "Sem chave de IA: o assistente usa o modo básico, por regras." },
+  );
+
+  // Google
+  const [google] = await db.select({ n: count() }).from(googleAccounts);
+  out.push(
+    googleConfig()
+      ? { key: "google", name: "Google (login e Agenda)", state: "ok", detail: `${google?.n ?? 0} contas com o Google Agenda conectado.` }
+      : { key: "google", name: "Google (login e Agenda)", state: "desligado", detail: "Sem GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET." },
+  );
+  return out;
+}
+
+/* ----------------------------- Custos estimados ----------------------------- */
+
+export type CostLine = { service: string; plan: string; usage: string; limit: string; share: number | null; monthly: string; note?: string };
+
+/**
+ * Estimativa de custos operacionais: o app foi pensado para caber nos planos gratuitos. Onde há
+ * medida (banco, e-mails, IA, agendador), mostramos o uso em relação ao limite do plano gratuito.
+ * Limites de referência de dezembro de 2026; confirme sempre no site de cada provedor.
+ */
+export async function costEstimate(now = new Date()): Promise<CostLine[]> {
+  const today = utcDay(now);
+  const monthStart = `${today.slice(0, 8)}01`;
+  const [stats, usage, [emailsToday], cronMonth] = await Promise.all([
+    dbStats(),
+    db
+      .select({ service: apiUsage.service, metric: apiUsage.metric, value: sql<number>`sum(${apiUsage.value})::int` })
+      .from(apiUsage)
+      .where(gte(apiUsage.date, monthStart))
+      .groupBy(apiUsage.service, apiUsage.metric),
+    db
+      .select({ n: count() })
+      .from(emailLog)
+      .where(and(gte(emailLog.createdAt, new Date(`${today}T00:00:00Z`)), eq(emailLog.status, "enviado"))),
+    db.select({ n: count() }).from(cronRuns).where(gte(cronRuns.startedAt, new Date(`${monthStart}T00:00:00Z`))),
+  ]);
+  const used = (service: string, metric: string) => usage.find((u) => u.service === service && u.metric === metric)?.value ?? 0;
+  const mail = emailConfig();
+  return [
+    { service: "Vercel (hospedagem)", plan: "Hobby (gratuito)", usage: "Ver no painel da Vercel → Usage", limit: "Limites do plano Hobby", share: null, monthly: "R$ 0" },
+    {
+      service: "Neon (banco de dados)",
+      plan: "Free",
+      usage: `${(stats.sizeBytes / 1024 / 1024).toFixed(1)} MB armazenados`,
+      limit: "0,5 GB de armazenamento",
+      share: stats.sizeBytes / NEON_FREE_STORAGE_BYTES,
+      monthly: "R$ 0",
+      note: "O tempo de processamento (CU-horas) aparece no painel da Neon.",
+    },
+    {
+      service: mail ? `E-mails (${mail.provider === "brevo" ? "Brevo" : "Resend"})` : "E-mails",
+      plan: mail ? "Plano gratuito" : "Não configurado",
+      usage: `${emailsToday?.n ?? 0} enviados hoje`,
+      limit: mail?.provider === "resend" ? "100 por dia" : "300 por dia",
+      share: mail ? (emailsToday?.n ?? 0) / (mail.provider === "resend" ? 100 : 300) : null,
+      monthly: "R$ 0",
+    },
+    {
+      service: "IA (assistente e receitas)",
+      plan: aiConfig() ? "Conforme a chave configurada" : "Não configurada",
+      usage: `${used("ia", "requisicoes")} requisições no mês`,
+      limit: "Limites do plano gratuito do provedor",
+      share: null,
+      monthly: "R$ 0 no plano gratuito",
+    },
+    {
+      service: "cron-job.org (agendador)",
+      plan: "Gratuito",
+      usage: `${cronMonth[0]?.n ?? 0} execuções registradas no mês`,
+      limit: "Sem custo",
+      share: null,
+      monthly: "R$ 0",
+    },
+    { service: "Notificações push (Web Push)", plan: "Gratuito", usage: `${used("push", "enviadas")} enviadas no mês`, limit: "Sem custo", share: null, monthly: "R$ 0" },
+  ];
+}

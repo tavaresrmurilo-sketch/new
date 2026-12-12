@@ -2,6 +2,8 @@ import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getProfile, getSession } from "@/lib/auth/session";
+import { trackFeature } from "@/lib/activity";
+import { isEnabled } from "@/lib/flags";
 import { isAssistantRateLimited, loadHistory, runAssistantTurn } from "@/lib/ai/engine";
 import { TOOL_LABEL } from "@/lib/ai/labels";
 import { zonedNow } from "@/lib/dates";
@@ -37,6 +39,8 @@ export async function POST(request: Request) {
   const { message } = parsed.data;
   const userId = session.user.id;
 
+  if (!(await isEnabled("assistente"))) return NextResponse.json({ error: "O assistente está temporariamente desativado." }, { status: 503 });
+  await trackFeature(userId, "assistente");
   if (await isAssistantRateLimited(userId)) {
     return NextResponse.json({ error: "Muitas mensagens em pouco tempo. Aguarde alguns minutos." }, { status: 429 });
   }
