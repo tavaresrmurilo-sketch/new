@@ -177,6 +177,46 @@ Usa o mesmo cliente OAuth do Google Agenda. No Google Cloud Console, no cliente 
 
 **Login com Apple não está disponível:** o "Sign in with Apple" na web exige uma conta paga do Apple Developer Program (US$ 99 por ano), o que foge da regra de usar só serviços gratuitos.
 
+### Painel administrativo (`/admin`)
+
+Área exclusiva para quem administra o app, com permissão conferida no servidor a cada página e ação (quem não é administrador recebe "página não encontrada"). Ninguém consegue se dar o papel de administrador.
+
+**Ativar o primeiro administrador (uma vez só):**
+
+1. Entre no app com a sua conta.
+2. Na Vercel, abra **Settings → Environment Variables** e copie o valor de `ADMIN_SETUP_TOKEN`.
+3. Acesse `https://SEU-ENDERECO/admin/ativar` e cole o token.
+
+A ativação só funciona enquanto não existe nenhum administrador. Depois disso, outros administradores são nomeados no próprio painel (**Usuários → conta → Tornar administrador**), e tudo fica registrado em **Auditoria**.
+
+O que o painel mostra (só números agregados e dados de cadastro, nunca dados de saúde, refeições, anotações ou conversas):
+
+- **Visão geral:**
+  - total de usuários e pessoas ativas agora (últimos 10 minutos);
+  - DAU, semana e MAU;
+  - crescimento de cadastros e retenção por semana de cadastro;
+  - funcionalidades mais usadas;
+  - gráficos interativos com tabela acessível.
+- **Usuários:**
+  - busca e paginação;
+  - suspender ou reativar;
+  - encerrar sessões;
+  - mudar plano (sem cobrança);
+  - conceder ou retirar o papel de administrador;
+  - reenviar a confirmação de e-mail;
+  - excluir a conta (digitando o e-mail).
+- **Comunicados:** mensagem no topo do app para todos ou por plano, com notificação opcional (no máximo uma por dia).
+- **Planos:** Free e Premium, com a matriz de recursos. A cobrança não está ativa e nada é bloqueado (`PREMIUM_ENFORCED = false` em `src/lib/plans.ts`).
+- **Sistema:**
+  - status dos serviços (banco, agendador, e-mail, notificações, IA, Google);
+  - tamanho e tabelas do banco;
+  - consumo de APIs;
+  - custos estimados frente aos limites gratuitos;
+  - execuções agendadas e histórico de erros;
+  - **feature flags** para ligar e desligar o assistente, as receitas com IA, os comunicados, o link do profissional, o Google Agenda e os novos cadastros, sem novo deploy.
+
+As tarefas agendadas (`/api/cron/*`) usam uma trava no banco: duas chamadas ao mesmo tempo não rodam em dobro, e cada execução fica registrada.
+
 ### Link do profissional
 
 Em **Ajustes → Acesso do profissional**, gere um link (válido por 7, 30 ou 90 dias) e envie ao personal trainer ou professor. Sem criar conta, ele pode criar e editar fichas (exercícios, séries, repetições, cargas e descanso) e ver os treinos das últimas 6 semanas e as melhores marcas. Nada além disso fica visível. O link pode ser revogado a qualquer momento (até 5 ativos).
@@ -224,6 +264,7 @@ Modelo comentado: [`.env.example`](./.env.example).
 | `EMAIL_FROM` | com a chave acima | Remetente verificado no provedor, ex.: `PROJECT 2027 <contato@exemplo.com>`. |
 | `EMAIL_PROVIDER` | não | `brevo` ou `resend` (escolhido pela chave presente se faltar). |
 | `EMAIL_DAILY_LIMIT` | não | Teto de e-mails por dia (padrão 250; a Brevo gratuita permite 300). |
+| `ADMIN_SETUP_TOKEN` | para ativar o painel | Token (24+ caracteres) usado uma única vez em `/admin/ativar` para criar o primeiro administrador. |
 | `E2E_OUTBOX_SECRET` | só testes | Libera `/api/test/outbox`, que mostra só e-mails para domínios de teste (example.com). Sem ela, a rota não existe. |
 | `E2E_DATABASE_URL` | só testes | Banco descartável dos testes ponta a ponta (nome terminando em `_test`). |
 

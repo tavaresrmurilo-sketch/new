@@ -73,6 +73,8 @@ export async function GET(request: NextRequest) {
     return response;
   }
 
+  const [account] = await db.select({ suspendedAt: users.suspendedAt }).from(users).where(eq(users.id, userId)).limit(1);
+  if (account?.suspendedAt) return go("/entrar?google=suspensa");
   await db.update(oauthAccounts).set({ lastLoginAt: new Date() }).where(and(eq(oauthAccounts.provider, "google"), eq(oauthAccounts.subject, identity.sub)));
   await createSession(userId, "google");
   const profile = await getProfile(userId);

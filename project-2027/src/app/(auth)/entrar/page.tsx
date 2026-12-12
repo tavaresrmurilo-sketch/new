@@ -12,6 +12,7 @@ const GOOGLE_MESSAGES: Record<string, string> = {
   cancelado: "Login com Google cancelado.",
   erro: "Não foi possível entrar com o Google. Tente de novo.",
   indisponivel: "O login com Google não está disponível no momento.",
+  suspensa: "Esta conta está suspensa. Fale com o suporte pelo contato da Política de Privacidade.",
 };
 
 export default async function LoginPage({ searchParams }: PageProps<"/entrar">) {

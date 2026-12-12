@@ -5,7 +5,7 @@ import { appUrl } from "@/lib/env";
 export default function robots(): MetadataRoute.Robots {
   const base = appUrl();
   return {
-    rules: [{ userAgent: "*", allow: ["/$", "/privacidade", "/termos", "/cadastro", "/entrar"], disallow: ["/api/", "/instrutor/", "/onboarding", "/hoje", "/agenda", "/treino", "/nutricao", "/recuperacao", "/evolucao", "/assistente", "/ajustes"] }],
+    rules: [{ userAgent: "*", allow: ["/$", "/privacidade", "/termos", "/cadastro", "/entrar"], disallow: ["/api/", "/admin", "/instrutor/", "/onboarding", "/hoje", "/agenda", "/treino", "/nutricao", "/recuperacao", "/evolucao", "/assistente", "/ajustes"] }],
     ...(base ? { sitemap: `${base}/sitemap.xml` } : {}),
   };
 }

@@ -1,4 +1,5 @@
 import "server-only";
+import { recordApiUsage } from "@/lib/usage";
 import { and, asc, count, desc, eq, gte } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { aiConversations, aiMessages, type AssistantActionView, type Profile } from "@/lib/db/schema";
@@ -139,6 +140,7 @@ export async function runAssistantTurn(ctx: ToolContext, history: ChatTurn[], me
 
   try {
     const run = config.provider === "openai" ? runOpenAiTurn : runAnthropicTurn;
+    await recordApiUsage("ia", "requisicoes");
     const result = await run(config, ctx, history, message, out);
     if (!result.text.trim() && result.actions.length === 0) out.onText("Não consegui montar uma resposta agora. Pode reformular a pergunta?");
     if (result.notice) out.onText(`\n\n_${result.notice}_`);

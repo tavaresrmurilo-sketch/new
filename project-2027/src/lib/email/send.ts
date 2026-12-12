@@ -4,6 +4,7 @@ import { anonymize } from "@/lib/auth/rate-limit";
 import { db } from "@/lib/db";
 import { emailLog } from "@/lib/db/schema";
 import { emailConfig, emailDailyLimit, type EmailConfig } from "@/lib/env";
+import { recordApiUsage } from "@/lib/usage";
 
 export type EmailKind = "verificacao" | "conta_existente" | "nova_senha" | "senha_alterada" | "responsavel" | "comunicado";
 
@@ -104,10 +105,12 @@ export async function sendEmail(msg: EmailMessage): Promise<SendResult> {
   try {
     await deliver(cfg, { ...msg, to });
     await db.insert(emailLog).values({ kind: msg.kind, toHash, provider: cfg.provider, status: "enviado" });
+    await recordApiUsage("email", "enviados");
     return { ok: true };
   } catch (error) {
     const reason = error instanceof Error ? error.message.slice(0, 120) : "erro";
     await db.insert(emailLog).values({ kind: msg.kind, toHash, provider: cfg.provider, status: "erro", error: reason });
+    await recordApiUsage("email", "erros");
     console.error("[email] falha no envio", reason);
     return { ok: false, reason: "provider_error" };
   }

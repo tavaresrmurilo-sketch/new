@@ -1,5 +1,6 @@
 import { eq, inArray } from "drizzle-orm";
 import { NextResponse } from "next/server";
+import { trackFeature } from "@/lib/activity";
 import { getSession, getProfile } from "@/lib/auth/session";
 import { zonedNow } from "@/lib/dates";
 import { db } from "@/lib/db";
@@ -16,6 +17,7 @@ export async function GET() {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
   const userId = session.user.id;
+  await trackFeature(userId, "exportacao");
   const profile = await getProfile(userId);
 
   const [

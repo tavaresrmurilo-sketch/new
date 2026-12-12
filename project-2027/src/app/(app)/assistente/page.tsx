@@ -5,6 +5,7 @@ import { SheetButton } from "@/components/ui/sheet";
 import { assistantMode, getConversationMessages, listConversations } from "@/lib/ai/engine";
 import { ASSISTANT_SUGGESTIONS } from "@/lib/ai/labels";
 import { getContext } from "@/lib/context";
+import { isEnabled } from "@/lib/flags";
 import { relativeDayLabel, zonedNow } from "@/lib/dates";
 import { AssistantChat } from "./assistant-chat";
 import { ConversationList, type ConversationItem } from "./conversation-list";
@@ -18,6 +19,16 @@ export default async function AssistantPage({ searchParams }: PageProps<"/assist
   const c = typeof params.c === "string" && UUID.test(params.c) ? params.c : null;
   const q = typeof params.q === "string" ? params.q.slice(0, 500).trim() : "";
   const { user, profile, today, tz, age } = await getContext();
+  if (!(await isEnabled("assistente"))) {
+    return (
+      <div className="max-w-xl">
+        <h1 className="num text-[34px] font-bold uppercase leading-none tracking-tight">Assistente</h1>
+        <p className="mt-4 rounded-2xl border border-line bg-surface px-4 py-3 text-sm text-muted" role="status">
+          O assistente está temporariamente desativado. Os demais recursos do app funcionam normalmente.
+        </p>
+      </div>
+    );
+  }
 
   const conversations = await listConversations(user.id);
   if (c && !conversations.some((x) => x.id === c)) redirect("/assistente");

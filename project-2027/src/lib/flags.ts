@@ -1,0 +1,58 @@
+import "server-only";
+import { db } from "@/lib/db";
+import { featureFlags } from "@/lib/db/schema";
+
+/** Funcionalidades que o painel pode ligar e desligar sem novo deploy. */
+export const FLAGS = {
+  assistente: { label: "Assistente", description: "Conversa com o assistente (básico ou com IA).", default: true },
+  receitas_ia: { label: "Receitas com IA", description: "Gerar receitas com o provedor de IA (quando configurado).", default: true },
+  comunicados: { label: "Comunicados no app", description: "Exibe os comunicados ativos para as pessoas.", default: true },
+  link_profissional: { label: "Link do profissional", description: "Criar links para personal trainers editarem fichas.", default: true },
+  google_agenda: { label: "Google Agenda", description: "Conectar e sincronizar com o Google Agenda.", default: true },
+  cadastro: { label: "Novos cadastros", description: "Permite criar contas novas (com senha ou Google).", default: true },
+} as const;
+
+export type FlagKey = keyof typeof FLAGS;
+
+let cache: { at: number; values: Map<string, boolean> } | null = null;
+const TTL_MS = 30_000;
+
+async function load(): Promise<Map<string, boolean>> {
+  if (cache && Date.now() - cache.at < TTL_MS) return cache.values;
+  try {
+    const rows = await db.select().from(featureFlags);
+    cache = { at: Date.now(), values: new Map(rows.map((r) => [r.key, r.enabled])) };
+  } catch {
+    cache = { at: Date.now(), values: new Map() };
+  }
+  return cache.values;
+}
+
+/** Valor atual da flag (cache de 30 s por instância). */
+export async function isEnabled(key: FlagKey): Promise<boolean> {
+  const values = await load();
+  return values.get(key) ?? FLAGS[key].default;
+}
+
+export async function allFlags(): Promise<Array<{ key: FlagKey; label: string; description: string; enabled: boolean; isDefault: boolean }>> {
+  const values = await load();
+  return (Object.keys(FLAGS) as FlagKey[]).map((key) => ({
+    key,
+    label: FLAGS[key].label,
+    description: FLAGS[key].description,
+    enabled: values.get(key) ?? FLAGS[key].default,
+    isDefault: !values.has(key),
+  }));
+}
+
+export async function setFlag(key: FlagKey, enabled: boolean, adminId: string): Promise<void> {
+  await db
+    .insert(featureFlags)
+    .values({ key, enabled, updatedBy: adminId, updatedAt: new Date() })
+    .onConflictDoUpdate({ target: featureFlags.key, set: { enabled, updatedBy: adminId, updatedAt: new Date() } });
+  cache = null;
+}
+
+export function resetFlagCache(): void {
+  cache = null;
+}

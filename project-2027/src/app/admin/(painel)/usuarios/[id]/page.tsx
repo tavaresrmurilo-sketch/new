@@ -1,0 +1,155 @@
+import { and, count, desc, eq, gt } from "drizzle-orm";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { ActionButton, ConfirmButton } from "@/components/ui/confirm-button";
+import { PageHeader } from "@/components/ui/page-header";
+import { requireAdmin } from "@/lib/admin/auth";
+import { activityDays } from "@/lib/admin/metrics";
+import { db } from "@/lib/db";
+import { adminAuditLog, oauthAccounts, pushSubscriptions, sessions, users } from "@/lib/db/schema";
+import { emailAvailable } from "@/lib/email/send";
+import { ageOn } from "@/lib/profile-options";
+import { isUuid } from "@/lib/validation";
+import { resendUserVerification, revokeUserSessions, setUserPlan, setUserRole, setUserSuspended } from "../../../actions";
+import { DeleteUserForm } from "../../../_components/forms";
+
+export const metadata: Metadata = { title: "Conta" };
+export const dynamic = "force-dynamic";
+
+export default async function AdminUserPage({ params }: PageProps<"/admin/usuarios/[id]">) {
+  const admin = await requireAdmin();
+  const { id } = await params;
+  if (!isUuid(id)) notFound();
+  const [u] = await db.select().from(users).where(eq(users.id, id)).limit(1);
+  if (!u) notFound();
+  const [[live], logins, [devices], days30, history] = await Promise.all([
+    db.select({ n: count() }).from(sessions).where(and(eq(sessions.userId, u.id), gt(sessions.expiresAt, new Date()))),
+    db.select({ provider: oauthAccounts.provider, createdAt: oauthAccounts.createdAt }).from(oauthAccounts).where(eq(oauthAccounts.userId, u.id)),
+    db.select({ n: count() }).from(pushSubscriptions).where(eq(pushSubscriptions.userId, u.id)),
+    activityDays(u.id, 30),
+    db.select().from(adminAuditLog).where(eq(adminAuditLog.targetUserId, u.id)).orderBy(desc(adminAuditLog.createdAt)).limit(10),
+  ]);
+  const fmt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
+  const age = ageOn(u.birthDate, new Date().toISOString().slice(0, 10));
+  const self = u.id === admin.id;
+  return (
+    <div className="space-y-5">
+      <p className="text-sm">
+        <Link href="/admin/usuarios" className="font-semibold text-accent-bright hover:underline">
+          ← Usuários
+        </Link>
+      </p>
+      <PageHeader eyebrow="Conta" title={u.name} subtitle={u.email} />
+      <div className="flex flex-wrap gap-1.5">
+        {u.role === "admin" && <Badge tone="accent">Admin</Badge>}
+        {u.suspendedAt ? <Badge tone="danger">Suspensa desde {fmt.format(u.suspendedAt)}</Badge> : <Badge tone="ok">Ativa</Badge>}
+        <Badge tone={u.plan === "premium" ? "gold" : "neutral"}>{u.plan === "premium" ? "Premium" : "Free"}</Badge>
+        {u.emailVerifiedAt ? <Badge tone="ok">E-mail confirmado</Badge> : <Badge tone="warn">E-mail não confirmado</Badge>}
+        {age !== null && age < 18 && <Badge tone="warn">Menor de 18 anos</Badge>}
+      </div>
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Card>
+          <CardHeader label="Cadastro" title="Informações da conta" />
+          <CardBody>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+              <dt className="text-dim">Criada em</dt>
+              <dd className="text-fg">{fmt.format(u.createdAt)}</dd>
+              <dt className="text-dim">Faixa etária</dt>
+              <dd className="text-fg">{age === null ? "Não informada" : age < 18 ? "13 a 17 anos" : age >= 65 ? "65 anos ou mais" : "18 a 64 anos"}</dd>
+              <dt className="text-dim">Responsável</dt>
+              <dd className="text-fg">{age !== null && age < 18 ? (u.guardianConfirmedAt ? "Autorização confirmada" : u.guardianConsentAt ? "Ciência declarada" : "Pendente") : "Não se aplica"}</dd>
+              <dt className="text-dim">Entrar com</dt>
+              <dd className="text-fg">{[u.passwordSet ? "Senha" : null, ...logins.map((l) => (l.provider === "google" ? "Google" : l.provider))].filter(Boolean).join(" · ")}</dd>
+              <dt className="text-dim">Sessões ativas</dt>
+              <dd className="text-fg">{live?.n ?? 0}</dd>
+              <dt className="text-dim">Aparelhos com notificação</dt>
+              <dd className="text-fg">{devices?.n ?? 0}</dd>
+              <dt className="text-dim">Dias ativos (30 dias)</dt>
+              <dd className="text-fg">{days30}</dd>
+            </dl>
+            <p className="mt-4 text-xs text-dim">Por privacidade, o painel não mostra treinos, refeições, sono, hidratação, anotações nem conversas.</p>
+          </CardBody>
+        </Card>
+
+        <Card>
+          <CardHeader label="Ações" title="Gerenciar conta" />
+          <CardBody className="space-y-4">
+            <div className="flex flex-wrap gap-2">
+              {!self &&
+                (u.suspendedAt ? (
+                  <ActionButton action={setUserSuspended.bind(null, u.id, false)} variant="secondary" size="sm">
+                    Reativar conta
+                  </ActionButton>
+                ) : (
+                  <ConfirmButton action={setUserSuspended.bind(null, u.id, true)} size="sm" confirmLabel="Suspender?">
+                    Suspender conta
+                  </ConfirmButton>
+                ))}
+              <ConfirmButton action={revokeUserSessions.bind(null, u.id)} size="sm" confirmLabel="Encerrar sessões?">
+                Encerrar sessões
+              </ConfirmButton>
+              {emailAvailable() && !u.emailVerifiedAt && (
+                <ActionButton action={resendUserVerification.bind(null, u.id)} variant="secondary" size="sm">
+                  Reenviar confirmação
+                </ActionButton>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
+              <span className="text-sm text-muted">Plano:</span>
+              <ActionButton action={setUserPlan.bind(null, u.id, u.plan === "premium" ? "free" : "premium")} variant="secondary" size="sm">
+                {u.plan === "premium" ? "Mudar para Free" : "Mudar para Premium"}
+              </ActionButton>
+              <span className="text-xs text-dim">(sem cobrança)</span>
+            </div>
+            {!self && (
+              <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
+                <span className="text-sm text-muted">Papel:</span>
+                {u.role === "admin" ? (
+                  <ConfirmButton action={setUserRole.bind(null, u.id, "user")} size="sm" confirmLabel="Retirar admin?">
+                    Retirar administrador
+                  </ConfirmButton>
+                ) : (
+                  <ConfirmButton action={setUserRole.bind(null, u.id, "admin")} size="sm" confirmLabel="Tornar admin?">
+                    Tornar administrador
+                  </ConfirmButton>
+                )}
+              </div>
+            )}
+            {!self && u.role !== "admin" && (
+              <details className="rounded-2xl border border-danger/30 bg-danger/5">
+                <summary className="cursor-pointer list-none px-4 py-3 text-sm font-semibold text-danger marker:content-none">Excluir conta</summary>
+                <div className="border-t border-danger/20 px-4 pb-4 pt-3">
+                  <DeleteUserForm id={u.id} />
+                </div>
+              </details>
+            )}
+          </CardBody>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader label="Auditoria" title="Ações administrativas nesta conta" />
+        <CardBody>
+          {history.length === 0 ? (
+            <p className="text-sm text-muted">Nenhuma ação registrada.</p>
+          ) : (
+            <ul className="divide-y divide-line text-sm">
+              {history.map((h) => (
+                <li key={h.id} className="flex flex-wrap justify-between gap-2 py-2">
+                  <span className="text-fg">{h.action.replaceAll("_", " ")}</span>
+                  <span className="text-xs text-dim">
+                    {h.adminEmail} · {fmt.format(h.createdAt)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardBody>
+      </Card>
+    </div>
+  );
+}

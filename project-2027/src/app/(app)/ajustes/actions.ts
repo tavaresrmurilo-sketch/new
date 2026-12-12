@@ -10,6 +10,7 @@ import { sendGuardianRequest, sendVerification } from "@/lib/auth/account-email"
 import { destroyAllSessions, destroyOtherSessions, destroySession, getSession, requireUser } from "@/lib/auth/session";
 import { isDisposableEmail } from "@/lib/auth/disposable-domains";
 import { emailAvailable } from "@/lib/email/send";
+import { isEnabled } from "@/lib/flags";
 import { pingAnthropic } from "@/lib/ai/anthropic";
 import { pingOpenAi } from "@/lib/ai/openai";
 import { getContext } from "@/lib/context";
@@ -406,6 +407,7 @@ const shareSchema = z.object({
 
 export async function createShareLink(formData: FormData): Promise<ActionResult<{ token: string }>> {
   const { user } = await getContext();
+  if (!(await isEnabled("link_profissional"))) return fail("O link do profissional está temporariamente desativado.");
   const parsed = parse(shareSchema, formToObject(formData));
   if (!parsed.ok) return fail(parsed.error);
   if ((await listActiveShareLinks(user.id)).length >= MAX_ACTIVE_LINKS) return fail(`Você já tem ${MAX_ACTIVE_LINKS} links ativos. Revogue um antes de criar outro.`);

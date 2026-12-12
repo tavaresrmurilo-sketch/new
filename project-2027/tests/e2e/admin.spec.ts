@@ -1,0 +1,70 @@
+import { E2E } from "./env";
+import { expect, serverAction, test } from "./fixtures";
+
+/**
+ * Painel administrativo (só no servidor local: no app publicado, a conta de teste não deve
+ * virar a primeira administradora).
+ */
+test.describe("Painel administrativo", () => {
+  test.skip(E2E.remote, "Executado só no servidor local de testes.");
+
+  test("conta comum não vê o painel; ativação inicial com o token; métricas, comunicados, flags e auditoria", async ({ page }) => {
+    const denied = await page.goto("/admin");
+    expect(denied?.status()).toBe(404);
+    const deniedUsers = await page.goto("/admin/usuarios");
+    expect(deniedUsers?.status()).toBe(404);
+
+    await page.goto("/admin/ativar");
+    await page.fill("#adm-token", "token-errado-0000000000000000");
+    await page.getByRole("button", { name: "Ativar administração" }).click();
+    await expect(page.locator("[data-sonner-toast]").getByText("Token incorreto.")).toBeVisible();
+    await page.fill("#adm-token", E2E.adminToken);
+    await page.getByRole("button", { name: "Ativar administração" }).click();
+    await page.waitForURL(/\/admin$/);
+
+    // Visão geral com indicadores e gráficos interativos (com tabela acessível).
+    for (const label of ["Usuários", "Ativos agora", "Ativos hoje (DAU)", "Cadastros em 30 dias"]) {
+      await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
+    }
+    await expect(page.getByText("Pessoas ativas e cadastros por dia", { exact: true })).toBeVisible();
+    await expect(page.getByText("Quem volta nas semanas seguintes ao cadastro", { exact: true })).toBeVisible();
+
+    // Comunicado aparece no app e pode ser dispensado.
+    await page.goto("/admin/comunicados");
+    await page.fill("#an-title", "Aviso de teste");
+    await page.fill("#an-body", "Este comunicado foi publicado pelo teste ponta a ponta.");
+    await page.getByRole("button", { name: "Publicar comunicado" }).click();
+    await expect(page.locator("[data-sonner-toast]").getByText(/Comunicado publicado/)).toBeVisible();
+    await page.goto("/hoje");
+    const region = page.getByRole("region", { name: "Comunicados" });
+    await expect(region.getByText("Aviso de teste")).toBeVisible();
+    await serverAction(page, () => region.getByRole("button", { name: "Dispensar" }).click());
+    await page.reload();
+    await expect(page.getByText("Aviso de teste")).toHaveCount(0);
+
+    // Feature flag: desligar e religar as receitas com IA.
+    await page.goto("/admin/sistema");
+    await expect(page.getByText("Status dos serviços", { exact: true })).toBeVisible();
+    await expect(page.getByText("Banco de dados (Neon)", { exact: true })).toBeVisible();
+    const row = page.locator("li", { hasText: "Receitas com IA" });
+    await row.getByRole("button", { name: "Desligar" }).click();
+    await expect(row.getByText("Desligado")).toBeVisible();
+    await row.getByRole("button", { name: "Ligar" }).click();
+    await expect(row.getByText("Ligado")).toBeVisible();
+
+    // Gerenciar a própria conta na lista; plano sem cobrança.
+    await page.goto(`/admin/usuarios?q=${encodeURIComponent(E2E.person.email)}`);
+    await page.getByRole("link", { name: E2E.person.name }).click();
+    await expect(page.getByText("Informações da conta", { exact: true })).toBeVisible();
+    await expect(page.getByText(/não mostra treinos, refeições, sono/)).toBeVisible();
+    await page.getByRole("button", { name: "Mudar para Premium" }).click();
+    await expect(page.getByText("Premium", { exact: true }).first()).toBeVisible();
+    await page.getByRole("button", { name: "Mudar para Free" }).click();
+
+    // Auditoria registra tudo.
+    await page.goto("/admin/auditoria");
+    for (const action of ["ativou primeiro admin", "criou comunicado", "desligou funcionalidade", "ligou funcionalidade", "alterou plano"]) {
+      await expect(page.getByText(action, { exact: true }).first()).toBeVisible();
+    }
+  });
+});

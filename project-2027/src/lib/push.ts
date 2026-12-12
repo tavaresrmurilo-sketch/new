@@ -4,6 +4,7 @@ import { sendNotification, setVapidDetails, type WebPushError } from "web-push";
 import { db } from "@/lib/db";
 import { pushSubscriptions } from "@/lib/db/schema";
 import { vapidConfig } from "@/lib/env";
+import { recordApiUsage } from "@/lib/usage";
 
 export type PushPayload = { title: string; body: string; url?: string; tag?: string };
 
@@ -80,5 +81,7 @@ export async function sendPush(userId: string, payload: PushPayload): Promise<{ 
       }
     }),
   );
+  if (sent > 0) await recordApiUsage("push", "enviadas", sent);
+  if (failed > 0) await recordApiUsage("push", "falhas", failed);
   return { sent, failed };
 }

@@ -8,6 +8,7 @@ import { SectionTitle } from "@/components/ui/page-header";
 import { SheetButton } from "@/components/ui/sheet";
 import { getExerciseOptions, getHistory, getPlansWithItems, getStrengthBests } from "@/lib/data/training";
 import { addDays, formatDateBr, formatDateShort, weekdayLong, zonedNow } from "@/lib/dates";
+import { isEnabled } from "@/lib/flags";
 import { resolveShareLink } from "@/lib/share-links";
 import { LEVEL_LABEL, placePhrase } from "@/lib/profile-options";
 import { MUSCLE_GROUP_LABEL } from "@/lib/training/exercise-library";
@@ -56,7 +57,7 @@ function formatSet(s: { reps: number | null; loadKg: number | null; durationSec:
 
 export default async function InstructorPage({ params }: PageProps<"/instrutor/[token]">) {
   const { token } = await params;
-  const link = await resolveShareLink(token);
+  const link = (await isEnabled("link_profissional")) ? await resolveShareLink(token) : null;
 
   if (!link) {
     return (

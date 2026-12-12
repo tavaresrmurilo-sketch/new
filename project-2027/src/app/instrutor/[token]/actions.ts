@@ -12,6 +12,7 @@ import {
   updatePlanItemFor,
   type Actor,
 } from "@/lib/training/plan-mutations";
+import { isEnabled } from "@/lib/flags";
 import { resolveShareLink } from "@/lib/share-links";
 import { formToObject, zUuid } from "@/lib/validation";
 
@@ -24,6 +25,7 @@ const EXPIRED = "Este link expirou ou foi revogado. Peça um novo a quem compart
 
 async function access(token: string): Promise<{ userId: string; actor: Actor } | null> {
   if (typeof token !== "string") return null;
+  if (!(await isEnabled("link_profissional"))) return null;
   const link = await resolveShareLink(token);
   return link ? { userId: link.userId, actor: { kind: "instrutor", name: link.label } } : null;
 }

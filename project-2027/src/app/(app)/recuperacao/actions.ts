@@ -2,6 +2,7 @@
 
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
+import { trackFeature } from "@/lib/activity";
 import { done, fail, parse, revalidateApp, type ActionResult } from "@/lib/actions";
 import { getContext } from "@/lib/context";
 import { isValidDate, sleepDurationMinutes } from "@/lib/dates";
@@ -15,6 +16,7 @@ export async function addWater(amountMl: number, date?: string): Promise<ActionR
   const day = date && isValidDate(date) && date <= today ? date : today;
   if (!Number.isInteger(amountMl) || amountMl < 50 || amountMl > 2000) return fail("Quantidade inválida.");
   await db.insert(hydrationLogs).values({ userId: user.id, date: day, amountMl });
+  await trackFeature(user.id, "agua");
   revalidateApp();
   return done(`+${amountMl} ml registrados.`);
 }
@@ -55,6 +57,7 @@ export async function saveCheckin(formData: FormData): Promise<ActionResult> {
     .insert(wellnessCheckins)
     .values({ userId: user.id, ...values })
     .onConflictDoUpdate({ target: [wellnessCheckins.userId, wellnessCheckins.date], set: values });
+  await trackFeature(user.id, "checkin");
   revalidateApp();
   return done(pain ? "Check-in salvo. Com dor, não treine: descanse e, se continuar, procure um profissional de saúde." : "Check-in salvo.");
 }
@@ -79,6 +82,7 @@ export async function saveSleep(formData: FormData): Promise<ActionResult> {
     .insert(sleepLogs)
     .values({ userId: user.id, ...values })
     .onConflictDoUpdate({ target: [sleepLogs.userId, sleepLogs.date], set: values });
+  await trackFeature(user.id, "sono");
   revalidateApp();
   const h = Math.floor(durationMin / 60);
   const m = durationMin % 60;
@@ -127,6 +131,7 @@ export async function logMobility(slug: string, minutes: number): Promise<Action
   if (!routine) return fail("Rotina não encontrada.");
   const durationMin = Math.max(1, Math.min(120, Math.round(minutes)));
   await db.insert(mobilityLogs).values({ userId: user.id, date: today, routineSlug: routine.slug, durationMin });
+  await trackFeature(user.id, "mobilidade");
   revalidateApp();
   return done("Rotina de mobilidade registrada.");
 }

@@ -54,6 +54,7 @@ export default function PrivacyPage() {
           <li>Adaptar as recomendações à sua idade, aos seus objetivos e às limitações que você informar.</li>
           <li>Enviar as notificações que você ativar, nos horários que escolher.</li>
           <li>Proteger contas e o serviço contra acessos indevidos, cadastros automatizados e abusos.</li>
+          <li>Medir o uso de forma agregada (dias em que o app foi usado e quais funcionalidades), para melhorar o app e planejar a capacidade.</li>
         </ul>
         <p>Não usamos seus dados para publicidade, não traçamos perfil para terceiros e não vendemos informações.</p>
       </LegalSection>
@@ -136,6 +137,10 @@ export default function PrivacyPage() {
             senha desconecta todos os aparelhos. Com o envio de e-mails ativo, o cadastro não revela se um e-mail já tem conta.
           </li>
           <li>Em Ajustes › Segurança você vê os aparelhos conectados e pode desconectar cada um ou todos de uma vez.</li>
+          <li>
+            A equipe de administração acessa apenas dados de cadastro (nome, e-mail, datas, plano e situação da conta), para suporte e segurança, com permissão
+            conferida no servidor e todas as ações registradas. O painel não mostra treinos, refeições, sono, hidratação, anotações nem conversas.
+          </li>
         </ul>
       </LegalSection>
 
@@ -145,6 +150,7 @@ export default function PrivacyPage() {
           <li>Registros de tentativas de acesso: até 2 dias. Registro de notificações enviadas: até 7 dias. Sessões: até expirarem.</li>
           <li>Links enviados por e-mail: apagados 1 dia depois de usados ou vencidos. Registro de e-mails enviados (sem o endereço em texto): até 90 dias.</li>
           <li>Cadastros que exigem confirmação de e-mail e não são confirmados em 7 dias são apagados.</li>
+          <li>Métricas de uso (dias de uso e funcionalidades usadas): até 400 dias. Registro de erros do servidor: 30 dias. Registro de ações administrativas: 1 ano.</li>
           <li>Cópias de segurança do provedor de banco de dados são sobrescritas automaticamente em curto prazo.</li>
         </ul>
       </LegalSection>

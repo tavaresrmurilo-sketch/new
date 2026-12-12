@@ -1,5 +1,6 @@
 import { relations, sql } from "drizzle-orm";
 import {
+  bigint,
   bigserial,
   boolean,
   date,
@@ -107,6 +108,13 @@ export const users = pgTable("users", {
   /** Menores de 18: e-mail do responsável que confirma a autorização pelo link enviado. */
   guardianEmail: text("guardian_email"),
   guardianConfirmedAt: timestamp("guardian_confirmed_at", { withTimezone: true }),
+  /** "user" ou "admin". Só um administrador (ou a ativação inicial com token do servidor) muda isso. */
+  role: text("role").notNull().default("user"),
+  /** Plano da conta: "free" ou "premium" (sem cobrança ativa por enquanto). */
+  plan: text("plan").notNull().default("free"),
+  /** Conta suspensa por um administrador: não entra e as sessões são encerradas. */
+  suspendedAt: timestamp("suspended_at", { withTimezone: true }),
+  suspendedReason: text("suspended_reason"),
 });
 
 export const sessions = pgTable(
@@ -948,3 +956,138 @@ export type JournalEntry = typeof journalEntries.$inferSelect;
 export type SleepLog = typeof sleepLogs.$inferSelect;
 export type WellnessCheckin = typeof wellnessCheckins.$inferSelect;
 export type RestDay = typeof restDays.$inferSelect;
+
+/* -------------------------------------------------------------------------- */
+/* Administração, métricas e operação                                          */
+/* -------------------------------------------------------------------------- */
+
+/** Um registro por pessoa por dia em que ela usou o app (DAU, MAU e retenção). */
+export const dailyActivity = pgTable(
+  "daily_activity",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    date: date("date", { mode: "string" }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.date] }), index("daily_activity_date_idx").on(t.date)],
+);
+
+/** Uso das funcionalidades por dia (contagem por pessoa; o painel mostra só agregados). */
+export const featureUsage = pgTable(
+  "feature_usage",
+  {
+    date: date("date", { mode: "string" }).notNull(),
+    feature: text("feature").notNull(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    count: integer("count").notNull().default(1),
+  },
+  (t) => [primaryKey({ columns: [t.date, t.feature, t.userId] }), index("feature_usage_date_idx").on(t.date, t.feature)],
+);
+
+/** Comunicados da equipe exibidos no app (e, opcionalmente, enviados como notificação). */
+export const announcements = pgTable(
+  "announcements",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    audience: text("audience").notNull().default("todos"),
+    level: text("level").notNull().default("info"),
+    startsAt: timestamp("starts_at", { withTimezone: true }).defaultNow().notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }),
+    pushSentAt: timestamp("push_sent_at", { withTimezone: true }),
+    pushRecipients: integer("push_recipients"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("announcements_active_idx").on(t.startsAt, t.endsAt)],
+);
+
+export const announcementDismissals = pgTable(
+  "announcement_dismissals",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    announcementId: uuid("announcement_id")
+      .notNull()
+      .references(() => announcements.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.announcementId] })],
+);
+
+/** Registro das ações administrativas (quem fez, o quê, em qual conta). */
+export const adminAuditLog = pgTable(
+  "admin_audit_log",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    adminId: uuid("admin_id").references(() => users.id, { onDelete: "set null" }),
+    adminEmail: text("admin_email"),
+    action: text("action").notNull(),
+    /** Sem chave estrangeira: o histórico continua mesmo se a conta for excluída. */
+    targetUserId: uuid("target_user_id"),
+    details: jsonb("details").$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("admin_audit_created_idx").on(t.createdAt)],
+);
+
+/** Erros do servidor (sem dados pessoais nem conteúdo de formulários). */
+export const errorLog = pgTable(
+  "error_log",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    source: text("source").notNull(),
+    message: text("message").notNull(),
+    digest: text("digest"),
+    path: text("path"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("error_log_created_idx").on(t.createdAt)],
+);
+
+/** Liga e desliga funcionalidades sem novo deploy. */
+export const featureFlags = pgTable("feature_flags", {
+  key: text("key").primaryKey(),
+  enabled: boolean("enabled").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+});
+
+/** Consumo de serviços externos por dia (IA, e-mail, notificações, APIs). */
+export const apiUsage = pgTable(
+  "api_usage",
+  {
+    date: date("date", { mode: "string" }).notNull(),
+    service: text("service").notNull(),
+    metric: text("metric").notNull(),
+    value: bigint("value", { mode: "number" }).notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.date, t.service, t.metric] })],
+);
+
+/** Execuções das tarefas agendadas (lembretes, resumo, limpeza). */
+export const cronRuns = pgTable(
+  "cron_runs",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    job: text("job").notNull(),
+    status: text("status").notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    durationMs: integer("duration_ms"),
+    details: jsonb("details").$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+  },
+  (t) => [index("cron_runs_job_idx").on(t.job, t.startedAt)],
+);
+
+/** Trava curta por tarefa agendada: duas chamadas ao mesmo tempo não rodam em dobro. */
+export const cronLocks = pgTable("cron_locks", {
+  job: text("job").primaryKey(),
+  lockedUntil: timestamp("locked_until", { withTimezone: true }).notNull(),
+});

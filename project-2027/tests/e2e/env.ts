@@ -28,6 +28,8 @@ export const E2E = {
   cronSecret: process.env.E2E_CRON_SECRET ?? "e2e-cron-secret-0123456789abcdef",
   /** Segredo da caixa de saída de testes (e-mails para example.com). No modo remoto, o do servidor. */
   outboxSecret: process.env.E2E_OUTBOX_SECRET ?? (remoteUrl ? "" : "e2e-caixa-de-saida-0123456789abcdef"),
+  /** Token de ativação do primeiro administrador (só no servidor local de testes). */
+  adminToken: remoteUrl ? "" : "e2e-token-de-ativacao-admin-0123456789",
   /** Integrações que o servidor testado deve ter configuradas (no modo local, nenhuma). */
   expect: {
     push: flag("E2E_EXPECT_PUSH"),

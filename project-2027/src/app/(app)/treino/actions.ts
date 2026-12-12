@@ -3,6 +3,7 @@
 import { and, asc, eq, isNull, max } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { trackFeature } from "@/lib/activity";
 import { done, fail, parse, revalidateApp, type ActionResult } from "@/lib/actions";
 import { getContext } from "@/lib/context";
 import { getActiveSession, getLastPerformance, getPlan } from "@/lib/data/training";
@@ -65,6 +66,7 @@ export async function startSession(planId?: string | null): Promise<ActionResult
     .values({ userId: user.id, planId: resolvedPlanId, planName, date: today })
     .returning({ id: workoutSessions.id });
   if (rows.length > 0) await db.insert(workoutSets).values(rows.map((r) => ({ ...r, sessionId: session.id })));
+  await trackFeature(user.id, "treino_iniciado");
   revalidateApp();
   redirect(`/treino/sessao/${session.id}`);
 }
@@ -198,6 +200,7 @@ export async function finishSession(formData: FormData): Promise<ActionResult> {
     .update(workoutSessions)
     .set({ status: "concluida", finishedAt: new Date(), perceivedEffort: parsed.data.perceivedEffort, notes: parsed.data.notes })
     .where(eq(workoutSessions.id, session.id));
+  await trackFeature(userId, "treino_concluido");
   revalidateApp();
   redirect(`/treino/historico?concluido=${session.id}`);
 }
