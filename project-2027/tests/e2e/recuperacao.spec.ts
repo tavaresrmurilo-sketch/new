@@ -12,10 +12,14 @@ test.describe("Sono e recuperação", () => {
     await expect(dialog).toBeHidden();
     await expect(page.getByRole("button", { name: "Fazer check-in" })).toHaveCount(0);
 
+    // Total do dia (outros testes podem já ter registrado água hoje): soma 0,5 L ao que havia.
+    const total = page.locator("p", { has: page.getByText(/^de [\d,]+ L$/) }).first().locator("span").first();
+    const before = Number((await total.innerText()).replace(",", "."));
+    const expected = (before + 0.5).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
     await serverAction(page, () => page.getByRole("button", { name: /500 ml/ }).first().click());
-    await expect(page.getByText("0,5", { exact: true }).first()).toBeVisible();
+    await expect(total).toHaveText(expected);
     await page.reload();
-    await expect(page.getByText("0,5", { exact: true }).first()).toBeVisible();
+    await expect(total).toHaveText(expected);
   });
 
   test("registra a noite de sono", async ({ page }) => {

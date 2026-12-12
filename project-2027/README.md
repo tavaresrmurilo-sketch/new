@@ -161,6 +161,8 @@ O cadastro é aberto a qualquer pessoa a partir de 13 anos, sem código de convi
 
 Em caso de ataque, `SIGNUP_MODE=convite` (exige `SIGNUP_CODE`) ou `SIGNUP_MODE=fechado` interrompem novos cadastros sem afetar quem já usa o app.
 
+**Contas criadas antes do cadastro público** passam uma vez pela configuração inicial, já preenchida com a rotina e as preferências salvas, para informar a data de nascimento e os objetivos e aceitar os Termos, a Política de Privacidade e o uso dos dados de saúde. O histórico, os planos e o início da jornada continuam os mesmos.
+
 ## Todas as variáveis
 
 Modelo comentado: [`.env.example`](./.env.example).

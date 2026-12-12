@@ -91,7 +91,6 @@ export async function completeOnboarding(formData: FormData): Promise<ActionResu
     trainingPlace: data.trainingPlace,
     activities: data.activities,
     limitations: data.limitations,
-    prepStartDate: today,
     gymDays: data.gymDays,
     gymTime: data.gymTime,
     gymDurationMin: data.gymDurationMin,
@@ -111,10 +110,14 @@ export async function completeOnboarding(formData: FormData): Promise<ActionResu
     habitsTime: shiftTime(data.sleepTime, -150),
   };
 
+  // Conta que já usava o app (anterior ao cadastro público): mantém o início da jornada, os
+  // horários das refeições e as preferências de notificação já ajustadas.
+  const [current] = await db.select({ onboardedAt: profiles.onboardedAt }).from(profiles).where(eq(profiles.userId, session.id)).limit(1);
+  const startsNow = !current?.onboardedAt;
   await db
     .insert(profiles)
-    .values({ userId: session.id, mealTimes: DEFAULT_MEAL_TIMES, notificationPrefs, returnLabel: "Meu marco", ...values })
-    .onConflictDoUpdate({ target: profiles.userId, set: values });
+    .values({ userId: session.id, mealTimes: DEFAULT_MEAL_TIMES, notificationPrefs, returnLabel: "Meu marco", prepStartDate: today, ...values })
+    .onConflictDoUpdate({ target: profiles.userId, set: startsNow ? { ...values, prepStartDate: today } : values });
   await db.update(users).set(userUpdate).where(eq(users.id, session.id));
 
   if (checkbox(formData, "createHabits")) {

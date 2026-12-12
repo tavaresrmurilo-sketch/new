@@ -49,14 +49,33 @@ export type OnboardingAccount = {
   guardianConsented: boolean;
 };
 
-export function OnboardingWizard({ account }: { account: OnboardingAccount }) {
+/** Valores já salvos (contas anteriores ao cadastro público que estão completando o perfil). */
+export type OnboardingDefaults = {
+  goals: string[];
+  experienceLevel: string;
+  trainingPlace: string;
+  activities: string[];
+  limitations: string;
+  gymDays: string[];
+  gymTime: string;
+  gymDurationMin: number;
+  wakeTime: string;
+  sleepTime: string;
+  dietaryPattern: string;
+  allergies: string[];
+  dislikes: string;
+  likes: string;
+  hydrationGoalMl: number;
+};
+
+export function OnboardingWizard({ account, defaults }: { account: OnboardingAccount; defaults?: OnboardingDefaults }) {
   const [step, setStep] = useState(0);
   const timezone = useSyncExternalStore(noSubscribe, deviceTimezone, () => "");
   const today = useSyncExternalStore(noSubscribe, deviceToday, () => "");
   const [birthDate, setBirthDate] = useState(account.birthDate ?? "");
-  const [goals, setGoals] = useState<string[]>([]);
-  const [place, setPlace] = useState("academia");
-  const [level, setLevel] = useState("iniciante");
+  const [goals, setGoals] = useState<string[]>(defaults?.goals ?? []);
+  const [place, setPlace] = useState(defaults?.trainingPlace ?? "academia");
+  const [level, setLevel] = useState(defaults?.experienceLevel ?? "iniciante");
 
   const age = today ? ageOn(birthDate, today) : null;
   const group = ageGroupOf(age);
@@ -114,7 +133,16 @@ export function OnboardingWizard({ account }: { account: OnboardingAccount }) {
           </p>
         </div>
 
-        <Step index={0} step={step} title="Sobre você" subtitle="Seus objetivos personalizam o painel, os treinos, as receitas e os lembretes.">
+        <Step
+          index={0}
+          step={step}
+          title={defaults ? "Atualize seu perfil" : "Sobre você"}
+          subtitle={
+            defaults
+              ? "O PROJECT 2027 agora é aberto a todos e personaliza tudo pelos seus objetivos. Confirme seus dados — sua rotina e seu histórico continuam salvos."
+              : "Seus objetivos personalizam o painel, os treinos, as receitas e os lembretes."
+          }
+        >
           <Field label="Nome" htmlFor="name">
             <Input id="name" name="name" defaultValue={account.name} required minLength={2} maxLength={60} autoComplete="given-name" />
           </Field>
@@ -133,13 +161,13 @@ export function OnboardingWizard({ account }: { account: OnboardingAccount }) {
             </Field>
           )}
           <Field label={`Seus objetivos (até ${MAX_GOALS})`} hint={minor ? "Para menores de 18 anos, o foco é saúde, energia e bons hábitos — sem metas de peso." : undefined}>
-            <ChipGroup name="goals" options={goalOptions} size="sm" />
+            <ChipGroup name="goals" options={goalOptions} size="sm" defaultValue={defaults?.goals} />
           </Field>
           <Field label="Experiência com atividade física">
             <div className="grid gap-2">
               {LEVELS.map((l) => (
                 <label key={l.value} className="cursor-pointer">
-                  <input type="radio" name="experienceLevel" value={l.value} defaultChecked={l.value === "iniciante"} className="peer sr-only" required />
+                  <input type="radio" name="experienceLevel" value={l.value} defaultChecked={l.value === (defaults?.experienceLevel ?? "iniciante")} className="peer sr-only" required />
                   <span className="flex min-h-14 flex-col justify-center rounded-2xl border border-line bg-surface-2 px-4 py-2.5 transition-colors peer-checked:border-accent-line peer-checked:bg-accent-soft peer-focus-visible:outline-2 peer-focus-visible:outline-accent">
                     <span className="text-[15px] font-semibold text-fg">{l.label}</span>
                     <span className="text-xs text-muted">{l.description}</span>
@@ -152,20 +180,20 @@ export function OnboardingWizard({ account }: { account: OnboardingAccount }) {
 
         <Step index={1} step={step} title="Atividade física" subtitle="Onde, quando e como você gosta de se movimentar. Tudo pode ser ajustado depois.">
           <Field label="Onde você vai treinar">
-            <ChipGroup name="trainingPlace" type="radio" options={PLACES} defaultValue={["academia"]} />
+            <ChipGroup name="trainingPlace" type="radio" options={PLACES} defaultValue={[defaults?.trainingPlace ?? "academia"]} />
           </Field>
           <Field label="Atividades de que você gosta (opcional)">
-            <ChipGroup name="activities" size="sm" options={ACTIVITIES} />
+            <ChipGroup name="activities" size="sm" options={ACTIVITIES} defaultValue={defaults?.activities} />
           </Field>
           <Field label="Dias de treino" hint="Os outros dias ficam para descanso e recuperação.">
-            <ChipGroup name="gymDays" options={WEEKDAYS} defaultValue={["1", "3", "5"]} />
+            <ChipGroup name="gymDays" options={WEEKDAYS} defaultValue={defaults?.gymDays ?? ["1", "3", "5"]} />
           </Field>
           <div className="grid grid-cols-2 gap-4">
             <Field label="Horário do treino" htmlFor="gymTime">
-              <Input id="gymTime" name="gymTime" type="time" defaultValue="18:00" required />
+              <Input id="gymTime" name="gymTime" type="time" defaultValue={defaults?.gymTime ?? "18:00"} required />
             </Field>
             <Field label="Duração (min)" htmlFor="gymDurationMin">
-              <Input id="gymDurationMin" name="gymDurationMin" type="number" inputMode="numeric" min={10} max={240} defaultValue={50} required />
+              <Input id="gymDurationMin" name="gymDurationMin" type="number" inputMode="numeric" min={10} max={240} defaultValue={defaults?.gymDurationMin ?? 50} required />
             </Field>
           </div>
           <Field
@@ -173,17 +201,17 @@ export function OnboardingWizard({ account }: { account: OnboardingAccount }) {
             htmlFor="limitations"
             hint="Ex.: dor no joelho, pressão alta, gestação. Com qualquer condição de saúde, converse com um profissional antes de começar."
           >
-            <Textarea id="limitations" name="limitations" rows={2} maxLength={300} />
+            <Textarea id="limitations" name="limitations" rows={2} maxLength={300} defaultValue={defaults?.limitations} />
           </Field>
         </Step>
 
         <Step index={2} step={step} title="Sua rotina" subtitle="Horários base para os lembretes de água, refeições, treino, alongamento e sono.">
           <div className="grid grid-cols-2 gap-4">
             <Field label="Acordar" htmlFor="wakeTime">
-              <Input id="wakeTime" name="wakeTime" type="time" defaultValue="07:00" required />
+              <Input id="wakeTime" name="wakeTime" type="time" defaultValue={defaults?.wakeTime ?? "07:00"} required />
             </Field>
             <Field label="Dormir" htmlFor="sleepTime">
-              <Input id="sleepTime" name="sleepTime" type="time" defaultValue="23:00" required />
+              <Input id="sleepTime" name="sleepTime" type="time" defaultValue={defaults?.sleepTime ?? "23:00"} required />
             </Field>
           </div>
           <p className="-mt-1 text-xs leading-relaxed text-dim">Referência de sono para a sua idade: {sleep.text}.</p>
@@ -193,18 +221,18 @@ export function OnboardingWizard({ account }: { account: OnboardingAccount }) {
           <Field label="Padrão alimentar">
             <Segmented
               name="dietaryPattern"
-              defaultValue="onivoro"
+              defaultValue={defaults?.dietaryPattern ?? "onivoro"}
               options={Object.entries(DIET_LABEL).map(([value, label]) => ({ value, label: label.split(" (")[0] }))}
             />
           </Field>
           <Field label="Alergias ou intolerâncias" hint="Receitas com esses itens não serão sugeridas.">
-            <ChipGroup name="allergies" size="sm" options={Object.entries(ALLERGEN_LABEL).map(([value, label]) => ({ value, label }))} />
+            <ChipGroup name="allergies" size="sm" options={Object.entries(ALLERGEN_LABEL).map(([value, label]) => ({ value, label }))} defaultValue={defaults?.allergies} />
           </Field>
           <Field label="Alimentos que você não come ou não gosta" htmlFor="dislikes" hint="Separe por vírgula. Ex.: beterraba, berinjela">
-            <Textarea id="dislikes" name="dislikes" rows={2} maxLength={600} />
+            <Textarea id="dislikes" name="dislikes" rows={2} maxLength={600} defaultValue={defaults?.dislikes} />
           </Field>
           <Field label="Alimentos favoritos" htmlFor="likes" hint="Ganham prioridade nas sugestões.">
-            <Textarea id="likes" name="likes" rows={2} maxLength={600} />
+            <Textarea id="likes" name="likes" rows={2} maxLength={600} defaultValue={defaults?.likes} />
           </Field>
         </Step>
 
@@ -228,7 +256,7 @@ export function OnboardingWizard({ account }: { account: OnboardingAccount }) {
               min={500}
               max={6000}
               step={100}
-              defaultValue={defaultHydrationGoal(group)}
+              defaultValue={defaults?.hydrationGoalMl ?? defaultHydrationGoal(group)}
               required
             />
           </Field>

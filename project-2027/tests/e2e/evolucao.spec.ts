@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, serverAction, test } from "./fixtures";
 
 test.describe("Evolução individual", () => {
   test("marca pessoal registrada aparece na lista", async ({ page }) => {
@@ -28,7 +28,7 @@ test.describe("Evolução individual", () => {
 
     const progress = page.locator('input[id^="gp-"]').first();
     await progress.fill("6");
-    await page.getByRole("button", { name: "Atualizar" }).first().click();
+    await serverAction(page, () => page.getByRole("button", { name: "Atualizar" }).first().click());
     await page.reload();
     await expect(page.locator('input[id^="gp-"]').first()).toHaveValue("6");
   });
@@ -37,7 +37,7 @@ test.describe("Evolução individual", () => {
     await page.goto("/evolucao/diario");
     await page.locator("#jf-content-new").fill("Treino leve, comi bem e dormi cedo. Amanhã: alongar antes de dormir.");
     await page.locator("#jf-tags-new").fill("treino, sono");
-    await page.getByRole("button", { name: "Salvar no diário" }).click();
+    await serverAction(page, () => page.getByRole("button", { name: "Salvar no diário" }).click());
     await expect(page.getByText("Treino leve, comi bem e dormi cedo.", { exact: false }).first()).toBeVisible();
   });
 

@@ -1,8 +1,9 @@
 import { asc, eq, inArray } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import { planWeek } from "@/app/(app)/nutricao/actions";
 import { completeOnboarding } from "@/app/onboarding/actions";
 import { db } from "@/lib/db";
-import { exercises, habits, profiles, users, workoutPlanExercises, workoutPlans } from "@/lib/db/schema";
+import { exercises, habits, profiles, users, workoutPlanExercises, workoutPlans, workoutSessions } from "@/lib/db/schema";
 import { assignWeekdays, templateSetFor, TEMPLATE_BY_KEY } from "@/lib/training/templates";
 import { starterHabits } from "@/lib/profile-options";
 import { actAs, birthDateForAge, createUser, expectRedirect, onboardingForm, register, signOut, today } from "./helpers";
@@ -106,6 +107,44 @@ describe("configuração inicial personalizada", () => {
     expect((await db.select().from(profiles).where(eq(profiles.userId, user.id))).length).toBe(0);
     signOut();
     await expectRedirect(completeOnboarding(onboardingForm()), "/entrar");
+  });
+
+  it("conta anterior ao cadastro público é levada a completar o perfil, sem perder rotina nem histórico", async () => {
+    const user = await createUser({ onboarding: { gymTime: "06:00", gymDays: ["2", "4", "6"] } });
+    // Como as contas criadas antes desta versão: sem data de nascimento, sem aceites e sem objetivos.
+    await db.update(users).set({ birthDate: null, termsAcceptedAt: null, healthConsentAt: null }).where(eq(users.id, user.id));
+    await db.update(profiles).set({ prepStartDate: "2026-12-05", goals: [] }).where(eq(profiles.userId, user.id));
+    await db.insert(workoutSessions).values({ userId: user.id, planName: "Treino antigo", date: "2026-12-06", status: "concluida" });
+    const plansBefore = (await plansOf(user.id)).length;
+
+    actAs(user);
+    await expectRedirect(planWeek(false), "/onboarding");
+    expect(await completeOnboarding(onboardingForm({ birthDate: birthDateForAge(15), goals: ["desempenho"] }))).toMatchObject({ ok: false });
+    await expectRedirect(
+      completeOnboarding(
+        onboardingForm({
+          birthDate: birthDateForAge(15),
+          guardianConsent: "on",
+          acceptTerms: "on",
+          healthConsent: "on",
+          goals: ["desempenho", "energia", "perder_peso"],
+          gymTime: "06:00",
+          gymDays: ["2", "4", "6"],
+        }),
+      ),
+      "/hoje",
+    );
+    const p = await profileOf(user.id);
+    expect(p.prepStartDate).toBe("2026-12-05");
+    expect(p.goals).toEqual(["desempenho", "energia"]); // menor de idade: sem meta de perda de peso
+    expect(p).toMatchObject({ gymTime: "06:00", gymDays: [2, 4, 6] });
+    const [row] = await db.select().from(users).where(eq(users.id, user.id));
+    expect(row).toMatchObject({ birthDate: birthDateForAge(15) });
+    expect(row?.termsAcceptedAt).toBeInstanceOf(Date);
+    expect(row?.guardianConsentAt).toBeInstanceOf(Date);
+    expect((await plansOf(user.id)).length).toBe(plansBefore);
+    expect(await db.select().from(workoutSessions).where(eq(workoutSessions.userId, user.id))).toHaveLength(1);
+    expect(await planWeek(false)).toMatchObject({ ok: true });
   });
 
   it("contas antigas sem data de nascimento informam a data e os aceites na configuração", async () => {
