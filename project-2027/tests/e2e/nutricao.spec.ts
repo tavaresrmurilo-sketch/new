@@ -46,6 +46,18 @@ test.describe("Alimentação", () => {
     await expect(page.getByRole("button", { name: /^Marcar .+ como comprado$/i }).first()).toBeVisible();
   });
 
+  test("filtros de receitas acessíveis, vegetarianas e veganas", async ({ page }) => {
+    await page.goto("/nutricao/receitas");
+    await page.getByRole("link", { name: "Acessíveis" }).click();
+    await page.waitForURL(/acessivel=1/);
+    await expect(page.getByRole("link", { name: "Acessíveis" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator('a[href^="/nutricao/receitas/"]').first()).toBeVisible();
+    await page.getByRole("link", { name: "Veganas" }).click();
+    await page.waitForURL(/vegano=1/);
+    await expect(page.getByRole("link", { name: "Veganas" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("main").getByText(/\bovos?\b|frango|leite de vaca/i)).toHaveCount(0);
+  });
+
   test("lista de compras: adicionar e marcar como comprado", async ({ page }) => {
     await page.goto("/nutricao/compras");
     await page.locator("#shop-items").fill("granola, iogurte natural");

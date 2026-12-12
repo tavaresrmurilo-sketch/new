@@ -48,6 +48,7 @@ export async function GET() {
     conversations,
     messages,
     shareLinks,
+    foodDiary,
   ] = await Promise.all([
     db.select().from(t.tasks).where(eq(t.tasks.userId, userId)),
     db.select().from(t.events).where(eq(t.events.userId, userId)),
@@ -79,6 +80,7 @@ export async function GET() {
       .select({ id: t.shareLinks.id, label: t.shareLinks.label, createdAt: t.shareLinks.createdAt, expiresAt: t.shareLinks.expiresAt, revokedAt: t.shareLinks.revokedAt })
       .from(t.shareLinks)
       .where(eq(t.shareLinks.userId, userId)),
+    db.select().from(t.foodEntries).where(eq(t.foodEntries.userId, userId)),
   ]);
 
   const planIds = plans.map((p) => p.id);
@@ -124,7 +126,7 @@ export async function GET() {
     profile,
     agenda: { tasks, events, habits, habitLogs },
     training: { customExercises: exercises, plans, planItems, sessions, sets },
-    nutrition: { recipes, favorites, pantry, shopping, meals },
+    nutrition: { recipes, favorites, pantry, shopping, meals, foodDiary },
     sports: { competitions, results, dives, records, goals, standards, journal },
     recovery: { sleep, hydration, checkins, restDays, mobility },
     assistant: { conversations, messages },
