@@ -44,7 +44,7 @@ export default async function AchievementsPage() {
       <EvoNav />
 
       <div className="grid gap-4 lg:grid-cols-12">
-        <MissionsCard level={g.level} streak={g.streak} missions={g.missions} className="lg:col-span-5" href="/hoje" />
+        <MissionsCard level={g.level} streak={g.streak} missions={g.missions} className="lg:col-span-5" showLink={false} />
 
         <Card className="lg:col-span-7">
           <CardHeader label="Desafios da semana" icon={<Swords className="size-3.5" />} title="Mudam toda segunda-feira" />

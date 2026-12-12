@@ -5,11 +5,17 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import type { Level, Mission } from "@/lib/gamification/engine";
 
 /** Nível, sequência e as missões de hoje (no painel Hoje e em Conquistas). */
-export function MissionsCard({ level, streak, missions, className, href = "/evolucao/conquistas" }: { level: Level; streak: number; missions: Mission[]; className?: string; href?: string }) {
+export function MissionsCard({ level, streak, missions, className, showLink = true }: { level: Level; streak: number; missions: Mission[]; className?: string; showLink?: boolean }) {
   const done = missions.filter((m) => m.done).length;
   return (
     <Card className={className}>
-      <CardHeader label="Missões de hoje" icon={<Trophy className="size-3.5" />} title={`${done} de ${missions.length} feitas`} href={href} hrefLabel="Conquistas" />
+      <CardHeader
+        label="Missões de hoje"
+        icon={<Trophy className="size-3.5" />}
+        title={`${done} de ${missions.length} feitas`}
+        href={showLink ? "/evolucao/conquistas" : undefined}
+        hrefLabel={showLink ? "Conquistas" : undefined}
+      />
       <CardBody className="pt-3">
         <div className="flex items-center gap-4">
           <div className="min-w-0 flex-1">

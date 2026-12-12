@@ -55,9 +55,15 @@ beforeAll(async () => {
   await setPrefs(capped, { habitsTime: "20:30", stretchTime: "20:30", maxPerDay: 1 });
 });
 
-afterAll(() => {
+afterAll(async () => {
   process.env.VAPID_PUBLIC_KEY = "";
   process.env.VAPID_PRIVATE_KEY = "";
+  // O banco é compartilhado entre os arquivos de teste e o executor processa todas as contas:
+  // sem estes aparelhos, os outros testes do executor não são afetados pela ordem de execução.
+  for (const u of [quiet, capped]) {
+    await db.delete(t.pushSubscriptions).where(eq(t.pushSubscriptions.userId, u.id));
+    await db.delete(t.snoozedReminders).where(eq(t.snoozedReminders.userId, u.id));
+  }
 });
 
 describe("notificações: silêncio, limite e adiar", () => {
