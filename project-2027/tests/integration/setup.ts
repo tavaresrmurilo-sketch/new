@@ -3,7 +3,7 @@ import { request } from "./request";
 
 // As ações usam headers() e cookies() do Next; aqui elas leem a requisição simulada.
 vi.mock("next/headers", () => ({
-  headers: async () => new Headers({ "x-forwarded-for": request.ip, "user-agent": request.userAgent }),
+  headers: async () => new Headers({ "x-forwarded-for": request.ip, "user-agent": request.userAgent, ...Object.fromEntries(request.headers) }),
   cookies: async () => ({
     get: (name: string) => (request.cookies.has(name) ? { name, value: request.cookies.get(name)! } : undefined),
     getAll: () => [...request.cookies].map(([name, value]) => ({ name, value })),

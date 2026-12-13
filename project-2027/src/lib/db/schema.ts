@@ -133,6 +133,8 @@ export const users = pgTable("users", {
   role: text("role").notNull().default("user"),
   /** Plano da conta: "free" ou "premium" (sem cobrança ativa por enquanto). */
   plan: text("plan").notNull().default("free"),
+  /** Conta de teste (e-mail de domínio reservado a testes): fica fora das métricas e do painel de uso. */
+  isTest: boolean("is_test").notNull().default(false),
   /** Conta suspensa por um administrador: não entra e as sessões são encerradas. */
   suspendedAt: timestamp("suspended_at", { withTimezone: true }),
   suspendedReason: text("suspended_reason"),

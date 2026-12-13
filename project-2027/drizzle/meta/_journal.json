@@ -85,6 +85,13 @@
       "when": 1797136180073,
       "tag": "0011_reminder_status",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797170125045,
+      "tag": "0012_test_accounts",
+      "breakpoints": true
     }
   ]
 }
