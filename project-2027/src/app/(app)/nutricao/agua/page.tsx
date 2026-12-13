@@ -61,7 +61,7 @@ export default async function WaterPage() {
                   <li key={w.id} className="flex items-center gap-1 rounded-full border border-line bg-surface-2 py-1 pl-3 pr-1 text-xs text-muted">
                     <span className="num font-semibold text-fg">{w.amountMl} ml</span>
                     <span>· {timeOf(w.createdAt)}</span>
-                    <ConfirmButton action={deleteWater.bind(null, w.id)} size="icon-sm" confirmLabel="Remover?" ariaLabel={`Remover ${w.amountMl} ml das ${timeOf(w.createdAt)}`} className="size-7">
+                    <ConfirmButton action={deleteWater.bind(null, w.id)} size="icon-sm" confirmLabel="Remover?" ariaLabel={`Remover ${w.amountMl} ml das ${timeOf(w.createdAt)}`} className="relative size-7 before:absolute before:-inset-2 before:content-['']">
                       <Trash2 className="size-3.5" />
                     </ConfirmButton>
                   </li>

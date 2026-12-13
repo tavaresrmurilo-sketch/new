@@ -59,11 +59,13 @@ export default async function TodayRemindersPage() {
               {items.map((item) => {
                 const status = STATUS[item.status];
                 const editable = item.status === "proximo" || item.status === "perdido";
+                const faded = item.status === "pulado" || item.status === "perdido";
                 return (
-                  <li key={item.key} className={cn("flex items-start gap-3 py-3.5", (item.status === "pulado" || item.status === "perdido") && "opacity-70")}>
-                    <span className="num w-12 shrink-0 pt-0.5 text-lg font-bold tabular-nums text-fg">{item.time}</span>
+                  <li key={item.key} className="flex items-start gap-3 py-3.5">
+                    {/* Pulados e não enviados ficam em tom suave (cor do texto, sem opacidade: o contraste continua AA). */}
+                    <span className={cn("num w-12 shrink-0 pt-0.5 text-lg font-bold tabular-nums", faded ? "text-muted" : "text-fg")}>{item.time}</span>
                     <div className="min-w-0 flex-1">
-                      <p className="text-[15px] font-semibold leading-snug text-fg">{item.title}</p>
+                      <p className={cn("text-[15px] font-semibold leading-snug", faded ? "text-muted" : "text-fg")}>{item.title}</p>
                       <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-muted">{item.body}</p>
                       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                         <Badge tone={status.tone}>{item.status === "adiado" && item.snoozedTo ? `Adiado para ${item.snoozedTo}` : status.label}</Badge>

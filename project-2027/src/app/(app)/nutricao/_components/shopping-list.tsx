@@ -71,7 +71,8 @@ export function ShoppingList({ items }: { items: ShoppingItemView[] }) {
         aria-pressed={item.checked}
         aria-label={item.checked ? `Desmarcar ${item.name}` : `Marcar ${item.name} como comprado`}
         className={cn(
-          "flex size-7 shrink-0 items-center justify-center rounded-lg border transition-colors active:scale-90",
+          // A área de toque vai além da caixinha (44 px), sem mudar o visual.
+          "relative flex size-7 shrink-0 items-center justify-center rounded-lg border transition-colors before:absolute before:-inset-2 before:content-[''] active:scale-90",
           item.checked ? "border-accent bg-accent text-white" : "border-line-strong bg-surface-2 text-transparent hover:text-dim",
         )}
       >
