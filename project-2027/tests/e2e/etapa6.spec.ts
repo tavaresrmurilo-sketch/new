@@ -87,6 +87,7 @@ test.describe("Etapa 6: aparência", () => {
       "/recuperacao/mobilidade",
       "/assistente",
       "/ajustes",
+      "/ajustes/lembretes",
     ];
     // Telas de detalhe: a primeira receita, ficha e rotina de mobilidade, e o treino ao vivo.
     for (const [list, link] of [
@@ -145,6 +146,25 @@ test.describe("Etapa 6: aparência", () => {
 });
 
 test.describe("Etapa 6: uso sem internet", () => {
+  test("gráfico que não conseguiu baixar (conexão caiu) não derruba a tela e volta sozinho", async ({ page }) => {
+    // Simula a conexão caindo bem na hora de baixar a biblioteca de gráficos (carregada sob demanda).
+    let block = true;
+    await page.route("**/_next/static/chunks/*.js", async (route) => {
+      const response = await route.fetch();
+      const body = await response.text();
+      if (block && body.includes("ResponsiveContainer")) return route.abort("internetdisconnected");
+      return route.fulfill({ response, body });
+    });
+    await page.goto("/nutricao/agua");
+    await expect(page.getByText("O gráfico aparece quando a internet voltar.").first()).toBeVisible();
+    await expect(page.getByText("Não foi possível carregar")).toHaveCount(0);
+    // A tela continua funcionando (registrar água) e o gráfico volta quando a conexão volta.
+    block = false;
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await expect(page.getByText("O gráfico aparece quando a internet voltar.")).toHaveCount(0);
+  });
+
+
   test("água registrada offline aparece no total e sincroniza quando a conexão volta", async ({ page, context }) => {
     await page.goto("/nutricao/agua");
     const before = await liters(page);
