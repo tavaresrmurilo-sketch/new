@@ -109,7 +109,7 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
 
       <div className="mb-4 flex items-center gap-2">
         {prevDay >= minDate ? (
-          <Link href={`/nutricao?d=${prevDay}`} className={buttonClasses("ghost", "icon-sm")} aria-label="Dia anterior">
+          <Link href={`/nutricao?d=${prevDay}`} prefetch={false} className={buttonClasses("ghost", "icon-sm")} aria-label="Dia anterior">
             <ChevronLeft className="size-4" />
           </Link>
         ) : (
@@ -122,6 +122,7 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
             return (
               <li key={d}>
                 <Link
+                  prefetch={false}
                   href={`/nutricao?d=${d}`}
                   aria-current={selected ? "date" : undefined}
                   className={cn(
@@ -140,7 +141,7 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
           })}
         </ol>
         {nextDay <= maxDate ? (
-          <Link href={`/nutricao?d=${nextDay}`} className={buttonClasses("ghost", "icon-sm")} aria-label="Próximo dia">
+          <Link href={`/nutricao?d=${nextDay}`} prefetch={false} className={buttonClasses("ghost", "icon-sm")} aria-label="Próximo dia">
             <ChevronRight className="size-4" />
           </Link>
         ) : (
@@ -226,7 +227,7 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
                             <li key={meal.id} className="flex items-center gap-2">
                               <div className="min-w-0 flex-1">
                                 {meal.recipeId ? (
-                                  <Link href={`/nutricao/receitas/${meal.recipeId}`} className={cn("text-[14px] hover:underline", meal.status === "pulada" ? "text-dim line-through" : "text-fg")}>
+                                  <Link href={`/nutricao/receitas/${meal.recipeId}`} prefetch={false} className={cn("text-[14px] hover:underline", meal.status === "pulada" ? "text-dim line-through" : "text-fg")}>
                                     {meal.title}
                                   </Link>
                                 ) : (
@@ -261,7 +262,7 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
                         </ul>
                       ) : slotEntries.length > 0 ? null : suggestion ? (
                         <div className="mt-2.5 flex flex-wrap items-center gap-2 sm:pl-[60px]">
-                          <Link href={`/nutricao/receitas/${suggestion.recipe.id}`} className="min-w-0 flex-1 basis-56">
+                          <Link href={`/nutricao/receitas/${suggestion.recipe.id}`} prefetch={false} className="min-w-0 flex-1 basis-56">
                             <p className="text-[11px] font-semibold uppercase tracking-wider text-accent-bright">Sugestão</p>
                             <p className="truncate text-[14px] font-medium text-fg hover:underline">{suggestion.recipe.title}</p>
                             <p className="text-[11px] text-dim">

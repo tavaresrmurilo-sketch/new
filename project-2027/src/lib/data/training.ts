@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
+import { batchedByRange } from "./batch";
 import {
   exercises,
   workoutPlanExercises,
@@ -128,7 +129,14 @@ export async function getPreviousPlanSession(userId: string, planId: string, bef
 
 export type SessionListItem = WorkoutSession & { summary: SessionSummary };
 
+// Treinos concluídos por período: consultas do mesmo instante da renderização viram uma só.
+const doneSessionsByRange = batchedByRange((userId: string, start: string, end: string) => loadSessionsBetween(userId, start, end, true), (row) => row.date);
+
 export async function getSessionsBetween(userId: string, start: string, end: string, onlyDone = true): Promise<SessionListItem[]> {
+  return onlyDone ? doneSessionsByRange(userId, start, end) : loadSessionsBetween(userId, start, end, false);
+}
+
+async function loadSessionsBetween(userId: string, start: string, end: string, onlyDone: boolean): Promise<SessionListItem[]> {
   const sessions = await db
     .select()
     .from(workoutSessions)

@@ -33,12 +33,38 @@ export async function getPantry(userId: string) {
   return db.select().from(pantryItems).where(eq(pantryItems.userId, userId)).orderBy(asc(pantryItems.category), asc(pantryItems.name));
 }
 
+/**
+ * Biblioteca de receitas do app (user_id nulo): é igual para todas as contas e só muda a cada
+ * publicação (scripts/migrate.ts), então fica em memória por 10 minutos em cada instância. Nenhum
+ * dado de pessoa entra neste cache; as receitas próprias são sempre lidas do banco.
+ */
+const LIBRARY_TTL_MS = 10 * 60_000;
+let libraryCache: { at: number; rows: Promise<Recipe[]> } | null = null;
+
+function libraryRecipes(): Promise<Recipe[]> {
+  if (!libraryCache || Date.now() - libraryCache.at > LIBRARY_TTL_MS) {
+    // `.then` transforma a consulta (que roda de novo a cada `await`) numa Promise comum: uma ida ao banco.
+    const rows = db
+      .select()
+      .from(recipes)
+      .where(isNull(recipes.userId))
+      .orderBy(asc(recipes.title))
+      .then((r) => r);
+    const entry = { at: Date.now(), rows };
+    libraryCache = entry;
+    rows.catch(() => {
+      if (libraryCache === entry) libraryCache = null;
+    });
+  }
+  return libraryCache.rows;
+}
+
 export async function getRecipes(userId: string): Promise<Recipe[]> {
-  return db
-    .select()
-    .from(recipes)
-    .where(or(isNull(recipes.userId), eq(recipes.userId, userId)))
-    .orderBy(asc(recipes.title));
+  const [library, own] = await Promise.all([
+    libraryRecipes(),
+    db.select().from(recipes).where(eq(recipes.userId, userId)).orderBy(asc(recipes.title)),
+  ]);
+  return own.length === 0 ? library : [...library, ...own].sort((a, b) => a.title.localeCompare(b.title, "pt-BR"));
 }
 
 export async function getRecipe(userId: string, id: string): Promise<Recipe | null> {

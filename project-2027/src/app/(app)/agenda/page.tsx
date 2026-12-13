@@ -78,13 +78,13 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
             <div className="mb-4 flex items-center justify-between">
               <h2 className="num text-2xl font-bold uppercase tracking-tight">{formatMonthYear(anchor)}</h2>
               <div className="flex items-center gap-1">
-                <Link href={`/agenda?m=${prevMonth}&d=${selected}`} scroll={false} className="flex size-9 items-center justify-center rounded-xl text-muted hover:bg-surface-2 hover:text-fg" aria-label="Mês anterior">
+                <Link href={`/agenda?m=${prevMonth}&d=${selected}`} prefetch={false} scroll={false} className="flex size-9 items-center justify-center rounded-xl text-muted hover:bg-surface-2 hover:text-fg" aria-label="Mês anterior">
                   <ChevronLeft className="size-5" />
                 </Link>
                 <Link href={`/agenda?d=${today}`} scroll={false} className="rounded-xl px-3 py-1.5 text-xs font-semibold text-muted hover:bg-surface-2 hover:text-fg">
                   Hoje
                 </Link>
-                <Link href={`/agenda?m=${nextMonth}&d=${selected}`} scroll={false} className="flex size-9 items-center justify-center rounded-xl text-muted hover:bg-surface-2 hover:text-fg" aria-label="Próximo mês">
+                <Link href={`/agenda?m=${nextMonth}&d=${selected}`} prefetch={false} scroll={false} className="flex size-9 items-center justify-center rounded-xl text-muted hover:bg-surface-2 hover:text-fg" aria-label="Próximo mês">
                   <ChevronRight className="size-5" />
                 </Link>
               </div>
@@ -105,6 +105,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
                   <Link
                     key={date}
                     href={`/agenda?m=${anchor}&d=${date}`}
+                    prefetch={false}
                     scroll={false}
                     aria-label={formatDateLong(date)}
                     aria-current={isSelected ? "date" : undefined}

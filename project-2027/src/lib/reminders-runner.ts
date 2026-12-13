@@ -1,5 +1,5 @@
 import "server-only";
-import { and, count, eq, gte, inArray, isNotNull, isNull, lt, lte } from "drizzle-orm";
+import { and, count, eq, gte, inArray, isNotNull, isNull, lt, lte, sql } from "drizzle-orm";
 import { getEventsBetween, getDayAgenda } from "@/lib/data/agenda";
 import { getHabitsWithLogs } from "@/lib/data/habits";
 import { getHydrationTotal, getReadiness } from "@/lib/data/recovery";
@@ -191,6 +191,9 @@ export async function runMorningDigest(now = new Date()): Promise<number> {
 }
 
 /** Limpeza diária de registros temporários. */
+/** Nome usado pelas contas dos testes ponta a ponta (tests/e2e/env.ts). */
+export const E2E_ACCOUNT_NAME = "Alex Teste";
+
 export async function dailyCleanup(now = new Date()): Promise<void> {
   const dayAgo = new Date(now.getTime() - 86_400_000);
   const weekAgo = new Date(now.getTime() - 7 * 86_400_000);
@@ -215,5 +218,9 @@ export async function dailyCleanup(now = new Date()): Promise<void> {
     db.delete(foodProducts).where(lt(foodProducts.fetchedAt, new Date(now.getTime() - 120 * 86_400_000))),
     // Cadastros que exigiam confirmação e não foram confirmados em 7 dias liberam o e-mail.
     db.delete(users).where(and(eq(users.verificationRequired, true), isNull(users.emailVerifiedAt), lt(users.createdAt, weekAgo))),
+    // Contas dos testes automáticos contra produção (e-mail "e2e.<código>@example.com", domínio
+    // reservado a testes, e nome "Alex Teste"): o próprio teste exclui a conta no fim; isto só
+    // remove as que uma execução interrompida deixou para trás, depois de 6 horas.
+    db.delete(users).where(and(sql`${users.email} ~ '^e2e\\.[a-z0-9]+@example\\.com$'`, eq(users.name, E2E_ACCOUNT_NAME), lt(users.createdAt, new Date(now.getTime() - 6 * 3_600_000)))),
   ]);
 }

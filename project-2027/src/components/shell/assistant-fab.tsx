@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { MessageCircle } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -9,7 +9,7 @@ export function AssistantFab() {
   const pathname = usePathname();
   if (pathname.startsWith("/assistente") || pathname.startsWith("/treino/sessao")) return null;
   return (
-    <motion.div
+    <m.div
       initial={{ scale: 0.6, opacity: 0 }}
       animate={{ scale: 1, opacity: 1 }}
       transition={{ type: "spring", stiffness: 400, damping: 28, delay: 0.2 }}
@@ -22,6 +22,6 @@ export function AssistantFab() {
       >
         <MessageCircle className="size-6" strokeWidth={2.2} />
       </Link>
-    </motion.div>
+    </m.div>
   );
 }

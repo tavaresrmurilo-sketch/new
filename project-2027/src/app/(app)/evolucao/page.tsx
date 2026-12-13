@@ -2,8 +2,7 @@ import { ArrowRight, BookOpen, CalendarCheck, Dumbbell, Flag, Flame, Target, Tro
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { BarSeries } from "@/components/charts/bar-series";
-import { LineSeries } from "@/components/charts/line-series";
+import { BarSeries, LineSeries } from "@/components/charts/lazy";
 import { Meter, StatTile } from "@/components/charts/stat-tile";
 import { buttonClasses } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";

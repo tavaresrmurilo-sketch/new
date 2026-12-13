@@ -34,6 +34,7 @@ export function WeekStrip({ days, today }: { days: WeekDayInfo[]; today: string 
           return (
             <li key={d.date}>
               <Link
+                prefetch={false}
                 href={`/agenda?d=${d.date}`}
                 aria-current={isToday ? "date" : undefined}
                 className={cn(

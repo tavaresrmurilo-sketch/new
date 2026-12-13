@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import { Toaster } from "sonner";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
+import { MotionProvider } from "@/components/motion-provider";
 import { OfflineBanner } from "@/components/shell/offline-banner";
 import { ServiceWorkerRegister } from "@/components/shell/sw-register";
 import { barlow, barlowCondensed } from "./fonts";
@@ -44,6 +45,8 @@ export async function generateViewport(): Promise<Viewport> {
     width: "device-width",
     initialScale: 1,
     viewportFit: "cover",
+    // Android: o teclado virtual encolhe a área visível (as folhas e campos ficam acima dele).
+    interactiveWidget: "resizes-content",
   };
 }
 
@@ -52,8 +55,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="pt-BR" data-theme={theme} className={`${barlow.variable} ${barlowCondensed.variable}`}>
       <body>
-        <OfflineBanner />
-        {children}
+        <MotionProvider>
+          <OfflineBanner />
+          {children}
+        </MotionProvider>
         <Toaster
           theme={theme === "auto" ? "system" : theme === "claro" ? "light" : "dark"}
           position="top-center"

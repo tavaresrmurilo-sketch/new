@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import { AlarmClockOff, Check, Info, Minus, Pause, Play, Plus, Repeat2, Smartphone, SmartphoneNfc, Timer, TrendingDown, TrendingUp, Volume2, VolumeX } from "lucide-react";
 import { startTransition, useCallback, useEffect, useMemo, useOptimistic, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -336,7 +336,7 @@ export function SessionLogger({
           <HeaderStat label="Volume" value={volume > 0 ? `${Math.round(volume).toLocaleString("pt-BR")} kg` : "—"} />
         </div>
         <div className="mt-3 h-1 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-label="Séries concluídas" aria-valuemin={0} aria-valuemax={allSets.length} aria-valuenow={completedCount}>
-          <motion.div className="h-full rounded-full bg-accent" initial={false} animate={{ width: `${progress * 100}%` }} transition={{ type: "spring", stiffness: 140, damping: 22 }} />
+          <m.div className="h-full rounded-full bg-accent" initial={false} animate={{ width: `${progress * 100}%` }} transition={{ type: "spring", stiffness: 140, damping: 22 }} />
         </div>
       </header>
 
@@ -423,7 +423,7 @@ export function SessionLogger({
               <section className={cn("rounded-card border bg-surface p-4 transition-colors sm:p-5", exerciseDone ? "border-accent-line" : "border-line")}>
                 <div className="flex items-start gap-3">
                   <span className={cn("num flex size-8 shrink-0 items-center justify-center rounded-xl text-sm font-bold", exerciseDone ? "bg-accent text-white" : "bg-surface-3 text-muted")}>
-                    {exerciseDone ? <Check className="size-4" strokeWidth={3} /> : index + 1}
+                    {exerciseDone ? <Check className="check-pop size-4" strokeWidth={3} /> : index + 1}
                   </span>
                   <div className="min-w-0 flex-1">
                     <h2 className="text-[16px] font-semibold leading-snug text-fg">{exercise.name}</h2>
@@ -499,7 +499,7 @@ export function SessionLogger({
                               isDone ? "border-accent bg-accent text-white" : "border-line-strong bg-surface-2 text-dim hover:text-fg",
                             )}
                           >
-                            <Check className="size-5" strokeWidth={isDone ? 3 : 2} />
+                            <Check key={isDone ? "feita" : "aberta"} className={cn("size-5", isDone && "check-pop")} strokeWidth={isDone ? 3 : 2} />
                           </button>
                         </li>
                       );
@@ -736,7 +736,7 @@ function RestTimer({
   return (
     <AnimatePresence>
       {rest && (
-        <motion.div
+        <m.div
           key="rest"
           initial={{ y: 120, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
@@ -753,14 +753,14 @@ function RestTimer({
                 <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-dim">
                   {stale ? `Descanso terminou há ${formatClock(missedBy)}` : finished ? "Descanso concluído" : "Descanso"}
                 </p>
-                <motion.p
+                <m.p
                   key={finished ? "fim" : "contando"}
                   initial={finished ? { scale: 0.9, opacity: 0.6 } : false}
                   animate={{ scale: 1, opacity: 1 }}
                   className={cn("num text-[28px] font-bold leading-none tabular-nums", finished ? "text-ok" : remaining <= 3 ? "text-warn" : "text-fg")}
                 >
                   {finished ? "Próxima série" : formatClock(remaining)}
-                </motion.p>
+                </m.p>
               </div>
               {finished ? (
                 <button type="button" onClick={() => setRest(null)} className={buttonClasses("secondary", "sm")}>
@@ -787,7 +787,7 @@ function RestTimer({
               <div className={cn("h-full transition-[width] duration-300 ease-linear", finished ? "bg-ok" : "bg-accent")} style={{ width: `${(finished ? 1 : pct) * 100}%` }} />
             </div>
           </div>
-        </motion.div>
+        </m.div>
       )}
     </AnimatePresence>
   );

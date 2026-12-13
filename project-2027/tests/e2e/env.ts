@@ -36,8 +36,9 @@ export const E2E = {
     google: flag("E2E_EXPECT_GOOGLE"),
     ai: flag("E2E_EXPECT_AI"),
   },
-  // Sessão da conta de teste salva pelo auth.setup.ts (fora do git).
-  storageState: path.resolve(process.cwd(), "tests/e2e/.auth/pessoa.json"),
+  // Sessão da conta de teste salva pelo auth.setup.ts (fora do git). Arquivos separados para o
+  // servidor local e o remoto: uma execução local não sobrescreve a sessão de uma execução remota.
+  storageState: path.resolve(process.cwd(), `tests/e2e/.auth/pessoa-${remoteUrl ? "remoto" : "local"}.json`),
   person: {
     name: "Alex Teste",
     email: process.env.E2E_EMAIL ?? "pessoa.e2e@example.com",

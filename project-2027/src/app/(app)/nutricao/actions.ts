@@ -254,7 +254,7 @@ export async function setMealStatus(id: string, status: "planejada" | "feita" | 
   return done();
 }
 
-/** Troca a receita de uma refeição planejada (pela escolhida ou por outra sorteada). */
+/** Troca a receita de uma refeição planejada (pela escolhida ou pela próxima opção da lista). */
 export async function swapMeal(mealId: string, recipeId?: string): Promise<ActionResult> {
   const { user, profile } = await getContext();
   const parsed = parse(z.object({ mealId: zUuid, recipeId: zUuid.optional() }), { mealId, recipeId });

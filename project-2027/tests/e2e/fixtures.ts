@@ -4,7 +4,32 @@ import { test as base, expect, type Page, type Request } from "@playwright/test"
  * `test` com uma verificação automática: qualquer erro não tratado na página
  * (inclusive erros de hidratação do React) reprova o teste.
  */
+/**
+ * Espera a página transmitida em partes (streaming) terminar de se montar: enquanto isso o React
+ * guarda o conteúdo pronto num contêiner oculto (<div hidden id="S:…">) antes de colocá-lo no
+ * lugar, e uma busca por texto nesse instante encontraria duas cópias. Quem usa o app não vê
+ * diferença (a cópia fica oculta); é só para as verificações dos testes não pegarem esse instante.
+ */
+async function streamed(page: Page): Promise<void> {
+  await page.waitForFunction(() => !document.querySelector('div[hidden][id^="S:"]'), undefined, { timeout: 30_000 }).catch(() => {});
+}
+
 export const test = base.extend<{ failOnPageError: void }>({
+  page: async ({ page }, provide) => {
+    const goto = page.goto.bind(page);
+    const reload = page.reload.bind(page);
+    page.goto = async (...args: Parameters<Page["goto"]>) => {
+      const response = await goto(...args);
+      await streamed(page);
+      return response;
+    };
+    page.reload = async (...args: Parameters<Page["reload"]>) => {
+      const response = await reload(...args);
+      await streamed(page);
+      return response;
+    };
+    await provide(page);
+  },
   failOnPageError: [
     async ({ page }, use) => {
       const errors: string[] = [];

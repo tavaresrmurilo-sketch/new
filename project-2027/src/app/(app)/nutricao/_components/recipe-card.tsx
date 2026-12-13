@@ -19,6 +19,7 @@ export function RecipeCard({ evaluation, favorite, compact = false }: { evaluati
         <div className="min-w-0 flex-1">
           <Link
             href={`/nutricao/receitas/${recipe.id}`}
+            prefetch={false}
             className="line-clamp-2 text-[15px] font-semibold leading-snug text-fg after:absolute after:inset-0 after:rounded-card after:content-[''] focus-visible:outline-none"
           >
             {recipe.title}

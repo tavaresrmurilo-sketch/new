@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, ne, or } from "drizzle-orm";
 import { addDays, formatDuration, minutesToTime, timeToMinutes, weekdayOf } from "@/lib/dates";
 import { db } from "@/lib/db";
+import { batchedByRange } from "./batch";
 import {
   events,
   meals,
@@ -66,11 +67,19 @@ export async function getActivePlans(userId: string): Promise<WorkoutPlan[]> {
     .orderBy(asc(workoutPlans.sortOrder));
 }
 
+const restDaysByRange = batchedByRange(
+  (userId: string, start: string, end: string) =>
+    db
+      .select()
+      .from(restDays)
+      .where(and(eq(restDays.userId, userId), gte(restDays.date, start), lte(restDays.date, end)))
+      .orderBy(asc(restDays.date)),
+  (row) => row.date,
+);
+
+/** Dias de descanso marcados no período (consultas do mesmo instante viram uma só). */
 export async function getRestDaysBetween(userId: string, start: string, end: string) {
-  return db
-    .select()
-    .from(restDays)
-    .where(and(eq(restDays.userId, userId), gte(restDays.date, start), lte(restDays.date, end)));
+  return restDaysByRange(userId, start, end);
 }
 
 /** Dias de treino programados: dias da semana do perfil, menos os descansos marcados. */

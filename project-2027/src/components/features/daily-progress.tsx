@@ -9,22 +9,22 @@ import type { DailyProgress } from "@/lib/daily-progress";
 export function DailyProgressView({ progress }: { progress: DailyProgress }) {
   const pct = progress.overall === null ? null : Math.round(progress.overall * 100);
   return (
-    <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+    <div className="flex items-center gap-4 sm:gap-6">
       <ProgressRing
         value={progress.overall ?? 0}
-        size={124}
-        stroke={11}
+        size={104}
+        stroke={10}
         color={pct !== null && pct >= 100 ? "var(--color-ok)" : "var(--color-accent)"}
         label={pct === null ? "Sem metas para hoje" : `Progresso de hoje: ${pct}%`}
       >
-        <span className="num text-[38px] font-bold leading-none text-fg">{pct ?? "—"}</span>
+        <span className="num text-[32px] font-bold leading-none text-fg">{pct ?? "—"}</span>
         <span className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted">{pct === null ? "Sem metas" : "% do dia"}</span>
       </ProgressRing>
-      <ul className="min-w-0 flex-1 space-y-3">
+      <ul className="min-w-0 flex-1 space-y-2.5">
         {progress.parts.map((p) => (
           <li key={p.key}>
             <Link href={p.href} className="group block rounded-xl focus-visible:outline-none">
-              <div className="mb-1.5 flex items-center justify-between gap-3 text-sm">
+              <div className="mb-1 flex items-center justify-between gap-2 text-[13px] sm:text-sm">
                 <span className="flex items-center gap-1.5 font-semibold text-fg">
                   {p.done && <Check className="size-3.5 text-ok" aria-hidden />}
                   {p.label}

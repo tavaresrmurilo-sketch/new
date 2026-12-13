@@ -38,7 +38,7 @@ describe("troca de uma refeição planejada", () => {
     }
   });
 
-  it("sortear outra troca a receita por uma compatível, que não repete o dia", async () => {
+  it("outra opção troca por uma receita compatível, que não repete o dia nem volta atrás", async () => {
     actAs(A);
     const [profile] = await db.select().from(profiles).where(eq(profiles.userId, A.id));
     const prefs = nutritionProfile(profile!);
@@ -59,8 +59,8 @@ describe("troca de uma refeição planejada", () => {
       const sameDay = (await weekMeals(A.id)).filter((r) => r.meal.date === after!.date && r.meal.id !== after!.id);
       expect(sameDay.map((r) => r.meal.recipeId)).not.toContain(after!.recipeId);
     }
-    // Trocar de novo não fica preso entre as mesmas duas receitas.
-    expect(seen.size).toBeGreaterThanOrEqual(3);
+    // Cada toque traz uma receita nova: nunca volta à anterior nem à original.
+    expect(seen.size).toBe(4);
   });
 
   it("escolher a receita: aceita uma compatível e recusa uma com alérgeno cadastrado", async () => {

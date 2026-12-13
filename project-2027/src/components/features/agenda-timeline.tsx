@@ -97,7 +97,7 @@ export function AgendaTimeline({
                 {content}
               </button>
             ) : item.href ? (
-              <Link href={item.href} className="-mx-2 block rounded-xl px-2 hover:bg-surface-2">
+              <Link href={item.href} prefetch={false} className="-mx-2 block rounded-xl px-2 hover:bg-surface-2">
                 {content}
               </Link>
             ) : (

@@ -4,6 +4,7 @@ import { Check } from "lucide-react";
 import { useOptimistic, useTransition } from "react";
 import { toast } from "sonner";
 import { toggleTask } from "@/app/(app)/agenda/actions";
+import { haptic } from "@/lib/client/timer";
 import { cn } from "@/lib/cn";
 import { relativeDayLabel } from "@/lib/dates";
 
@@ -30,19 +31,21 @@ export function TaskCheckbox({ task, today, children }: { task: TaskLite; today:
         role="checkbox"
         aria-checked={completed}
         aria-label={completed ? `Reabrir: ${task.title}` : `Concluir: ${task.title}`}
-        onClick={() =>
+        onClick={() => {
+          if (!completed) haptic(10);
           startTransition(async () => {
             setCompleted(!completed);
             const result = await toggleTask(task.id, !completed);
             if (!result.ok) toast.error(result.error);
-          })
-        }
+          });
+        }}
         className={cn(
-          "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-lg border-2 transition-colors",
+          // A área de toque vai além da caixinha (44 px), sem mudar o visual.
+          "relative mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-lg border-2 transition-colors before:absolute before:-inset-2.5 before:content-['']",
           completed ? "border-accent bg-accent text-white" : task.priority === 1 ? "border-warn/70 hover:border-warn" : "border-line-strong hover:border-accent",
         )}
       >
-        {completed && <Check className="size-3.5" strokeWidth={3} />}
+        {completed && <Check className="check-pop size-3.5" strokeWidth={3} />}
       </button>
       <div className="min-w-0 flex-1">
         <p className={cn("text-[15px] leading-snug text-fg", completed && "text-dim line-through")}>{task.title}</p>

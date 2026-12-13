@@ -1,6 +1,6 @@
 import { Moon, Plus, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
-import { BarSeries } from "@/components/charts/bar-series";
+import { BarSeries } from "@/components/charts/lazy";
 import { StatTile } from "@/components/charts/stat-tile";
 import { SleepForm } from "@/components/features/sleep-form";
 import { Badge } from "@/components/ui/badge";

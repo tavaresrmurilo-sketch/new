@@ -1,8 +1,8 @@
 "use client";
 
-import { AnimatePresence, motion, useDragControls, type PanInfo } from "framer-motion";
+import { AnimatePresence, m, useDragControls, type PanInfo } from "framer-motion";
 import { X } from "lucide-react";
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/cn";
 import { buttonClasses, type ButtonSize, type ButtonVariant } from "./button";
@@ -33,6 +33,30 @@ function useIsClient() {
 }
 
 /** Painel: sobe de baixo no celular (arraste para fechar) e vira diálogo central no computador. */
+/**
+ * Altura do teclado virtual no iPhone: o Safari não redimensiona a tela quando o teclado abre,
+ * então a folha sobe por essa altura para os campos do fim continuarem visíveis. No Android o
+ * viewport já encolhe (interactive-widget=resizes-content) e o valor fica 0.
+ */
+function useKeyboardInset(active: boolean): number {
+  const [inset, setInset] = useState(0);
+  useEffect(() => {
+    const vv = typeof window === "undefined" ? undefined : window.visualViewport;
+    if (!active || !vv) return;
+    const update = () => setInset(Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)));
+    const frame = requestAnimationFrame(update);
+    vv.addEventListener("resize", update);
+    vv.addEventListener("scroll", update);
+    return () => {
+      cancelAnimationFrame(frame);
+      vv.removeEventListener("resize", update);
+      vv.removeEventListener("scroll", update);
+      setInset(0);
+    };
+  }, [active]);
+  return inset;
+}
+
 export function Sheet({
   open,
   onClose,
@@ -53,6 +77,7 @@ export function Sheet({
   const panelRef = useRef<HTMLDivElement>(null);
   const mounted = useIsClient();
   const dragControls = useDragControls();
+  const keyboard = useKeyboardInset(open && !desktop);
 
   useEffect(() => {
     if (!open) return;
@@ -99,8 +124,8 @@ export function Sheet({
   return createPortal(
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-6">
-          <motion.div
+        <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-6" style={keyboard > 0 ? { paddingBottom: keyboard } : undefined}>
+          <m.div
             className="absolute inset-0 bg-black/70 backdrop-blur-[2px]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -109,14 +134,16 @@ export function Sheet({
             onClick={onClose}
             aria-hidden
           />
-          <motion.div
+          <m.div
             ref={panelRef}
+            style={keyboard > 0 ? ({ "--kb": `${keyboard}px` } as CSSProperties) : undefined}
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
             tabIndex={-1}
             className={cn(
               "relative flex max-h-[92dvh] w-full flex-col overflow-hidden border border-line-strong bg-surface shadow-2xl outline-none",
+              keyboard > 0 && "max-h-[calc(100dvh-var(--kb)-12px)]",
               "rounded-t-[28px] sm:rounded-[28px]",
               wide ? "sm:max-w-2xl" : "sm:max-w-lg",
             )}
@@ -157,7 +184,7 @@ export function Sheet({
             <SheetContext.Provider value={{ close: onClose }}>
               <div className="overflow-y-auto overscroll-contain px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-3">{children}</div>
             </SheetContext.Provider>
-          </motion.div>
+          </m.div>
         </div>
       )}
     </AnimatePresence>,

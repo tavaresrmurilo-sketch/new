@@ -1,43 +1,53 @@
-import type { Page } from "@playwright/test";
-import { expect, serverAction, test } from "./fixtures";
+import { expect, snap, test } from "./fixtures";
 
-async function dayProgress(page: Page): Promise<number> {
-  const label = await page.getByRole("img", { name: /^Progresso de hoje: \d+%$/ }).getAttribute("aria-label");
-  return Number(label!.match(/(\d+)%/)![1]);
-}
+// Só os cartões visíveis: durante o carregamento em partes (streaming) o conteúdo novo chega
+// primeiro num contêiner oculto antes de ir para o lugar.
+const cardIds = (page: import("@playwright/test").Page) =>
+  page.locator("main [data-card]").evaluateAll((els) => els.filter((e) => (e as HTMLElement).offsetParent !== null).map((e) => e.getAttribute("data-card")));
+const card = (page: import("@playwright/test").Page, id: string) => page.locator(`main [data-card="${id}"]`).filter({ visible: true });
 
-test.describe("Painel principal", () => {
-  test("marcar um hábito e beber água atualizam o progresso do dia", async ({ page }) => {
+test.describe("Painel Hoje", () => {
+  test("personalizar: esconder e reordenar cartões fica salvo na conta; restaurar volta ao padrão", async ({ page }) => {
     await page.goto("/hoje");
-    const before = await dayProgress(page);
+    await expect(card(page, "tarefas")).toBeVisible();
+    await snap(page, "hoje-painel");
 
-    const habits = page.locator("#habitos");
-    const pending = habits.getByRole("button", { name: /^Marcar hoje: / }).first();
-    const name = (await pending.getAttribute("aria-label"))!.replace("Marcar hoje: ", "");
-    await serverAction(page, () => pending.click());
-    await expect(habits.getByRole("button", { name: `Desmarcar hoje: ${name}` })).toBeVisible();
+    await page.getByRole("button", { name: "Personalizar o painel" }).click();
+    const sheet = page.getByRole("dialog", { name: "Personalizar o painel" });
+    await expect(sheet.getByRole("switch", { name: "Mostrar Tarefas" })).toHaveAttribute("aria-checked", "true");
+    await sheet.getByRole("switch", { name: "Mostrar Tarefas" }).click();
+    await expect(sheet.getByRole("switch", { name: "Mostrar Tarefas" })).toHaveAttribute("aria-checked", "false");
+    await sheet.getByRole("button", { name: "Mover Água para cima" }).click();
+    await snap(page, "hoje-personalizar");
+    await sheet.getByRole("button", { name: "Salvar painel" }).click();
+    await expect(page.locator("[data-sonner-toast]").getByText("Painel atualizado.")).toBeVisible();
+    await expect(sheet).toBeHidden();
+    await expect(card(page, "tarefas")).toHaveCount(0);
+    let ids = await cardIds(page);
+    expect(ids.indexOf("agua")).toBeLessThan(ids.indexOf("refeicao"));
 
-    await serverAction(page, () => page.getByRole("button", { name: "300 ml" }).first().click());
-
+    // Continua assim depois de recarregar (fica salvo na conta, não no aparelho).
     await page.reload();
-    await expect(page.locator("#habitos").getByRole("button", { name: `Desmarcar hoje: ${name}` })).toBeVisible();
-    expect(await dayProgress(page)).toBeGreaterThan(before);
+    await expect(card(page, "progresso")).toBeVisible();
+    await expect(card(page, "tarefas")).toHaveCount(0);
+    ids = await cardIds(page);
+    expect(ids.indexOf("agua")).toBeLessThan(ids.indexOf("refeicao"));
+
+    await page.getByRole("button", { name: "Personalizar o painel" }).click();
+    await page.getByRole("dialog", { name: "Personalizar o painel" }).getByRole("button", { name: "Restaurar padrão" }).click();
+    await expect(page.locator("[data-sonner-toast]").getByText("Painel restaurado.")).toBeVisible();
+    await expect(card(page, "tarefas")).toBeVisible();
+    ids = await cardIds(page);
+    expect(ids.indexOf("refeicao")).toBeLessThan(ids.indexOf("agua"));
   });
 
-  test("calendário da semana com os 7 dias e o dia de hoje destacado", async ({ page }) => {
+  test("ações rápidas: água em um toque enche o copo do cartão de água", async ({ page }) => {
     await page.goto("/hoje");
-    const days = page.getByRole("link", { name: /^(Seg|Ter|Qua|Qui|Sex|Sáb|Dom|Hoje) \d{1,2} ?: / });
-    await expect(days).toHaveCount(7);
-    await expect(page.locator('a[aria-current="date"]')).toHaveCount(1);
-  });
-
-  test("próximo treino leva ao plano criado na configuração inicial", async ({ page }) => {
-    await page.goto("/hoje");
-    await expect(page.getByText(/^(Treino de hoje|Próximo treino)$/).first()).toBeVisible();
-    await page.goto("/treino/fichas");
-    // Plano sugerido para academia, nível intermediário: superiores e inferiores, aeróbico e alongamento.
-    for (const plan of ["Superiores", "Inferiores e core", "Aeróbico intervalado", "Alongamento e mobilidade"]) {
-      await expect(page.getByText(plan, { exact: true }).first()).toBeVisible();
-    }
+    const water = card(page, "agua");
+    const glass = water.getByRole("img", { name: /^Copo \d+% cheio/ });
+    const before = await glass.getAttribute("aria-label");
+    await page.getByRole("button", { name: /^Registrar \d+ ml de água/ }).click();
+    await expect(page.locator("[data-sonner-toast]").first()).toBeVisible();
+    await expect(glass).not.toHaveAttribute("aria-label", before!);
   });
 });
