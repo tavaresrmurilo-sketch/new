@@ -145,14 +145,18 @@ test.describe("Etapa 6: aparência", () => {
   });
 });
 
-test.describe("Etapa 6: uso sem internet", () => {
+test.describe("Etapa 6: gráfico sem conexão", () => {
+  // Sem o service worker, todo download passa pela interceptação abaixo (ele buscaria o arquivo por conta própria).
+  test.use({ serviceWorkers: "block" });
+
   test("gráfico que não conseguiu baixar (conexão caiu) não derruba a tela e volta sozinho", async ({ page }) => {
     // Simula a conexão caindo bem na hora de baixar a biblioteca de gráficos (carregada sob demanda).
     let block = true;
     await page.route("**/_next/static/chunks/*.js", async (route) => {
       const response = await route.fetch();
       const body = await response.text();
-      if (block && body.includes("ResponsiveContainer")) return route.abort("internetdisconnected");
+      // A biblioteca de gráficos é o pacote com as classes "recharts-" (os nomes do código somem na minificação).
+      if (block && body.includes("recharts-wrapper")) return route.abort("internetdisconnected");
       return route.fulfill({ response, body });
     });
     await page.goto("/nutricao/agua");
@@ -163,7 +167,9 @@ test.describe("Etapa 6: uso sem internet", () => {
     await page.evaluate(() => window.dispatchEvent(new Event("online")));
     await expect(page.getByText("O gráfico aparece quando a internet voltar.")).toHaveCount(0);
   });
+});
 
+test.describe("Etapa 6: uso sem internet", () => {
 
   test("água registrada offline aparece no total e sincroniza quando a conexão volta", async ({ page, context }) => {
     await page.goto("/nutricao/agua");

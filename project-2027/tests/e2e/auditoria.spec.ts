@@ -75,6 +75,9 @@ test.describe("Auditoria de telas", () => {
         const vw = root.clientWidth;
         if (root.scrollWidth > vw + 1 || document.body.scrollWidth > vw + 1) out.hard.push(`rolagem lateral (${Math.max(root.scrollWidth, document.body.scrollWidth)} px > ${vw} px)`);
         const visible = (el: Element) => {
+          // Conteúdo de seções recolhidas (<details> fechado) não está na tela.
+          const closed = el.closest("details:not([open])");
+          if (closed && !el.closest("summary")) return false;
           const r = el.getBoundingClientRect();
           const s = getComputedStyle(el);
           return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none";
@@ -86,13 +89,14 @@ test.describe("Auditoria de telas", () => {
             .map((id) => document.getElementById(id)?.textContent ?? "")
             .join(" ");
           const alt = [...el.querySelectorAll("img[alt]")].map((i) => i.getAttribute("alt")).join(" ");
-          return `${label} ${by} ${(el as HTMLElement).innerText ?? ""} ${el.getAttribute("title") ?? ""} ${alt}`.trim();
+          return `${label} ${by} ${(el as HTMLElement).innerText || el.textContent || ""} ${el.getAttribute("title") ?? ""} ${alt}`.trim();
         };
         for (const el of document.querySelectorAll('main button, main a[href], main [role="button"], nav button, nav a[href]')) {
           if (!visible(el)) continue;
           if (!nameOf(el)) out.hard.push(`${el.tagName.toLowerCase()} sem nome acessível (${(el as HTMLElement).outerHTML.slice(0, 90)})`);
           const r = el.getBoundingClientRect();
-          const inline = el.tagName === "A" && getComputedStyle(el).display === "inline";
+          // Link de texto no meio da frase, ou com camada que estende o toque ao cartão inteiro (::after).
+          const inline = (el.tagName === "A" && getComputedStyle(el).display === "inline") || getComputedStyle(el, "::after").position === "absolute";
           if (!inline && (r.height < 32 || r.width < 32)) out.soft.push(`alvo de toque pequeno ${Math.round(r.width)}×${Math.round(r.height)}: ${nameOf(el).slice(0, 40)}`);
         }
         const text = document.querySelector("main")?.innerText ?? "";

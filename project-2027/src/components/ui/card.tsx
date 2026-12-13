@@ -44,7 +44,7 @@ export function CardHeader({
       {href && (
         <Link
           href={href}
-          className="-mr-1 inline-flex shrink-0 items-center gap-0.5 rounded-lg px-1.5 py-1 text-xs font-semibold text-accent-bright hover:bg-accent-soft"
+          className="-my-1.5 -mr-1.5 inline-flex min-h-9 shrink-0 items-center gap-0.5 rounded-xl px-2.5 text-xs font-semibold text-accent-bright hover:bg-accent-soft"
         >
           {hrefLabel}
           <ChevronRight className="size-3.5" aria-hidden />

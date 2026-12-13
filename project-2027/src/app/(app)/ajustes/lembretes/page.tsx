@@ -33,7 +33,7 @@ export default async function TodayRemindersPage() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <Link href="/ajustes#notificacoes" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-fg">
+      <Link href="/ajustes#notificacoes" className="-ml-2 mb-2 inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2 text-sm font-medium text-muted hover:text-fg">
         <ArrowLeft className="size-4" /> Ajustes
       </Link>
       <PageHeader eyebrow="Notificações" title="Lembretes de hoje" subtitle="Ajuste só o dia de hoje: adie ou pule um lembrete. Os horários de sempre ficam em Ajustes › Notificações." />

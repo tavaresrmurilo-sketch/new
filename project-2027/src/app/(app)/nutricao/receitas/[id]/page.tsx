@@ -59,7 +59,7 @@ export default async function RecipePage({ params }: PageProps<"/nutricao/receit
 
   return (
     <div className="mx-auto max-w-3xl">
-      <Link href="/nutricao/receitas" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-fg">
+      <Link href="/nutricao/receitas" className="-ml-2 mb-2 inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2 text-sm font-medium text-muted hover:text-fg">
         <ArrowLeft className="size-4" /> Receitas
       </Link>
 

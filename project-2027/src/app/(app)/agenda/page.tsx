@@ -81,7 +81,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
                 <Link href={`/agenda?m=${prevMonth}&d=${selected}`} prefetch={false} scroll={false} className="flex size-9 items-center justify-center rounded-xl text-muted hover:bg-surface-2 hover:text-fg" aria-label="Mês anterior">
                   <ChevronLeft className="size-5" />
                 </Link>
-                <Link href={`/agenda?d=${today}`} scroll={false} className="rounded-xl px-3 py-1.5 text-xs font-semibold text-muted hover:bg-surface-2 hover:text-fg">
+                <Link href={`/agenda?d=${today}`} scroll={false} className="flex min-h-9 items-center rounded-xl px-3 text-xs font-semibold text-muted hover:bg-surface-2 hover:text-fg">
                   Hoje
                 </Link>
                 <Link href={`/agenda?m=${nextMonth}&d=${selected}`} prefetch={false} scroll={false} className="flex size-9 items-center justify-center rounded-xl text-muted hover:bg-surface-2 hover:text-fg" aria-label="Próximo mês">
