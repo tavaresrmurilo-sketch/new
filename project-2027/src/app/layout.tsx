@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import { Toaster } from "sonner";
+import { appUrl } from "@/lib/env";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { MotionProvider } from "@/components/motion-provider";
 import { OfflineBanner } from "@/components/shell/offline-banner";
@@ -9,6 +10,7 @@ import { barlow, barlowCondensed } from "./fonts";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(appUrl() ?? "http://localhost:3000"),
   title: { default: "PROJECT 2027", template: "%s · PROJECT 2027" },
   description: "Plataforma de saúde, alimentação, atividade física e hábitos saudáveis: planejamento de refeições, treinos para todos os níveis, lembretes inteligentes e acompanhamento da sua evolução.",
   applicationName: "PROJECT 2027",

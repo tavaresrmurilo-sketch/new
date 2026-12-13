@@ -13,7 +13,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="Política de Privacidade"
-      updated="12 de dezembro de 2026"
+      updated="13 de dezembro de 2026"
       intro={
         <p>
           Esta política explica quais dados o PROJECT 2027 coleta, para que eles servem, com quem são compartilhados e como você controla tudo isso, em linha com a Lei
@@ -49,6 +49,10 @@ export default function PrivacyPage() {
             <strong>Dados técnicos:</strong> cookie de sessão, aparelho e navegador de cada sessão (para você ver e desconectar aparelhos), inscrições de notificação
             do aparelho e registros de tentativas de acesso, cadastro e envio de e-mails (com o endereço IP e o e-mail transformados em códigos irreversíveis),
             usados para segurança e proteção contra abuso.
+          </li>
+          <li>
+            <strong>Origem do cadastro:</strong> só a categoria do canal por onde você chegou (por exemplo, Google, Instagram, WhatsApp ou indicação), sem o endereço
+            completo da página de origem. Serve para sabermos quais canais trazem novas pessoas.
           </li>
         </ul>
       </LegalSection>
@@ -198,7 +202,12 @@ export default function PrivacyPage() {
       <LegalSection title="10. Cookies">
         <p>
           Usamos um cookie essencial de sessão, para manter você conectado com segurança, e um cookie de preferência que guarda apenas o tema escolhido (escuro,
-          claro ou automático). Não usamos cookies de publicidade nem de rastreamento.
+          claro ou automático). Na página inicial e no cadastro, um cookie de origem guarda só a categoria do canal por onde você chegou (por exemplo, Google ou
+          WhatsApp) por até 30 dias e é apagado quando a conta é criada. Não usamos cookies de publicidade, de terceiros nem de rastreamento entre sites.
+        </p>
+        <p>
+          A página inicial conta visitas e cliques no botão de criar conta de forma anônima: guardamos apenas o total de cada dia por origem, sem endereço IP e sem
+          nada que identifique quem visitou.
         </p>
         <p>
           Quando você registra água sem internet, o registro fica guardado no próprio aparelho (armazenamento local do navegador) até ser enviado, o que acontece

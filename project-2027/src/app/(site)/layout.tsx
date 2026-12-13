@@ -14,11 +14,23 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
           <LogoMark className="size-9" id="logo-site" />
           <Wordmark className="hidden text-[19px] min-[380px]:inline" />
         </Link>
+        <nav className="hidden items-center gap-1 md:flex" aria-label="Seções">
+          {[
+            ["/#recursos", "Recursos"],
+            ["/#seguranca", "Segurança"],
+            ["/#instalar", "Instalar"],
+            ["/#perguntas", "Dúvidas"],
+          ].map(([href, label]) => (
+            <Link key={href} href={href!} className="rounded-xl px-3 py-2 text-sm font-medium text-muted transition-colors hover:bg-surface-2 hover:text-fg">
+              {label}
+            </Link>
+          ))}
+        </nav>
         <nav className="flex items-center gap-2" aria-label="Conta">
           <LinkButton href="/entrar" variant="ghost" size="sm">
             Entrar
           </LinkButton>
-          <LinkButton href="/cadastro" size="sm">
+          <LinkButton href="/cadastro" size="sm" data-cta="cabecalho">
             Criar conta
           </LinkButton>
         </nav>
@@ -34,7 +46,10 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
             <Link href="/privacidade" className="hover:text-fg">
               Política de Privacidade
             </Link>
-            <Link href="/cadastro" className="hover:text-fg">
+            <Link href="/#perguntas" className="hover:text-fg">
+              Perguntas frequentes
+            </Link>
+            <Link href="/cadastro" className="hover:text-fg" data-cta="rodape">
               Criar conta
             </Link>
           </nav>

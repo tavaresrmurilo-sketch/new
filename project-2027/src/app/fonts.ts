@@ -9,6 +9,10 @@ export const barlow = localFont({
   ],
   variable: "--font-barlow",
   display: "swap",
+  // Texto corrido: sem pré-carregar os 4 arquivos (~89 KB). Em redes lentas eles disputavam a banda
+  // com o CSS, que bloqueia a primeira pintura; o texto aparece com a fonte reserva ajustada e troca
+  // quando a Barlow chega. Os títulos (Barlow Condensed) continuam pré-carregados.
+  preload: false,
 });
 
 export const barlowCondensed = localFont({

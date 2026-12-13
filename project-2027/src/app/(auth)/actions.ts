@@ -15,6 +15,7 @@ import { DUMMY_HASH, hashPassword, passwordProblem, verifyPassword } from "@/lib
 import { anonymize, clientIp, isRateLimited, recordAttempt } from "@/lib/auth/rate-limit";
 import { registrationState, signupCapReached } from "@/lib/auth/registration";
 import { isAutomatedTestSignup, isTestAccountEmail } from "@/lib/auth/test-accounts";
+import { normalizeSource, SOURCE_COOKIE } from "@/lib/landing/source";
 import { createSession, destroySession, getProfile } from "@/lib/auth/session";
 import { randomToken, safeEqual } from "@/lib/crypto";
 import { DEFAULT_TZ, zonedNow } from "@/lib/dates";
@@ -147,6 +148,18 @@ async function signupGates(formData: FormData, input: { email: string; birthDate
   return { ok: true, birthDate: input.birthDate, minor, guardianEmail };
 }
 
+/**
+ * Origem do cadastro (só a categoria: google, instagram, indicação...), guardada pela página
+ * inicial num cookie do próprio app. Depois do cadastro o cookie é apagado.
+ */
+async function signupSource(): Promise<string | null> {
+  return normalizeSource((await cookies()).get(SOURCE_COOKIE)?.value);
+}
+
+async function forgetSignupSource(): Promise<void> {
+  (await cookies()).delete(SOURCE_COOKIE);
+}
+
 export async function registerAction(formData: FormData): Promise<ActionResult> {
   const ip = await clientIp();
 
@@ -195,9 +208,11 @@ export async function registerAction(formData: FormData): Promise<ActionResult> 
       guardianEmail: gate.guardianEmail,
       verificationRequired: safeMode,
       isTest: isTestAccountEmail(email),
+      signupSource: await signupSource(),
     })
     .onConflictDoNothing({ target: users.email })
     .returning({ id: users.id });
+  if (user) await forgetSignupSource();
 
   if (safeMode) {
     // Modo protegido: a resposta é a mesma, exista ou não uma conta com este e-mail.
@@ -328,6 +343,7 @@ export async function completeGoogleSignup(formData: FormData): Promise<ActionRe
       passwordSet: false,
       emailVerifiedAt: now,
       isTest: isTestAccountEmail(identity.email),
+      signupSource: await signupSource(),
       birthDate: gate.birthDate,
       termsAcceptedAt: now,
       healthConsentAt: now,
@@ -341,6 +357,7 @@ export async function completeGoogleSignup(formData: FormData): Promise<ActionRe
   await recordAttempt(`signup-ok-ip:${ip}`, true);
   if (gate.guardianEmail) await sendGuardianRequest({ id: user.id, name: parsed.data.name }, gate.guardianEmail);
   jar.delete(GOOGLE_SIGNUP_COOKIE);
+  jar.delete(SOURCE_COOKIE);
   await createSession(user.id, "google");
   redirect("/onboarding");
 }

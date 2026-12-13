@@ -7,7 +7,7 @@ const { person } = E2E;
 setup("cria a conta, conclui a configuração inicial e chega ao painel", async ({ page }) => {
   // Quem não está logado vê a apresentação pública; as telas internas pedem login.
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Sua rotina saudável");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Sua melhor versão começa hoje.");
   await page.goto("/hoje");
   await expect(page).toHaveURL(/\/entrar/);
 

@@ -135,6 +135,8 @@ export const users = pgTable("users", {
   plan: text("plan").notNull().default("free"),
   /** Conta de teste (e-mail de domínio reservado a testes): fica fora das métricas e do painel de uso. */
   isTest: boolean("is_test").notNull().default(false),
+  /** Origem do cadastro (categoria: google, instagram, whatsapp, indicacao, direto...), sem identificar a pessoa. */
+  signupSource: text("signup_source"),
   /** Conta suspensa por um administrador: não entra e as sessões são encerradas. */
   suspendedAt: timestamp("suspended_at", { withTimezone: true }),
   suspendedReason: text("suspended_reason"),
@@ -1096,6 +1098,21 @@ export const dailyActivity = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.date] }), index("daily_activity_date_idx").on(t.date)],
+);
+
+/**
+ * Página inicial pública: visitas e cliques em "Criar conta" por dia e origem (categoria, como
+ * google ou whatsapp). Só contagens: nada identifica quem visitou (nem IP, nem cookie de rastreio).
+ */
+export const landingDaily = pgTable(
+  "landing_daily",
+  {
+    day: date("day", { mode: "string" }).notNull(),
+    source: text("source").notNull(),
+    views: integer("views").notNull().default(0),
+    ctaClicks: integer("cta_clicks").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.source] })],
 );
 
 /** Uso das funcionalidades por dia (contagem por pessoa; o painel mostra só agregados). */
