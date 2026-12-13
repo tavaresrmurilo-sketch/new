@@ -1,4 +1,5 @@
 import type { MealSlot, RecipeIngredient, RecipeSubstitution } from "@/lib/db/schema";
+import { recipeCostTier } from "./cost";
 import {
   type Allergen,
   type DietaryPattern,
@@ -73,6 +74,8 @@ export type RecipeEvaluation = {
   substitutionHints: Array<{ ingredient: string; options: string[] }>;
   /** Por que a receita combina com os objetivos da pessoa (ex.: "Fonte de proteína"). */
   goalHint: string | null;
+  /** Ingredientes obrigatórios que a pessoa marcou como "não gosto" (ficam fora das sugestões). */
+  disliked: string[];
   score: number;
 };
 
@@ -137,43 +140,9 @@ export function goalMatch(recipe: Pick<RecipeLike, "ingredients">, goals: string
 }
 
 /** Características derivadas dos ingredientes (não dependem do perfil). */
-/** Ingredientes básicos que costumam ser baratos no Brasil (filtro "Acessível"; preços variam). */
-const BUDGET_KEYS = new Set([
-  "ovo",
-  "frango",
-  "sardinha",
-  "feijao",
-  "lentilha",
-  "leite",
-  "arroz",
-  "aveia",
-  "macarrao",
-  "farinha_trigo",
-  "tapioca",
-  "cuscuz",
-  "milho",
-  "batata",
-  "batata_doce",
-  "mandioca",
-  "pao",
-  "banana",
-  "mamao",
-  "laranja",
-  "tomate",
-  "cenoura",
-  "couve",
-  "folhas",
-  "abobora",
-  "beterraba",
-  "molho_tomate",
-]);
-/** Temperos e itens usados em pouca quantidade não pesam no custo. */
-const SEASONING_KEYS = new Set(["sal", "agua", "pimenta", "oregano", "alho", "cebola", "cheiro_verde", "fermento", "canela", "curcuma", "azeite", "limao", "shoyu"]);
-
-/** Receita feita só com ingredientes básicos e baratos (os temperos não contam). */
+/** Receita de custo baixo: o ingrediente principal mais caro é básico (os temperos não contam). */
 export function isBudgetFriendly(recipe: Pick<RecipeLike, "ingredients">): boolean {
-  const main = recipe.ingredients.filter((i) => !i.optional && !SEASONING_KEYS.has(i.key)).map((i) => i.key);
-  return main.length > 0 && main.every((k) => BUDGET_KEYS.has(k));
+  return recipeCostTier(recipe) === 1;
 }
 
 export function recipeTraits(recipe: Pick<RecipeLike, "ingredients" | "prepMinutes">) {
@@ -190,6 +159,7 @@ export function recipeTraits(recipe: Pick<RecipeLike, "ingredients" | "prepMinut
     lactoseFree: !allergens.has("lactose"),
     quick: recipe.prepMinutes <= 10,
     budget: isBudgetFriendly(recipe),
+    cost: recipeCostTier(recipe),
   };
 }
 
@@ -245,8 +215,10 @@ export function evaluateRecipe(recipe: RecipeLike, pantry: Set<string>, profile:
   const dislikedKeys = new Set(profile.dislikes.map((d) => resolveIngredientKey(d)).filter(Boolean) as string[]);
   const likedKeys = new Set(profile.likes.map((d) => resolveIngredientKey(d)).filter(Boolean) as string[]);
   let preference = 0;
+  const disliked: string[] = [];
   for (const ing of required) {
     if (dislikedKeys.has(ing.key)) {
+      disliked.push(ing.name);
       preference -= 40;
       warnings.push(`Leva ${ing.name.toLowerCase()}, que você marcou como não gosta.`);
     }
@@ -282,6 +254,7 @@ export function evaluateRecipe(recipe: RecipeLike, pantry: Set<string>, profile:
     missing: missingItems.map((m) => ({ key: m.key, name: ingredientInfo(m.key) ? ingredientLabel(m.key) : m.name })),
     substitutionHints,
     goalHint: goal.hint,
+    disliked,
     score,
   };
 }
@@ -301,6 +274,10 @@ export type SuggestOptions = {
    * outro, sempre na mesma ordem durante o dia. Sem semente, a ordem é só pela pontuação.
    */
   seed?: string;
+  /** Inclui receitas com algo que a pessoa não gosta (por padrão ficam de fora das sugestões). */
+  includeDisliked?: boolean;
+  /** Receitas que não devem aparecer (ex.: a que está sendo trocada). */
+  excludeIds?: string[];
 };
 
 /** Pontos de variação do rodízio diário (bem menos que a diferença de ter os ingredientes). */
@@ -335,13 +312,16 @@ export function recipeFamily(recipe: Pick<RecipeLike, "title" | "tags">): string
 
 export function suggestRecipes(options: SuggestOptions): RecipeEvaluation[] {
   const recent = new Set(options.recentRecipeIds ?? []);
+  const exclude = new Set(options.excludeIds ?? []);
   const recentFamilies = new Set(options.recipes.filter((r) => recent.has(r.id)).map(recipeFamily));
   const results: RecipeEvaluation[] = [];
   for (const recipe of options.recipes) {
     if (options.slot && !recipe.slots.includes(options.slot)) continue;
     if (options.maxPrepMinutes && recipe.prepMinutes > options.maxPrepMinutes) continue;
+    if (exclude.has(recipe.id)) continue;
     const evaluation = evaluateRecipe(recipe, options.pantry, options.profile);
     if (!evaluation.allowed) continue;
+    if (!options.includeDisliked && evaluation.disliked.length > 0) continue;
     if (options.onlyWithPantry && evaluation.missing.length > 1) continue;
     if (recent.has(recipe.id)) evaluation.score -= 15;
     else if (recentFamilies.has(recipeFamily(recipe))) evaluation.score -= 6;

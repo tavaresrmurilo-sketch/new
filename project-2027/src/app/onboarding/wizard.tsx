@@ -3,10 +3,12 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useState, useSyncExternalStore, type ChangeEvent } from "react";
+import { FoodPicker } from "@/components/features/food-picker";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Button } from "@/components/ui/button";
 import { Checkbox, ChipGroup, Field, Input, Segmented, Textarea, Toggle } from "@/components/ui/field";
 import { cn } from "@/lib/cn";
+import { COMMON_DISLIKES, COMMON_LIKES } from "@/lib/nutrition/food-options";
 import { ALLERGEN_LABEL, DIET_LABEL } from "@/lib/nutrition/ingredients";
 import {
   ACTIVITIES,
@@ -23,6 +25,9 @@ import {
 } from "@/lib/profile-options";
 import { templateSetFor } from "@/lib/training/templates";
 import { completeOnboarding } from "./actions";
+
+/** Texto salvo "a, b, c" → lista para o seletor de alimentos. */
+const listFrom = (value: string | undefined) => (value ?? "").split(",").map((v) => v.trim()).filter(Boolean);
 
 const noSubscribe = () => () => {};
 const deviceTimezone = () => Intl.DateTimeFormat().resolvedOptions().timeZone ?? "";
@@ -228,11 +233,11 @@ export function OnboardingWizard({ account, defaults }: { account: OnboardingAcc
           <Field label="Alergias ou intolerâncias" hint="Receitas com esses itens não serão sugeridas.">
             <ChipGroup name="allergies" size="sm" options={Object.entries(ALLERGEN_LABEL).map(([value, label]) => ({ value, label }))} defaultValue={defaults?.allergies} />
           </Field>
-          <Field label="Alimentos que você não come ou não gosta" htmlFor="dislikes" hint="Separe por vírgula. Ex.: beterraba, berinjela">
-            <Textarea id="dislikes" name="dislikes" rows={2} maxLength={600} defaultValue={defaults?.dislikes} />
+          <Field label="Alimentos que você não come ou não gosta" hint="Toque para marcar. Receitas com eles ficam fora das sugestões.">
+            <FoodPicker name="dislikes" label="Alimentos que você não come ou não gosta" options={COMMON_DISLIKES} defaultValue={listFrom(defaults?.dislikes)} />
           </Field>
-          <Field label="Alimentos favoritos" htmlFor="likes" hint="Ganham prioridade nas sugestões.">
-            <Textarea id="likes" name="likes" rows={2} maxLength={600} defaultValue={defaults?.likes} />
+          <Field label="Alimentos favoritos" hint="Ganham prioridade nas sugestões.">
+            <FoodPicker name="likes" label="Alimentos favoritos" options={COMMON_LIKES} defaultValue={listFrom(defaults?.likes)} />
           </Field>
         </Step>
 

@@ -4,8 +4,8 @@ import { addDays } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { meals, pantryItems, shoppingItems, type MealSlot, type Profile, type Recipe } from "@/lib/db/schema";
 import { getRestDaysBetween, isGymDay } from "@/lib/data/agenda";
-import { getMealsBetween, getNutritionKit, getPantry, getRecipe, getRecipesByIds, nutritionProfile, suggestForSlot, toRecipeLike } from "@/lib/data/nutrition";
-import { aggregateMissing, evaluateRecipe, pantryKeySet } from "./engine";
+import { getMealsBetween, getNutritionKit, getPantry, getRecipe, getRecipesByIds, nutritionProfile, suggestForSlot, toRecipeLike, type NutritionKit } from "@/lib/data/nutrition";
+import { aggregateMissing, evaluateRecipe, pantryKeySet, type RecipeEvaluation } from "./engine";
 import { WeekVariety } from "./variety";
 import { categoryForText, ingredientInfo, normalizeText, type PantryCategory } from "./ingredients";
 import { daySchedule, SLOT_LABEL } from "./slots";
@@ -199,6 +199,72 @@ export async function autoPlanDays(
   }
   if (rows.length > 0) await db.insert(meals).values(rows);
   return { planned: rows.length, empty };
+}
+
+type MealRef = { id: string; date: string; slot: string; recipeId: string | null };
+
+/**
+ * Alternativas para trocar uma refeição planejada: mesma refeição, sem a receita atual, seguindo as
+ * regras de variedade da semana (sem repetir prato nem a mesma família em dias seguidos) e, como
+ * todas as sugestões, respeitando alergias, padrão alimentar e o que a pessoa não gosta.
+ */
+export function swapOptions(kit: NutritionKit, weekMeals: MealRef[], meal: MealRef, options: { limit?: number; seed?: string } = {}): RecipeEvaluation[] {
+  const plan = new WeekVariety();
+  for (const m of weekMeals) {
+    if (m.id === meal.id || !m.recipeId) continue;
+    const recipe = kit.recipeLikes.find((r) => r.id === m.recipeId);
+    if (recipe) plan.add(recipe, m.date);
+  }
+  const pool = suggestForSlot(kit, meal.slot as MealSlot, {
+    limit: 40,
+    seed: options.seed ?? `${meal.date}|troca`,
+    excludeIds: meal.recipeId ? [meal.recipeId] : [],
+  });
+  const picked: RecipeEvaluation[] = [];
+  while (picked.length < (options.limit ?? 4) && pool.length > 0) {
+    const next = plan.pick(pool, meal.date);
+    if (!next) break;
+    picked.push(next);
+    pool.splice(pool.indexOf(next), 1);
+  }
+  return picked;
+}
+
+/**
+ * Troca a receita de uma refeição ainda planejada: pela receita escolhida (validada contra alergias e
+ * padrão alimentar, como no planejamento) ou, sem escolha, por uma alternativa sorteada entre as melhores.
+ */
+export async function swapPlannedMeal(
+  userId: string,
+  profile: Profile,
+  mealId: string,
+  recipeId?: string | null,
+): Promise<{ ok: true; title: string } | { ok: false; error: string }> {
+  const [meal] = await db.select().from(meals).where(and(eq(meals.id, mealId), eq(meals.userId, userId))).limit(1);
+  if (!meal) return { ok: false, error: "Refeição não encontrada." };
+  if (meal.status !== "planejada") return { ok: false, error: "Só dá para trocar uma refeição que ainda não foi feita." };
+
+  let chosen: { id: string; title: string };
+  if (recipeId) {
+    if (recipeId === meal.recipeId) return { ok: false, error: "Essa já é a receita planejada." };
+    const recipe = await getRecipe(userId, recipeId);
+    if (!recipe) return { ok: false, error: "Receita não encontrada." };
+    const evaluation = evaluateRecipe(toRecipeLike(recipe), new Set(), nutritionProfile(profile));
+    if (!evaluation.allowed) return { ok: false, error: `${recipe.title}: ${evaluation.blockedReasons.join("; ")}.` };
+    chosen = recipe;
+  } else {
+    const [kit, week] = await Promise.all([getNutritionKit(userId, profile, meal.date), getMealsBetween(userId, addDays(meal.date, -3), addDays(meal.date, 3))]);
+    // Sorteio entre as 3 melhores alternativas, para "trocar de novo" não voltar sempre à mesma.
+    const options = swapOptions(kit, week, meal, { limit: 3, seed: `${meal.date}|${meal.recipeId ?? meal.title}` });
+    if (options.length === 0) return { ok: false, error: "Não encontrei outra receita compatível para essa refeição." };
+    chosen = options[Math.floor(Math.random() * options.length)].recipe;
+  }
+
+  await db
+    .update(meals)
+    .set({ recipeId: chosen.id, title: chosen.title.slice(0, 120), createdBy: "usuario" })
+    .where(and(eq(meals.id, meal.id), eq(meals.userId, userId), eq(meals.status, "planejada")));
+  return { ok: true, title: chosen.title };
 }
 
 /** Move itens comprados (marcados) da lista para a geladeira/armário. */

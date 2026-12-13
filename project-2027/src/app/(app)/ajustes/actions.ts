@@ -133,8 +133,8 @@ export async function updateRoutine(formData: FormData): Promise<ActionResult> {
 const foodSchema = z.object({
   dietaryPattern: z.enum(Object.keys(DIET_LABEL) as [string, ...string[]]),
   allergies: z.array(z.enum(Object.keys(ALLERGEN_LABEL) as [string, ...string[]])).max(12),
-  dislikes: z.string().max(600).optional(),
-  likes: z.string().max(600).optional(),
+  dislikes: z.string().max(1600).optional(),
+  likes: z.string().max(1600).optional(),
   hydrationGoalMl: zIntIn(1000, 4000, "Meta de hidratação"),
 });
 

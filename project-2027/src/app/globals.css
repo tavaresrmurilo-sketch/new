@@ -232,6 +232,14 @@
   }
 }
 
+/* Faixas com rolagem lateral no celular: esmaece a borda direita para mostrar que há mais opções. */
+@utility scroll-fade-x {
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  @media (min-width: 640px) {
+    mask-image: none;
+  }
+}
+
 @utility skeleton {
   background: linear-gradient(90deg, var(--color-surface-2) 0%, var(--color-surface-3) 50%, var(--color-surface-2) 100%);
   background-size: 200% 100%;

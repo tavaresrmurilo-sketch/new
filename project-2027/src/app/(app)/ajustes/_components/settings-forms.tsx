@@ -2,9 +2,11 @@
 
 import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
+import { FoodPicker } from "@/components/features/food-picker";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Checkbox, ChipGroup, Field, Input, Segmented, Select, Textarea, Toggle } from "@/components/ui/field";
 import type { MealTimes, NotificationPrefs } from "@/lib/db/schema";
+import { COMMON_DISLIKES, COMMON_LIKES } from "@/lib/nutrition/food-options";
 import { ALLERGEN_LABEL, DIET_LABEL } from "@/lib/nutrition/ingredients";
 import { MEAL_SLOTS, SLOT_LABEL } from "@/lib/nutrition/slots";
 import { ACTIVITIES, goalsForAge, LEVELS, MAX_GOALS, PLACES } from "@/lib/profile-options";
@@ -190,11 +192,11 @@ export function FoodForm({
       <Field label="Alergias ou intolerâncias" hint="Receitas com esses itens nunca são sugeridas — nem como ingrediente opcional.">
         <ChipGroup name="allergies" size="sm" options={Object.entries(ALLERGEN_LABEL).map(([value, label]) => ({ value, label }))} defaultValue={defaults.allergies} />
       </Field>
-      <Field label="Alimentos que você não gosta" htmlFor="s-dislikes" hint="Separe por vírgula.">
-        <Textarea id="s-dislikes" name="dislikes" rows={2} maxLength={600} defaultValue={defaults.dislikes.join(", ")} />
+      <Field label="Alimentos que você não gosta" hint="Receitas com eles ficam fora das sugestões e do plano da semana (você ainda pode vê-las em Receitas).">
+        <FoodPicker name="dislikes" label="Alimentos que você não gosta" options={COMMON_DISLIKES} defaultValue={defaults.dislikes} />
       </Field>
-      <Field label="Alimentos favoritos" htmlFor="s-likes" hint="Ganham prioridade nas sugestões.">
-        <Textarea id="s-likes" name="likes" rows={2} maxLength={600} defaultValue={defaults.likes.join(", ")} />
+      <Field label="Alimentos favoritos" hint="Ganham prioridade nas sugestões.">
+        <FoodPicker name="likes" label="Alimentos favoritos" options={COMMON_LIKES} defaultValue={defaults.likes} />
       </Field>
       <Field label="Meta diária de água (ml)" htmlFor="s-water" hint="Referência ajustável. Em dias quentes e de treino, beba mais; com orientação médica, siga o seu profissional.">
         <Input id="s-water" name="hydrationGoalMl" type="number" inputMode="numeric" min={1000} max={4000} step={100} defaultValue={defaults.hydrationGoalMl} required />

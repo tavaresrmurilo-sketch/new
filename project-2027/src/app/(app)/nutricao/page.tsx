@@ -17,11 +17,14 @@ import { addDays, capitalize, formatDateLong, isValidDate, relativeDayLabel, wee
 import type { MealSlot } from "@/lib/db/schema";
 import { daySchedule, MEAL_SLOTS, nextMeal, SLOT_LABEL, timeToMinutes } from "@/lib/nutrition/slots";
 import { photoBlocker } from "@/lib/nutrition/photo-access";
+import { swapOptions } from "@/lib/nutrition/service";
+import { WeekVariety } from "@/lib/nutrition/variety";
 import { isMinorOrUnknown } from "@/lib/profile-options";
 import { deleteMeal, generateShoppingFromPlan, planRecipeQuick, planWeek, setMealStatus } from "./actions";
 import { deleteFoodEntry } from "./diary-actions";
 import { DiarySummary } from "./_components/diary-summary";
 import { FoodLogger } from "./_components/food-logger";
+import { MealSwap } from "./_components/meal-swap";
 import { NutriNav } from "./_components/nutri-nav";
 import { PlanMealForm } from "./_components/plan-meal-form";
 import { RecipeCard } from "./_components/recipe-card";
@@ -38,17 +41,22 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
   const windowStart = addDays(day, -3) < minDate ? minDate : addDays(day, -3);
   const windowDays = Array.from({ length: 7 }, (_, i) => addDays(windowStart, i));
 
-  const [restRows, dayMeals, kit, shopping, favorites, weekMeals, waterToday, entries, blocked] = await Promise.all([
+  // Uma consulta cobre o dia aberto, a vizinhança dele (variedade e trocas) e os próximos 7 dias.
+  const mealsStart = addDays(day, -3) < today ? addDays(day, -3) : today;
+  const mealsEnd = addDays(day, 3) > addDays(today, 6) ? addDays(day, 3) : addDays(today, 6);
+  const [restRows, rangeMeals, kit, shopping, favorites, waterToday, entries, blocked] = await Promise.all([
     getRestDaysBetween(user.id, windowStart, addDays(windowStart, 6)),
-    getMealsBetween(user.id, day, day),
+    getMealsBetween(user.id, mealsStart, mealsEnd),
     getNutritionKit(user.id, profile, today),
     getShoppingList(user.id),
     getFavoriteIds(user.id),
-    getMealsBetween(user.id, today, addDays(today, 6)),
     getHydrationTotal(user.id, today),
     getFoodEntriesBetween(user.id, day, day),
     photoBlocker(profile, age),
   ]);
+  const dayMeals = rangeMeals.filter((m) => m.date === day);
+  const weekMeals = rangeMeals.filter((m) => m.date >= today && m.date <= addDays(today, 6));
+  const nearMeals = rangeMeals.filter((m) => m.date >= addDays(day, -3) && m.date <= addDays(day, 3));
   const minor = isMinorOrUnknown(age);
   // Diário alimentar: hoje e os 30 dias anteriores (o futuro é planejamento).
   const canLog = day <= today && day >= addDays(today, -30);
@@ -71,16 +79,23 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
   }
   slotsShown.sort((a, b) => (a.time ? timeToMinutes(a.time) : 9999) - (b.time ? timeToMinutes(b.time) : 9999));
 
-  const used = new Set<string>();
+  // Sugestões para os horários vazios com as mesmas regras de variedade do planejamento automático.
+  const variety = new WeekVariety();
+  for (const m of nearMeals) {
+    const recipe = m.recipeId ? kit.recipeLikes.find((r) => r.id === m.recipeId) : undefined;
+    if (recipe) variety.add(recipe, m.date);
+  }
   const suggestions = new Map<MealSlot, ReturnType<typeof suggestForSlot>[number]>();
   for (const { slot } of slotsShown) {
     if (dayMeals.some((m) => m.slot === slot) || entries.some((e) => e.slot === slot)) continue;
-    const pick = suggestForSlot(kit, slot, { limit: 6 }).find((e) => !used.has(e.recipe.id));
+    const pick = variety.pick(suggestForSlot(kit, slot, { limit: 40, seed: day }), day);
     if (pick) {
       suggestions.set(slot, pick);
-      used.add(pick.recipe.id);
+      variety.add(pick.recipe, day);
     }
   }
+  // Alternativas para trocar cada refeição ainda planejada.
+  const swaps = new Map(dayMeals.filter((m) => m.status === "planejada").map((m) => [m.id, swapOptions(kit, nearMeals, m)]));
   const canMakeNow = kit.pantry.size > 0 ? suggestForSlotAny(kit) : [];
   const doneCount = dayMeals.filter((m) => m.status === "feita").length;
   const pendingShopping = shopping.filter((s) => !s.checked).length;
@@ -231,6 +246,7 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
                                   <ActionButton action={setMealStatus.bind(null, meal.id, "pulada")} variant="ghost" size="sm">
                                     Pular
                                   </ActionButton>
+                                  <MealSwap mealId={meal.id} title={meal.title} slot={slot} options={swaps.get(meal.id) ?? []} />
                                 </>
                               ) : (
                                 <ActionButton action={setMealStatus.bind(null, meal.id, "planejada")} variant="ghost" size="icon-sm" ariaLabel="Desfazer" title="Desfazer">

@@ -1,6 +1,7 @@
-import { Plus, Search, ShieldCheck, Sparkles } from "lucide-react";
+import { Plus, Search, ShieldCheck, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
@@ -8,33 +9,28 @@ import { SheetButton } from "@/components/ui/sheet";
 import { cn } from "@/lib/cn";
 import { assistantMode } from "@/lib/ai/engine";
 import { getContext } from "@/lib/context";
-import { evaluateForUser, getFavoriteIds, getNutritionKit, toRecipeLike } from "@/lib/data/nutrition";
-import { recipeTraits } from "@/lib/nutrition/engine";
-import type { MealSlot } from "@/lib/db/schema";
-import { ALLERGEN_LABEL, normalizeText, type Allergen } from "@/lib/nutrition/ingredients";
-import { isMealSlot, MEAL_SLOTS, SLOT_LABEL } from "@/lib/nutrition/slots";
+import { evaluateForUser, getFavoriteIds, getNutritionKit } from "@/lib/data/nutrition";
+import { ALLERGEN_LABEL, type Allergen } from "@/lib/nutrition/ingredients";
+import {
+  activeFilterPills,
+  matchesRecipeFilters,
+  PAGE_SIZE,
+  parseRecipeFilters,
+  recipeFiltersEntries,
+  recipeFiltersHref,
+  sheetFilterCount,
+  type RecipeFilters,
+} from "@/lib/nutrition/recipe-filters";
+import { MEAL_SLOTS, SLOT_LABEL } from "@/lib/nutrition/slots";
 import { NutriNav } from "../_components/nutri-nav";
 import { RecipeCard } from "../_components/recipe-card";
 import { AiRecipeForm } from "../_components/ai-recipe-form";
+import { RecipeFiltersForm } from "../_components/recipe-filters-form";
 import { RecipeForm } from "../_components/recipe-form";
 
 export const metadata: Metadata = { title: "Receitas" };
 // A geração de receitas com IA (Server Action desta página) pode levar até ~1 min.
 export const maxDuration = 60;
-
-type Filters = { refeicao?: MealSlot; q?: string; tenho?: boolean; rapidas?: boolean; favoritas?: boolean; minhas?: boolean; vegetariano?: boolean; vegano?: boolean; acessivel?: boolean };
-
-const FLAG_KEYS = ["tenho", "rapidas", "favoritas", "minhas", "vegetariano", "vegano", "acessivel"] as const;
-
-function hrefWith(filters: Filters, patch: Partial<Filters>): string {
-  const next = { ...filters, ...patch };
-  const params = new URLSearchParams();
-  if (next.refeicao) params.set("refeicao", next.refeicao);
-  if (next.q) params.set("q", next.q);
-  for (const key of FLAG_KEYS) if (next[key]) params.set(key, "1");
-  const qs = params.toString();
-  return `/nutricao/receitas${qs ? `?${qs}` : ""}`;
-}
 
 function Chip({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
   return (
@@ -52,24 +48,14 @@ function Chip({ href, active, children }: { href: string; active: boolean; child
 
 export default async function RecipesPage({ searchParams }: PageProps<"/nutricao/receitas">) {
   const sp = await searchParams;
-  const filters: Filters = {
-    refeicao: typeof sp.refeicao === "string" && isMealSlot(sp.refeicao) ? sp.refeicao : undefined,
-    q: typeof sp.q === "string" ? sp.q.trim().slice(0, 60) || undefined : undefined,
-    tenho: sp.tenho === "1",
-    rapidas: sp.rapidas === "1",
-    favoritas: sp.favoritas === "1",
-    minhas: sp.minhas === "1",
-    vegetariano: sp.vegetariano === "1",
-    vegano: sp.vegano === "1",
-    acessivel: sp.acessivel === "1",
-  };
+  const filters = parseRecipeFilters(sp);
   const { user, profile, today, age } = await getContext();
   const aiAvailable = assistantMode(profile, age).mode === "ia";
   const allergiesLabel = profile.allergies.length ? `alergias: ${profile.allergies.map((a) => ALLERGEN_LABEL[a as Allergen] ?? a).join(", ").toLowerCase()}` : "nenhuma alergia cadastrada";
   const [kit, favorites] = await Promise.all([getNutritionKit(user.id, profile, today), getFavoriteIds(user.id)]);
 
-  const q = filters.q ? normalizeText(filters.q) : "";
   let blocked = 0;
+  let disliked = 0;
   const evaluations = kit.recipes
     .map((r) => ({ row: r, evaluation: evaluateForUser(kit, r) }))
     .filter(({ row, evaluation }) => {
@@ -77,24 +63,24 @@ export default async function RecipesPage({ searchParams }: PageProps<"/nutricao
         blocked++;
         return false;
       }
-      if (filters.refeicao && !row.slots.includes(filters.refeicao)) return false;
-      if (filters.rapidas && row.prepMinutes > 15) return false;
       if (filters.favoritas && !favorites.has(row.id)) return false;
       if (filters.minhas && !row.userId) return false;
       if (filters.tenho && evaluation.missing.length > 1) return false;
-      if (filters.vegetariano || filters.vegano || filters.acessivel) {
-        const traits = recipeTraits(toRecipeLike(row));
-        if (filters.vegetariano && !traits.vegetarian) return false;
-        if (filters.vegano && !traits.vegan) return false;
-        if (filters.acessivel && !traits.budget) return false;
+      if (!matchesRecipeFilters(row, filters)) return false;
+      if (!filters.naogosto && evaluation.disliked.length > 0) {
+        disliked++;
+        return false;
       }
-      if (q && !normalizeText(`${row.title} ${row.description} ${row.ingredients.map((i) => i.name).join(" ")}`).includes(q)) return false;
       return true;
     })
     .map(({ evaluation }) => evaluation)
     .sort((a, b) => (filters.tenho ? a.missing.length - b.missing.length : 0) || b.score - a.score || a.recipe.title.localeCompare(b.recipe.title, "pt-BR"));
 
-  const anyFilter = Boolean(filters.refeicao || filters.q || FLAG_KEYS.some((k) => filters[k]));
+  const shown = evaluations.slice(0, filters.n);
+  const pills = activeFilterPills(filters);
+  const sheetCount = sheetFilterCount(filters);
+  const anyFilter = Boolean(filters.refeicao || filters.q || filters.tenho || filters.favoritas || filters.minhas || pills.length > 0);
+  const base: RecipeFilters = { ...filters, n: PAGE_SIZE };
 
   return (
     <div>
@@ -118,9 +104,8 @@ export default async function RecipesPage({ searchParams }: PageProps<"/nutricao
       <NutriNav />
 
       <form action="/nutricao/receitas" method="get" className="relative mb-3" role="search">
-        {filters.refeicao && <input type="hidden" name="refeicao" value={filters.refeicao} />}
-        {FLAG_KEYS.filter((k) => filters[k]).map((k) => (
-          <input key={k} type="hidden" name={k} value="1" />
+        {recipeFiltersEntries(base, { q: undefined }).map(([k, v]) => (
+          <input key={k} type="hidden" name={k} value={v} />
         ))}
         <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-dim" />
         <input
@@ -133,39 +118,61 @@ export default async function RecipesPage({ searchParams }: PageProps<"/nutricao
         />
       </form>
 
-      <div className="no-scrollbar -mx-4 mb-2 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
-        <Chip href={hrefWith(filters, { tenho: !filters.tenho })} active={Boolean(filters.tenho)}>
+      <div className="scroll-fade-x no-scrollbar -mx-4 mb-2 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+        <SheetButton
+          title="Filtros"
+          description="Combine tempo, custo, ingredientes e preferências. Alergias e restrições continuam sempre aplicadas."
+          label={sheetCount > 0 ? `Filtros · ${sheetCount}` : "Filtros"}
+          icon={<SlidersHorizontal className="size-4" />}
+          variant={sheetCount > 0 ? "primary" : "secondary"}
+          size="sm"
+          className="h-9 shrink-0 rounded-full px-4"
+        >
+          <RecipeFiltersForm filters={filters} dislikes={profile.dislikes} />
+        </SheetButton>
+        <Chip href={recipeFiltersHref(base, { tenho: !filters.tenho })} active={Boolean(filters.tenho)}>
           Com o que tenho
         </Chip>
-        <Chip href={hrefWith(filters, { rapidas: !filters.rapidas })} active={Boolean(filters.rapidas)}>
-          Até 15 min
+        <Chip href={recipeFiltersHref(base, { tempo: filters.tempo === 20 ? undefined : 20 })} active={filters.tempo === 20}>
+          Até 20 min
         </Chip>
-        <Chip href={hrefWith(filters, { favoritas: !filters.favoritas })} active={Boolean(filters.favoritas)}>
+        <Chip href={recipeFiltersHref(base, { custo: filters.custo === 1 ? undefined : 1 })} active={filters.custo === 1}>
+          Custo baixo
+        </Chip>
+        <Chip href={recipeFiltersHref(base, { favoritas: !filters.favoritas })} active={Boolean(filters.favoritas)}>
           Favoritas
         </Chip>
-        <Chip href={hrefWith(filters, { minhas: !filters.minhas })} active={Boolean(filters.minhas)}>
+        <Chip href={recipeFiltersHref(base, { minhas: !filters.minhas })} active={Boolean(filters.minhas)}>
           Minhas
         </Chip>
-        <Chip href={hrefWith(filters, { acessivel: !filters.acessivel })} active={Boolean(filters.acessivel)}>
-          Acessíveis
-        </Chip>
-        <Chip href={hrefWith(filters, { vegetariano: !filters.vegetariano })} active={Boolean(filters.vegetariano)}>
-          Vegetarianas
-        </Chip>
-        <Chip href={hrefWith(filters, { vegano: !filters.vegano })} active={Boolean(filters.vegano)}>
-          Veganas
-        </Chip>
       </div>
-      <div className="no-scrollbar -mx-4 mb-5 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
-        <Chip href={hrefWith(filters, { refeicao: undefined })} active={!filters.refeicao}>
+      <div className="scroll-fade-x no-scrollbar -mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+        <Chip href={recipeFiltersHref(base, { refeicao: undefined })} active={!filters.refeicao}>
           Todas as refeições
         </Chip>
         {MEAL_SLOTS.map((slot) => (
-          <Chip key={slot} href={hrefWith(filters, { refeicao: filters.refeicao === slot ? undefined : slot })} active={filters.refeicao === slot}>
+          <Chip key={slot} href={recipeFiltersHref(base, { refeicao: filters.refeicao === slot ? undefined : slot })} active={filters.refeicao === slot}>
             {SLOT_LABEL[slot]}
           </Chip>
         ))}
       </div>
+
+      {pills.length > 0 && (
+        <ul className="mb-3 flex flex-wrap gap-1.5" aria-label="Filtros ativos">
+          {pills.map((pill) => (
+            <li key={pill.label}>
+              <Link
+                href={pill.href}
+                scroll={false}
+                aria-label={`Remover filtro ${pill.label}`}
+                className="inline-flex h-8 items-center gap-1 rounded-full border border-accent-line bg-accent-soft pl-3 pr-2 text-xs font-semibold text-fg transition-colors hover:bg-accent-soft/70"
+              >
+                {pill.label} <X className="size-3.5 text-muted" aria-hidden />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <p className="mb-3 text-xs text-muted">
         {evaluations.length} {evaluations.length === 1 ? "receita" : "receitas"}
@@ -187,19 +194,39 @@ export default async function RecipesPage({ searchParams }: PageProps<"/nutricao
           />
         </Card>
       ) : (
-        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {evaluations.map((e) => (
-            <li key={e.recipe.id}>
-              <RecipeCard evaluation={e} favorite={favorites.has(e.recipe.id)} />
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {shown.map((e) => (
+              <li key={e.recipe.id}>
+                <RecipeCard evaluation={e} favorite={favorites.has(e.recipe.id)} />
+              </li>
+            ))}
+          </ul>
+          {evaluations.length > shown.length && (
+            <div className="mt-5 flex flex-col items-center gap-1.5">
+              <Link href={recipeFiltersHref(filters, { n: filters.n + PAGE_SIZE })} scroll={false} className={buttonClasses("secondary", "md")}>
+                Mostrar mais receitas
+              </Link>
+              <p className="text-xs text-dim">
+                {shown.length} de {evaluations.length}
+              </p>
+            </div>
+          )}
+        </>
       )}
 
       {blocked > 0 && (
         <p className="mt-6 flex items-start gap-2 text-xs leading-relaxed text-dim">
           <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-ok" />
           {blocked} {blocked === 1 ? "receita escondida" : "receitas escondidas"} por conter alérgenos que você cadastrou ou não combinar com o seu padrão alimentar.
+        </p>
+      )}
+      {disliked > 0 && (
+        <p className="mt-2 text-xs leading-relaxed text-dim">
+          {disliked} {disliked === 1 ? "receita leva" : "receitas levam"} algo que você marcou como “não gosto”.{" "}
+          <Link href={recipeFiltersHref(base, { naogosto: true })} scroll={false} className="text-muted underline underline-offset-2 hover:text-fg">
+            Mostrar mesmo assim
+          </Link>
         </p>
       )}
       {!aiAvailable && (

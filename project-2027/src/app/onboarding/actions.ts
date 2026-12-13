@@ -32,8 +32,8 @@ const schema = z.object({
   gymDurationMin: zIntIn(10, 240, "Duração do treino"),
   dietaryPattern: z.enum(Object.keys(DIET_LABEL) as [string, ...string[]]),
   allergies: z.array(z.enum(Object.keys(ALLERGEN_LABEL) as [string, ...string[]])).max(10),
-  dislikes: z.string().max(600).optional(),
-  likes: z.string().max(600).optional(),
+  dislikes: z.string().max(1600).optional(),
+  likes: z.string().max(1600).optional(),
   hydrationGoalMl: zIntIn(1000, 4000, "Meta de hidratação"),
   timezone: z.string().max(60).optional(),
 });
