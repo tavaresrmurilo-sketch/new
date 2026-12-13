@@ -1,4 +1,5 @@
 import { test as base, expect, type Page, type Request } from "@playwright/test";
+import { E2E } from "./env";
 
 /**
  * `test` com uma verificação automática: qualquer erro não tratado na página
@@ -99,6 +100,21 @@ export async function snap(page: Page, name: string): Promise<void> {
   if (!dir) return;
   await page.waitForTimeout(400); // animações de abertura dos painéis
   await page.screenshot({ path: `${dir}/${test.info().project.name}-${name}.png` });
+}
+
+/**
+ * Cadastro feito pelos testes: envia o segredo dos testes (E2E_OUTBOX_SECRET) num cabeçalho, para o
+ * servidor reconhecer a conta de teste (e-mail @example.com) e não contar o cadastro no limite de
+ * contas por rede. O cabeçalho só vai junto durante `action` (o próprio cadastro).
+ */
+export async function asAutomatedTest<T>(page: Page, action: () => Promise<T>): Promise<T> {
+  if (!E2E.outboxSecret) return action();
+  await page.setExtraHTTPHeaders({ "x-e2e-key": E2E.outboxSecret });
+  try {
+    return await action();
+  } finally {
+    await page.setExtraHTTPHeaders({});
+  }
 }
 
 export { expect };

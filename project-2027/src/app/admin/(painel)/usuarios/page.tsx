@@ -1,4 +1,4 @@
-import { count, desc, ilike, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, ilike, or, sql } from "drizzle-orm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -16,7 +16,11 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 80) : "";
   const page = Math.max(1, Number(typeof sp.p === "string" ? sp.p : 1) || 1);
-  const where = q ? or(ilike(users.email, `%${q}%`), ilike(users.name, `%${q}%`)) : undefined;
+  // Contas de teste (automáticas, com e-mail de domínio de teste) ficam ocultas na lista geral;
+  // a busca por nome ou e-mail encontra também essas contas (com a marca "Conta de teste").
+  const showTests = sp.testes === "1";
+  const includeTests = showTests || q.length > 0;
+  const where = and(q ? or(ilike(users.email, `%${q}%`), ilike(users.name, `%${q}%`)) : undefined, includeTests ? undefined : eq(users.isTest, false));
   const lastSeen = sql<Date | null>`(select max(s.last_seen_at) from sessions s where s.user_id = ${users.id})`;
   const [rows, [total]] = await Promise.all([
     db
@@ -29,6 +33,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
         plan: users.plan,
         suspendedAt: users.suspendedAt,
         emailVerifiedAt: users.emailVerifiedAt,
+        isTest: users.isTest,
         lastSeen,
       })
       .from(users)
@@ -40,7 +45,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
   ]);
   const pages = Math.max(1, Math.ceil((total?.n ?? 0) / PAGE_SIZE));
   const fmt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "America/Sao_Paulo" });
-  const link = (p: number) => `/admin/usuarios?${new URLSearchParams({ ...(q ? { q } : {}), p: String(p) }).toString()}`;
+  const link = (p: number, tests = showTests) => `/admin/usuarios?${new URLSearchParams({ ...(q ? { q } : {}), ...(tests ? { testes: "1" } : {}), p: String(p) }).toString()}`;
   return (
     <div className="space-y-5">
       <PageHeader eyebrow="Administração" title="Usuários" subtitle="Dados de cadastro para suporte. Informações de saúde não ficam visíveis aqui." />
@@ -56,10 +61,21 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
           placeholder="Buscar por nome ou e-mail"
           className="h-11 min-w-0 flex-1 rounded-2xl border border-line bg-surface-2 px-4 text-base text-fg placeholder:text-dim focus:border-accent focus:outline-none"
         />
+        {showTests && <input type="hidden" name="testes" value="1" />}
         <button type="submit" className="h-11 rounded-2xl bg-surface-3 px-4 text-sm font-semibold text-fg hover:bg-surface-2">
           Buscar
         </button>
       </form>
+      {q ? (
+        <p className="text-xs text-dim">A busca inclui as contas de teste (marcadas e fora das métricas).</p>
+      ) : (
+        <p className="text-xs text-dim">
+          {showTests ? "Mostrando também as contas de teste (fora das métricas). " : "Contas de teste estão ocultas e fora das métricas. "}
+          <Link href={link(1, !showTests)} className="font-semibold text-accent-bright underline underline-offset-2">
+            {showTests ? "Ocultar contas de teste" : "Mostrar contas de teste"}
+          </Link>
+        </p>
+      )}
       <Card className="overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-sm">
@@ -90,6 +106,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap gap-1.5">
                       {u.role === "admin" && <Badge tone="accent">Admin</Badge>}
+                      {u.isTest && <Badge tone="warn">Conta de teste</Badge>}
                       {u.suspendedAt ? <Badge tone="danger">Suspensa</Badge> : <Badge tone="ok">Ativa</Badge>}
                       {!u.emailVerifiedAt && <Badge tone="warn">E-mail não confirmado</Badge>}
                     </div>

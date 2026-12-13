@@ -220,9 +220,18 @@ export async function dailyCleanup(now = new Date()): Promise<void> {
     db.delete(foodProducts).where(lt(foodProducts.fetchedAt, new Date(now.getTime() - 120 * 86_400_000))),
     // Cadastros que exigiam confirmação e não foram confirmados em 7 dias liberam o e-mail.
     db.delete(users).where(and(eq(users.verificationRequired, true), isNull(users.emailVerifiedAt), lt(users.createdAt, weekAgo))),
-    // Contas dos testes automáticos contra produção (e-mail "e2e.<código>@example.com", domínio
-    // reservado a testes, e nome "Alex Teste"): o próprio teste exclui a conta no fim; isto só
-    // remove as que uma execução interrompida deixou para trás, depois de 6 horas.
-    db.delete(users).where(and(sql`${users.email} ~ '^e2e\\.[a-z0-9]+@example\\.com$'`, eq(users.name, E2E_ACCOUNT_NAME), lt(users.createdAt, new Date(now.getTime() - 6 * 3_600_000)))),
+    // Contas dos testes automáticos contra produção (marcadas como teste, e-mail
+    // "e2e.<código>@example.com" ou "push.<código>@example.com" e nome de teste): o próprio teste
+    // exclui a conta no fim; isto só remove as que uma execução interrompida deixou, depois de 6 horas.
+    db
+      .delete(users)
+      .where(
+        and(
+          eq(users.isTest, true),
+          sql`${users.email} ~ '^(e2e|push)\\.[a-z0-9]+@example\\.com$'`,
+          inArray(users.name, [E2E_ACCOUNT_NAME, "Teste Push"]),
+          lt(users.createdAt, new Date(now.getTime() - 6 * 3_600_000)),
+        ),
+      ),
   ]);
 }

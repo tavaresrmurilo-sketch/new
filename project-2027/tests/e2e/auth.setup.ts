@@ -1,4 +1,4 @@
-import { expect, test as setup } from "./fixtures";
+import { asAutomatedTest, expect, test as setup } from "./fixtures";
 import { birthDateForAge, E2E } from "./env";
 import { linkFromInbox } from "./mail";
 
@@ -34,12 +34,15 @@ setup("cria a conta, conclui a configuração inicial e chega ao painel", async 
 
   // O formulário só é aceito depois de alguns segundos aberto (barreira contra robôs).
   await page.waitForTimeout(Math.max(0, 3_500 - (Date.now() - loadedAt)));
-  await page.locator("button[type=submit]").click();
-  await expect(page.getByText("A senha precisa ter pelo menos 8 caracteres.")).toBeVisible();
+  // Conta de teste identificada (cabeçalho com o segredo dos testes): não conta no limite por rede.
+  await asAutomatedTest(page, async () => {
+    await page.locator("button[type=submit]").click();
+    await expect(page.getByText("A senha precisa ter pelo menos 8 caracteres.")).toBeVisible();
 
-  await page.fill("#password", person.password);
-  await page.locator("button[type=submit]").click();
-  await page.waitForURL(/\/(onboarding|confirme-seu-email)/);
+    await page.fill("#password", person.password);
+    await page.locator("button[type=submit]").click();
+    await page.waitForURL(/\/(onboarding|confirme-seu-email)/);
+  });
 
   // Com o envio de e-mails ativo, a conta só é liberada depois de confirmar o endereço.
   if (page.url().includes("/confirme-seu-email")) {

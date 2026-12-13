@@ -6,8 +6,10 @@ import { dailyActivity, featureUsage, sessions, users } from "@/lib/db/schema";
 
 /**
  * Métricas do painel administrativo. Só contagens agregadas: nenhuma consulta aqui lê dados
- * de saúde, conversas, refeições ou anotações das pessoas.
+ * de saúde, conversas, refeições ou anotações das pessoas. Contas de teste (users.is_test)
+ * ficam de fora de todas as métricas.
  */
+const realUser = eq(users.isTest, false);
 
 export function addUtcDays(day: string, n: number): string {
   const d = new Date(`${day}T00:00:00Z`);
@@ -30,22 +32,35 @@ export type Overview = {
   premium: number;
 };
 
+/** Pessoas reais (sem contas de teste) com atividade entre as duas datas (UTC). */
+function activeSince(from: string, to: string) {
+  return db
+    .select({ n: countDistinct(dailyActivity.userId) })
+    .from(dailyActivity)
+    .innerJoin(users, eq(users.id, dailyActivity.userId))
+    .where(and(realUser, gte(dailyActivity.date, from), lte(dailyActivity.date, to)));
+}
+
 export async function overview(now = new Date()): Promise<Overview> {
   const today = utcDay(now);
   const [[total], [activeNow], [dau], [wau], [mau], [n7], [n30], [verified], [minors], [suspended], [admins], [premium]] = await Promise.all([
-    db.select({ n: count() }).from(users),
+    db.select({ n: count() }).from(users).where(realUser),
     // "Agora": sessões vistas nos últimos 10 minutos (o "visto por último" é atualizado a cada 5).
-    db.select({ n: countDistinct(sessions.userId) }).from(sessions).where(gte(sessions.lastSeenAt, new Date(now.getTime() - 10 * 60_000))),
-    db.select({ n: countDistinct(dailyActivity.userId) }).from(dailyActivity).where(eq(dailyActivity.date, today)),
-    db.select({ n: countDistinct(dailyActivity.userId) }).from(dailyActivity).where(gte(dailyActivity.date, addUtcDays(today, -6))),
-    db.select({ n: countDistinct(dailyActivity.userId) }).from(dailyActivity).where(gte(dailyActivity.date, addUtcDays(today, -29))),
-    db.select({ n: count() }).from(users).where(gte(users.createdAt, new Date(now.getTime() - 7 * 86_400_000))),
-    db.select({ n: count() }).from(users).where(gte(users.createdAt, new Date(now.getTime() - 30 * 86_400_000))),
-    db.select({ n: count() }).from(users).where(isNotNull(users.emailVerifiedAt)),
-    db.select({ n: count() }).from(users).where(sql`${users.birthDate} > (current_date - interval '18 years')`),
-    db.select({ n: count() }).from(users).where(isNotNull(users.suspendedAt)),
+    db
+      .select({ n: countDistinct(sessions.userId) })
+      .from(sessions)
+      .innerJoin(users, eq(users.id, sessions.userId))
+      .where(and(realUser, gte(sessions.lastSeenAt, new Date(now.getTime() - 10 * 60_000)))),
+    activeSince(today, today),
+    activeSince(addUtcDays(today, -6), today),
+    activeSince(addUtcDays(today, -29), today),
+    db.select({ n: count() }).from(users).where(and(realUser, gte(users.createdAt, new Date(now.getTime() - 7 * 86_400_000)))),
+    db.select({ n: count() }).from(users).where(and(realUser, gte(users.createdAt, new Date(now.getTime() - 30 * 86_400_000)))),
+    db.select({ n: count() }).from(users).where(and(realUser, isNotNull(users.emailVerifiedAt))),
+    db.select({ n: count() }).from(users).where(and(realUser, sql`${users.birthDate} > (current_date - interval '18 years')`)),
+    db.select({ n: count() }).from(users).where(and(realUser, isNotNull(users.suspendedAt))),
     db.select({ n: count() }).from(users).where(eq(users.role, "admin")),
-    db.select({ n: count() }).from(users).where(eq(users.plan, "premium")),
+    db.select({ n: count() }).from(users).where(and(realUser, eq(users.plan, "premium"))),
   ]);
   return {
     totalUsers: total?.n ?? 0,
@@ -77,7 +92,7 @@ export async function signupsByDay(days = 30, now = new Date()): Promise<Array<{
   const rows = await db
     .select({ date: day, n: count() })
     .from(users)
-    .where(gte(users.createdAt, new Date(`${addUtcDays(today, -days + 1)}T00:00:00Z`)))
+    .where(and(realUser, gte(users.createdAt, new Date(`${addUtcDays(today, -days + 1)}T00:00:00Z`))))
     .groupBy(day);
   return fillDays(days, today, new Map(rows.map((r) => [r.date, r.n])));
 }
@@ -87,7 +102,8 @@ export async function activeByDay(days = 30, now = new Date()): Promise<Array<{ 
   const rows = await db
     .select({ date: dailyActivity.date, n: countDistinct(dailyActivity.userId) })
     .from(dailyActivity)
-    .where(gte(dailyActivity.date, addUtcDays(today, -days + 1)))
+    .innerJoin(users, eq(users.id, dailyActivity.userId))
+    .where(and(realUser, gte(dailyActivity.date, addUtcDays(today, -days + 1))))
     .groupBy(dailyActivity.date);
   return fillDays(days, today, new Map(rows.map((r) => [r.date, r.n])));
 }
@@ -113,13 +129,13 @@ export async function retentionCohorts(cohorts = 6, weeksAfter = 4, now = new Da
     db
       .select({ week: signupWeek, n: count() })
       .from(users)
-      .where(gte(users.createdAt, new Date(`${firstWeek}T00:00:00Z`)))
+      .where(and(realUser, gte(users.createdAt, new Date(`${firstWeek}T00:00:00Z`))))
       .groupBy(signupWeek),
     db
       .select({ week: signupWeek, active: activeWeek, n: countDistinct(dailyActivity.userId) })
       .from(dailyActivity)
       .innerJoin(users, eq(users.id, dailyActivity.userId))
-      .where(and(gte(users.createdAt, new Date(`${firstWeek}T00:00:00Z`)), gte(dailyActivity.date, firstWeek)))
+      .where(and(realUser, gte(users.createdAt, new Date(`${firstWeek}T00:00:00Z`)), gte(dailyActivity.date, firstWeek)))
       .groupBy(signupWeek, activeWeek),
   ]);
   const sizeBy = new Map(sizes.map((s) => [s.week, s.n]));
@@ -144,7 +160,8 @@ export async function topFeatures(days = 30, now = new Date()): Promise<FeatureS
   const rows = await db
     .select({ feature: featureUsage.feature, uses: sum(featureUsage.count).mapWith(Number), people: countDistinct(featureUsage.userId) })
     .from(featureUsage)
-    .where(gte(featureUsage.date, since))
+    .innerJoin(users, eq(users.id, featureUsage.userId))
+    .where(and(realUser, gte(featureUsage.date, since)))
     .groupBy(featureUsage.feature)
     .orderBy(desc(sum(featureUsage.count)));
   return rows
@@ -153,7 +170,7 @@ export async function topFeatures(days = 30, now = new Date()): Promise<FeatureS
 }
 
 export async function planCounts(): Promise<Record<string, number>> {
-  const rows = await db.select({ plan: users.plan, n: count() }).from(users).groupBy(users.plan);
+  const rows = await db.select({ plan: users.plan, n: count() }).from(users).where(realUser).groupBy(users.plan);
   return Object.fromEntries(rows.map((r) => [r.plan, r.n]));
 }
 

@@ -14,6 +14,7 @@ import { forgetPendingEmail, readPendingEmail, rememberPendingEmail } from "@/li
 import { DUMMY_HASH, hashPassword, passwordProblem, verifyPassword } from "@/lib/auth/password";
 import { anonymize, clientIp, isRateLimited, recordAttempt } from "@/lib/auth/rate-limit";
 import { registrationState, signupCapReached } from "@/lib/auth/registration";
+import { isAutomatedTestSignup, isTestAccountEmail } from "@/lib/auth/test-accounts";
 import { createSession, destroySession, getProfile } from "@/lib/auth/session";
 import { randomToken, safeEqual } from "@/lib/crypto";
 import { DEFAULT_TZ, zonedNow } from "@/lib/dates";
@@ -102,8 +103,10 @@ async function signupGates(formData: FormData, input: { email: string; birthDate
   if (!checkbox(formData, "healthConsent")) {
     return { ok: false, error: "Para personalizar alimentação, treinos e hábitos, autorize o uso dos seus dados de saúde." };
   }
-  if (await isRateLimited(`signup-ip:${ip}`, SIGNUP_LIMITS.failuresPerHour, 60)) return { ok: false, error: "Muitas tentativas. Tente novamente mais tarde." };
-  if (await isRateLimited(`signup-ok-ip:${ip}`, SIGNUP_LIMITS.accountsPerDay, 24 * 60, { success: true })) {
+  // Testes automáticos autenticados (ver test-accounts) não esbarram no limite por rede.
+  const automatedTest = await isAutomatedTestSignup(input.email);
+  if (!automatedTest && (await isRateLimited(`signup-ip:${ip}`, SIGNUP_LIMITS.failuresPerHour, 60))) return { ok: false, error: "Muitas tentativas. Tente novamente mais tarde." };
+  if (!automatedTest && (await isRateLimited(`signup-ok-ip:${ip}`, SIGNUP_LIMITS.accountsPerDay, 24 * 60, { success: true }))) {
     return { ok: false, error: "Muitas contas foram criadas a partir desta rede hoje. Tente novamente amanhã." };
   }
   const state = registrationState();
@@ -191,6 +194,7 @@ export async function registerAction(formData: FormData): Promise<ActionResult> 
       guardianConsentAt: gate.minor ? now : null,
       guardianEmail: gate.guardianEmail,
       verificationRequired: safeMode,
+      isTest: isTestAccountEmail(email),
     })
     .onConflictDoNothing({ target: users.email })
     .returning({ id: users.id });
@@ -323,6 +327,7 @@ export async function completeGoogleSignup(formData: FormData): Promise<ActionRe
       passwordHash: await hashPassword(randomToken(32)),
       passwordSet: false,
       emailVerifiedAt: now,
+      isTest: isTestAccountEmail(identity.email),
       birthDate: gate.birthDate,
       termsAcceptedAt: now,
       healthConsentAt: now,

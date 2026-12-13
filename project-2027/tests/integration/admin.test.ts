@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dismissAnnouncement } from "@/app/(app)/announcement-actions";
 import { updateBasics } from "@/app/(app)/ajustes/actions";
@@ -165,6 +165,10 @@ describe("feature flags", () => {
 
 describe("métricas, sistema e operação", () => {
   it("atividade diária, uso de funções, crescimento e retenção (só agregados)", async () => {
+    // E-mails @example.com marcam contas de teste, que ficam fora das métricas: aqui três contas
+    // passam a contar como reais para conferir os números (contas-teste.test.ts confere o filtro).
+    const third = await createUser();
+    await db.update(users).set({ isTest: false }).where(inArray(users.id, [admin.id, person.id, third.id]));
     await recordActivity(person.id);
     await recordActivity(person.id); // repetido no mesmo dia não duplica
     await recordActivity(admin.id);
