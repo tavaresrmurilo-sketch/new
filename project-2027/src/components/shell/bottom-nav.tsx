@@ -15,6 +15,7 @@ const EXTRA_LINKS = [
   { href: "/nutricao/geladeira", label: "Minha geladeira" },
   { href: "/agenda/tarefas", label: "Tarefas" },
   { href: "/recuperacao/mobilidade", label: "Mobilidade" },
+  { href: "/ajustes/lembretes", label: "Lembretes de hoje" },
 ];
 
 export function BottomNav({ logout }: { logout: () => Promise<void> }) {

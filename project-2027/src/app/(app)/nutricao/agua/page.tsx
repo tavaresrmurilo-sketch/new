@@ -106,7 +106,7 @@ export default async function WaterPage() {
             <p className="text-sm leading-relaxed text-muted">
               O lembrete só chega quando você está abaixo do esperado para o horário, entre 1h30 depois de acordar e 1h30 antes de dormir — nunca de madrugada.
             </p>
-            <Link href="/ajustes#notificacoes" className="mt-3 inline-flex text-sm font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
+            <Link href="/ajustes#notificacoes" className="mt-2 inline-flex min-h-10 items-center text-sm font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
               Ajustar lembretes
             </Link>
           </CardBody>

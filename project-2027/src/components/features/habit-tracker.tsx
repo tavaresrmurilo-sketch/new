@@ -55,7 +55,7 @@ function HabitRow({ habit, days, today }: { habit: HabitLite; days: string[]; to
                 onClick={() => toggle(d)}
                 title={`${weekdayShort(weekdayOf(d))}${isDone ? " · feito" : ""}`}
                 aria-label={`${weekdayShort(weekdayOf(d))}: ${isDone ? "feito" : "não feito"}`}
-                className="group flex h-9 w-7 flex-col items-center justify-center gap-1 rounded-lg disabled:cursor-default"
+                className="group flex h-9 w-8 flex-col items-center justify-center gap-1 rounded-lg disabled:cursor-default"
               >
                 <span
                   className={cn(

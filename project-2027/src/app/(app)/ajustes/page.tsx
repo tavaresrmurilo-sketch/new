@@ -1,5 +1,6 @@
-import { Brain, CalendarClock, CalendarDays, Download, Link2, LogOut, MonitorSmartphone, ShieldCheck, Sparkles, Trash2, TriangleAlert } from "lucide-react";
+import { Brain, CalendarClock, CalendarDays, ChevronRight, Download, Link2, LogOut, MonitorSmartphone, ShieldCheck, Sparkles, Trash2, TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import { logoutAction } from "@/app/(auth)/actions";
@@ -157,7 +158,12 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
   const when = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: profile.timezone });
   const [deviceCount, [lastReminder], google, links, [account], linkedLogins, memories] = await Promise.all([
     countSubscriptions(user.id),
-    db.select({ sentAt: notificationLog.sentAt }).from(notificationLog).where(eq(notificationLog.userId, user.id)).orderBy(desc(notificationLog.sentAt)).limit(1),
+    db
+      .select({ sentAt: notificationLog.sentAt })
+      .from(notificationLog)
+      .where(and(eq(notificationLog.userId, user.id), eq(notificationLog.status, "enviado")))
+      .orderBy(desc(notificationLog.sentAt))
+      .limit(1),
     getGoogleAccount(user.id),
     listActiveShareLinks(user.id),
     db.select({ guardianEmail: users.guardianEmail, guardianConfirmedAt: users.guardianConfirmedAt, emailVerifiedAt: users.emailVerifiedAt }).from(users).where(eq(users.id, user.id)).limit(1),
@@ -269,6 +275,17 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
               </span>
             </p>
           )}
+          <Link
+            href="/ajustes/lembretes"
+            className="mt-4 flex items-center gap-3 rounded-2xl border border-line bg-surface-2 px-4 py-3 transition-colors hover:border-line-strong"
+          >
+            <CalendarClock className="size-5 shrink-0 text-accent-bright" aria-hidden />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-semibold text-fg">Lembretes de hoje</span>
+              <span className="block text-xs text-muted">Veja o que vai chegar e adie ou pule um lembrete só hoje.</span>
+            </span>
+            <ChevronRight className="size-4 text-dim" aria-hidden />
+          </Link>
           <div className="mt-6 border-t border-line pt-5">
             <h3 className="mb-3 text-[15px] font-semibold text-fg">O que lembrar</h3>
             <NotificationPrefsForm prefs={{ ...DEFAULT_NOTIFICATION_PREFS, ...profile.notificationPrefs }} />

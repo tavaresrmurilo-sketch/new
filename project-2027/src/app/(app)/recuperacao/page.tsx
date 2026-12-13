@@ -151,7 +151,7 @@ export default async function RecoveryPage() {
         </Card>
 
         <Card className="lg:col-span-7">
-          <CardHeader label="Hidratação" icon={<Droplet className="size-3.5" />} action={<Link href="/ajustes#notificacoes" className="inline-flex items-center gap-1 text-xs font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright"><Bell className="size-3.5" /> Lembretes</Link>} />
+          <CardHeader label="Hidratação" icon={<Droplet className="size-3.5" />} action={<Link href="/ajustes#notificacoes" className="-my-2 inline-flex min-h-9 items-center gap-1 rounded-xl px-2 text-xs font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright"><Bell className="size-3.5" /> Lembretes</Link>} />
           <CardBody>
             <WaterTracker total={waterTotal} goal={profile.hydrationGoalMl} containers={profile.waterContainers} />
             <div className="mt-4">

@@ -3,7 +3,17 @@
 import { LazyMotion, MotionConfig } from "framer-motion";
 import type { ReactNode } from "react";
 
-const loadFeatures = () => import("./motion-features").then((mod) => mod.default);
+const importFeatures = () => import("./motion-features").then((mod) => mod.default);
+
+/** Sem internet o download dos recursos falha: espera a conexão voltar em vez de quebrar a tela. */
+const loadFeatures = () =>
+  importFeatures().catch(
+    () =>
+      new Promise<Awaited<ReturnType<typeof importFeatures>>>((resolve) => {
+        const retry = () => importFeatures().then(resolve, () => window.addEventListener("online", retry, { once: true }));
+        window.addEventListener("online", retry, { once: true });
+      }),
+  );
 
 /**
  * Animações do app: o núcleo leve (componentes `m.*`) vai no pacote inicial e os recursos de

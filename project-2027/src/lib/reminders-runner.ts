@@ -37,7 +37,8 @@ async function forEachLimited<T>(items: T[], limit: number, fn: (item: T) => Pro
   await Promise.all(workers);
 }
 
-async function remindersFor({ profile, birthDate }: Recipient, now: Date): Promise<{ reminders: Reminder[]; nowMinutes: number; cap: number; dayStart: Date }> {
+/** Lembretes do dia da pessoa (todos, não só os que vencem agora), no fuso dela. */
+export async function remindersFor({ profile, birthDate }: Recipient, now: Date): Promise<{ reminders: Reminder[]; nowMinutes: number; cap: number; dayStart: Date }> {
   const zn = zonedNow(profile.timezone, now);
   const prefs = { ...DEFAULT_NOTIFICATION_PREFS, ...profile.notificationPrefs };
   const sleep = sleepRange(ageGroupOf(ageOn(birthDate, zn.date)));
@@ -104,10 +105,11 @@ async function remindersFor({ profile, birthDate }: Recipient, now: Date): Promi
 
 /** Quantos lembretes já saíram hoje para a conta (para o limite diário). */
 async function sentSince(userId: string, since: Date): Promise<number> {
+  // Lembretes pulados ou adiados pela pessoa não contam como enviados.
   const [row] = await db
     .select({ n: count() })
     .from(notificationLog)
-    .where(and(eq(notificationLog.userId, userId), gte(notificationLog.sentAt, since)));
+    .where(and(eq(notificationLog.userId, userId), eq(notificationLog.status, "enviado"), gte(notificationLog.sentAt, since)));
   return row?.n ?? 0;
 }
 

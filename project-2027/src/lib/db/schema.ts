@@ -889,6 +889,8 @@ export const notificationLog = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     key: text("key").notNull(),
     sentAt: timestamp("sent_at", { withTimezone: true }).defaultNow().notNull(),
+    /** enviado | pulado (a pessoa pulou só hoje) | adiado (vai sair mais tarde, ver snoozed_reminders). */
+    status: text("status").notNull().default("enviado"),
   },
   (t) => [primaryKey({ columns: [t.userId, t.key] })],
 );
@@ -905,6 +907,8 @@ export const snoozedReminders = pgTable(
     body: text("body").notNull(),
     url: text("url").notNull(),
     tag: text("tag"),
+    /** Lembrete do dia que foi adiado pela tela "Lembretes de hoje" (para desfazer). */
+    reminderKey: text("reminder_key"),
     sendAt: timestamp("send_at", { withTimezone: true }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },

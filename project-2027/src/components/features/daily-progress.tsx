@@ -20,10 +20,10 @@ export function DailyProgressView({ progress }: { progress: DailyProgress }) {
         <span className="num text-[32px] font-bold leading-none text-fg">{pct ?? "—"}</span>
         <span className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted">{pct === null ? "Sem metas" : "% do dia"}</span>
       </ProgressRing>
-      <ul className="min-w-0 flex-1 space-y-2.5">
+      <ul className="min-w-0 flex-1 space-y-1">
         {progress.parts.map((p) => (
           <li key={p.key}>
-            <Link href={p.href} className="group block rounded-xl focus-visible:outline-none">
+            <Link href={p.href} className="group block rounded-xl py-1 focus-visible:outline-none">
               <div className="mb-1 flex items-center justify-between gap-2 text-[13px] sm:text-sm">
                 <span className="flex items-center gap-1.5 font-semibold text-fg">
                   {p.done && <Check className="size-3.5 text-ok" aria-hidden />}
