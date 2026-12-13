@@ -6,6 +6,9 @@ import type { MealSlot, RecipeIngredient, RecipeSubstitution } from "@/lib/db/sc
  * quantidade suficiente para crescer e treinar. Para orientação individual, procure um(a)
  * nutricionista.
  */
+import { CAFE_LANCHES } from "./recipes/cafe-lanches";
+import { REFEICOES } from "./recipes/refeicoes";
+import { TREINO_CEIA } from "./recipes/treino-ceia";
 
 export type LibraryRecipe = {
   slug: string;
@@ -26,7 +29,7 @@ function i(key: string, name: string, quantity?: string, optional?: boolean): Re
   return { key, name, ...(quantity ? { quantity } : {}), ...(optional ? { optional: true } : {}) };
 }
 
-export const RECIPE_LIBRARY: LibraryRecipe[] = [
+const BASE_LIBRARY: LibraryRecipe[] = [
   /* ------------------------------------------------------------- Café da manhã */
   {
     slug: "ovos-mexidos-pao-integral",
@@ -1318,7 +1321,7 @@ export const RECIPE_LIBRARY: LibraryRecipe[] = [
   },
   {
     slug: "lentilha-legumes-arroz",
-    title: "Lentilha com legumes e arroz",
+    title: "Lentilha refogada com tomate e cenoura",
     description: "Lentilha cozinha rápido e não precisa ficar de molho: proteína prática para qualquer dia.",
     slots: ["almoco", "jantar", "pos_treino"],
     prepMinutes: 30,
@@ -1433,3 +1436,9 @@ export const RECIPE_LIBRARY: LibraryRecipe[] = [
     tips: "Sobrou? Leve na marmita: é bom até frio.",
   },
 ];
+
+/**
+ * Biblioteca completa: as receitas originais e a ampliação de dezembro de 2026 (cafés, lanches,
+ * almoços, jantares, pré e pós-treino e ceias), todas com ingredientes do catálogo.
+ */
+export const RECIPE_LIBRARY: LibraryRecipe[] = [...BASE_LIBRARY, ...CAFE_LANCHES, ...REFEICOES, ...TREINO_CEIA];
