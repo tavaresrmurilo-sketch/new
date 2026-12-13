@@ -94,6 +94,16 @@ describe("sugestões", () => {
     expect(dinner.map((e) => e.recipe.id)).toContain("r3"); // falta só 1 item
   });
 
+  it("receitas com algo que a pessoa não gosta ficam fora das sugestões (a menos que pedidas)", () => {
+    const prefs = profile({ dislikes: ["Frango"] });
+    const ids = suggestRecipes({ recipes: [vitamina, omelete, frango], pantry: new Set(), profile: prefs }).map((e) => e.recipe.id);
+    expect(ids).not.toContain("r3");
+    const all = suggestRecipes({ recipes: [vitamina, omelete, frango], pantry: new Set(), profile: prefs, includeDisliked: true });
+    expect(all.find((e) => e.recipe.id === "r3")?.disliked).toEqual([frango.ingredients.find((i) => i.key === "frango")!.name]);
+    // A receita que está sendo trocada não volta como alternativa.
+    expect(suggestRecipes({ recipes: [vitamina, omelete, frango], pantry: new Set(), profile: profile(), excludeIds: ["r2"] }).map((e) => e.recipe.id)).not.toContain("r2");
+  });
+
   it("junta os itens que faltam sem repetir (lista de compras)", () => {
     const evals = [vitamina, frango].map((r) => evaluateRecipe(r, new Set(), profile()));
     const missing = aggregateMissing(evals);

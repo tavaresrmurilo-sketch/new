@@ -17,6 +17,20 @@ describe("biblioteca de receitas", () => {
     }
   });
 
+  // Variedade: uma semana inteira (7 dias) sem repetir prato em cada refeição, com folga.
+  it("tem pelo menos 200 receitas, sem títulos repetidos e com opções para cada refeição", () => {
+    expect(RECIPE_LIBRARY.length).toBeGreaterThanOrEqual(200);
+    const titles = RECIPE_LIBRARY.map((r) => r.title.trim().toLowerCase());
+    expect(titles.filter((t, idx) => titles.indexOf(t) !== idx)).toEqual([]);
+    const perSlot = new Map<string, number>();
+    for (const r of RECIPE_LIBRARY) for (const s of r.slots) perSlot.set(s, (perSlot.get(s) ?? 0) + 1);
+    for (const slot of ["cafe_da_manha", "lanche_manha", "almoco", "lanche_tarde", "jantar", "ceia", "pre_treino", "pos_treino"]) {
+      expect(perSlot.get(slot) ?? 0, slot).toBeGreaterThanOrEqual(14);
+    }
+    const quick = RECIPE_LIBRARY.filter((r) => r.prepMinutes <= 15).length;
+    expect(quick).toBeGreaterThanOrEqual(60);
+  });
+
   it("usa apenas ingredientes do catálogo", () => {
     for (const r of RECIPE_LIBRARY) for (const ing of r.ingredients) expect(ingredientInfo(ing.key), `${r.slug}: ${ing.key}`).toBeTruthy();
   });

@@ -72,7 +72,8 @@ setup("cria a conta, conclui a configuração inicial e chega ao painel", async 
   // Etapa 4: alimentação — alergia a amendoim e um alimento que a pessoa não come.
   await expect(page.getByRole("heading", { name: "Alimentação" })).toBeVisible();
   await page.getByText("Amendoim", { exact: true }).click();
-  await page.fill("#dislikes", "beterraba");
+  await page.getByRole("button", { name: "Beterraba", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Beterraba", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Continuar" }).click();
 
   // Etapa 5: plano de treino e hábitos sugeridos para o nível e o local escolhidos.

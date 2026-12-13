@@ -26,6 +26,7 @@ import {
   moveCheckedToPantry,
   planMealFor,
   shoppingFromPlan,
+  swapPlannedMeal,
   type PantryLocation,
 } from "@/lib/nutrition/service";
 import { MEAL_SLOTS } from "@/lib/nutrition/slots";
@@ -251,6 +252,17 @@ export async function setMealStatus(id: string, status: "planejada" | "feita" | 
     .where(and(eq(meals.id, parsed.data.id), eq(meals.userId, user.id)));
   revalidateApp();
   return done();
+}
+
+/** Troca a receita de uma refeição planejada (pela escolhida ou por outra sorteada). */
+export async function swapMeal(mealId: string, recipeId?: string): Promise<ActionResult> {
+  const { user, profile } = await getContext();
+  const parsed = parse(z.object({ mealId: zUuid, recipeId: zUuid.optional() }), { mealId, recipeId });
+  if (!parsed.ok) return fail(parsed.error);
+  const result = await swapPlannedMeal(user.id, profile, parsed.data.mealId, parsed.data.recipeId);
+  if (!result.ok) return fail(result.error);
+  revalidateApp();
+  return done(`Trocada por ${result.title}.`);
 }
 
 export async function deleteMeal(id: string): Promise<ActionResult> {

@@ -109,7 +109,11 @@ export async function getNutritionKit(userId: string, profile: Profile, today: s
  * Sugestões para uma refeição. `seed` (a data) faz receitas com pontuação parecida se revezarem
  * de um dia para o outro; sem ela, usa a data de hoje do kit.
  */
-export function suggestForSlot(kit: NutritionKit, slot: MealSlot, options: { limit?: number; onlyWithPantry?: boolean; maxPrepMinutes?: number; seed?: string } = {}): RecipeEvaluation[] {
+export function suggestForSlot(
+  kit: NutritionKit,
+  slot: MealSlot,
+  options: { limit?: number; onlyWithPantry?: boolean; maxPrepMinutes?: number; seed?: string; excludeIds?: string[] } = {},
+): RecipeEvaluation[] {
   return suggestRecipes({
     recipes: kit.recipeLikes,
     pantry: kit.pantry,
@@ -120,6 +124,7 @@ export function suggestForSlot(kit: NutritionKit, slot: MealSlot, options: { lim
     onlyWithPantry: options.onlyWithPantry,
     maxPrepMinutes: options.maxPrepMinutes,
     seed: options.seed ?? kit.today,
+    excludeIds: options.excludeIds,
   });
 }
 

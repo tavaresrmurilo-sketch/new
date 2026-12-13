@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowLeft, Check, Clock, Lightbulb, ShieldAlert, ShoppingBasket, Users } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Check, Clock, Lightbulb, ShieldAlert, ShoppingBasket, Users, Wallet } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -12,6 +12,7 @@ import { getRestDaysBetween, isGymDay } from "@/lib/data/agenda";
 import { evaluateForUser, getFavoriteIds, getNutritionKit, getRecipe } from "@/lib/data/nutrition";
 import { addDays } from "@/lib/dates";
 import type { MealSlot } from "@/lib/db/schema";
+import { COST_LABEL, recipeCostTier } from "@/lib/nutrition/cost";
 import { allRecipeAllergens, safeSubstitutions, TAG_LABEL } from "@/lib/nutrition/engine";
 import { ALLERGEN_LABEL, ingredientInfo } from "@/lib/nutrition/ingredients";
 import { daySchedule, isMealSlot, MEAL_SLOTS, SLOT_LABEL } from "@/lib/nutrition/slots";
@@ -19,6 +20,7 @@ import { isUuid } from "@/lib/validation";
 import { addMissingToShopping, deleteRecipe } from "../../actions";
 import { FavoriteButton } from "../../_components/favorite-button";
 import { PlanMealForm } from "../../_components/plan-meal-form";
+import { RecipeHero } from "../../_components/recipe-art";
 
 export async function generateMetadata({ params }: PageProps<"/nutricao/receitas/[id]">): Promise<Metadata> {
   const { id } = await params;
@@ -46,6 +48,7 @@ export default async function RecipePage({ params }: PageProps<"/nutricao/receit
   const own = recipe.userId === user.id;
   const allergens = allRecipeAllergens(recipe.ingredients);
   const substitutions = safeSubstitutions(recipe.substitutions, profile);
+  const cost = recipeCostTier(recipe);
 
   // Refeição sugerida para planejar: a próxima de hoje que combine com a receita.
   const schedule = daySchedule(profile.mealTimes, isGymDay(profile, today, new Set(rest.map((r) => r.date))));
@@ -61,25 +64,32 @@ export default async function RecipePage({ params }: PageProps<"/nutricao/receit
       </Link>
 
       <header className="mb-5">
-        <div className="mb-2 flex flex-wrap gap-1.5">
-          {recipeSlots.map((s) => (
-            <Badge key={s}>{SLOT_LABEL[s]}</Badge>
-          ))}
-          {recipe.source === "usuario" && <Badge tone="accent">Minha receita</Badge>}
-          {recipe.source === "ia" && <Badge tone="accent">Criada pela IA</Badge>}
-        </div>
-        <h1 className="num text-[34px] font-bold uppercase leading-[0.95] text-fg sm:text-[42px]">{recipe.title}</h1>
-        {recipe.description && <p className="mt-2 text-[15px] leading-relaxed text-muted">{recipe.description}</p>}
-        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted">
+        <RecipeHero recipe={{ title: recipe.title, slots: recipe.slots, ingredients: recipe.ingredients }}>
+          <div className="mb-2 flex flex-wrap gap-1.5">
+            {recipeSlots.map((s) => (
+              <Badge key={s}>{SLOT_LABEL[s]}</Badge>
+            ))}
+            {recipe.source === "usuario" && <Badge tone="accent">Minha receita</Badge>}
+            {recipe.source === "ia" && <Badge tone="accent">Criada pela IA</Badge>}
+          </div>
+          <h1 className="num text-[30px] font-bold uppercase leading-[0.95] text-fg sm:text-[40px]">{recipe.title}</h1>
+        </RecipeHero>
+        {recipe.description && <p className="mt-3 text-[15px] leading-relaxed text-muted">{recipe.description}</p>}
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted">
           <span className="inline-flex items-center gap-1.5">
-            <Clock className="size-4 text-dim" /> {recipe.prepMinutes} min
+            <Clock className="size-4 text-dim" aria-hidden /> {recipe.prepMinutes} min
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <Users className="size-4 text-dim" /> {recipe.servings} {recipe.servings === 1 ? "porção" : "porções"}
+            <Users className="size-4 text-dim" aria-hidden /> {recipe.servings} {recipe.servings === 1 ? "porção" : "porções"}
           </span>
+          {cost && (
+            <span className="inline-flex items-center gap-1.5" title="Estimativa pelo ingrediente principal mais caro; varia por região e época.">
+              <Wallet className="size-4 text-dim" aria-hidden /> {COST_LABEL[cost]}
+            </span>
+          )}
           <span>{DIFFICULTY[recipe.difficulty] ?? recipe.difficulty}</span>
           {recipe.tags
-            .filter((t) => TAG_LABEL[t])
+            .filter((t) => TAG_LABEL[t] && t !== "acessivel")
             .map((t) => (
               <span key={t} className="text-dim">
                 {TAG_LABEL[t]}
