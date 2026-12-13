@@ -224,8 +224,9 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
                       {slotMeals.length > 0 ? (
                         <ul className="mt-2.5 space-y-2 pl-0 sm:pl-[60px]">
                           {slotMeals.map((meal) => (
-                            <li key={meal.id} className="flex items-center gap-2">
-                              <div className="min-w-0 flex-1">
+                            <li key={meal.id} className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                              {/* Sem espaço, os botões descem para a linha de baixo e o nome fica inteiro. */}
+                              <div className="min-w-0 flex-1 basis-52">
                                 {meal.recipeId ? (
                                   <Link href={`/nutricao/receitas/${meal.recipeId}`} prefetch={false} className={cn("text-[14px] hover:underline", meal.status === "pulada" ? "text-dim line-through" : "text-fg")}>
                                     {meal.title}
@@ -239,24 +240,26 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
                                   {meal.notes ? ` · ${meal.notes}` : ""}
                                 </p>
                               </div>
-                              {meal.status === "planejada" ? (
-                                <>
-                                  <ActionButton action={setMealStatus.bind(null, meal.id, "feita")} variant="soft" size="sm" ariaLabel={`Marcar ${meal.title} como feita`}>
-                                    <Check className="size-3.5" /> Feita
+                              <div className="ml-auto flex items-center gap-1.5">
+                                {meal.status === "planejada" ? (
+                                  <>
+                                    <ActionButton action={setMealStatus.bind(null, meal.id, "feita")} variant="soft" size="sm" ariaLabel={`Marcar ${meal.title} como feita`}>
+                                      <Check className="size-3.5" /> Feita
+                                    </ActionButton>
+                                    <ActionButton action={setMealStatus.bind(null, meal.id, "pulada")} variant="ghost" size="sm">
+                                      Pular
+                                    </ActionButton>
+                                    <MealSwap mealId={meal.id} title={meal.title} slot={slot} options={swaps.get(meal.id) ?? []} />
+                                  </>
+                                ) : (
+                                  <ActionButton action={setMealStatus.bind(null, meal.id, "planejada")} variant="ghost" size="icon-sm" ariaLabel="Desfazer" title="Desfazer">
+                                    <Undo2 className="size-4" />
                                   </ActionButton>
-                                  <ActionButton action={setMealStatus.bind(null, meal.id, "pulada")} variant="ghost" size="sm">
-                                    Pular
-                                  </ActionButton>
-                                  <MealSwap mealId={meal.id} title={meal.title} slot={slot} options={swaps.get(meal.id) ?? []} />
-                                </>
-                              ) : (
-                                <ActionButton action={setMealStatus.bind(null, meal.id, "planejada")} variant="ghost" size="icon-sm" ariaLabel="Desfazer" title="Desfazer">
-                                  <Undo2 className="size-4" />
-                                </ActionButton>
-                              )}
-                              <ConfirmButton action={deleteMeal.bind(null, meal.id)} size="icon-sm" confirmLabel="Remover?" ariaLabel={`Remover ${meal.title}`}>
-                                <X className="size-4" />
-                              </ConfirmButton>
+                                )}
+                                <ConfirmButton action={deleteMeal.bind(null, meal.id)} size="icon-sm" confirmLabel="Remover?" ariaLabel={`Remover ${meal.title}`}>
+                                  <X className="size-4" />
+                                </ConfirmButton>
+                              </div>
                             </li>
                           ))}
                         </ul>

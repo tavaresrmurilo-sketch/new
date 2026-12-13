@@ -150,6 +150,9 @@ test.describe("Etapa 6: gráfico sem conexão", () => {
   test.use({ serviceWorkers: "block" });
 
   test("gráfico que não conseguiu baixar (conexão caiu) não derruba a tela e volta sozinho", async ({ page }) => {
+    // A simulação depende de interceptar os arquivos servidos pelo próprio servidor de testes; na CDN de
+    // produção ela não é confiável. Em produção vale o teste de água sem internet, logo abaixo.
+    test.skip(E2E.remote, "Simulação só no servidor local de testes.");
     // Simula a conexão caindo bem na hora de baixar a biblioteca de gráficos (carregada sob demanda).
     let block = true;
     await page.route("**/_next/static/chunks/*.js", async (route) => {

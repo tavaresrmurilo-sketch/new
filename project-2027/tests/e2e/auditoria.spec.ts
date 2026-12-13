@@ -69,6 +69,8 @@ test.describe("Auditoria de telas", () => {
     for (const route of routes) {
       await page.goto(route);
       await expect(page.locator("main")).toBeVisible();
+      // Espera o esqueleto de carregamento dar lugar ao conteúdo (no servidor real a tela chega em partes).
+      await expect(page.locator('[role="status"][aria-label="Carregando"]')).toHaveCount(0, { timeout: 30_000 });
       const found = await page.evaluate((oldTerms) => {
         const out: { hard: string[]; soft: string[] } = { hard: [], soft: [] };
         const root = document.documentElement;
@@ -95,8 +97,11 @@ test.describe("Auditoria de telas", () => {
           if (!visible(el)) continue;
           if (!nameOf(el)) out.hard.push(`${el.tagName.toLowerCase()} sem nome acessível (${(el as HTMLElement).outerHTML.slice(0, 90)})`);
           const r = el.getBoundingClientRect();
-          // Link de texto no meio da frase, ou com camada que estende o toque ao cartão inteiro (::after).
-          const inline = (el.tagName === "A" && getComputedStyle(el).display === "inline") || getComputedStyle(el, "::after").position === "absolute";
+          // Link de texto no meio da frase, ou com camada invisível que estende a área de toque (::before/::after).
+          const inline =
+            (el.tagName === "A" && getComputedStyle(el).display === "inline") ||
+            getComputedStyle(el, "::after").position === "absolute" ||
+            getComputedStyle(el, "::before").position === "absolute";
           if (!inline && (r.height < 32 || r.width < 32)) out.soft.push(`alvo de toque pequeno ${Math.round(r.width)}×${Math.round(r.height)}: ${nameOf(el).slice(0, 40)}`);
         }
         const text = document.querySelector("main")?.innerText ?? "";
