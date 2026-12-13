@@ -1,3 +1,4 @@
+import { OriginTracker } from "@/components/features/origin-tracker";
 import { LogoMark, Wordmark } from "@/components/shell/logo";
 
 const PILLARS = [
@@ -10,6 +11,7 @@ const PILLARS = [
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="app-backdrop min-h-dvh lg:grid lg:grid-cols-[1.1fr_1fr]">
+      <OriginTracker />
       <section className="relative hidden overflow-hidden border-r border-line lg:flex lg:flex-col lg:justify-between lg:p-12">
         <div className="flex items-center gap-3">
           <LogoMark className="size-10" id="logo-side" />

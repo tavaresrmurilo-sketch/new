@@ -2,7 +2,8 @@ import "server-only";
 import { and, count, countDistinct, desc, eq, gte, isNotNull, lte, sql, sum } from "drizzle-orm";
 import { FEATURES, utcDay, type FeatureKey } from "@/lib/activity";
 import { db } from "@/lib/db";
-import { dailyActivity, featureUsage, sessions, users } from "@/lib/db/schema";
+import { dailyActivity, featureUsage, landingDaily, sessions, users } from "@/lib/db/schema";
+import { sourceLabel } from "@/lib/landing/source";
 
 /**
  * Métricas do painel administrativo. Só contagens agregadas: nenhuma consulta aqui lê dados
@@ -181,4 +182,53 @@ export async function activityDays(userId: string, days = 30, now = new Date()):
     .from(dailyActivity)
     .where(and(eq(dailyActivity.userId, userId), gte(dailyActivity.date, addUtcDays(utcDay(now), -days + 1)), lte(dailyActivity.date, utcDay(now))));
   return row?.n ?? 0;
+}
+
+export type LandingSummary = {
+  /** Visitas à página inicial (uma por aba do navegador). */
+  views: number;
+  /** Cliques nos botões "Criar conta" da página inicial. */
+  ctaClicks: number;
+  /** Contas reais criadas no período (de qualquer origem). */
+  signups: number;
+  /** Cadastros ÷ visitas (aproximação: nem todo cadastro passa pela página inicial). */
+  conversion: number | null;
+  /** Cliques em "Criar conta" ÷ visitas. */
+  clickRate: number | null;
+  /** Por origem (categoria): visitas e cadastros. */
+  sources: Array<{ source: string | null; label: string; views: number; signups: number }>;
+};
+
+/** Página inicial e origem dos cadastros nos últimos `days` dias (só contagens). */
+export async function landingSummary(days = 30, now = new Date()): Promise<LandingSummary> {
+  const since = addUtcDays(utcDay(now), -days + 1);
+  const [visits, accounts] = await Promise.all([
+    db
+      .select({ source: landingDaily.source, views: sum(landingDaily.views).mapWith(Number), cta: sum(landingDaily.ctaClicks).mapWith(Number) })
+      .from(landingDaily)
+      .where(gte(landingDaily.day, since))
+      .groupBy(landingDaily.source),
+    db
+      .select({ source: users.signupSource, n: count() })
+      .from(users)
+      .where(and(realUser, gte(users.createdAt, new Date(`${since}T00:00:00Z`))))
+      .groupBy(users.signupSource),
+  ]);
+  const views = visits.reduce((t, v) => t + v.views, 0);
+  const ctaClicks = visits.reduce((t, v) => t + v.cta, 0);
+  const signups = accounts.reduce((t, a) => t + a.n, 0);
+  const bySource = new Map<string | null, { views: number; signups: number }>();
+  for (const v of visits) bySource.set(v.source, { views: v.views, signups: 0 });
+  for (const a of accounts) bySource.set(a.source, { views: bySource.get(a.source)?.views ?? 0, signups: a.n });
+  const sources = [...bySource.entries()]
+    .map(([source, v]) => ({ source, label: sourceLabel(source), ...v }))
+    .sort((a, b) => b.signups - a.signups || b.views - a.views || a.label.localeCompare(b.label, "pt-BR"));
+  return {
+    views,
+    ctaClicks,
+    signups,
+    conversion: views > 0 ? signups / views : null,
+    clickRate: views > 0 ? ctaClicks / views : null,
+    sources,
+  };
 }

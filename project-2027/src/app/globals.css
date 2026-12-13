@@ -279,11 +279,15 @@
   color: transparent;
 }
 
-/* Entrada de cada tela ao navegar (o template remonta a cada rota). */
+/*
+ * Entrada de cada tela ao navegar (o template remonta a cada rota). Começa já visível (40%): com
+ * opacidade 0, o navegador só considera o conteúdo pintado quando a animação avança, o que atrasava
+ * a medição de "maior conteúdo visível" (LCP) em até 0,3 s nos celulares mais lentos.
+ */
 @keyframes page-enter {
   from {
-    opacity: 0;
-    transform: translateY(8px);
+    opacity: 0.4;
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -299,10 +303,10 @@
   }
 }
 
-/* Cartões do painel: surgem em sequência curta (só opacidade, sem deslocamento). */
+/* Cartões do painel: surgem em sequência curta (só opacidade, sem deslocamento; já visíveis desde o início). */
 @keyframes card-enter {
   from {
-    opacity: 0;
+    opacity: 0.4;
   }
   to {
     opacity: 1;
@@ -388,4 +392,91 @@
   .water-wave {
     animation: none;
   }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Página inicial pública                                                      */
+/* -------------------------------------------------------------------------- */
+
+/*
+ * Seções que surgem ao rolar: animação ligada à rolagem, sem JavaScript. Navegadores sem suporte
+ * (ou com "reduzir movimento") mostram tudo parado — o conteúdo nunca fica escondido.
+ */
+@keyframes reveal-up {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .reveal {
+      animation: reveal-up linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 45%;
+    }
+  }
+}
+
+/* Celular flutuando de leve e notificações de exemplo surgindo em sequência. */
+@keyframes float-y {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes fade-swap {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .float-y {
+    animation: float-y 7s ease-in-out infinite;
+  }
+  .toast-in {
+    animation: toast-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .fade-swap {
+    animation: fade-swap 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
+/* Moldura de celular para as telas reais do app. */
+.phone-frame {
+  position: relative;
+  border-radius: 46px;
+  padding: 10px;
+  background: linear-gradient(160deg, #2a2d33, #0d0e10 55%, #1b1d21);
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.08) inset,
+    0 50px 120px -50px rgb(16 185 170 / 0.55),
+    0 30px 60px -30px rgb(0 0 0 / 0.9);
+}
+.phone-frame > .phone-screen {
+  overflow: hidden;
+  border-radius: 37px;
+  background: #000;
 }

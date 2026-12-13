@@ -130,7 +130,14 @@ test.describe("Etapa 6: aparência", () => {
       // Contexto novo, sem a sessão da conta de teste.
       const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
       // Estado vazio explícito: contextos criados no teste herdariam a sessão da conta de teste.
-      const context = await browser.newContext({ baseURL: E2E.baseURL, locale: "pt-BR", storageState: { cookies: [], origins: [] }, ...(E2E.remote && proxy ? { proxy: { server: proxy } } : {}) });
+      // "Reduzir movimento": as seções da página inicial aparecem já no estado final (sem a animação de rolagem no meio).
+      const context = await browser.newContext({
+        baseURL: E2E.baseURL,
+        locale: "pt-BR",
+        reducedMotion: "reduce",
+        storageState: { cookies: [], origins: [] },
+        ...(E2E.remote && proxy ? { proxy: { server: proxy } } : {}),
+      });
       await context.addCookies([{ name: "p27_tema", value: theme, url: E2E.baseURL }]);
       const page = await context.newPage();
       for (const path of ["/", "/entrar", "/cadastro", "/recuperar-senha", "/privacidade", "/termos"]) {

@@ -616,7 +616,7 @@ export default async function TodayPage() {
       ) : (
         <div className="grid grid-flow-row-dense grid-cols-1 gap-4 lg:grid-cols-2">
           {cards.map(({ id, node }, index) => (
-            <div key={id} data-card={id} className={WIDE.has(id) ? "card-enter lg:col-span-2" : "card-enter"} style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}>
+            <div key={id} data-card={id} className={WIDE.has(id) ? "card-enter lg:col-span-2" : "card-enter"} style={{ animationDelay: `${Math.min(index, 6) * 30}ms` }}>
               {node}
             </div>
           ))}

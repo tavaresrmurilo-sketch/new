@@ -1,10 +1,10 @@
-import { Activity, ShieldCheck, UserPlus, Users } from "lucide-react";
+import { Activity, MousePointerClick, ShieldCheck, UserPlus, Users } from "lucide-react";
 import type { Metadata } from "next";
 import { BarSeries, LineSeries } from "@/components/charts/lazy";
 import { StatTile } from "@/components/charts/stat-tile";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
-import { activeByDay, overview, retentionCohorts, signupsByDay, topFeatures } from "@/lib/admin/metrics";
+import { activeByDay, landingSummary, overview, retentionCohorts, signupsByDay, topFeatures } from "@/lib/admin/metrics";
 import { formatDayMonth } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Visão geral" };
@@ -13,7 +13,14 @@ export const dynamic = "force-dynamic";
 const pct = (v: number | null) => (v === null ? "—" : `${Math.round(v * 100)}%`);
 
 export default async function AdminOverviewPage() {
-  const [o, signups, active, cohorts, features] = await Promise.all([overview(), signupsByDay(30), activeByDay(30), retentionCohorts(6, 4), topFeatures(30)]);
+  const [o, signups, active, cohorts, features, landing] = await Promise.all([
+    overview(),
+    signupsByDay(30),
+    activeByDay(30),
+    retentionCohorts(6, 4),
+    topFeatures(30),
+    landingSummary(30),
+  ]);
   const activity = active.map((d, i) => ({ date: d.date, ativos: d.value, cadastros: signups[i]?.value ?? 0 }));
   const maxUses = Math.max(1, ...features.map((f) => f.uses));
   return (
@@ -32,6 +39,47 @@ export default async function AdminOverviewPage() {
         <StatTile label="Premium" value={o.premium.toLocaleString("pt-BR")} hint="Sem cobrança ativa" />
         <StatTile label="Suspensas" value={o.suspended.toLocaleString("pt-BR")} hint={`${o.admins} ${o.admins === 1 ? "administrador" : "administradores"}`} />
       </div>
+
+      <Card>
+        <CardHeader label="Últimos 30 dias" title="Página inicial e origem dos cadastros" />
+        <CardBody className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <StatTile label="Visitas à página inicial" value={landing.views.toLocaleString("pt-BR")} hint="Uma por aba do navegador" />
+            <StatTile label="Cliques em “Criar conta”" value={landing.ctaClicks.toLocaleString("pt-BR")} icon={<MousePointerClick className="size-3.5" />} hint={`${pct(landing.clickRate)} das visitas`} />
+            <StatTile label="Cadastros" value={landing.signups.toLocaleString("pt-BR")} icon={<UserPlus className="size-3.5" />} hint="Contas reais no período" />
+            <StatTile label="Conversão" value={pct(landing.conversion)} hint="Cadastros ÷ visitas" />
+          </div>
+          {landing.sources.length === 0 ? (
+            <p className="text-sm text-muted">Ainda sem visitas ou cadastros registrados.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[360px] text-sm">
+                <caption className="sr-only">Visitas e cadastros por origem nos últimos 30 dias</caption>
+                <thead>
+                  <tr className="text-left text-[11px] uppercase tracking-wider text-dim">
+                    <th className="pb-2 font-semibold">Origem</th>
+                    <th className="pb-2 text-right font-semibold">Visitas</th>
+                    <th className="pb-2 text-right font-semibold">Cadastros</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {landing.sources.map((s) => (
+                    <tr key={s.source ?? "sem-origem"}>
+                      <td className="py-2 text-fg">{s.label}</td>
+                      <td className="py-2 text-right tabular-nums text-muted">{s.views.toLocaleString("pt-BR")}</td>
+                      <td className="py-2 text-right tabular-nums text-muted">{s.signups.toLocaleString("pt-BR")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className="text-xs text-dim">
+            Contagens anônimas, sem cookies de terceiros e sem guardar IP. A origem é só uma categoria (ex.: Google, WhatsApp, indicação), guardada num cookie do
+            próprio app até o cadastro.
+          </p>
+        </CardBody>
+      </Card>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card>

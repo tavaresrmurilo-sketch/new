@@ -1,0 +1,122 @@
+import type { TourItem } from "./feature-tour";
+
+/**
+ * Textos da página inicial. Tudo aqui descreve funções que já existem no app: nada de depoimentos,
+ * avaliações ou números inventados. As telas são capturas reais do app com dados de exemplo.
+ */
+
+export const SLOGAN = "Sua melhor versão começa hoje.";
+
+export const DESCRIPTION =
+  "Treinos no seu nível, alimentação saudável, hidratação, sono e hábitos organizados num só app, com lembretes na hora certa. Grátis, no iPhone, no Android e no computador.";
+
+export const TOUR: TourItem[] = [
+  {
+    id: "hoje",
+    tab: "Hoje",
+    title: "Seu dia em uma tela",
+    text: "Progresso do dia, próximo treino, próxima refeição, água, hábitos e agenda. Escolha os cartões e a ordem que fazem sentido para a sua rotina.",
+    points: ["Progresso diário de água, hábitos, refeições e treino", "Ações rápidas: registrar água, concluir hábitos, começar o treino", "Painel personalizável: mostre só o que importa"],
+    image: { src: "/landing/tela-hoje.webp", alt: "Tela Hoje do PROJECT 2027 com o progresso do dia, água, treino e hábitos (dados de exemplo)" },
+  },
+  {
+    id: "treino",
+    tab: "Treino",
+    title: "Treine no seu nível, onde estiver",
+    text: "Planos para iniciante, intermediário e avançado: academia, casa sem equipamento, aeróbico ao ar livre, alongamento e mobilidade.",
+    points: ["Modo treino com cronômetro de descanso e pausa", "Séries, repetições e cargas registradas a cada toque", "Recordes pessoais e histórico de cada treino"],
+    image: { src: "/landing/tela-treino.webp", alt: "Tela Treino do PROJECT 2027 com o plano da semana e os exercícios (dados de exemplo)" },
+  },
+  {
+    id: "alimentacao",
+    tab: "Alimentação",
+    title: "Comer bem sem complicar",
+    text: "Plano da semana em um toque, com mais de 200 receitas saudáveis. Filtre por rápidas, baratas ou sem fogão e troque qualquer refeição por outra opção.",
+    points: ["Respeita alergias e os alimentos que você não come", "Lista de compras automática do plano da semana", "Diário alimentar com a tabela TACO e controle de hidratação"],
+    image: { src: "/landing/tela-alimentacao.webp", alt: "Tela de receitas do PROJECT 2027 com filtros e sugestões saudáveis (dados de exemplo)" },
+  },
+  {
+    id: "lembretes",
+    tab: "Lembretes",
+    title: "Lembretes na hora certa",
+    text: "Água, refeições, treino, alongamento, sono e hábitos, mesmo com o app fechado. Pule ou adie um lembrete só por hoje.",
+    points: ["Notificações no iPhone e no Android com o app instalado", "Lembretes de hoje: pular ou adiar em um toque", "Horário silencioso e limite de lembretes por dia"],
+    image: { src: "/landing/tela-lembretes.webp", alt: "Tela Lembretes de hoje do PROJECT 2027 com opções de pular e adiar (dados de exemplo)" },
+  },
+  {
+    id: "evolucao",
+    tab: "Evolução",
+    title: "Veja a sua constância crescer",
+    text: "Relatório da semana, metas, recordes pessoais e conquistas mostram o quanto você já avançou, sem comparação com ninguém.",
+    points: ["Relatório semanal claro e objetivo", "Metas e recordes pessoais", "Conquistas, missões do dia e desafios da semana"],
+    image: { src: "/landing/tela-evolucao.webp", alt: "Tela Evolução do PROJECT 2027 com constância, metas e conquistas (dados de exemplo)" },
+  },
+  {
+    id: "assistente",
+    tab: "Assistente",
+    title: "Ajuda quando você precisar",
+    text: "Pergunte sobre o seu treino, a sua alimentação e a sua rotina. O assistente responde com base nos dados do app.",
+    points: ["Respostas a partir do seu plano e dos seus registros", "Só cria uma tarefa depois que você confirma", "Segue as regras de idade e de segurança do app"],
+    image: { src: "/landing/tela-assistente.webp", alt: "Tela do assistente do PROJECT 2027 respondendo sobre o treino do dia (dados de exemplo)" },
+  },
+];
+
+export const STEPS = [
+  { title: "Crie sua conta grátis", text: "Só nome, e-mail, senha e data de nascimento. Leva menos de um minuto." },
+  { title: "Conte como é a sua rotina", text: "Objetivos, nível, onde você treina, horários e preferências alimentares, em poucas telas." },
+  { title: "Receba o seu plano", text: "Treinos, refeições, hábitos e lembretes montados para você, prontos para ajustar quando quiser." },
+];
+
+export type Faq = { q: string; a: string };
+
+export const FAQ: Faq[] = [
+  { q: "O PROJECT 2027 é gratuito?", a: "Sim. Criar a conta e usar o app é gratuito e sem anúncios." },
+  {
+    q: "Preciso baixar na App Store ou no Google Play?",
+    a: "Não. O PROJECT 2027 funciona direto no navegador e pode ser instalado na tela inicial do celular, como um aplicativo. Instalado, ele abre em tela cheia e pode enviar lembretes.",
+  },
+  {
+    q: "Os lembretes chegam com o app fechado?",
+    a: "Sim, depois de instalar o app e permitir as notificações em Ajustes › Lembretes. No iPhone, as notificações funcionam com o app instalado na Tela de Início (iOS 16.4 ou mais recente). Você escolhe o que recebe e pode definir um horário silencioso.",
+  },
+  {
+    q: "Preciso de academia?",
+    a: "Não. Há planos para academia, para treinar em casa sem equipamento, aeróbicos ao ar livre, alongamento e mobilidade, do nível iniciante ao avançado.",
+  },
+  {
+    q: "Quem pode usar?",
+    a: "Pessoas a partir de 13 anos. De 13 a 17 anos, o cadastro pede a ciência e a concordância do responsável legal, e o app segue regras próprias para a idade: nada de dietas restritivas, contagem de calorias ou metas de emagrecimento.",
+  },
+  {
+    q: "Como os meus dados de saúde são protegidos?",
+    a: "Cada conta é isolada e só você acessa os seus registros. A senha é guardada de forma criptografada, o banco de dados fica no Brasil (São Paulo) e não há anúncios nem venda de dados. Em Ajustes › Seus dados, você baixa uma cópia de tudo ou exclui a conta quando quiser.",
+  },
+  {
+    q: "O app substitui médico, nutricionista ou profissional de educação física?",
+    a: "Não. O PROJECT 2027 oferece orientações gerais de bem-estar e ajuda a organizar a rotina. Em caso de dor, sintomas ou condições de saúde, procure um profissional.",
+  },
+  { q: "Posso usar no computador?", a: "Sim. Funciona em qualquer navegador atualizado. No Chrome e no Edge, também dá para instalar no computador." },
+];
+
+/** Dados estruturados (schema.org) para buscadores: o app gratuito e as perguntas frequentes. */
+export function structuredData(baseUrl: string) {
+  return [
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      name: "PROJECT 2027",
+      url: baseUrl,
+      description: DESCRIPTION,
+      applicationCategory: "HealthApplication",
+      operatingSystem: "iOS, Android, Windows, macOS, Linux (navegador)",
+      inLanguage: "pt-BR",
+      isAccessibleForFree: true,
+      offers: { "@type": "Offer", price: "0", priceCurrency: "BRL" },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: FAQ.map((item) => ({ "@type": "Question", name: item.q, acceptedAnswer: { "@type": "Answer", text: item.a } })),
+    },
+  ];
+}
