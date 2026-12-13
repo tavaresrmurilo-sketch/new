@@ -90,7 +90,7 @@ describe("treino ao vivo: sugestão, troca, duração e recordes", () => {
     for (const set of (await sessionSets(s1)).filter((x) => x.exerciseId === squat.id)) {
       expect(await treino.saveSet(set.id, { reps: "10", loadKg: "40" }, true)).toMatchObject({ ok: true });
     }
-    expect(await redirectOf(treino.finishSession(form({ sessionId: s1, perceivedEffort: "7" })))).toBe(`/treino/historico?concluido=${s1}`);
+    expect(await redirectOf(treino.finishSession(form({ sessionId: s1, perceivedEffort: "7" })))).toBe(`/treino/resumo/${s1}`);
     const [done1] = await db.select().from(t.workoutSessions).where(eq(t.workoutSessions.id, s1));
     expect(done1!.status).toBe("concluida");
     expect(done1!.durationSec).toBeGreaterThanOrEqual(60);

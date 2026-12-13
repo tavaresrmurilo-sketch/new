@@ -35,6 +35,15 @@ export type MealSlot =
 
 export type MealTimes = Record<MealSlot, { time: string; enabled: boolean }>;
 
+/** Preferências de interface guardadas no perfil (sincronizam entre aparelhos). */
+export type UiPrefs = {
+  /** Cartões da tela Hoje escondidos pela pessoa e a ordem escolhida. */
+  dashboardHidden?: string[];
+  dashboardOrder?: string[];
+  /** Quando a pessoa escolheu manter os conteúdos herdados de versões antigas. */
+  legacyKeptAt?: string;
+};
+
 export type NotificationPrefs = {
   agenda: boolean;
   tasks: boolean;
@@ -256,6 +265,8 @@ export const profiles = pgTable("profiles", {
   equipment: text("equipment").array().notNull().default(sql`'{}'::text[]`),
   /** Limitações ou cuidados informados pela pessoa (texto livre, opcional). */
   limitations: text("limitations"),
+  /** Preferências de interface: cartões da tela Hoje e avisos dispensados. */
+  uiPrefs: jsonb("ui_prefs").$type<UiPrefs>().notNull().default(sql`'{}'::jsonb`),
   aiEnabled: boolean("ai_enabled").notNull().default(true),
   /** Consentimento para enviar dados ao provedor de IA (só maiores de 18). */
   aiConsentAt: timestamp("ai_consent_at", { withTimezone: true }),
@@ -438,6 +449,12 @@ export const workoutSessions = pgTable(
     durationSec: integer("duration_sec"),
     /** Recordes pessoais batidos neste treino (lib/training/records). */
     records: jsonb("records").$type<WorkoutRecord[]>().notNull().default(sql`'[]'::jsonb`),
+    /** Início da pausa atual (null = não está pausado). */
+    pausedAt: timestamp("paused_at", { withTimezone: true }),
+    /** Segundos de pausas já encerradas (descontados do cronômetro). */
+    pausedSec: integer("paused_sec").notNull().default(0),
+    /** Última série salva, marcada ou alterada: detecta treinos esquecidos em andamento. */
+    lastActivityAt: timestamp("last_activity_at", { withTimezone: true }),
   },
   (t) => [index("workout_sessions_user_date_idx").on(t.userId, t.date)],
 );

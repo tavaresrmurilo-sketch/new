@@ -1,6 +1,6 @@
 "use server";
 
-import { and, asc, eq, inArray, isNull, max, or } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, max, or, sql } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { trackFeature } from "@/lib/activity";
@@ -8,7 +8,7 @@ import { done, fail, parse, revalidateApp, type ActionResult } from "@/lib/actio
 import { getContext } from "@/lib/context";
 import { getActiveSession, getLastPerformance, getPlan, getPreviousBests } from "@/lib/data/training";
 import { db } from "@/lib/db";
-import { exercises, workoutPlans, workoutSessions, workoutSets } from "@/lib/db/schema";
+import { exercises, users, workoutPlans, workoutSessions, workoutSets } from "@/lib/db/schema";
 import { CATEGORY_LABEL, MUSCLE_GROUP_LABEL } from "@/lib/training/exercise-library";
 import {
   addPlanItemFor,
@@ -28,6 +28,7 @@ import {
 } from "@/lib/training/plan-mutations";
 import { formatKg, sessionDurationSec } from "@/lib/training/progress";
 import { detectRecords } from "@/lib/training/records";
+import { durationFromMinutes, idleGapSec, MAX_SESSION_SEC } from "@/lib/training/session-clock";
 import { importTemplateSet } from "@/lib/training/service";
 import { findTemplateSet, templateSetFor } from "@/lib/training/templates";
 import { formToObject, isUuid, zIntIn, zOptionalNumber, zOptionalText, zUuid } from "@/lib/validation";
@@ -66,14 +67,86 @@ export async function startSession(planId?: string | null): Promise<ActionResult
       })),
     );
   }
-  const [session] = await db
-    .insert(workoutSessions)
-    .values({ userId: user.id, planId: resolvedPlanId, planName, date: today })
-    .returning({ id: workoutSessions.id });
-  if (rows.length > 0) await db.insert(workoutSets).values(rows.map((r) => ({ ...r, sessionId: session.id })));
-  await trackFeature(user.id, "treino_iniciado");
+  // Trava por conta: dois toques rápidos (ou duas abas) não criam dois treinos em andamento.
+  const result = await db.transaction(async (tx) => {
+    await tx.execute(sql`select 1 from ${users} where ${users.id} = ${user.id} for update`);
+    const [open] = await tx
+      .select({ id: workoutSessions.id })
+      .from(workoutSessions)
+      .where(and(eq(workoutSessions.userId, user.id), eq(workoutSessions.status, "em_andamento")))
+      .limit(1);
+    if (open) return { id: open.id, created: false };
+    const [session] = await tx
+      .insert(workoutSessions)
+      .values({ userId: user.id, planId: resolvedPlanId, planName, date: today, lastActivityAt: new Date() })
+      .returning({ id: workoutSessions.id });
+    if (rows.length > 0) await tx.insert(workoutSets).values(rows.map((r) => ({ ...r, sessionId: session.id })));
+    return { id: session.id, created: true };
+  });
+  if (result.created) await trackFeature(user.id, "treino_iniciado");
   revalidateApp();
-  redirect(`/treino/sessao/${session.id}`);
+  redirect(`/treino/sessao/${result.id}`);
+}
+
+/**
+ * Marca atividade no treino (série salva, adicionada, trocada...). Se estava pausado, retoma: o
+ * tempo da pausa passa a ser descontado do cronômetro.
+ */
+async function touchSession(sessionId: string) {
+  await db
+    .update(workoutSessions)
+    .set({
+      lastActivityAt: sql`now()`,
+      pausedSec: sql`${workoutSessions.pausedSec} + case when ${workoutSessions.pausedAt} is null then 0 else greatest(0, floor(extract(epoch from (now() - ${workoutSessions.pausedAt}))))::int end`,
+      pausedAt: null,
+    })
+    .where(and(eq(workoutSessions.id, sessionId), eq(workoutSessions.status, "em_andamento")));
+}
+
+async function openSessionOf(userId: string, sessionId: string) {
+  const session = await ownedSession(userId, sessionId);
+  return session && session.status === "em_andamento" ? session : null;
+}
+
+/** Pausa o cronômetro do treino (ligação, troca de aparelho, imprevisto). */
+export async function pauseSession(sessionId: string): Promise<ActionResult> {
+  const { userId } = await actor();
+  const session = await openSessionOf(userId, sessionId);
+  if (!session) return fail("Este treino não está mais em andamento.");
+  if (session.pausedAt) return done();
+  await db
+    .update(workoutSessions)
+    .set({ pausedAt: sql`now()`, lastActivityAt: sql`now()` })
+    .where(and(eq(workoutSessions.id, session.id), isNull(workoutSessions.pausedAt)));
+  revalidateApp();
+  return done("Treino pausado.");
+}
+
+/** Retoma o cronômetro: o tempo pausado não conta na duração. */
+export async function resumeSession(sessionId: string): Promise<ActionResult> {
+  const { userId } = await actor();
+  const session = await openSessionOf(userId, sessionId);
+  if (!session) return fail("Este treino não está mais em andamento.");
+  await touchSession(session.id);
+  revalidateApp();
+  return done("Treino retomado.");
+}
+
+/**
+ * Continua um treino esquecido aberto: o tempo parado desde a última atividade vira pausa, e o
+ * cronômetro volta a contar só o tempo de treino.
+ */
+export async function continueForgottenSession(sessionId: string): Promise<ActionResult> {
+  const { userId } = await actor();
+  const session = await openSessionOf(userId, sessionId);
+  if (!session) return fail("Este treino não está mais em andamento.");
+  const gap = idleGapSec({ startedAt: session.startedAt, pausedAt: session.pausedAt, pausedSec: session.pausedSec, lastActivityAt: session.lastActivityAt }, Date.now());
+  await db
+    .update(workoutSessions)
+    .set({ pausedSec: session.pausedSec + gap, pausedAt: null, lastActivityAt: new Date() })
+    .where(eq(workoutSessions.id, session.id));
+  revalidateApp();
+  return done("Pronto: o tempo parado não conta no treino.");
 }
 
 async function ownedSession(userId: string, sessionId: string) {
@@ -110,6 +183,7 @@ export async function saveSet(setId: string, values: { reps?: string; loadKg?: s
   if (!id.ok) return fail(id.error);
   const owned = await ownedSet(userId, id.data);
   if (!owned) return fail("Série não encontrada.");
+  if (owned.sessionStatus !== "em_andamento") return fail("Este treino já foi concluído.");
   const parsed = parse(setSchema, values);
   if (!parsed.ok) return fail(parsed.error);
   await db
@@ -122,6 +196,7 @@ export async function saveSet(setId: string, values: { reps?: string; loadKg?: s
       completedAt: completed ? new Date() : null,
     })
     .where(eq(workoutSets.id, id.data));
+  await touchSession(owned.set.sessionId);
   revalidateApp();
   return done();
 }
@@ -147,6 +222,7 @@ export async function addSet(sessionId: string, exerciseId: string): Promise<Act
     loadKg: last.loadKg,
     restSeconds: last.restSeconds,
   });
+  await touchSession(session.id);
   revalidateApp();
   return done();
 }
@@ -156,6 +232,7 @@ export async function removeSet(setId: string): Promise<ActionResult> {
   const owned = await ownedSet(userId, setId);
   if (!owned) return fail("Série não encontrada.");
   await db.delete(workoutSets).where(eq(workoutSets.id, setId));
+  await touchSession(owned.set.sessionId);
   revalidateApp();
   return done();
 }
@@ -185,6 +262,7 @@ export async function addExerciseToSession(formData: FormData): Promise<ActionRe
       restSeconds: 90,
     })),
   );
+  await touchSession(session.id);
   revalidateApp();
   return done("Exercício adicionado.");
 }
@@ -193,6 +271,8 @@ const finishSchema = z.object({
   sessionId: zUuid,
   perceivedEffort: zIntIn(1, 10, "Esforço percebido"),
   notes: zOptionalText(2000),
+  /** Duração corrigida pela pessoa (minutos); vazia = calculada automaticamente. */
+  durationMin: z.string().trim().max(6).optional(),
 });
 
 export async function finishSession(formData: FormData): Promise<ActionResult> {
@@ -201,6 +281,13 @@ export async function finishSession(formData: FormData): Promise<ActionResult> {
   if (!parsed.ok) return fail(parsed.error);
   const session = await ownedSession(userId, parsed.data.sessionId);
   if (!session) return fail("Treino não encontrado.");
+  // Dois toques em "Salvar treino" (ou reenvio depois de cair a conexão): não salva duas vezes.
+  if (session.status !== "em_andamento") redirect(`/treino/resumo/${session.id}`);
+  let manualSec: number | null = null;
+  if (parsed.data.durationMin) {
+    manualSec = durationFromMinutes(parsed.data.durationMin);
+    if (manualSec === null) return fail(`Informe a duração entre 1 e ${MAX_SESSION_SEC / 60} minutos.`);
+  }
   const sets = await db
     .select({
       exerciseId: workoutSets.exerciseId,
@@ -220,19 +307,46 @@ export async function finishSession(formData: FormData): Promise<ActionResult> {
   // Recordes: comparação com todos os outros treinos concluídos (calculada uma vez e guardada).
   const previous = await getPreviousBests(userId, [...new Set(done.map((x) => x.exerciseId))], session.id);
   const records = detectRecords(sets, previous);
-  const finishedAt = new Date();
-  const durationSec = sessionDurationSec(
-    session.startedAt,
-    done.map((x) => x.completedAt).filter((d): d is Date => d instanceof Date),
-    finishedAt,
+  const now = new Date();
+  const automatic = Math.max(
+    60,
+    sessionDurationSec(
+      session.startedAt,
+      done.map((x) => x.completedAt).filter((d): d is Date => d instanceof Date),
+      now,
+    ) - session.pausedSec,
   );
+  const durationSec = manualSec ?? automatic;
+  // Treino esquecido finalizado depois: o fim fica no horário do treino, não no momento de salvar.
+  const finishedAt = new Date(Math.min(now.getTime(), session.startedAt.getTime() + (durationSec + session.pausedSec) * 1000));
+  const updated = await db
+    .update(workoutSessions)
+    .set({ status: "concluida", finishedAt, pausedAt: null, perceivedEffort: parsed.data.perceivedEffort, notes: parsed.data.notes, durationSec, records })
+    .where(and(eq(workoutSessions.id, session.id), eq(workoutSessions.status, "em_andamento")))
+    .returning({ id: workoutSessions.id });
+  if (updated.length > 0) await trackFeature(userId, "treino_concluido");
+  revalidateApp();
+  redirect(`/treino/resumo/${session.id}`);
+}
+
+/** Formulário "Corrigir duração" do resumo e do histórico. */
+export async function correctSessionDuration(formData: FormData): Promise<ActionResult> {
+  return updateSessionDuration(String(formData.get("sessionId") ?? ""), String(formData.get("minutes") ?? ""));
+}
+
+/** Corrige a duração de um treino já concluído (ex.: ficou aberto e foi finalizado depois). */
+export async function updateSessionDuration(sessionId: string, minutes: string): Promise<ActionResult> {
+  const { userId } = await actor();
+  const session = await ownedSession(userId, sessionId);
+  if (!session || session.status !== "concluida") return fail("Treino não encontrado.");
+  const durationSec = durationFromMinutes(minutes);
+  if (durationSec === null) return fail(`Informe a duração entre 1 e ${MAX_SESSION_SEC / 60} minutos.`);
   await db
     .update(workoutSessions)
-    .set({ status: "concluida", finishedAt, perceivedEffort: parsed.data.perceivedEffort, notes: parsed.data.notes, durationSec, records })
+    .set({ durationSec, finishedAt: new Date(session.startedAt.getTime() + (durationSec + session.pausedSec) * 1000) })
     .where(eq(workoutSessions.id, session.id));
-  await trackFeature(userId, "treino_concluido");
   revalidateApp();
-  redirect(`/treino/historico?concluido=${session.id}`);
+  return done("Duração corrigida.");
 }
 
 /**
@@ -276,6 +390,7 @@ export async function replaceSessionExercise(sessionId: string, fromExerciseId: 
       })
       .where(eq(workoutSets.id, set.id));
   }
+  await touchSession(session.id);
   await trackFeature(userId, "exercicio_trocado");
   revalidateApp();
   return done(`${origin.name} trocado por ${target.name} neste treino.`);
@@ -294,6 +409,7 @@ export async function applySuggestedLoad(sessionId: string, exerciseId: string, 
     .where(and(eq(workoutSets.sessionId, session.id), eq(workoutSets.exerciseId, exerciseId), eq(workoutSets.position, position), eq(workoutSets.completed, false)))
     .returning({ id: workoutSets.id });
   if (updated.length === 0) return fail("Não há séries pendentes neste exercício.");
+  await touchSession(session.id);
   revalidateApp();
   return done(`Carga de ${formatKg(loadKg)} nas próximas séries.`);
 }

@@ -30,7 +30,10 @@ test.describe("Academia", () => {
     await sheet.locator('label:has(input[name=perceivedEffort][value="7"])').click();
     await sheet.locator("#finish-notes").fill("Técnica controlada, sem dor.");
     await sheet.getByRole("button", { name: "Salvar treino" }).click();
-    await page.waitForURL(/\/treino\/historico/);
+    // Ao salvar, abre o resumo do treino; o treino também aparece no histórico.
+    await page.waitForURL(/\/treino\/resumo\/[0-9a-f-]{36}$/);
+    await expect(page.getByText("Treino concluído")).toBeVisible();
+    await page.goto("/treino/historico");
     await expect(page.getByText(planName).first()).toBeVisible();
   });
 
@@ -132,8 +135,9 @@ test.describe("Academia", () => {
     const sheet = page.getByRole("dialog");
     await sheet.locator('label:has(input[name=perceivedEffort][value="6"])').click();
     await sheet.getByRole("button", { name: "Salvar treino" }).click();
-    await page.waitForURL(/\/treino\/historico\?concluido=/);
-    await expect(page.getByText(/Recorde pessoal ·/).first()).toBeVisible();
+    // O resumo do treino destaca o recorde batido.
+    await page.waitForURL(/\/treino\/resumo\/[0-9a-f-]{36}$/);
+    await expect(page.getByText(/Novo recorde pessoal!|recordes pessoais!/).first()).toBeVisible();
     await expect(page.getByText(/15 kg \(antes: 12,5 kg\)/).first()).toBeVisible();
     await snap(page, "treino-recorde-pessoal");
   });

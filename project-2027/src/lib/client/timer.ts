@@ -29,6 +29,61 @@ export function playBeep(ctx: AudioContext) {
   });
 }
 
+/** Toque curto (contagem regressiva dos últimos segundos do descanso). */
+export function playTick(ctx: AudioContext, high = false) {
+  const start = ctx.currentTime + 0.01;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = "sine";
+  osc.frequency.value = high ? 1320 : 660;
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(0.25, start + 0.01);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.09);
+  osc.connect(gain).connect(ctx.destination);
+  osc.start(start);
+  osc.stop(start + 0.1);
+}
+
+/** Vibração curta quando o aparelho permite (Android; o Safari do iPhone não oferece). */
+export function haptic(pattern: number | number[]) {
+  try {
+    if (typeof navigator !== "undefined" && "vibrate" in navigator) navigator.vibrate(pattern);
+  } catch {
+    /* sem vibração */
+  }
+}
+
+const offsets = new Map<number, number>();
+
+/**
+ * Hora atual corrigida pelo relógio do servidor: se o celular estiver com a hora errada, o
+ * cronômetro continua certo. A diferença é medida uma vez por página.
+ */
+export function useServerNow(serverNow: number, intervalMs = 1000, enabled = true): number {
+  const subscribe = useCallback(
+    (callback: () => void) => {
+      if (!enabled) return () => {};
+      const timer = setInterval(callback, intervalMs);
+      // Ao voltar do bloqueio ou de outro app, atualiza na hora (sem esperar o próximo tique).
+      const onVisible = () => document.visibilityState === "visible" && callback();
+      document.addEventListener("visibilitychange", onVisible);
+      return () => {
+        clearInterval(timer);
+        document.removeEventListener("visibilitychange", onVisible);
+      };
+    },
+    [intervalMs, enabled],
+  );
+  const getSnapshot = () => {
+    if (!offsets.has(serverNow)) {
+      const diff = serverNow - Date.now();
+      offsets.set(serverNow, Math.abs(diff) > 5_000 ? diff : 0);
+    }
+    return Math.floor((Date.now() + offsets.get(serverNow)!) / intervalMs) * intervalMs;
+  };
+  return useSyncExternalStore(subscribe, getSnapshot, () => serverNow);
+}
+
 export function useWakeLock(enabled: boolean) {
   useEffect(() => {
     if (!enabled || typeof navigator === "undefined" || !("wakeLock" in navigator)) return;

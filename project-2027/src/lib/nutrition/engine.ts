@@ -261,8 +261,15 @@ export function evaluateRecipe(recipe: RecipeLike, pantry: Set<string>, profile:
   );
 
   const goal = goalMatch(recipe, profile.goals);
-  const score =
-    coverage * 100 - missingItems.length * 6 + preference - Math.max(0, recipe.prepMinutes - 20) * 0.3 + (have.length > 0 ? 2 : 0) + goal.bonus;
+  // Pontos da despensa: só ingredientes que não são básicos (sal, água, azeite) contam. Sem nada
+  // cadastrado em casa, o termo é neutro — senão receitas com poucos ingredientes (ex.: cuscuz com
+  // ovo) ganhariam sempre e o cardápio ficaria repetitivo.
+  const essentials = required.filter((i) => !ingredientInfo(i.key)?.staple);
+  const pantryScore =
+    pantry.size === 0
+      ? 50
+      : (essentials.length === 0 ? 100 : (essentials.filter((i) => pantry.has(i.key)).length / essentials.length) * 100) - missingItems.length * 6 + (have.length > 0 ? 2 : 0);
+  const score = pantryScore + preference - Math.max(0, recipe.prepMinutes - 20) * 0.3 + goal.bonus;
 
   return {
     recipe,
@@ -289,10 +296,46 @@ export type SuggestOptions = {
   onlyWithPantry?: boolean;
   recentRecipeIds?: string[];
   limit?: number;
+  /**
+   * Semente do rodízio (ex.: a data). Receitas com pontuação parecida se revezam de um dia para o
+   * outro, sempre na mesma ordem durante o dia. Sem semente, a ordem é só pela pontuação.
+   */
+  seed?: string;
 };
+
+/** Pontos de variação do rodízio diário (bem menos que a diferença de ter os ingredientes). */
+export const VARIETY_POINTS = 14;
+
+/** Hash FNV-1a de 32 bits → número entre 0 e 1 (estável para a mesma entrada). */
+export function hash01(text: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0) / 0xffffffff;
+}
+
+const FAMILY_STOP = new Set(["de", "da", "do", "das", "dos", "com", "e", "a", "o", "ao", "na", "no", "em", "mini", "prato", "rapido", "rapida", "facil", "caseiro", "caseira"]);
+const FAMILY_ALIAS: Record<string, string> = { ovos: "ovo", omeletes: "omelete", panquecas: "panqueca", saladas: "salada", sopas: "sopa", wraps: "wrap", crepiocas: "crepioca", tapiocas: "tapioca", bolinhos: "bolinho" };
+
+/**
+ * Família do prato (cuscuz, tapioca, omelete, sopa...), para variar o cardápio além da receita
+ * exata: três receitas de cuscuz na mesma semana ainda parecem repetição. Usa a etiqueta
+ * "familia:..." quando a receita tem; senão, a primeira palavra do nome.
+ */
+export function recipeFamily(recipe: Pick<RecipeLike, "title" | "tags">): string {
+  const tagged = recipe.tags.find((t) => t.startsWith("familia:"));
+  if (tagged) return tagged.slice("familia:".length);
+  const first = normalizeText(recipe.title)
+    .split(" ")
+    .find((w) => w.length > 1 && !FAMILY_STOP.has(w));
+  return first ? (FAMILY_ALIAS[first] ?? first) : normalizeText(recipe.title);
+}
 
 export function suggestRecipes(options: SuggestOptions): RecipeEvaluation[] {
   const recent = new Set(options.recentRecipeIds ?? []);
+  const recentFamilies = new Set(options.recipes.filter((r) => recent.has(r.id)).map(recipeFamily));
   const results: RecipeEvaluation[] = [];
   for (const recipe of options.recipes) {
     if (options.slot && !recipe.slots.includes(options.slot)) continue;
@@ -301,6 +344,8 @@ export function suggestRecipes(options: SuggestOptions): RecipeEvaluation[] {
     if (!evaluation.allowed) continue;
     if (options.onlyWithPantry && evaluation.missing.length > 1) continue;
     if (recent.has(recipe.id)) evaluation.score -= 15;
+    else if (recentFamilies.has(recipeFamily(recipe))) evaluation.score -= 6;
+    if (options.seed) evaluation.score += hash01(`${options.seed}|${recipe.id}`) * VARIETY_POINTS;
     results.push(evaluation);
   }
   results.sort((a, b) => b.score - a.score || a.recipe.prepMinutes - b.recipe.prepMinutes);

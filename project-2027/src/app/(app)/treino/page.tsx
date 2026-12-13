@@ -1,4 +1,4 @@
-import { ArrowRight, CheckCircle2, Moon, ShieldCheck, Timer } from "lucide-react";
+import { CheckCircle2, Moon, ShieldCheck, Timer } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { StartWorkoutButton } from "@/components/features/start-workout";
@@ -11,6 +11,7 @@ import { cn } from "@/lib/cn";
 import { getContext } from "@/lib/context";
 import { getAgendaRange } from "@/lib/data/agenda";
 import { getCheckin, getSleepFor } from "@/lib/data/recovery";
+import { ActiveSessionNotice } from "@/components/features/active-session";
 import { getActiveSession, getLastPerformance, getPlansWithItems, getRecentExerciseSessions, getRecentSessions } from "@/lib/data/training";
 import { addDays, diffDays, formatDateShort, formatDuration, relativeDayLabel, startOfWeek, weekdayOf, weekdayShort } from "@/lib/dates";
 import { formatKg, recoveryRecommendations } from "@/lib/training/progress";
@@ -23,7 +24,7 @@ export const metadata: Metadata = { title: "Treino" };
 const TONE_CLASS = { ok: "border-ok/25 bg-ok-soft text-ok", warn: "border-warn/25 bg-warn-soft text-warn", danger: "border-danger/30 bg-danger-soft text-danger", info: "border-line bg-surface-2 text-muted" } as const;
 
 export default async function TrainingPage() {
-  const { user, profile, today, tz, ageGroup } = await getContext();
+  const { user, profile, today, tz, ageGroup, nowMs } = await getContext();
   const weekStart = startOfWeek(today);
   const [range, plans, active, recent, checkin, sleep] = await Promise.all([
     getAgendaRange(user.id, profile, weekStart, addDays(weekStart, 6), { includeMeals: false, includeRoutine: false }),
@@ -60,15 +61,9 @@ export default async function TrainingPage() {
       <TreinoNav />
 
       {active && (
-        <Link href={`/treino/sessao/${active.id}`} className="mb-4 flex items-center justify-between gap-3 rounded-[var(--radius-card)] border border-accent-line bg-accent-soft px-5 py-4">
-          <span>
-            <span className="label-caps text-accent-bright">Em andamento</span>
-            <span className="mt-0.5 block text-[15px] font-semibold text-fg">{active.planName}</span>
-          </span>
-          <span className="flex items-center gap-1 text-sm font-semibold text-accent-bright">
-            Continuar <ArrowRight className="size-4" />
-          </span>
-        </Link>
+        <div className="mb-4">
+          <ActiveSessionNotice session={active} today={today} timeZone={profile.timezone} nowMs={nowMs} />
+        </div>
       )}
 
       {/* Semana */}

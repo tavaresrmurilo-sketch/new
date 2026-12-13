@@ -6,6 +6,7 @@ import { availableEquipment } from "@/lib/training/equipment";
 import { MUSCLE_GROUP_LABEL } from "@/lib/training/exercise-library";
 import { toExerciseDetails, toExerciseOption } from "@/lib/training/options";
 import { suggestProgression } from "@/lib/training/progression";
+import { forgottenReason, startedLabel, suggestedDurationSec } from "@/lib/training/session-clock";
 import { isUuid } from "@/lib/validation";
 import { SessionLogger, type LoggerExercise } from "./session-logger";
 
@@ -14,10 +15,12 @@ export const metadata: Metadata = { title: "Treino em andamento" };
 export default async function SessionPage({ params }: PageProps<"/treino/sessao/[id]">) {
   const { id } = await params;
   if (!isUuid(id)) notFound();
-  const { user, profile, ageGroup } = await getContext();
+  const { user, profile, ageGroup, today, nowMs: now } = await getContext();
   const session = await getSessionDetail(user.id, id);
   if (!session) notFound();
-  if (session.status !== "em_andamento") redirect("/treino/historico");
+  if (session.status !== "em_andamento") redirect(`/treino/resumo/${session.id}`);
+  const clock = { startedAt: session.startedAt, pausedAt: session.pausedAt, pausedSec: session.pausedSec, lastActivityAt: session.lastActivityAt };
+  const reason = forgottenReason(clock, now, session.date, today);
 
   const exerciseIds = [...new Set(session.sets.map((s) => s.exerciseId))];
   const [details, last, plan, options, recent] = await Promise.all([
@@ -77,7 +80,11 @@ export default async function SessionPage({ params }: PageProps<"/treino/sessao/
       sessionId={session.id}
       planName={session.planName}
       startedAtIso={session.startedAt.toISOString()}
-      nowIso={new Date().toISOString()}
+      pausedAtIso={session.pausedAt?.toISOString() ?? null}
+      pausedSec={session.pausedSec}
+      startedLabel={startedLabel(session.startedAt, today, profile.timezone)}
+      forgotten={reason ? { reason, suggestedMin: Math.round(suggestedDurationSec(clock) / 60) } : null}
+      nowIso={new Date(now).toISOString()}
       exercises={groups}
       options={options.map(toExerciseOption)}
       equipment={[...equipment.tags]}

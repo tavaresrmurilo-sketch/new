@@ -7,10 +7,12 @@ import { ageGroupOf, ageOn, sleepRange } from "@/lib/profile-options";
 /** Usuário, perfil, idade e "agora" no fuso da pessoa — uma vez por requisição. */
 export const getContext = cache(async () => {
   const { user, profile } = await requireProfile();
-  const now = zonedNow(profile.timezone);
+  const at = new Date();
+  const now = zonedNow(profile.timezone, at);
   const age = ageOn(user.birthDate, now.date);
   const ageGroup = ageGroupOf(age);
-  return { user, profile, now, today: now.date, tz: profile.timezone, age, ageGroup, sleep: sleepRange(ageGroup) };
+  // nowMs: o mesmo instante, em milissegundos (cronômetros e prazos calculados no servidor).
+  return { user, profile, now, nowMs: at.getTime(), today: now.date, tz: profile.timezone, age, ageGroup, sleep: sleepRange(ageGroup) };
 });
 
 export type AppContext = Awaited<ReturnType<typeof getContext>>;
