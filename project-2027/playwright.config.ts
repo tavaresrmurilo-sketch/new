@@ -48,7 +48,7 @@ export default defineConfig({
       // Safari do iPhone emulado no Chromium (tela, user agent e toque do iPhone 13 Pro Max).
       name: "iphone",
       dependencies: ["setup"],
-      testMatch: /iphone\.spec\.ts/,
+      testMatch: /(iphone|auditoria)\.spec\.ts/,
       use: { ...iphone, ...personSession },
     },
     { name: "cleanup", testMatch: /conta\.teardown\.ts/, use: { ...devices["Pixel 7"], ...personSession } },
