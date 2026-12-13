@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/cn";
@@ -21,7 +21,7 @@ export function SubNav({ items, id }: { items: SubNavItem[]; id: string }) {
           return (
             <li key={item.href} className="relative">
               {active && (
-                <motion.span
+                <m.span
                   layoutId={`subnav-${id}`}
                   className="absolute inset-0 rounded-xl bg-surface-3"
                   transition={{ type: "spring", stiffness: 500, damping: 40 }}

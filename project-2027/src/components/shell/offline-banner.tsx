@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import { WifiOff } from "lucide-react";
 import { useOffline } from "next/offline";
 
@@ -9,7 +9,7 @@ export function OfflineBanner() {
   return (
     <AnimatePresence>
       {offline && (
-        <motion.div
+        <m.div
           role="status"
           initial={{ y: -40, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
@@ -21,7 +21,7 @@ export function OfflineBanner() {
             <WifiOff className="size-3.5" aria-hidden />
             Sem conexão. As ações serão reenviadas quando a internet voltar.
           </div>
-        </motion.div>
+        </m.div>
       )}
     </AnimatePresence>
   );

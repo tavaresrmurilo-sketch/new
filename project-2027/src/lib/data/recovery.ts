@@ -1,28 +1,53 @@
 import "server-only";
 import { and, asc, desc, eq, gte, lte, sum } from "drizzle-orm";
 import { db } from "@/lib/db";
+import { batchedByRange } from "./batch";
 import { hydrationLogs, mobilityLogs, restDays, sleepLogs, wellnessCheckins } from "@/lib/db/schema";
 import { computeReadiness, type Readiness } from "@/lib/recovery/readiness";
 
+// Consultas por período do mesmo instante da renderização viram uma só (ver ./batch).
+const sleepByRange = batchedByRange(
+  (userId: string, start: string, end: string) =>
+    db
+      .select()
+      .from(sleepLogs)
+      .where(and(eq(sleepLogs.userId, userId), gte(sleepLogs.date, start), lte(sleepLogs.date, end)))
+      .orderBy(asc(sleepLogs.date)),
+  (row) => row.date,
+);
+
+const hydrationByRange = batchedByRange(
+  (userId: string, start: string, end: string) =>
+    db
+      .select({ date: hydrationLogs.date, total: sum(hydrationLogs.amountMl) })
+      .from(hydrationLogs)
+      .where(and(eq(hydrationLogs.userId, userId), gte(hydrationLogs.date, start), lte(hydrationLogs.date, end)))
+      .groupBy(hydrationLogs.date),
+  (row) => row.date,
+);
+
+const checkinsByRange = batchedByRange(
+  (userId: string, start: string, end: string) =>
+    db
+      .select()
+      .from(wellnessCheckins)
+      .where(and(eq(wellnessCheckins.userId, userId), gte(wellnessCheckins.date, start), lte(wellnessCheckins.date, end)))
+      .orderBy(asc(wellnessCheckins.date)),
+  (row) => row.date,
+);
+
 export async function getSleepLogs(userId: string, start: string, end: string) {
-  return db
-    .select()
-    .from(sleepLogs)
-    .where(and(eq(sleepLogs.userId, userId), gte(sleepLogs.date, start), lte(sleepLogs.date, end)))
-    .orderBy(asc(sleepLogs.date));
+  return sleepByRange(userId, start, end);
 }
 
 /** Sono da noite que terminou na manhã da data informada. */
 export async function getSleepFor(userId: string, date: string) {
-  const [row] = await db.select().from(sleepLogs).where(and(eq(sleepLogs.userId, userId), eq(sleepLogs.date, date))).limit(1);
+  const [row] = await sleepByRange(userId, date, date);
   return row ?? null;
 }
 
 export async function getHydrationTotal(userId: string, date: string): Promise<number> {
-  const [row] = await db
-    .select({ total: sum(hydrationLogs.amountMl) })
-    .from(hydrationLogs)
-    .where(and(eq(hydrationLogs.userId, userId), eq(hydrationLogs.date, date)));
+  const [row] = await hydrationByRange(userId, date, date);
   return Number(row?.total ?? 0);
 }
 
@@ -35,29 +60,17 @@ export async function getHydrationLogs(userId: string, date: string) {
 }
 
 export async function getHydrationByDay(userId: string, start: string, end: string): Promise<Map<string, number>> {
-  const rows = await db
-    .select({ date: hydrationLogs.date, total: sum(hydrationLogs.amountMl) })
-    .from(hydrationLogs)
-    .where(and(eq(hydrationLogs.userId, userId), gte(hydrationLogs.date, start), lte(hydrationLogs.date, end)))
-    .groupBy(hydrationLogs.date);
+  const rows = await hydrationByRange(userId, start, end);
   return new Map(rows.map((r) => [r.date, Number(r.total ?? 0)]));
 }
 
 export async function getCheckin(userId: string, date: string) {
-  const [row] = await db
-    .select()
-    .from(wellnessCheckins)
-    .where(and(eq(wellnessCheckins.userId, userId), eq(wellnessCheckins.date, date)))
-    .limit(1);
+  const [row] = await checkinsByRange(userId, date, date);
   return row ?? null;
 }
 
 export async function getCheckinsBetween(userId: string, start: string, end: string) {
-  return db
-    .select()
-    .from(wellnessCheckins)
-    .where(and(eq(wellnessCheckins.userId, userId), gte(wellnessCheckins.date, start), lte(wellnessCheckins.date, end)))
-    .orderBy(asc(wellnessCheckins.date));
+  return checkinsByRange(userId, start, end);
 }
 
 export async function getReadiness(userId: string, date: string, sleepMinHours?: number): Promise<{ readiness: Readiness; hasCheckin: boolean; hasSleep: boolean }> {

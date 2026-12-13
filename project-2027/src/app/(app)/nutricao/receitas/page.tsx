@@ -36,6 +36,7 @@ function Chip({ href, active, children }: { href: string; active: boolean; child
   return (
     <Link
       href={href}
+      prefetch={false}
       scroll={false}
       // Link de filtro: "aria-current" marca o filtro ativo (aria-pressed só vale para botões).
       aria-current={active ? "true" : undefined}
@@ -163,6 +164,7 @@ export default async function RecipesPage({ searchParams }: PageProps<"/nutricao
             <li key={pill.label}>
               <Link
                 href={pill.href}
+                prefetch={false}
                 scroll={false}
                 aria-label={`Remover filtro ${pill.label}`}
                 className="inline-flex h-8 items-center gap-1 rounded-full border border-accent-line bg-accent-soft pl-3 pr-2 text-xs font-semibold text-fg transition-colors hover:bg-accent-soft/70"
@@ -204,7 +206,7 @@ export default async function RecipesPage({ searchParams }: PageProps<"/nutricao
           </ul>
           {evaluations.length > shown.length && (
             <div className="mt-5 flex flex-col items-center gap-1.5">
-              <Link href={recipeFiltersHref(filters, { n: filters.n + PAGE_SIZE })} scroll={false} className={buttonClasses("secondary", "md")}>
+              <Link href={recipeFiltersHref(filters, { n: filters.n + PAGE_SIZE })} prefetch={false} scroll={false} className={buttonClasses("secondary", "md")}>
                 Mostrar mais receitas
               </Link>
               <p className="text-xs text-dim">

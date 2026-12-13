@@ -204,11 +204,17 @@ export async function autoPlanDays(
 type MealRef = { id: string; date: string; slot: string; recipeId: string | null };
 
 /**
- * Alternativas para trocar uma refeição planejada: mesma refeição, sem a receita atual, seguindo as
+ * Alternativas para trocar uma refeição planejada: mesma refeição, em ordem de preferência pelas
  * regras de variedade da semana (sem repetir prato nem a mesma família em dias seguidos) e, como
  * todas as sugestões, respeitando alergias, padrão alimentar e o que a pessoa não gosta.
+ * A ordem não depende da receita atual, então "outra opção" percorre a lista sem voltar atrás.
  */
-export function swapOptions(kit: NutritionKit, weekMeals: MealRef[], meal: MealRef, options: { limit?: number; seed?: string } = {}): RecipeEvaluation[] {
+export function swapOptions(
+  kit: NutritionKit,
+  weekMeals: MealRef[],
+  meal: MealRef,
+  options: { limit?: number; includeCurrent?: boolean } = {},
+): RecipeEvaluation[] {
   const plan = new WeekVariety();
   for (const m of weekMeals) {
     if (m.id === meal.id || !m.recipeId) continue;
@@ -217,22 +223,22 @@ export function swapOptions(kit: NutritionKit, weekMeals: MealRef[], meal: MealR
   }
   const pool = suggestForSlot(kit, meal.slot as MealSlot, {
     limit: 40,
-    seed: options.seed ?? `${meal.date}|troca`,
-    excludeIds: meal.recipeId ? [meal.recipeId] : [],
+    seed: `${meal.date}|troca`,
+    excludeIds: options.includeCurrent || !meal.recipeId ? [] : [meal.recipeId],
   });
-  const picked: RecipeEvaluation[] = [];
-  while (picked.length < (options.limit ?? 4) && pool.length > 0) {
+  const ordered: RecipeEvaluation[] = [];
+  while (ordered.length < (options.limit ?? 4) && pool.length > 0) {
     const next = plan.pick(pool, meal.date);
     if (!next) break;
-    picked.push(next);
+    ordered.push(next);
     pool.splice(pool.indexOf(next), 1);
   }
-  return picked;
+  return ordered;
 }
 
 /**
  * Troca a receita de uma refeição ainda planejada: pela receita escolhida (validada contra alergias e
- * padrão alimentar, como no planejamento) ou, sem escolha, por uma alternativa sorteada entre as melhores.
+ * padrão alimentar, como no planejamento) ou, sem escolha, pela próxima opção da lista de alternativas.
  */
 export async function swapPlannedMeal(
   userId: string,
@@ -254,10 +260,12 @@ export async function swapPlannedMeal(
     chosen = recipe;
   } else {
     const [kit, week] = await Promise.all([getNutritionKit(userId, profile, meal.date), getMealsBetween(userId, addDays(meal.date, -3), addDays(meal.date, 3))]);
-    // Sorteio entre as 3 melhores alternativas, para "trocar de novo" não voltar sempre à mesma.
-    const options = swapOptions(kit, week, meal, { limit: 3, seed: `${meal.date}|${meal.recipeId ?? meal.title}` });
-    if (options.length === 0) return { ok: false, error: "Não encontrei outra receita compatível para essa refeição." };
-    chosen = options[Math.floor(Math.random() * options.length)].recipe;
+    // "Outra opção": a próxima da lista depois da receita atual (em rodízio), sem voltar atrás.
+    const ordered = swapOptions(kit, week, meal, { limit: 40, includeCurrent: true });
+    const at = ordered.findIndex((e) => e.recipe.id === meal.recipeId);
+    const next = ordered.length === 0 ? undefined : ordered[(at + 1) % ordered.length];
+    if (!next || next.recipe.id === meal.recipeId) return { ok: false, error: "Não encontrei outra receita compatível para essa refeição." };
+    chosen = next.recipe;
   }
 
   await db

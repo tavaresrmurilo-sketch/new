@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BarSeries } from "@/components/charts/bar-series";
+import { BarSeries } from "@/components/charts/lazy";
 import { StatTile, type Delta } from "@/components/charts/stat-tile";
 import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";

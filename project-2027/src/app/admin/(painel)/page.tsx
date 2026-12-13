@@ -1,7 +1,6 @@
 import { Activity, ShieldCheck, UserPlus, Users } from "lucide-react";
 import type { Metadata } from "next";
-import { BarSeries } from "@/components/charts/bar-series";
-import { LineSeries } from "@/components/charts/line-series";
+import { BarSeries, LineSeries } from "@/components/charts/lazy";
 import { StatTile } from "@/components/charts/stat-tile";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";

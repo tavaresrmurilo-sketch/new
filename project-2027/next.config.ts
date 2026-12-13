@@ -31,6 +31,9 @@ const nextConfig: NextConfig = {
     // (útil na academia, onde o sinal costuma oscilar).
     useOffline: true,
     agentUpgrade: false,
+    // Voltar a uma tela visitada há menos de 30 s é instantâneo (usa a cópia já carregada). Ações
+    // que mudam dados revalidam as telas, então nada fica desatualizado depois de um registro.
+    staleTimes: { dynamic: 30 },
   },
   async headers() {
     return [

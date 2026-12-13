@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { BarSeries } from "@/components/charts/bar-series";
+import { BarSeries } from "@/components/charts/lazy";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ActionButton } from "@/components/ui/confirm-button";

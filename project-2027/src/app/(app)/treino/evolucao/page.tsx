@@ -1,8 +1,7 @@
 import { Dumbbell } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { BarSeries } from "@/components/charts/bar-series";
-import { LineSeries } from "@/components/charts/line-series";
+import { BarSeries, LineSeries } from "@/components/charts/lazy";
 import { StatTile } from "@/components/charts/stat-tile";
 import { ParamSelect } from "@/components/features/param-select";
 import { LinkButton } from "@/components/ui/button";

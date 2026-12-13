@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -156,7 +156,7 @@ export function MobilityPlayer({ routine }: { routine: MobilityRoutine }) {
       <p className="mt-2 text-sm leading-relaxed text-muted">{routine.focus}</p>
 
       {phase === "done" ? (
-        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mt-8 rounded-card border border-ok/40 bg-ok/5 p-6 text-center">
+        <m.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mt-8 rounded-card border border-ok/40 bg-ok/5 p-6 text-center">
           <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-ok/20 text-ok">
             <Check className="size-7" strokeWidth={3} />
           </span>
@@ -172,7 +172,7 @@ export function MobilityPlayer({ routine }: { routine: MobilityRoutine }) {
               <RotateCcw className="size-4" /> Recomeçar
             </Button>
           </div>
-        </motion.div>
+        </m.div>
       ) : (
         <>
           <div className="mt-8 flex flex-col items-center">
@@ -183,10 +183,10 @@ export function MobilityPlayer({ routine }: { routine: MobilityRoutine }) {
               </span>
             </ProgressRing>
             <AnimatePresence mode="wait">
-              <motion.div key={index} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.2 }} className="mt-6 text-center" aria-live="polite">
+              <m.div key={index} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.2 }} className="mt-6 text-center" aria-live="polite">
                 <p className="text-xl font-semibold text-fg">{step.name}</p>
                 <p className="mx-auto mt-2 max-w-md text-[15px] leading-relaxed text-muted">{step.cue}</p>
-              </motion.div>
+              </m.div>
             </AnimatePresence>
           </div>
 
