@@ -8,6 +8,8 @@ import { SheetButton } from "@/components/ui/sheet";
 import { getContext } from "@/lib/context";
 import { getHabitsWithLogs } from "@/lib/data/habits";
 import { addDays, eachDay, startOfWeek } from "@/lib/dates";
+import { LegacyReview } from "@/app/(app)/_legacy/legacy-review";
+import { getLegacyItems } from "@/lib/data/legacy";
 import { AgendaNav } from "../_components/agenda-nav";
 import { HabitForm } from "../_components/habit-form";
 import { HabitManager } from "../_components/habit-manager";
@@ -18,12 +20,13 @@ export const metadata: Metadata = { title: "Rotina e hábitos" };
 export default async function RoutinePage() {
   const { user, profile, today } = await getContext();
   const weekStart = startOfWeek(today);
-  const habits = await getHabitsWithLogs(user.id, addDays(today, -29), addDays(weekStart, 6));
+  const [habits, legacy] = await Promise.all([getHabitsWithLogs(user.id, addDays(today, -29), addDays(weekStart, 6)), getLegacyItems(user.id, profile)]);
   const weekDays = eachDay(weekStart, addDays(weekStart, 6));
   return (
     <div>
       <PageHeader eyebrow="Organização" title="Rotina e hábitos" subtitle="Horários que organizam o seu dia e os hábitos que sustentam a sua saúde." />
       <AgendaNav />
+      <LegacyReview items={legacy} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader

@@ -1,7 +1,10 @@
-import { ArrowRight, BedDouble, CalendarDays, CheckCircle2, ChefHat, Droplet, Dumbbell, Flag, Gauge, ListChecks, Moon, Plus, Sparkles, TrendingUp } from "lucide-react";
+import { BedDouble, CalendarDays, CheckCircle2, ChefHat, Droplet, Dumbbell, Flag, Gauge, ListChecks, Moon, Plus, Sparkles, TrendingUp } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { StatTile } from "@/components/charts/stat-tile";
+import { LegacyReview } from "@/app/(app)/_legacy/legacy-review";
+import { ActiveSessionNotice } from "@/components/features/active-session";
+import { getLegacyItems } from "@/lib/data/legacy";
 import { AgendaTimeline } from "@/components/features/agenda-timeline";
 import { CheckinForm } from "@/components/features/checkin-form";
 import { Countdown } from "@/components/features/countdown";
@@ -40,14 +43,14 @@ function sleepLabel(min: number | null): string {
 }
 
 export default async function TodayPage() {
-  const { user, profile, now, today, tz, sleep } = await getContext();
+  const { user, profile, now, nowMs, today, tz, sleep } = await getContext();
   const weekStart = startOfWeek(today);
   const weekEnd = addDays(weekStart, 6);
   const weekDays = eachDay(weekStart, weekEnd);
   const lastWeekSameDay = addDays(today, -7);
   const historyStart = addDays(weekStart, -35);
 
-  const [day, openTasks, habitList, water, readinessData, activeSession, kit, week, prevWeek, recentSessions, plans, lastNight, weekRests, game] = await Promise.all([
+  const [day, openTasks, habitList, water, readinessData, activeSession, kit, week, prevWeek, recentSessions, plans, lastNight, weekRests, game, legacy] = await Promise.all([
     getDayAgenda(user.id, profile, today),
     getOpenTasks(user.id),
     getHabitsWithLogs(user.id, weekStart, weekEnd),
@@ -62,6 +65,7 @@ export default async function TodayPage() {
     getSleepFor(user.id, today),
     getRestDaysBetween(user.id, weekStart, weekEnd),
     getGamification(user.id, profile, today, sleep),
+    getLegacyItems(user.id, profile),
   ]);
 
   const firstName = user.name.split(" ")[0];
@@ -166,6 +170,8 @@ export default async function TodayPage() {
         </p>
       </header>
 
+      <LegacyReview items={legacy} />
+
       {showMilestone && profile.returnDate && (
         <Card className="overflow-hidden">
           <div className="pointer-events-none absolute -right-16 -top-24 size-72 rounded-full bg-accent/10 blur-3xl" aria-hidden />
@@ -209,13 +215,7 @@ export default async function TodayPage() {
           <CardHeader label={day.gymDay && !day.sessionDone ? "Treino de hoje" : "Próximo treino"} icon={<Dumbbell className="size-3.5" />} href="/treino" hrefLabel="Treinos" />
           <CardBody>
             {activeSession ? (
-              <div>
-                <p className="num text-3xl font-bold uppercase leading-none">{activeSession.planName}</p>
-                <p className="mt-2 text-sm text-muted">Treino em andamento desde {new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: tz }).format(activeSession.startedAt)}.</p>
-                <LinkButton href={`/treino/sessao/${activeSession.id}`} className="mt-4">
-                  Continuar treino <ArrowRight className="size-4" />
-                </LinkButton>
-              </div>
+              <ActiveSessionNotice session={activeSession} today={today} timeZone={tz} nowMs={nowMs} compact />
             ) : day.gymDay && !day.sessionDone ? (
               <div>
                 <p className="num text-3xl font-bold uppercase leading-none">{todayPlan?.name ?? "Treino livre"}</p>

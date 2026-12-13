@@ -86,6 +86,8 @@ export type NutritionKit = {
   pantryNames: string[];
   profile: NutritionProfile;
   recent: string[];
+  /** Data de referência (rodízio diário das sugestões). */
+  today: string;
 };
 
 /** Tudo o que o motor de sugestões precisa, em uma ida ao banco. */
@@ -99,10 +101,15 @@ export async function getNutritionKit(userId: string, profile: Profile, today: s
     pantryNames,
     profile: nutritionProfile(profile),
     recent,
+    today,
   };
 }
 
-export function suggestForSlot(kit: NutritionKit, slot: MealSlot, options: { limit?: number; onlyWithPantry?: boolean; maxPrepMinutes?: number } = {}): RecipeEvaluation[] {
+/**
+ * Sugestões para uma refeição. `seed` (a data) faz receitas com pontuação parecida se revezarem
+ * de um dia para o outro; sem ela, usa a data de hoje do kit.
+ */
+export function suggestForSlot(kit: NutritionKit, slot: MealSlot, options: { limit?: number; onlyWithPantry?: boolean; maxPrepMinutes?: number; seed?: string } = {}): RecipeEvaluation[] {
   return suggestRecipes({
     recipes: kit.recipeLikes,
     pantry: kit.pantry,
@@ -112,6 +119,7 @@ export function suggestForSlot(kit: NutritionKit, slot: MealSlot, options: { lim
     limit: options.limit ?? 3,
     onlyWithPantry: options.onlyWithPantry,
     maxPrepMinutes: options.maxPrepMinutes,
+    seed: options.seed ?? kit.today,
   });
 }
 

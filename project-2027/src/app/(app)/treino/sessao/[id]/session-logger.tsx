@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, Info, Minus, Plus, Repeat2, Smartphone, SmartphoneNfc, Timer, TrendingDown, TrendingUp, Volume2, VolumeX } from "lucide-react";
+import { AlarmClockOff, Check, Info, Minus, Pause, Play, Plus, Repeat2, Smartphone, SmartphoneNfc, Timer, TrendingDown, TrendingUp, Volume2, VolumeX } from "lucide-react";
 import { startTransition, useCallback, useEffect, useMemo, useOptimistic, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
@@ -11,12 +11,25 @@ import { Field, Input, Textarea } from "@/components/ui/field";
 import { Sheet, SheetButton } from "@/components/ui/sheet";
 import { cn } from "@/lib/cn";
 import { ExerciseInfo } from "@/components/features/exercise-info";
-import { formatClock, playBeep, useNow, usePreference, useStoredString, useWakeLock, useWakeLockSupported } from "@/lib/client/timer";
+import { formatClock, haptic, playBeep, playTick, useNow, usePreference, useServerNow, useStoredString, useWakeLock, useWakeLockSupported } from "@/lib/client/timer";
+import type { ForgottenReason } from "@/lib/training/session-clock";
 import type { EquipmentTag } from "@/lib/training/equipment";
 import type { ExerciseDetails } from "@/lib/training/options";
 import { formatKg } from "@/lib/training/progress";
 import type { Suggestion } from "@/lib/training/progression";
-import { addExerciseToSession, addSet, applySuggestedLoad, discardSession, finishSession, removeSet, replaceSessionExercise, saveSet } from "../../actions";
+import {
+  addExerciseToSession,
+  addSet,
+  applySuggestedLoad,
+  continueForgottenSession,
+  discardSession,
+  finishSession,
+  pauseSession,
+  removeSet,
+  replaceSessionExercise,
+  resumeSession,
+  saveSet,
+} from "../../actions";
 import { ExercisePicker, type ExerciseOption } from "../../_components/exercise-picker";
 import { SubstituteList } from "../../_components/substitute-list";
 
@@ -90,6 +103,10 @@ export function SessionLogger({
   sessionId,
   planName,
   startedAtIso,
+  pausedAtIso,
+  pausedSec: serverPausedSec,
+  startedLabel,
+  forgotten,
   nowIso,
   exercises,
   options,
@@ -100,6 +117,13 @@ export function SessionLogger({
   sessionId: string;
   planName: string;
   startedAtIso: string;
+  /** Início da pausa atual (null = cronômetro rodando). */
+  pausedAtIso: string | null;
+  pausedSec: number;
+  /** "hoje às 07:30", "ontem às 18:05"... */
+  startedLabel: string;
+  /** Treino esquecido em andamento (começou em outro dia ou está parado há horas). */
+  forgotten: { reason: ForgottenReason; suggestedMin: number } | null;
   nowIso: string;
   exercises: LoggerExercise[];
   options: ExerciseOption[];
@@ -109,7 +133,50 @@ export function SessionLogger({
   minor: boolean;
 }) {
   const startedAt = useMemo(() => new Date(startedAtIso).getTime(), [startedAtIso]);
-  const now = useNow(new Date(nowIso).getTime(), 1000);
+  // Hora corrigida pelo relógio do servidor; o tempo sai sempre dos horários gravados, então
+  // continua certo com a tela bloqueada ou o app fechado.
+  const now = useServerNow(new Date(nowIso).getTime(), 1000);
+  const serverClock = useMemo(() => ({ pausedAt: pausedAtIso ? new Date(pausedAtIso).getTime() : null, pausedSec: serverPausedSec }), [pausedAtIso, serverPausedSec]);
+  const [clock, setClock] = useState(serverClock);
+  const [syncedClock, setSyncedClock] = useState(serverClock);
+  if (serverClock !== syncedClock) {
+    setSyncedClock(serverClock);
+    setClock(serverClock);
+  }
+  const paused = clock.pausedAt !== null;
+  const elapsed = Math.max(0, Math.floor(((clock.pausedAt ?? now) - startedAt) / 1000) - clock.pausedSec);
+  const [showForgotten, setShowForgotten] = useState(forgotten !== null);
+  const [finishOpen, setFinishOpen] = useState(false);
+  const [durationPrefill, setDurationPrefill] = useState<number | null>(null);
+
+  function resumeLocally() {
+    setClock((c) => (c.pausedAt === null ? c : { pausedAt: null, pausedSec: c.pausedSec + Math.max(0, Math.floor((now - c.pausedAt) / 1000)) }));
+  }
+
+  function togglePause() {
+    haptic(12);
+    if (paused) {
+      resumeLocally();
+      startTransition(async () => {
+        try {
+          const r = await resumeSession(sessionId);
+          if (!r.ok) toast.error(r.error);
+        } catch {
+          toast.error("Sem conexão: tente retomar de novo.");
+        }
+      });
+    } else {
+      setClock((c) => ({ ...c, pausedAt: now }));
+      startTransition(async () => {
+        try {
+          const r = await pauseSession(sessionId);
+          if (!r.ok) toast.error(r.error);
+        } catch {
+          toast.error("Sem conexão: tente pausar de novo.");
+        }
+      });
+    }
+  }
 
   const allSets = useMemo(() => exercises.flatMap((e) => e.sets), [exercises]);
   const serverDone = useMemo(() => Object.fromEntries(allSets.map((s) => [s.id, s.completed])) as Record<string, boolean>, [allSets]);
@@ -209,6 +276,9 @@ export function SessionLogger({
       }
       setValues((prev) => ({ ...prev, [set.id]: v }));
       ensureAudio();
+      haptic(15);
+      // Marcar uma série retoma o cronômetro se estava pausado (o servidor faz o mesmo).
+      resumeLocally();
     }
     savedRef.current[set.id] = v;
     startTransition(async () => {
@@ -243,11 +313,25 @@ export function SessionLogger({
               Treino em andamento
             </p>
             <h1 className="num mt-1 line-clamp-2 text-[24px] font-bold uppercase leading-[1.05] text-fg sm:text-[32px]">{planName}</h1>
+            <p className="mt-1 text-xs text-dim">Iniciado {startedLabel}</p>
           </div>
-          <FinishSheet sessionId={sessionId} completed={completedCount} total={allSets.length} volume={volume} />
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={togglePause}
+              aria-pressed={paused}
+              aria-label={paused ? "Retomar o treino" : "Pausar o treino"}
+              className={buttonClasses(paused ? "primary" : "secondary", "icon")}
+            >
+              {paused ? <Play className="size-5 fill-current" /> : <Pause className="size-5 fill-current" />}
+            </button>
+            <button type="button" onClick={() => setFinishOpen(true)} className={buttonClasses("primary", "md")}>
+              Concluir
+            </button>
+          </div>
         </div>
         <div className="mt-4 grid grid-cols-3 gap-2">
-          <HeaderStat label="Tempo" value={formatClock((now - startedAt) / 1000)} />
+          <HeaderStat label={paused ? "Pausado" : "Tempo"} value={showForgotten ? "—" : formatClock(elapsed)} highlight={paused} />
           <HeaderStat label="Séries" value={`${completedCount}/${allSets.length}`} />
           <HeaderStat label="Volume" value={volume > 0 ? `${Math.round(volume).toLocaleString("pt-BR")} kg` : "—"} />
         </div>
@@ -255,6 +339,72 @@ export function SessionLogger({
           <motion.div className="h-full rounded-full bg-accent" initial={false} animate={{ width: `${progress * 100}%` }} transition={{ type: "spring", stiffness: 140, damping: 22 }} />
         </div>
       </header>
+
+      <FinishSheet
+        sessionId={sessionId}
+        completed={completedCount}
+        total={allSets.length}
+        volume={volume}
+        open={finishOpen}
+        onClose={() => {
+          setFinishOpen(false);
+          setDurationPrefill(null);
+        }}
+        elapsedMin={Math.max(1, Math.round(elapsed / 60))}
+        durationPrefill={durationPrefill}
+      />
+
+      {showForgotten && forgotten && (
+        <section role="alert" className="mb-5 rounded-card border border-warn/40 bg-warn/10 p-4 sm:p-5">
+          <p className="flex items-center gap-2 text-[15px] font-semibold text-fg">
+            <AlarmClockOff className="size-4.5 text-warn" aria-hidden /> Treino esquecido em andamento?
+          </p>
+          <p className="mt-1.5 text-sm leading-relaxed text-muted">
+            {forgotten.reason === "pausa_longa"
+              ? `Está pausado há muito tempo (iniciado ${startedLabel}).`
+              : forgotten.reason === "outro_dia"
+                ? `Este treino foi iniciado ${startedLabel} e continua aberto.`
+                : `Nenhuma atividade há mais de 3 horas (iniciado ${startedLabel}).`}{" "}
+            {forgotten.suggestedMin > 0 ? `Pelas séries registradas, durou cerca de ${forgotten.suggestedMin} min.` : "Nenhuma série foi registrada."}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {completedCount > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDurationPrefill(forgotten.suggestedMin);
+                  setFinishOpen(true);
+                }}
+                className={buttonClasses("primary", "sm")}
+              >
+                Finalizar com a duração certa
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() =>
+                startTransition(async () => {
+                  try {
+                    const r = await continueForgottenSession(sessionId);
+                    if (r.ok) {
+                      setShowForgotten(false);
+                      if (r.message) toast.success(r.message);
+                    } else toast.error(r.error);
+                  } catch {
+                    toast.error("Sem conexão: tente de novo.");
+                  }
+                })
+              }
+              className={buttonClasses("secondary", "sm")}
+            >
+              Continuar treinando agora
+            </button>
+            <ConfirmButton action={discardSession.bind(null, sessionId)} variant="ghost" size="sm" confirmLabel="Descartar mesmo?">
+              Descartar
+            </ConfirmButton>
+          </div>
+        </section>
+      )}
 
       {exercises.length === 0 && (
         <div className="rounded-card border border-dashed border-line-strong px-6 py-12 text-center">
@@ -473,11 +623,11 @@ function SuggestionRow({ suggestion, canApply, apply }: { suggestion: Suggestion
   );
 }
 
-function HeaderStat({ label, value }: { label: string; value: string }) {
+function HeaderStat({ label, value, highlight = false }: { label: string; value: string; highlight?: boolean }) {
   return (
-    <div className="rounded-2xl border border-line bg-surface px-3 py-2">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-dim">{label}</p>
-      <p className="num mt-0.5 text-xl font-bold tabular-nums text-fg">{value}</p>
+    <div className={cn("rounded-2xl border px-3 py-2 transition-colors", highlight ? "border-warn/40 bg-warn/10" : "border-line bg-surface")}>
+      <p className={cn("text-[10px] font-semibold uppercase tracking-[0.14em]", highlight ? "text-warn" : "text-dim")}>{label}</p>
+      <p className={cn("num mt-0.5 text-xl font-bold tabular-nums", highlight ? "text-warn motion-safe:animate-pulse" : "text-fg")}>{value}</p>
     </div>
   );
 }
@@ -537,17 +687,37 @@ function RestTimer({
 }) {
   const now = useNow(0, 250, Boolean(rest));
   const signaled = useRef<number | null>(null);
+  const ticked = useRef<string | null>(null);
   const remaining = rest ? Math.max(0, Math.ceil((rest.endsAt - now) / 1000)) : 0;
-  // Descanso que terminou há muito tempo (app reaberto depois) não toca nem aparece.
-  const stale = rest !== null && now - rest.endsAt > 5000;
+  // Terminou enquanto a tela estava bloqueada ou o app fechado: avisa quanto tempo já passou.
+  const missedBy = rest !== null ? Math.floor((now - rest.endsAt) / 1000) : 0;
+  const stale = rest !== null && missedBy > 5;
   const finished = rest !== null && remaining === 0;
+
+  // Últimos 3 segundos: toque curto e vibração leve a cada segundo.
+  useEffect(() => {
+    if (!rest || remaining < 1 || remaining > 3) return;
+    const key = `${rest.endsAt}:${remaining}`;
+    if (ticked.current === key) return;
+    ticked.current = key;
+    if (soundOn && audioRef.current) {
+      try {
+        playTick(audioRef.current);
+      } catch {
+        /* sem áudio */
+      }
+    }
+    haptic(25);
+  }, [rest, remaining, soundOn, audioRef]);
 
   useEffect(() => {
     if (!rest || remaining > 0 || signaled.current === rest.endsAt) return;
     signaled.current = rest.endsAt;
     if (stale) {
-      setRest(null);
-      return;
+      // Volta ao app depois do fim: só vibra (o som tocaria fora de hora) e mostra o aviso.
+      haptic([120, 80, 120]);
+      const t = setTimeout(() => setRest(null), 15_000);
+      return () => clearTimeout(t);
     }
     if (soundOn && audioRef.current) {
       try {
@@ -556,7 +726,7 @@ function RestTimer({
         /* sem áudio */
       }
     }
-    navigator.vibrate?.([220, 120, 220]);
+    haptic([220, 120, 220]);
     const t = setTimeout(() => setRest(null), 4000);
     return () => clearTimeout(t);
   }, [rest, remaining, stale, soundOn, audioRef, setRest]);
@@ -565,7 +735,7 @@ function RestTimer({
 
   return (
     <AnimatePresence>
-      {rest && !stale && (
+      {rest && (
         <motion.div
           key="rest"
           initial={{ y: 120, opacity: 0 }}
@@ -580,10 +750,23 @@ function RestTimer({
             <div className="flex items-center gap-3 px-4 py-3">
               <Timer className={cn("size-5 shrink-0", finished ? "text-ok" : "text-accent-bright")} />
               <div className="min-w-0 flex-1">
-                <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-dim">{finished ? "Descanso concluído" : "Descanso"}</p>
-                <p className={cn("num text-[28px] font-bold leading-none tabular-nums", finished ? "text-ok" : "text-fg")}>{finished ? "Próxima série" : formatClock(remaining)}</p>
+                <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-dim">
+                  {stale ? `Descanso terminou há ${formatClock(missedBy)}` : finished ? "Descanso concluído" : "Descanso"}
+                </p>
+                <motion.p
+                  key={finished ? "fim" : "contando"}
+                  initial={finished ? { scale: 0.9, opacity: 0.6 } : false}
+                  animate={{ scale: 1, opacity: 1 }}
+                  className={cn("num text-[28px] font-bold leading-none tabular-nums", finished ? "text-ok" : remaining <= 3 ? "text-warn" : "text-fg")}
+                >
+                  {finished ? "Próxima série" : formatClock(remaining)}
+                </motion.p>
               </div>
-              {!finished && (
+              {finished ? (
+                <button type="button" onClick={() => setRest(null)} className={buttonClasses("secondary", "sm")}>
+                  Ok
+                </button>
+              ) : (
                 <div className="flex items-center gap-1.5">
                   <button type="button" onClick={() => setRest({ endsAt: Math.max(Date.now() + 1000, rest.endsAt - 15000), total: Math.max(rest.total - 15, 1) })} className={buttonClasses("ghost", "sm", "num px-2.5 text-[15px]")} aria-label="Menos 15 segundos">
                     −15
@@ -623,12 +806,56 @@ const EFFORT_LABEL: Record<number, string> = {
   10: "Máximo",
 };
 
-function FinishSheet({ sessionId, completed, total, volume }: { sessionId: string; completed: number; total: number; volume: number }) {
+function FinishSheet({
+  sessionId,
+  completed,
+  total,
+  volume,
+  open,
+  onClose,
+  elapsedMin,
+  durationPrefill,
+}: {
+  sessionId: string;
+  completed: number;
+  total: number;
+  volume: number;
+  open: boolean;
+  onClose: () => void;
+  elapsedMin: number;
+  /** Treino esquecido: duração sugerida já aberta para conferir (0 = a pessoa informa). */
+  durationPrefill: number | null;
+}) {
   const [effort, setEffort] = useState<number | null>(null);
+  const [editDuration, setEditDuration] = useState(false);
+  const editing = editDuration || durationPrefill !== null;
   return (
-    <SheetButton title="Concluir treino" label="Concluir" variant="primary" size="md" description="Registre como foi o esforço para acompanhar sua recuperação.">
+    <Sheet open={open} onClose={onClose} title="Concluir treino" description="Registre como foi o esforço para acompanhar sua recuperação.">
       <ActionForm action={finishSession} className="space-y-5">
         <input type="hidden" name="sessionId" value={sessionId} />
+        {editing ? (
+          <Field label="Duração do treino (minutos)" htmlFor="finish-duration" hint="Só o tempo em que você treinou, sem pausas.">
+            <Input
+              id="finish-duration"
+              name="durationMin"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={300}
+              required
+              defaultValue={durationPrefill ? String(durationPrefill) : durationPrefill === 0 ? "" : String(elapsedMin)}
+            />
+          </Field>
+        ) : (
+          <p className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-surface-2 px-4 py-3 text-sm text-muted">
+            <span>
+              Duração: <span className="num font-semibold text-fg">≈ {elapsedMin} min</span>, calculada pelo horário das séries
+            </span>
+            <button type="button" onClick={() => setEditDuration(true)} className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2">
+              Corrigir
+            </button>
+          </p>
+        )}
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded-2xl border border-line bg-surface-2 px-4 py-3">
             <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-dim">Séries feitas</p>
@@ -673,6 +900,6 @@ function FinishSheet({ sessionId, completed, total, volume }: { sessionId: strin
           Salvar treino
         </SubmitButton>
       </ActionForm>
-    </SheetButton>
+    </Sheet>
   );
 }

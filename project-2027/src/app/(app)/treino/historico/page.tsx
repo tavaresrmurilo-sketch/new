@@ -148,7 +148,9 @@ export default async function HistoryPage({ searchParams }: PageProps<"/treino/h
                     <div className="min-w-0 flex-1">
                       <p className="flex items-center gap-2 text-[16px] font-semibold text-fg">
                         <span className="size-2 shrink-0 rounded-full" style={{ background: colorOf(s.planId) }} />
-                        <span className="truncate">{s.planName}</span>
+                        <Link href={`/treino/resumo/${s.id}`} className="truncate hover:underline">
+                          {s.planName}
+                        </Link>
                       </p>
                       <p className="mt-0.5 text-xs text-muted">
                         {minutes ? `${minutes} min · ` : ""}

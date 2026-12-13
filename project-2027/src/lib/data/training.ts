@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   exercises,
@@ -108,6 +108,22 @@ export async function getSessionDetail(userId: string, sessionId: string): Promi
     .orderBy(asc(workoutSets.position), asc(workoutSets.setNumber));
   const sets = rows.map((r) => ({ ...r.set, exercise: r.exercise }));
   return { ...session, sets, summary: summarizeSets(sets) };
+}
+
+/** Treino concluído anterior da mesma ficha (para comparar no resumo). */
+export async function getPreviousPlanSession(userId: string, planId: string, before: Date): Promise<{ id: string; date: string; durationSec: number | null; summary: SessionSummary } | null> {
+  const [prev] = await db
+    .select({ id: workoutSessions.id, date: workoutSessions.date, durationSec: workoutSessions.durationSec })
+    .from(workoutSessions)
+    .where(and(eq(workoutSessions.userId, userId), eq(workoutSessions.planId, planId), eq(workoutSessions.status, "concluida"), lt(workoutSessions.startedAt, before)))
+    .orderBy(desc(workoutSessions.startedAt))
+    .limit(1);
+  if (!prev) return null;
+  const sets = await db
+    .select({ exerciseId: workoutSets.exerciseId, reps: workoutSets.reps, loadKg: workoutSets.loadKg, durationSec: workoutSets.durationSec, completed: workoutSets.completed })
+    .from(workoutSets)
+    .where(eq(workoutSets.sessionId, prev.id));
+  return { ...prev, summary: summarizeSets(sets) };
 }
 
 export type SessionListItem = WorkoutSession & { summary: SessionSummary };

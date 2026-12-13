@@ -6,6 +6,7 @@ import { meals, pantryItems, shoppingItems, type MealSlot, type Profile, type Re
 import { getRestDaysBetween, isGymDay } from "@/lib/data/agenda";
 import { getMealsBetween, getNutritionKit, getPantry, getRecipe, getRecipesByIds, nutritionProfile, suggestForSlot, toRecipeLike } from "@/lib/data/nutrition";
 import { aggregateMissing, evaluateRecipe, pantryKeySet } from "./engine";
+import { WeekVariety } from "./variety";
 import { categoryForText, ingredientInfo, normalizeText, type PantryCategory } from "./ingredients";
 import { daySchedule, SLOT_LABEL } from "./slots";
 
@@ -154,8 +155,10 @@ export async function planMealFor(userId: string, profile: Profile, input: PlanM
 /**
  * Planejamento automático: preenche os horários de refeição ainda vazios dos próximos dias com
  * receitas compatíveis (alergias, padrão alimentar, preferências e objetivos), priorizando o que
- * há em casa e variando o cardápio: a mesma receita no máximo 2 vezes no período e nunca em dias
- * seguidos. Nada é sobrescrito. Hoje, ignora horários que já passaram.
+ * há em casa e variando o cardápio: cada receita uma vez por semana e no máximo 2 pratos da mesma
+ * família (cuscuz, tapioca, sopa...), nunca a mesma família em dias seguidos. Só com poucas opções
+ * compatíveis (dietas restritas por alergia) essas regras se afrouxam, em vez de deixar vazio.
+ * Nada é sobrescrito. Hoje, ignora horários que já passaram.
  */
 export async function autoPlanDays(
   userId: string,
@@ -171,35 +174,28 @@ export async function autoPlanDays(
     getRestDaysBetween(userId, start, end),
   ]);
   const restDates = new Set(rests.map((r) => r.date));
-  const usage = new Map<string, number>();
-  for (const m of existing) if (m.recipeId) usage.set(m.recipeId, (usage.get(m.recipeId) ?? 0) + 1);
+  const plan = new WeekVariety();
+  for (const m of existing) {
+    const recipe = m.recipeId ? kit.recipeLikes.find((r) => r.id === m.recipeId) : undefined;
+    if (recipe) plan.add(recipe, m.date);
+  }
 
   const rows: Array<typeof meals.$inferInsert> = [];
   let empty = 0;
-  let previousDay = new Set<string>();
   for (let i = 0; i < days; i++) {
     const date = addDays(start, i);
     const schedule = daySchedule(profile.mealTimes, isGymDay(profile, date, restDates));
-    const sameDay = new Set<string>();
     for (const { slot, minutes } of schedule) {
       if (existing.some((m) => m.date === date && m.slot === slot)) continue;
       if (i === 0 && options.nowMinutes !== undefined && minutes < options.nowMinutes - 30) continue;
-      const candidates = suggestForSlot(kit, slot, { limit: 15 });
-      // Preferência: variar (até 2 vezes na semana e nunca em dias seguidos). Com poucas opções
-      // compatíveis (ex.: dieta vegana com alergias), repetir a do dia anterior é melhor que deixar vazio.
-      const pick =
-        candidates.find((e) => (usage.get(e.recipe.id) ?? 0) < 2 && !sameDay.has(e.recipe.id) && !previousDay.has(e.recipe.id)) ??
-        candidates.find((e) => !sameDay.has(e.recipe.id) && !previousDay.has(e.recipe.id)) ??
-        candidates.find((e) => !sameDay.has(e.recipe.id));
+      const pick = plan.pick(suggestForSlot(kit, slot, { limit: 40, seed: date }), date);
       if (!pick) {
         empty++;
         continue;
       }
-      usage.set(pick.recipe.id, (usage.get(pick.recipe.id) ?? 0) + 1);
-      sameDay.add(pick.recipe.id);
+      plan.add(pick.recipe, date);
       rows.push({ userId, date, slot, title: pick.recipe.title.slice(0, 120), recipeId: pick.recipe.id, status: "planejada", createdBy: "usuario" });
     }
-    previousDay = sameDay;
   }
   if (rows.length > 0) await db.insert(meals).values(rows);
   return { planned: rows.length, empty };

@@ -108,6 +108,8 @@ test.describe("Etapa 6: aparência", () => {
       for (const path of pages) {
         await page.goto(path);
         await page.waitForLoadState("networkidle");
+        // Espera as animações de entrada terminarem (no meio de um esmaecimento, o contraste cai).
+        await page.waitForTimeout(1_200);
         for (const p of await a11yProblems(page)) problems.push(`[${theme}] ${path}: ${p}`);
       }
     }
@@ -126,12 +128,14 @@ test.describe("Etapa 6: aparência", () => {
     for (const theme of ["escuro", "claro"] as const) {
       // Contexto novo, sem a sessão da conta de teste.
       const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
-      const context = await browser.newContext({ baseURL: E2E.baseURL, locale: "pt-BR", ...(E2E.remote && proxy ? { proxy: { server: proxy } } : {}) });
+      // Estado vazio explícito: contextos criados no teste herdariam a sessão da conta de teste.
+      const context = await browser.newContext({ baseURL: E2E.baseURL, locale: "pt-BR", storageState: { cookies: [], origins: [] }, ...(E2E.remote && proxy ? { proxy: { server: proxy } } : {}) });
       await context.addCookies([{ name: "p27_tema", value: theme, url: E2E.baseURL }]);
       const page = await context.newPage();
       for (const path of ["/", "/entrar", "/cadastro", "/recuperar-senha", "/privacidade", "/termos"]) {
         await page.goto(path);
         await page.waitForLoadState("networkidle");
+        expect(new URL(page.url()).pathname, "a página pública abriu sem sessão").toBe(path);
         for (const p of await a11yProblems(page)) problems.push(`[${theme}] ${path}: ${p}`);
       }
       await context.close();
