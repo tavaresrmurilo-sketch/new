@@ -4,6 +4,7 @@ import { Check } from "lucide-react";
 import { useOptimistic, useTransition } from "react";
 import { toast } from "sonner";
 import { toggleHabit } from "@/app/(app)/agenda/actions";
+import { haptic } from "@/lib/client/timer";
 import { cn } from "@/lib/cn";
 import { weekdayOf, weekdayShort } from "@/lib/dates";
 
@@ -16,6 +17,7 @@ function HabitRow({ habit, days, today }: { habit: HabitLite; days: string[]; to
   );
   const toggle = (date: string) => {
     const value = !done.includes(date);
+    if (value) haptic(10);
     startTransition(async () => {
       setDone({ date, value });
       const result = await toggleHabit(habit.id, date, value);
@@ -36,11 +38,11 @@ function HabitRow({ habit, days, today }: { habit: HabitLite; days: string[]; to
           doneToday ? "border-accent bg-accent text-white" : todayTarget ? "border-line-strong text-dim hover:border-accent" : "border-line text-dim",
         )}
       >
-        <Check className="size-5" strokeWidth={doneToday ? 3 : 2} />
+        <Check key={doneToday ? "feito" : "aberto"} className={cn("size-5", doneToday && "check-pop")} strokeWidth={doneToday ? 3 : 2} />
       </button>
       <div className="min-w-0 flex-1">
         <p className="truncate text-[15px] font-medium text-fg">{habit.name}</p>
-        <div className="mt-1.5 flex gap-1.5">
+        <div className="mt-0.5 flex gap-0.5">
           {days.map((d) => {
             const target = habit.targetDays.includes(weekdayOf(d));
             const isDone = done.includes(d);
@@ -53,7 +55,7 @@ function HabitRow({ habit, days, today }: { habit: HabitLite; days: string[]; to
                 onClick={() => toggle(d)}
                 title={`${weekdayShort(weekdayOf(d))}${isDone ? " · feito" : ""}`}
                 aria-label={`${weekdayShort(weekdayOf(d))}: ${isDone ? "feito" : "não feito"}`}
-                className="group flex flex-col items-center gap-1 disabled:cursor-default"
+                className="group flex h-9 w-7 flex-col items-center justify-center gap-1 rounded-lg disabled:cursor-default"
               >
                 <span
                   className={cn(

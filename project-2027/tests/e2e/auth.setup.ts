@@ -84,7 +84,7 @@ setup("cria a conta, conclui a configuração inicial e chega ao painel", async 
 
   await expect(page.getByText(/(Bom dia|Boa tarde|Boa noite), Alex/)).toBeVisible();
   await expect(page.getByText("Dia 1 da sua jornada")).toBeVisible();
-  for (const card of ["Progresso de hoje", "Semana", "Meta de hidratação", "Sua evolução"]) {
+  for (const card of ["Progresso de hoje", "Resumo da semana", "Água", "Compromissos de hoje", "Sono e disposição"]) {
     await expect(page.getByText(card, { exact: true }).first()).toBeVisible();
   }
   await expect(page.getByText(/^(Treino de hoje|Próximo treino)$/).first()).toBeVisible();

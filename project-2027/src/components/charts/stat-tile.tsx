@@ -79,7 +79,7 @@ export function Meter({
       aria-valuenow={value}
       aria-label={label}
     >
-      <div className={cn("h-full rounded-full transition-[width] duration-700 ease-out", colors[0])} style={{ width: `${ratio * 100}%` }} />
+      <div className={cn("progress-grow h-full rounded-full transition-[width] duration-700 ease-out", colors[0])} style={{ width: `${ratio * 100}%` }} />
     </div>
   );
 }

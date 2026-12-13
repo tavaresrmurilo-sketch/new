@@ -1,7 +1,7 @@
 "use client";
 
 import { Play } from "lucide-react";
-import { useTransition } from "react";
+import { useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
 import { startSession } from "@/app/(app)/treino/actions";
 import { buttonClasses, type ButtonSize, type ButtonVariant } from "@/components/ui/button";
@@ -13,12 +13,15 @@ export function StartWorkoutButton({
   variant = "primary",
   size = "md",
   className,
+  icon,
 }: {
   planId?: string | null;
   label?: string;
   variant?: ButtonVariant;
   size?: ButtonSize;
   className?: string;
+  /** Ícone no lugar do "play" padrão (ex.: nas ações rápidas). */
+  icon?: ReactNode;
 }) {
   const [pending, startTransition] = useTransition();
   return (
@@ -38,7 +41,7 @@ export function StartWorkoutButton({
       }
       className={buttonClasses(variant, size, className)}
     >
-      {pending ? <Spinner /> : <Play className="size-4 fill-current" />}
+      {pending ? <Spinner /> : (icon ?? <Play className="size-4 fill-current" />)}
       {label}
     </button>
   );

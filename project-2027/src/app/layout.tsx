@@ -45,6 +45,8 @@ export async function generateViewport(): Promise<Viewport> {
     width: "device-width",
     initialScale: 1,
     viewportFit: "cover",
+    // Android: o teclado virtual encolhe a área visível (as folhas e campos ficam acima dele).
+    interactiveWidget: "resizes-content",
   };
 }
 

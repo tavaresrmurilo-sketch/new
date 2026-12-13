@@ -26,18 +26,19 @@ import { getHydrationByDay, getSleepLogs } from "./recovery";
 export const GAMIFICATION_DAYS = 84;
 
 /** Totais de todo o histórico numa única consulta (subconsultas indexadas por pessoa). */
+/** Totais da pessoa até a data informada (inclusive): base do nível, das conquistas e das recentes. */
 export async function getActivityTotals(userId: string, waterGoalMl: number, today: string): Promise<Totals> {
   const result = await db.execute<Record<keyof Totals, string | number | null>>(sql`
     select
-      (select count(distinct date) from workout_sessions where user_id = ${userId} and status = 'concluida') as "workoutDays",
-      (select count(distinct date) from mobility_logs where user_id = ${userId}) as "mobilityDays",
+      (select count(distinct date) from workout_sessions where user_id = ${userId} and status = 'concluida' and date <= ${today}) as "workoutDays",
+      (select count(distinct date) from mobility_logs where user_id = ${userId} and date <= ${today}) as "mobilityDays",
       (select count(*) from rest_days where user_id = ${userId} and date <= ${today}) as "restDays",
-      (select count(*) from (select date from hydration_logs where user_id = ${userId} group by date having sum(amount_ml) >= ${waterGoalMl}) t) as "waterDays",
-      (select count(*) from habit_logs where user_id = ${userId}) as "habitChecks",
-      (select count(*) from wellness_checkins where user_id = ${userId}) as "checkins",
-      (select count(*) from sleep_logs where user_id = ${userId}) as "sleepLogs",
-      (select count(distinct date) from food_entries where user_id = ${userId}) as "diaryDays",
-      (select coalesce(sum(jsonb_array_length(records)), 0) from workout_sessions where user_id = ${userId} and status = 'concluida') as "records"
+      (select count(*) from (select date from hydration_logs where user_id = ${userId} and date <= ${today} group by date having sum(amount_ml) >= ${waterGoalMl}) t) as "waterDays",
+      (select count(*) from habit_logs where user_id = ${userId} and date <= ${today}) as "habitChecks",
+      (select count(*) from wellness_checkins where user_id = ${userId} and date <= ${today}) as "checkins",
+      (select count(*) from sleep_logs where user_id = ${userId} and date <= ${today}) as "sleepLogs",
+      (select count(distinct date) from food_entries where user_id = ${userId} and date <= ${today}) as "diaryDays",
+      (select coalesce(sum(jsonb_array_length(records)), 0) from workout_sessions where user_id = ${userId} and status = 'concluida' and date <= ${today}) as "records"
   `);
   const row = result.rows[0] ?? ({} as Record<keyof Totals, string | number | null>);
   const n = (k: keyof Totals) => Number(row[k] ?? 0);

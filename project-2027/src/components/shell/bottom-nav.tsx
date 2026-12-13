@@ -29,7 +29,7 @@ export function BottomNav({ logout }: { logout: () => Promise<void> }) {
   return (
     <>
       <nav
-        className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/95 backdrop-blur-xl lg:hidden"
+        className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg lg:hidden"
         aria-label="Principal"
       >
         <ul className="mx-auto grid h-16 max-w-lg grid-cols-5">
@@ -40,11 +40,12 @@ export function BottomNav({ logout }: { logout: () => Promise<void> }) {
                 <Link
                   href={href}
                   aria-current={active ? "page" : undefined}
-                  className="relative flex h-full flex-col items-center justify-center gap-1"
+                  className="relative flex h-full flex-col items-center justify-center gap-1 transition-transform duration-150 active:scale-95 motion-reduce:active:scale-100"
                 >
-                  {active && <span className="absolute top-0 h-[3px] w-8 rounded-b-full bg-accent" />}
-                  <Icon className={cn("size-[22px] transition-colors", active ? "text-fg" : "text-dim")} strokeWidth={active ? 2.2 : 1.8} />
-                  <span className={cn("text-[10.5px] font-semibold tracking-wide", active ? "text-fg" : "text-dim")}>{label}</span>
+                  <span className={cn("flex h-8 w-14 items-center justify-center rounded-full transition-colors duration-200", active && "bg-accent-soft")}>
+                    <Icon className={cn("size-[22px] transition-colors", active ? "text-accent-bright" : "text-dim")} strokeWidth={active ? 2.2 : 1.8} />
+                  </span>
+                  <span className={cn("text-[11px] font-semibold", active ? "text-fg" : "text-dim")}>{label}</span>
                 </Link>
               </li>
             );
@@ -53,12 +54,13 @@ export function BottomNav({ logout }: { logout: () => Promise<void> }) {
             <button
               type="button"
               onClick={() => setOpenedAt(pathname)}
-              className="relative flex h-full w-full flex-col items-center justify-center gap-1"
+              className="relative flex h-full w-full flex-col items-center justify-center gap-1 transition-transform duration-150 active:scale-95 motion-reduce:active:scale-100"
               aria-haspopup="dialog"
             >
-              {moreActive && <span className="absolute top-0 h-[3px] w-8 rounded-b-full bg-accent" />}
-              <Ellipsis className={cn("size-[22px]", moreActive ? "text-fg" : "text-dim")} />
-              <span className={cn("text-[10.5px] font-semibold tracking-wide", moreActive ? "text-fg" : "text-dim")}>Mais</span>
+              <span className={cn("flex h-8 w-14 items-center justify-center rounded-full transition-colors duration-200", moreActive && "bg-accent-soft")}>
+                <Ellipsis className={cn("size-[22px]", moreActive ? "text-accent-bright" : "text-dim")} />
+              </span>
+              <span className={cn("text-[11px] font-semibold", moreActive ? "text-fg" : "text-dim")}>Mais</span>
             </button>
           </li>
         </ul>

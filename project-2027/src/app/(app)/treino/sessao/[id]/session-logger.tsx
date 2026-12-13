@@ -423,7 +423,7 @@ export function SessionLogger({
               <section className={cn("rounded-card border bg-surface p-4 transition-colors sm:p-5", exerciseDone ? "border-accent-line" : "border-line")}>
                 <div className="flex items-start gap-3">
                   <span className={cn("num flex size-8 shrink-0 items-center justify-center rounded-xl text-sm font-bold", exerciseDone ? "bg-accent text-white" : "bg-surface-3 text-muted")}>
-                    {exerciseDone ? <Check className="size-4" strokeWidth={3} /> : index + 1}
+                    {exerciseDone ? <Check className="check-pop size-4" strokeWidth={3} /> : index + 1}
                   </span>
                   <div className="min-w-0 flex-1">
                     <h2 className="text-[16px] font-semibold leading-snug text-fg">{exercise.name}</h2>
@@ -499,7 +499,7 @@ export function SessionLogger({
                               isDone ? "border-accent bg-accent text-white" : "border-line-strong bg-surface-2 text-dim hover:text-fg",
                             )}
                           >
-                            <Check className="size-5" strokeWidth={isDone ? 3 : 2} />
+                            <Check key={isDone ? "feita" : "aberta"} className={cn("size-5", isDone && "check-pop")} strokeWidth={isDone ? 3 : 2} />
                           </button>
                         </li>
                       );

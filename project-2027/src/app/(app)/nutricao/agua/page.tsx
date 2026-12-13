@@ -49,7 +49,7 @@ export default async function WaterPage() {
             <div className="grid items-center gap-5 sm:grid-cols-[auto_1fr]">
               <LiveWaterGlass total={total} goal={goal} size={190} />
               <div>
-                <WaterTracker total={total} goal={goal} containers={profile.waterContainers} />
+                <WaterTracker total={total} goal={goal} containers={profile.waterContainers} showGlass={false} />
                 <div className="mt-4">
                   <WaterCustomForm />
                 </div>
