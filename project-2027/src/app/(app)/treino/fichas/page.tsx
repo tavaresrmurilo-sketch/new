@@ -1,4 +1,4 @@
-import { AlertTriangle, ClipboardList, Plus, Sparkles, UserRound } from "lucide-react";
+import { AlertTriangle, ClipboardList, FileUp, Plus, Sparkles, UserRound } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -127,8 +127,29 @@ function WeekOverview({ plans, gymDays }: { plans: Array<{ id: string; name: str
   );
 }
 
-export default async function PlansPage() {
+/** Treinos prontos ficam como opção: a ficha principal é a do instrutor, cadastrada ou importada. */
+function OptionalTemplates({ recommended }: { recommended: TemplateSet }) {
+  return (
+    <details className="group rounded-[var(--radius-card)] border border-line bg-surface">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-fg">
+        <span>
+          Não tem uma ficha? <span className="text-muted">Use um treino pronto (opcional)</span>
+        </span>
+        <span className="text-dim transition-transform group-open:rotate-180" aria-hidden>
+          ▾
+        </span>
+      </summary>
+      <div className="border-t border-line px-4 pb-4 pt-3">
+        <p className="mb-3 text-xs leading-relaxed text-dim">Os treinos prontos são um ponto de partida geral. Se você treina com instrutor ou personal, prefira cadastrar a ficha que recebeu.</p>
+        <TemplatePicker recommended={recommended} compact />
+      </div>
+    </details>
+  );
+}
+
+export default async function PlansPage({ searchParams }: PageProps<"/treino/fichas">) {
   const { user, profile, tz } = await getContext();
+  const imported = Number((await searchParams).importadas) || 0;
   const recommended = templateSetFor(profile.trainingPlace, profile.experienceLevel);
   const plans = await getPlansWithItems(user.id);
   const active = plans.filter((p) => p.isActive);
@@ -140,26 +161,48 @@ export default async function PlansPage() {
       <PageHeader
         eyebrow="Treino"
         title="Fichas"
-        subtitle="Monte e ajuste suas fichas de treino — academia, casa, aeróbico ou alongamento. Um profissional também pode editar por um link seguro."
+        subtitle="Cadastre exatamente o treino que você recebeu da academia ou do personal: fichas A, B, C... com séries, repetições, cargas e descanso."
         actions={
-          <SheetButton title="Nova ficha" label="Nova" icon={<Plus className="size-4" />}>
-            <PlanForm />
-          </SheetButton>
+          <>
+            <LinkButton href="/treino/importar" variant="secondary" size="md" aria-label="Importar ficha">
+              <FileUp className="size-4" /> Importar
+            </LinkButton>
+            <SheetButton title="Nova ficha" label="Nova" icon={<Plus className="size-4" />}>
+              <PlanForm />
+            </SheetButton>
+          </>
         }
       />
       <TreinoNav />
 
+      {imported > 0 && (
+        <p role="status" className="mb-4 rounded-card border border-accent-line bg-accent-soft px-5 py-4 text-sm text-fg">
+          {imported} {imported === 1 ? "ficha importada" : "fichas importadas"}. Confira os dias e horários de cada uma: os lembretes de academia seguem as suas fichas.
+        </p>
+      )}
+
       {plans.length === 0 ? (
-        <Card>
-          <EmptyState
-            icon={<ClipboardList />}
-            title="Nenhuma ficha ainda"
-            description={`Comece com um plano pronto para o seu local de treino (${(PLACE_LABEL[profile.trainingPlace] ?? "academia").toLowerCase()}) e o seu nível (${(LEVEL_LABEL[profile.experienceLevel] ?? "iniciante").toLowerCase()}), ou crie sua ficha do zero.`}
-          />
-          <CardBody className="pt-0">
-            <TemplatePicker recommended={recommended} compact />
-          </CardBody>
-        </Card>
+        <div className="space-y-4">
+          <Card>
+            <EmptyState
+              icon={<ClipboardList />}
+              title="Cadastre a ficha da sua academia"
+              description="Digite o treino que o seu instrutor passou (exercícios, séries, repetições, cargas e descanso) ou importe de outro app, foto, captura de tela ou PDF."
+            />
+            <CardBody className="flex flex-col gap-2 pt-0 sm:flex-row">
+              <SheetButton title="Nova ficha" label="Cadastrar ficha" icon={<Plus className="size-4" />} size="lg" className="sm:flex-1">
+                <PlanForm />
+              </SheetButton>
+              <LinkButton href="/treino/importar" variant="secondary" size="lg" className="sm:flex-1">
+                <FileUp className="size-4" /> Importar ficha
+              </LinkButton>
+            </CardBody>
+          </Card>
+          <p className="px-1 text-xs text-dim">
+            Treina por conta própria em {(PLACE_LABEL[profile.trainingPlace] ?? "academia").toLowerCase()}, nível {(LEVEL_LABEL[profile.experienceLevel] ?? "iniciante").toLowerCase()}? Os treinos prontos abaixo são opcionais.
+          </p>
+          <OptionalTemplates recommended={recommended} />
+        </div>
       ) : (
         <>
           <WeekOverview plans={active} gymDays={profile.gymDays} />
@@ -225,8 +268,8 @@ export default async function PlansPage() {
             </>
           )}
 
-          <SectionTitle>Planos prontos</SectionTitle>
-          <TemplatePicker recommended={recommended} />
+          <SectionTitle>Treinos prontos (opcional)</SectionTitle>
+          <OptionalTemplates recommended={recommended} />
         </>
       )}
     </div>

@@ -12,21 +12,26 @@ import { exercises, users, workoutPlans, workoutSessions, workoutSets } from "@/
 import { CATEGORY_LABEL, MUSCLE_GROUP_LABEL } from "@/lib/training/exercise-library";
 import {
   addPlanItemFor,
+  applySessionLoadsToPlanFor,
   createPlanFor,
   deletePlanFor,
   duplicatePlanFor,
   movePlanItemFor,
-  planItemSchema,
+  duplicatePlanItemFor,
+  exerciseInput,
+  planItemFrom,
   planSchema,
   removePlanItemFor,
   replacePlanItemExerciseFor,
   setPlanActiveFor,
+  syncGymDaysFor,
   targetForMeasure,
   updatePlanFor,
   updatePlanItemFor,
   type Actor,
 } from "@/lib/training/plan-mutations";
 import { formatKg, sessionDurationSec } from "@/lib/training/progress";
+import { schemeOf } from "@/lib/training/set-scheme";
 import { detectRecords } from "@/lib/training/records";
 import { durationFromMinutes, idleGapSec, MAX_SESSION_SEC } from "@/lib/training/session-clock";
 import { importTemplateSet } from "@/lib/training/service";
@@ -47,7 +52,7 @@ export async function startSession(planId?: string | null): Promise<ActionResult
   if (active) redirect(`/treino/sessao/${active.id}`);
 
   let planName = "Treino livre";
-  let rows: Array<{ exerciseId: string; position: number; setNumber: number; targetReps: string; loadKg: number | null; restSeconds: number }> = [];
+  let rows: Array<{ exerciseId: string; position: number; setNumber: number; targetReps: string; targetLoadKg: number | null; loadKg: number | null; restSeconds: number }> = [];
   let resolvedPlanId: string | null = null;
   if (planId) {
     const plan = await getPlan(user.id, planId);
@@ -56,13 +61,14 @@ export async function startSession(planId?: string | null): Promise<ActionResult
     planName = plan.name;
     const last = await getLastPerformance(user.id, plan.items.map((i) => i.exerciseId));
     rows = plan.items.flatMap((item, position) =>
-      Array.from({ length: item.sets }, (_, n) => ({
+      schemeOf(item).map((entry, n) => ({
         exerciseId: item.exerciseId,
         position,
         setNumber: n + 1,
-        targetReps: item.reps,
-        // Sugere a última carga usada (progressão gradual) ou a carga-alvo da ficha.
-        loadKg: last.get(item.exerciseId)?.loadKg ?? item.targetLoadKg ?? null,
+        targetReps: entry.reps,
+        // A carga planejada na ficha (série a série); sem carga na ficha, sugere a última usada.
+        targetLoadKg: entry.loadKg,
+        loadKg: entry.loadKg ?? last.get(item.exerciseId)?.loadKg ?? null,
         restSeconds: item.restSeconds,
       })),
     );
@@ -324,7 +330,12 @@ export async function finishSession(formData: FormData): Promise<ActionResult> {
     .set({ status: "concluida", finishedAt, pausedAt: null, perceivedEffort: parsed.data.perceivedEffort, notes: parsed.data.notes, durationSec, records })
     .where(and(eq(workoutSessions.id, session.id), eq(workoutSessions.status, "em_andamento")))
     .returning({ id: workoutSessions.id });
-  if (updated.length > 0) await trackFeature(userId, "treino_concluido");
+  if (updated.length > 0) {
+    await trackFeature(userId, "treino_concluido");
+    // "Atualizar a ficha com as cargas de hoje": só para os exercícios que a pessoa marcou.
+    const chosen = formData.getAll("atualizarFicha").filter((v): v is string => typeof v === "string" && isUuid(v));
+    if (chosen.length > 0) await applySessionLoadsToPlanFor(userId, { kind: "atleta", name: null }, session.id, chosen);
+  }
   revalidateApp();
   redirect(`/treino/resumo/${session.id}`);
 }
@@ -439,6 +450,7 @@ export async function createPlan(formData: FormData): Promise<ActionResult> {
   const parsed = parse(planSchema, formToObject(formData, ["weekdays"]));
   if (!parsed.ok) return fail(parsed.error);
   const id = await createPlanFor(userId, a, parsed.data);
+  await syncGymDaysFor(userId);
   revalidateApp();
   redirect(`/treino/fichas/${id}`);
 }
@@ -450,6 +462,7 @@ export async function updatePlan(formData: FormData): Promise<ActionResult> {
   const parsed = parse(planSchema, formToObject(formData, ["weekdays"]));
   if (!parsed.ok) return fail(parsed.error);
   if (!(await updatePlanFor(userId, a, id.data, parsed.data))) return fail("Ficha não encontrada.");
+  await syncGymDaysFor(userId);
   revalidateApp();
   return done("Ficha atualizada.");
 }
@@ -458,6 +471,7 @@ export async function togglePlanActive(planId: string, active: boolean): Promise
   const { userId } = await actor();
   if (!isUuid(planId)) return fail("Ficha não encontrada.");
   if (!(await setPlanActiveFor(userId, planId, active))) return fail("Ficha não encontrada.");
+  await syncGymDaysFor(userId);
   revalidateApp();
   return done(active ? "Ficha ativada." : "Ficha arquivada.");
 }
@@ -476,6 +490,7 @@ export async function deletePlan(planId: string): Promise<ActionResult> {
   const { userId } = await actor();
   if (!isUuid(planId)) return fail("Ficha não encontrada.");
   if (!(await deletePlanFor(userId, planId))) return fail("Ficha não encontrada.");
+  await syncGymDaysFor(userId);
   revalidateApp();
   redirect("/treino/fichas");
 }
@@ -483,12 +498,12 @@ export async function deletePlan(planId: string): Promise<ActionResult> {
 export async function addPlanItem(formData: FormData): Promise<ActionResult> {
   const { userId, actor: a } = await actor();
   const planId = parse(zUuid, formData.get("planId"));
-  const exerciseId = parse(zUuid, formData.get("exerciseId"));
   if (!planId.ok) return fail(planId.error);
-  if (!exerciseId.ok) return fail("Escolha um exercício.");
-  const parsed = parse(planItemSchema, formToObject(formData));
+  const exercise = exerciseInput(formData);
+  if (!exercise) return fail("Informe o nome do exercício.");
+  const parsed = planItemFrom(formToObject(formData));
   if (!parsed.ok) return fail(parsed.error);
-  const result = await addPlanItemFor(userId, a, planId.data, exerciseId.data, parsed.data);
+  const result = await addPlanItemFor(userId, a, planId.data, exercise, parsed.data);
   if (result !== "ok") return fail(result === "plan" ? "Ficha não encontrada." : "Exercício não encontrado.");
   revalidateApp();
   return done("Exercício adicionado à ficha.");
@@ -498,11 +513,20 @@ export async function updatePlanItem(formData: FormData): Promise<ActionResult> 
   const { userId, actor: a } = await actor();
   const id = parse(zUuid, formData.get("id"));
   if (!id.ok) return fail(id.error);
-  const parsed = parse(planItemSchema, formToObject(formData));
+  const parsed = planItemFrom(formToObject(formData));
   if (!parsed.ok) return fail(parsed.error);
-  if (!(await updatePlanItemFor(userId, a, id.data, parsed.data))) return fail("Item não encontrado.");
+  const rename = formData.get("exerciseName");
+  if (!(await updatePlanItemFor(userId, a, id.data, parsed.data, typeof rename === "string" ? rename : null))) return fail("Item não encontrado.");
   revalidateApp();
   return done("Exercício atualizado.");
+}
+
+export async function duplicatePlanItem(itemId: string): Promise<ActionResult> {
+  const { userId, actor: a } = await actor();
+  if (!isUuid(itemId)) return fail("Item não encontrado.");
+  if (!(await duplicatePlanItemFor(userId, a, itemId))) return fail("Item não encontrado.");
+  revalidateApp();
+  return done("Exercício duplicado logo abaixo.");
 }
 
 export async function replacePlanItemExercise(formData: FormData): Promise<ActionResult> {
@@ -541,6 +565,7 @@ export async function importSuggestedPlans(setKey?: string | null): Promise<Acti
     (typeof setKey === "string" && setKey ? findTemplateSet(setKey) : null) ??
     templateSetFor(profile.trainingPlace, profile.experienceLevel);
   const count = await importTemplateSet(user.id, set, profile.gymDays);
+  await syncGymDaysFor(user.id);
   revalidateApp();
   return done(`${count} ${count === 1 ? "ficha criada" : "fichas criadas"} (${set.name}). Ajuste as cargas ao seu ritmo.`);
 }

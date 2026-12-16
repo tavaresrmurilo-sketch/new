@@ -5,7 +5,7 @@ import { SheetButton } from "@/components/ui/sheet";
 import { getContext } from "@/lib/context";
 import { getExerciseOptions, getPlansWithItems } from "@/lib/data/training";
 import { availableEquipment } from "@/lib/training/equipment";
-import { toExerciseDetails } from "@/lib/training/options";
+import { detailsFrom } from "@/lib/training/options";
 import { ExerciseForm } from "../_components/exercise-form";
 import { ExerciseLibrary } from "../_components/exercise-library";
 import { TreinoNav } from "../_components/treino-nav";
@@ -19,6 +19,7 @@ export default async function ExercisesPage() {
   const usage = new Map<string, number>();
   for (const plan of plans) for (const id of new Set(plan.items.map((i) => i.exerciseId))) usage.set(id, (usage.get(id) ?? 0) + 1);
 
+  const byId = new Map(exercises.map((e) => [e.id, e]));
   return (
     <div>
       <PageHeader
@@ -42,7 +43,7 @@ export default async function ExercisesPage() {
           measure: e.measure,
           custom: Boolean(e.userId),
           usedInPlans: usage.get(e.id) ?? 0,
-          details: toExerciseDetails(e),
+          details: detailsFrom(e, byId),
         }))}
         equipment={[...equipment.tags]}
         equipmentInformed={equipment.informed}

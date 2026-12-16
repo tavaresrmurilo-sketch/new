@@ -4,11 +4,14 @@ import { done, fail, parse, revalidateApp, type ActionResult } from "@/lib/actio
 import {
   addPlanItemFor,
   createPlanFor,
+  duplicatePlanItemFor,
   movePlanItemFor,
-  planItemSchema,
+  exerciseInput,
+  planItemFrom,
   planSchema,
   removePlanItemFor,
   replacePlanItemExerciseFor,
+  syncGymDaysFor,
   updatePlanFor,
   updatePlanItemFor,
   type Actor,
@@ -37,6 +40,7 @@ export async function instructorCreatePlan(token: string, formData: FormData): P
   const parsed = parse(planSchema, formToObject(formData, ["weekdays"]));
   if (!parsed.ok) return fail(parsed.error);
   await createPlanFor(a.userId, a.actor, parsed.data);
+  await syncGymDaysFor(a.userId);
   revalidateApp();
   return done("Ficha criada.");
 }
@@ -49,6 +53,7 @@ export async function instructorUpdatePlan(token: string, formData: FormData): P
   const parsed = parse(planSchema, formToObject(formData, ["weekdays"]));
   if (!parsed.ok) return fail(parsed.error);
   if (!(await updatePlanFor(a.userId, a.actor, id.data, parsed.data))) return fail("Ficha não encontrada.");
+  await syncGymDaysFor(a.userId);
   revalidateApp();
   return done("Ficha atualizada.");
 }
@@ -57,12 +62,12 @@ export async function instructorAddItem(token: string, formData: FormData): Prom
   const a = await access(token);
   if (!a) return fail(EXPIRED);
   const planId = parse(zUuid, formData.get("planId"));
-  const exerciseId = parse(zUuid, formData.get("exerciseId"));
   if (!planId.ok) return fail(planId.error);
-  if (!exerciseId.ok) return fail("Escolha um exercício.");
-  const parsed = parse(planItemSchema, formToObject(formData));
+  const exercise = exerciseInput(formData);
+  if (!exercise) return fail("Informe o nome do exercício.");
+  const parsed = planItemFrom(formToObject(formData));
   if (!parsed.ok) return fail(parsed.error);
-  const result = await addPlanItemFor(a.userId, a.actor, planId.data, exerciseId.data, parsed.data);
+  const result = await addPlanItemFor(a.userId, a.actor, planId.data, exercise, parsed.data);
   if (result !== "ok") return fail(result === "plan" ? "Ficha não encontrada." : "Exercício não encontrado.");
   revalidateApp();
   return done("Exercício adicionado à ficha.");
@@ -73,9 +78,10 @@ export async function instructorUpdateItem(token: string, formData: FormData): P
   if (!a) return fail(EXPIRED);
   const id = parse(zUuid, formData.get("id"));
   if (!id.ok) return fail(id.error);
-  const parsed = parse(planItemSchema, formToObject(formData));
+  const parsed = planItemFrom(formToObject(formData));
   if (!parsed.ok) return fail(parsed.error);
-  if (!(await updatePlanItemFor(a.userId, a.actor, id.data, parsed.data))) return fail("Item não encontrado.");
+  const rename = formData.get("exerciseName");
+  if (!(await updatePlanItemFor(a.userId, a.actor, id.data, parsed.data, typeof rename === "string" ? rename : null))) return fail("Item não encontrado.");
   revalidateApp();
   return done("Exercício atualizado.");
 }
@@ -112,4 +118,14 @@ export async function instructorMoveItem(token: string, itemId: string, directio
   if (!(await movePlanItemFor(a.userId, a.actor, id.data, direction))) return fail("Item não encontrado.");
   revalidateApp();
   return done();
+}
+
+export async function instructorDuplicateItem(token: string, itemId: string): Promise<ActionResult> {
+  const a = await access(token);
+  if (!a) return fail(EXPIRED);
+  const id = parse(zUuid, itemId);
+  if (!id.ok) return fail(id.error);
+  if (!(await duplicatePlanItemFor(a.userId, a.actor, id.data))) return fail("Item não encontrado.");
+  revalidateApp();
+  return done("Exercício duplicado logo abaixo.");
 }

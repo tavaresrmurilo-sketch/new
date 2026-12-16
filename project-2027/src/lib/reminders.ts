@@ -32,6 +32,10 @@ export type ReminderInput = {
   restDay: boolean;
   sessionDone: boolean;
   planName: string | null;
+  /** Ficha do dia: o lembrete abre direto o treino dela. */
+  planId?: string | null;
+  /** Horário próprio da ficha do dia ("HH:MM"); vazio = horário de academia do perfil. */
+  planTime?: string | null;
   items: ReminderItem[];
   untimedTaskCount: number;
   hydrationMl: number;
@@ -137,7 +141,7 @@ export function computeReminders(input: ReminderInput): Reminder[] {
   if (prefs.dailySummary) {
     const parts: string[] = [];
     if (input.restDay) parts.push("dia de descanso");
-    else if (input.gymDay && !input.sessionDone) parts.push(`${noun.title.toLowerCase()} às ${input.gymTime}${input.planName ? ` (${input.planName})` : ""}`);
+    else if (input.gymDay && !input.sessionDone) parts.push(`${noun.title.toLowerCase()} às ${input.planTime || input.gymTime}${input.planName ? ` (${input.planName})` : ""}`);
     const commitments = input.items.filter((i) => i.kind === "evento" || i.kind === "google").length;
     const timedTasks = input.items.filter((i) => i.kind === "tarefa").length;
     const tasks = timedTasks + input.untimedTaskCount;
@@ -166,12 +170,14 @@ export function computeReminders(input: ReminderInput): Reminder[] {
 
   if (prefs.gym && input.gymDay && !input.restDay && !input.sessionDone) {
     const lead = Math.max(0, Math.min(240, prefs.gymMinutesBefore));
+    const gymAt = input.planTime || input.gymTime;
     push({
       key: `academia:${date}`,
-      at: timeToMinutes(input.gymTime) - lead,
-      title: `${noun.title} às ${input.gymTime}`,
+      at: timeToMinutes(gymAt) - lead,
+      title: `${noun.title} às ${gymAt}`,
       body: `${input.planName ?? "Treino do dia"}. Coma algo leve antes e deixe a garrafa de água por perto.`,
-      url: "/treino",
+      // Toque na notificação: abre direto a ficha do dia (ou o treino dela em andamento).
+      url: input.planId ? `/treino/abrir/${input.planId}` : "/treino",
       tag: "academia",
     });
   }

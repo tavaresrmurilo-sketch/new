@@ -46,6 +46,12 @@ const nextConfig: NextConfig = {
           { key: "Content-Type", value: "application/javascript; charset=utf-8" },
         ],
       },
+      {
+        // Reconhecimento de texto (OCR): arquivos versionados na pasta (v7), baixados só quando a pessoa
+        // importa uma ficha por foto. Podem ficar no cache do aparelho por um ano.
+        source: "/ocr/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
     ];
   },
 };

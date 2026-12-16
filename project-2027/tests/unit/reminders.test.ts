@@ -43,6 +43,19 @@ describe("lembretes do dia", () => {
     expect(r.get("sono:2026-12-07")?.at).toBe(22 * 60); // 30 min antes de 22:30
   });
 
+  it("ficha do dia com horário próprio: o lembrete usa esse horário e abre direto a ficha", () => {
+    const r = byKey(computeReminders(input({ planId: "8f0f0d4e-1111-4222-8333-944455556666", planTime: "18:30" })));
+    const gym = r.get("academia:2026-12-07")!;
+    expect(gym.at).toBe(17 * 60 + 30); // 60 min antes das 18:30
+    expect(gym.title).toBe("Academia às 18:30");
+    expect(gym.url).toBe("/treino/abrir/8f0f0d4e-1111-4222-8333-944455556666");
+    expect(r.get("resumo:2026-12-07")?.body).toContain("academia às 18:30 (Ficha A)");
+    // Sem ficha do dia: vai para a tela de treino, no horário do perfil.
+    const plain = byKey(computeReminders(input())).get("academia:2026-12-07")!;
+    expect(plain.url).toBe("/treino");
+    expect(plain.title).toBe("Academia às 16:00");
+  });
+
   it("não lembra da academia em dia de descanso nem depois do treino feito", () => {
     expect(byKey(computeReminders(input({ restDay: true }))).has("academia:2026-12-07")).toBe(false);
     expect(byKey(computeReminders(input({ sessionDone: true }))).has("academia:2026-12-07")).toBe(false);

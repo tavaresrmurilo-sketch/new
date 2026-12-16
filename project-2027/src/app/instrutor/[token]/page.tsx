@@ -13,11 +13,12 @@ import { resolveShareLink } from "@/lib/share-links";
 import { LEVEL_LABEL, placePhrase } from "@/lib/profile-options";
 import { availableEquipment } from "@/lib/training/equipment";
 import { MUSCLE_GROUP_LABEL } from "@/lib/training/exercise-library";
-import { toExerciseDetails, toExerciseOption } from "@/lib/training/options";
+import { detailsFrom, toExerciseOption } from "@/lib/training/options";
+import { schemeOf } from "@/lib/training/set-scheme";
 import { AddPlanItemForm, PlanItemRow, type PlanItemActions } from "@/app/(app)/treino/_components/plan-item-forms";
 import { PlanForm } from "@/app/(app)/treino/_components/plan-form";
 import { planColor } from "@/app/(app)/treino/_components/plan-color";
-import { instructorAddItem, instructorCreatePlan, instructorMoveItem, instructorRemoveItem, instructorReplaceItem, instructorUpdateItem, instructorUpdatePlan } from "./actions";
+import { instructorAddItem, instructorCreatePlan, instructorDuplicateItem, instructorMoveItem, instructorRemoveItem, instructorReplaceItem, instructorUpdateItem, instructorUpdatePlan } from "./actions";
 
 export const metadata: Metadata = {
   title: "Fichas de treino · acesso do profissional",
@@ -94,6 +95,7 @@ export default async function InstructorPage({ params }: PageProps<"/instrutor/[
     remove: instructorRemoveItem.bind(null, token),
     move: instructorMoveItem.bind(null, token),
     replace: instructorReplaceItem.bind(null, token),
+    duplicate: instructorDuplicateItem.bind(null, token),
   };
   const firstName = link.athleteName.split(" ")[0];
   const fmt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: link.timezone });
@@ -154,7 +156,7 @@ export default async function InstructorPage({ params }: PageProps<"/instrutor/[
                       <SheetButton title="Editar ficha" ariaLabel={`Editar ${plan.name}`} icon={<Pencil className="size-4" />} variant="secondary" size="icon-sm">
                         <PlanForm
                           action={instructorUpdatePlan.bind(null, token)}
-                          defaults={{ id: plan.id, name: plan.name, focus: plan.focus, notes: plan.notes, weekdays: plan.weekdays, color: plan.color }}
+                          defaults={{ id: plan.id, name: plan.name, focus: plan.focus, notes: plan.notes, weekdays: plan.weekdays, color: plan.color, reminderTime: plan.reminderTime }}
                         />
                       </SheetButton>
                     </div>
@@ -170,14 +172,14 @@ export default async function InstructorPage({ params }: PageProps<"/instrutor/[
                     {plan.items.map((item, i) => (
                       <li key={item.id}>
                         <PlanItemRow
-                          item={{ id: item.id, sets: item.sets, reps: item.reps, targetLoadKg: item.targetLoadKg, restSeconds: item.restSeconds, notes: item.notes, exerciseName: item.exercise.name, measure: item.exercise.measure }}
+                          item={{ id: item.id, sets: item.sets, reps: item.reps, targetLoadKg: item.targetLoadKg, restSeconds: item.restSeconds, notes: item.notes, exerciseName: item.exercise.name, measure: item.exercise.measure, scheme: schemeOf(item) }}
                           index={i}
                           isFirst={i === 0}
                           isLast={i === plan.items.length - 1}
                           muscleLabel={MUSCLE_GROUP_LABEL[item.exercise.muscleGroup as keyof typeof MUSCLE_GROUP_LABEL] ?? item.exercise.muscleGroup}
                           equipment={item.exercise.equipment}
                           actions={actions}
-                          info={byId.has(item.exerciseId) ? toExerciseDetails(byId.get(item.exerciseId)!) : undefined}
+                          info={byId.has(item.exerciseId) ? detailsFrom(byId.get(item.exerciseId)!, byId) : undefined}
                           target={{ id: item.exerciseId, name: item.exercise.name, muscleGroup: item.exercise.muscleGroup, category: byId.get(item.exerciseId)?.category ?? "forca", equipment: item.exercise.equipment, measure: item.exercise.measure }}
                           swap={swap}
                         />

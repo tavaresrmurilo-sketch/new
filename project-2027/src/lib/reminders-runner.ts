@@ -87,6 +87,8 @@ export async function remindersFor({ profile, birthDate }: Recipient, now: Date)
     restDay: Boolean(day.restDay),
     sessionDone: day.sessionDone,
     planName: day.plan?.name ?? null,
+    planId: day.plan?.id ?? null,
+    planTime: day.plan?.reminderTime ?? null,
     items,
     untimedTaskCount: day.untimedTasks.length,
     hydrationMl: water,

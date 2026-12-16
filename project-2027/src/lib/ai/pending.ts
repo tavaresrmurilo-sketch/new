@@ -4,7 +4,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { aiPendingActions, events, exercises, profiles, restDays, tasks, type AssistantActionView, type MealSlot, type Profile } from "@/lib/db/schema";
 import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
-import { addPlanItemFor, createPlanFor, planItemSchema, planSchema } from "@/lib/training/plan-mutations";
+import { addPlanItemFor, createPlanFor, planItemFrom, planSchema } from "@/lib/training/plan-mutations";
 import { importTemplateSet } from "@/lib/training/service";
 import { findTemplateSet } from "@/lib/training/templates";
 import { addMemory } from "./memory";
@@ -179,8 +179,8 @@ async function execute(userId: string, profile: Profile, type: string, payload: 
       const planId = await createPlanFor(userId, actor, plan);
       let added = 0;
       for (const item of items) {
-        const data = planItemSchema.parse({ sets: item.sets, reps: item.reps, restSeconds: item.restSeconds });
-        if ((await addPlanItemFor(userId, actor, planId, bySlug.get(item.slug)!, data)) === "ok") added++;
+        const data = planItemFrom({ sets: item.sets, reps: item.reps, restSeconds: item.restSeconds });
+        if (data.ok && (await addPlanItemFor(userId, actor, planId, bySlug.get(item.slug)!, data.data)) === "ok") added++;
       }
       return { ok: true, message: `Ficha “${plan.name}” criada com ${added} ${added === 1 ? "exercício" : "exercícios"}.` };
     }

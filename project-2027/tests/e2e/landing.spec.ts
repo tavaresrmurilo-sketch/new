@@ -25,7 +25,7 @@ test.describe("Página inicial", () => {
     await tabs.getByRole("tab", { name: "Treino" }).click();
     await expect(tabs.getByRole("tab", { name: "Treino" })).toHaveAttribute("aria-selected", "true");
     const panel = page.getByRole("tabpanel", { name: "Treino" });
-    await expect(panel.getByRole("heading", { name: "Treine no seu nível, onde estiver" })).toBeVisible();
+    await expect(panel.getByRole("heading", { name: "A ficha do seu instrutor, no seu celular" })).toBeVisible();
     await page.keyboard.press("ArrowRight");
     await expect(tabs.getByRole("tab", { name: "Alimentação" })).toBeFocused();
     await expect(tabs.getByRole("tab", { name: "Alimentação" })).toHaveAttribute("aria-selected", "true");

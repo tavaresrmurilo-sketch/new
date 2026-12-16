@@ -11,7 +11,8 @@ test.describe("Conquistas e lembretes", () => {
     await expect(page.getByText(/^\d+ de \d+ conquistadas$/)).toBeVisible();
     await expect(page.getByText("Descanso também é treino")).toBeVisible();
     // Nada que premie peso, dieta ou excesso.
-    await expect(page.locator("main").getByText(/emagre|perder peso|caloria|jejum/i)).toHaveCount(0);
+    // Nada de emagrecimento, calorias ou jejum (frases que dizem "sem contar calorias" são o oposto e valem).
+    await expect(page.locator("main").getByText(/emagre|perder peso|(?<!sem contar )caloria|jejum/i)).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Compartilhar" })).toBeVisible();
     await snap(page, "conquistas");
 

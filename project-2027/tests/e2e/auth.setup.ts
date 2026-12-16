@@ -82,6 +82,12 @@ setup("cria a conta, conclui a configuração inicial e chega ao painel", async 
   // Etapa 5: plano de treino e hábitos sugeridos para o nível e o local escolhidos.
   await expect(page.getByRole("heading", { name: "Tudo pronto" })).toBeVisible();
   await expect(page.getByText(/Academia · intermediário/)).toBeVisible();
+  // O treino pronto é opcional e vem desligado (a ficha principal é a do instrutor): a conta de
+  // testes escolhe o pronto, que os outros testes de treino usam.
+  const ready = page.getByRole("checkbox", { name: /Usar um treino pronto/ });
+  await expect(ready).not.toBeChecked();
+  await page.getByText("Usar um treino pronto (opcional)", { exact: true }).click();
+  await expect(ready).toBeChecked();
   await page.getByRole("button", { name: "Começar" }).click();
   await page.waitForURL("**/hoje");
 
