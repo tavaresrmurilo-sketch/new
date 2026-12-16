@@ -15,6 +15,7 @@ const PUBLIC_PREFIXES = [
   "/verificar-email",
   "/confirme-seu-email",
   "/responsavel",
+  "/convite",
 ];
 
 function isPublic(pathname: string): boolean {

@@ -1,6 +1,7 @@
 import {
   CalendarDays,
   Dumbbell,
+  Gift,
   House,
   MessageCircle,
   Moon,
@@ -20,6 +21,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/evolucao", label: "Evolução", icon: Trophy },
   { href: "/recuperacao", label: "Recuperação", icon: Moon },
   { href: "/assistente", label: "Assistente", icon: MessageCircle },
+  { href: "/convites", label: "Convidar amigos", icon: Gift },
   { href: "/ajustes", label: "Ajustes", icon: Settings },
 ];
 

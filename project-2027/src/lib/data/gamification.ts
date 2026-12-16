@@ -38,7 +38,8 @@ export async function getActivityTotals(userId: string, waterGoalMl: number, tod
       (select count(*) from wellness_checkins where user_id = ${userId} and date <= ${today}) as "checkins",
       (select count(*) from sleep_logs where user_id = ${userId} and date <= ${today}) as "sleepLogs",
       (select count(distinct date) from food_entries where user_id = ${userId} and date <= ${today}) as "diaryDays",
-      (select coalesce(sum(jsonb_array_length(records)), 0) from workout_sessions where user_id = ${userId} and status = 'concluida' and date <= ${today}) as "records"
+      (select coalesce(sum(jsonb_array_length(records)), 0) from workout_sessions where user_id = ${userId} and status = 'concluida' and date <= ${today}) as "records",
+      (select count(*) from referrals where referrer_id = ${userId} and status = 'valida' and decided_at < (${today}::date + 1)) as "validReferrals"
   `);
   const row = result.rows[0] ?? ({} as Record<keyof Totals, string | number | null>);
   const n = (k: keyof Totals) => Number(row[k] ?? 0);
@@ -52,6 +53,7 @@ export async function getActivityTotals(userId: string, waterGoalMl: number, tod
     sleepLogs: n("sleepLogs"),
     diaryDays: n("diaryDays"),
     records: n("records"),
+    validReferrals: n("validReferrals"),
   };
 }
 

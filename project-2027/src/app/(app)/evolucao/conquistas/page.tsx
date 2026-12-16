@@ -1,4 +1,4 @@
-import { CalendarCheck2, Check, Droplet, Dumbbell, Flame, Heart, Leaf, Moon, NotebookPen, Scale, Swords, Trophy } from "lucide-react";
+import { CalendarCheck2, Check, Droplet, Dumbbell, Flame, Gift, Heart, Leaf, Moon, NotebookPen, Scale, Swords, Trophy } from "lucide-react";
 import type { Metadata } from "next";
 import { Meter } from "@/components/charts/stat-tile";
 import { ConsistencyCalendar } from "@/components/gamification/consistency-calendar";
@@ -25,6 +25,7 @@ const ICON: Record<Achievement["icon"], React.ComponentType<{ className?: string
   trophy: Trophy,
   scale: Scale,
   notebook: NotebookPen,
+  gift: Gift,
 };
 
 export default async function AchievementsPage() {

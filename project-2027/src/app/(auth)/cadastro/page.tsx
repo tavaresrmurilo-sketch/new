@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { issueFormToken } from "@/lib/auth/form-token";
@@ -7,13 +8,18 @@ import { emailAvailable } from "@/lib/email/send";
 import { registrationState } from "@/lib/auth/registration";
 import { getSession } from "@/lib/auth/session";
 import { appSecret } from "@/lib/env";
+import { normalizeReferralCode } from "@/lib/referral-rules";
+import { REFERRAL_COOKIE } from "@/lib/referrals";
 import { GoogleButton, OrDivider, RegisterForm } from "../auth-forms";
 
 export const metadata: Metadata = { title: "Criar conta" };
 
 export default async function RegisterPage({ searchParams }: PageProps<"/cadastro">) {
   if (await getSession()) redirect("/hoje");
-  const deleted = (await searchParams).conta === "excluida";
+  const sp = await searchParams;
+  const deleted = sp.conta === "excluida";
+  // Convite: pelo link (?convite=CODIGO) ou pelo cookie do link /convite/CODIGO.
+  const referralCode = normalizeReferralCode(sp.convite) ?? normalizeReferralCode((await cookies()).get(REFERRAL_COOKIE)?.value) ?? undefined;
   const state = registrationState();
   return (
     <div>
@@ -32,7 +38,7 @@ export default async function RegisterPage({ searchParams }: PageProps<"/cadastr
               <OrDivider />
             </>
           )}
-          <RegisterForm needsCode={state === "code"} formToken={issueFormToken(appSecret(), "signup")} emailMode={emailAvailable()} />
+          <RegisterForm needsCode={state === "code"} formToken={issueFormToken(appSecret(), "signup")} emailMode={emailAvailable()} referralCode={referralCode} />
         </div>
       )}
       <p className="mt-8 text-center text-sm text-muted">

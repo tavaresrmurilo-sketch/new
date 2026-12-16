@@ -1,5 +1,6 @@
 import { eq, inArray } from "drizzle-orm";
 import { NextResponse } from "next/server";
+import { referralStats } from "@/lib/referrals";
 import { trackFeature } from "@/lib/activity";
 import { getSession, getProfile } from "@/lib/auth/session";
 import { zonedNow } from "@/lib/dates";
@@ -102,6 +103,8 @@ export async function GET() {
         guardianEmail: t.users.guardianEmail,
         guardianConfirmedAt: t.users.guardianConfirmedAt,
         createdAt: t.users.createdAt,
+        signupSource: t.users.signupSource,
+        referralCode: t.users.referralCode,
       })
       .from(t.users)
       .where(eq(t.users.id, userId))
@@ -123,8 +126,11 @@ export async function GET() {
       guardianEmail: account?.guardianEmail ?? null,
       guardianConfirmedAt: account?.guardianConfirmedAt ?? null,
       createdAt: account?.createdAt ?? null,
+      signupSource: account?.signupSource ?? null,
       linkedLogins: logins,
     },
+    // Convites: o seu código e as contagens (sem dados de quem entrou pelo convite).
+    invites: { code: account?.referralCode ?? null, ...(await referralStats(userId)) },
     profile,
     agenda: { tasks, events, habits, habitLogs },
     training: { customExercises: exercises, plans, planItems, sessions, sets },

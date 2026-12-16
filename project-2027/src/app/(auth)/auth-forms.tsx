@@ -288,7 +288,18 @@ export function GoogleSignupForm({ name, email, needsCode, emailMode }: { name: 
   );
 }
 
-export function RegisterForm({ needsCode, formToken, emailMode = false }: { needsCode: boolean; formToken: string; emailMode?: boolean }) {
+export function RegisterForm({
+  needsCode,
+  formToken,
+  emailMode = false,
+  referralCode,
+}: {
+  needsCode: boolean;
+  formToken: string;
+  emailMode?: boolean;
+  /** Código de quem convidou (link de convite aberto neste navegador), já preenchido. */
+  referralCode?: string;
+}) {
   const timezone = useSyncExternalStore(noSubscribe, deviceTimezone, () => "");
 
   return (
@@ -315,6 +326,19 @@ export function RegisterForm({ needsCode, formToken, emailMode = false }: { need
         </Field>
       )}
       <AgeAndConsents emailMode={emailMode} />
+      <Field label="Código de indicação (opcional)" htmlFor="referralCode" hint={referralCode ? "Você chegou por um convite. Obrigado!" : "Se alguém te convidou, digite o código de 8 letras e números."}>
+        <Input
+          id="referralCode"
+          name="referralCode"
+          defaultValue={referralCode}
+          maxLength={12}
+          autoComplete="off"
+          autoCapitalize="characters"
+          autoCorrect="off"
+          spellCheck={false}
+          className="uppercase"
+        />
+      </Field>
       <SubmitButton size="lg" className="mt-2 w-full">
         Criar conta grátis
       </SubmitButton>

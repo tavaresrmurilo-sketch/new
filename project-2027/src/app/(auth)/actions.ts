@@ -16,6 +16,7 @@ import { anonymize, clientIp, isRateLimited, recordAttempt } from "@/lib/auth/ra
 import { registrationState, signupCapReached } from "@/lib/auth/registration";
 import { isAutomatedTestSignup, isTestAccountEmail } from "@/lib/auth/test-accounts";
 import { normalizeSource, SOURCE_COOKIE } from "@/lib/landing/source";
+import { attachReferral, findReferrer, REFERRAL_COOKIE } from "@/lib/referrals";
 import { createSession, destroySession, getProfile } from "@/lib/auth/session";
 import { randomToken, safeEqual } from "@/lib/crypto";
 import { DEFAULT_TZ, zonedNow } from "@/lib/dates";
@@ -157,7 +158,16 @@ async function signupSource(): Promise<string | null> {
 }
 
 async function forgetSignupSource(): Promise<void> {
-  (await cookies()).delete(SOURCE_COOKIE);
+  const jar = await cookies();
+  jar.delete(SOURCE_COOKIE);
+  jar.delete(REFERRAL_COOKIE);
+}
+
+/** Código de indicação: o digitado no formulário ou o do link de convite aberto neste navegador. */
+async function referralCodeFor(formData: FormData): Promise<string | null> {
+  const typed = formData.get("referralCode");
+  if (typeof typed === "string" && typed.trim()) return typed;
+  return (await cookies()).get(REFERRAL_COOKIE)?.value ?? null;
 }
 
 export async function registerAction(formData: FormData): Promise<ActionResult> {
@@ -193,6 +203,8 @@ export async function registerAction(formData: FormData): Promise<ActionResult> 
 
   const now = new Date();
   const safeMode = emailAvailable();
+  const referralCode = await referralCodeFor(formData);
+  const referrer = await findReferrer(referralCode);
   // O hash é sempre calculado: cadastro novo e e-mail já usado levam o mesmo tempo.
   const passwordHash = await hashPassword(password);
   const [user] = await db
@@ -208,11 +220,14 @@ export async function registerAction(formData: FormData): Promise<ActionResult> 
       guardianEmail: gate.guardianEmail,
       verificationRequired: safeMode,
       isTest: isTestAccountEmail(email),
-      signupSource: await signupSource(),
+      signupSource: referrer ? "indicacao" : await signupSource(),
     })
     .onConflictDoNothing({ target: users.email })
     .returning({ id: users.id });
-  if (user) await forgetSignupSource();
+  if (user) {
+    if (referrer) await attachReferral({ referredId: user.id, referredEmail: email, code: referralCode, ipHash: ip, isTest: isTestAccountEmail(email) });
+    await forgetSignupSource();
+  }
 
   if (safeMode) {
     // Modo protegido: a resposta é a mesma, exista ou não uma conta com este e-mail.
@@ -333,6 +348,8 @@ export async function completeGoogleSignup(formData: FormData): Promise<ActionRe
   if (!gate.ok) return fail(gate.error);
 
   const now = new Date();
+  const referralCode = await referralCodeFor(formData);
+  const referrer = await findReferrer(referralCode);
   // Conta pelo Google: e-mail já verificado pelo Google; a senha própria pode ser criada depois.
   const [user] = await db
     .insert(users)
@@ -343,7 +360,7 @@ export async function completeGoogleSignup(formData: FormData): Promise<ActionRe
       passwordSet: false,
       emailVerifiedAt: now,
       isTest: isTestAccountEmail(identity.email),
-      signupSource: await signupSource(),
+      signupSource: referrer ? "indicacao" : await signupSource(),
       birthDate: gate.birthDate,
       termsAcceptedAt: now,
       healthConsentAt: now,
@@ -356,8 +373,10 @@ export async function completeGoogleSignup(formData: FormData): Promise<ActionRe
   await db.insert(oauthAccounts).values({ userId: user.id, provider: "google", subject: identity.sub, email: identity.email, lastLoginAt: now }).onConflictDoNothing();
   await recordAttempt(`signup-ok-ip:${ip}`, true);
   if (gate.guardianEmail) await sendGuardianRequest({ id: user.id, name: parsed.data.name }, gate.guardianEmail);
+  if (referrer) await attachReferral({ referredId: user.id, referredEmail: identity.email, code: referralCode, ipHash: ip, isTest: isTestAccountEmail(identity.email) });
   jar.delete(GOOGLE_SIGNUP_COOKIE);
   jar.delete(SOURCE_COOKIE);
+  jar.delete(REFERRAL_COOKIE);
   await createSession(user.id, "google");
   redirect("/onboarding");
 }
