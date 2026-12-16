@@ -37,6 +37,8 @@ export type LoggerSet = {
   id: string;
   setNumber: number;
   targetReps: string | null;
+  /** Carga planejada na ficha para esta série (a realizada fica em loadKg). */
+  targetLoadKg: number | null;
   reps: number | null;
   loadKg: number | null;
   durationSec: number | null;
@@ -73,6 +75,26 @@ const sameValues = (a: Values, b: Values) => a.reps === b.reps && a.loadKg === b
 function singleTarget(target: string | null): string | null {
   const m = target?.trim().match(/^(\d{1,3})\s*(s|seg|segundos)?$/i);
   return m ? m[1] : null;
+}
+
+/** Próxima série por fazer depois de `afterId` (no mesmo exercício ou nos seguintes). */
+function nextPending(exercises: LoggerExercise[], done: Record<string, boolean>, afterId: string): { exercise: LoggerExercise; set: LoggerSet } | null {
+  for (const exercise of exercises) {
+    for (const set of exercise.sets) {
+      if (set.id !== afterId && !done[set.id]) return { exercise, set };
+    }
+  }
+  return null;
+}
+
+function plannedLabel(set: LoggerSet, timed: boolean): string {
+  if (timed) return set.targetReps ?? "sem meta";
+  return `${set.targetLoadKg ? `${numberText(set.targetLoadKg)} kg` : "sem carga"} × ${set.targetReps ?? "—"}`;
+}
+
+function describeNext(exercise: LoggerExercise, set: LoggerSet): string {
+  const timed = exercise.measure === "tempo";
+  return `${exercise.name}, série ${set.setNumber}${timed ? (set.targetReps ? ` · ${set.targetReps}` : "") : ` · ${plannedLabel(set, false)}`}`;
 }
 
 type Rest = { endsAt: number; total: number };
@@ -113,6 +135,7 @@ export function SessionLogger({
   equipment,
   equipmentInformed,
   minor,
+  hasPlan = false,
 }: {
   sessionId: string;
   planName: string;
@@ -131,6 +154,8 @@ export function SessionLogger({
   equipmentInformed: boolean;
   /** Menor de 18 anos: lembrete extra de técnica e supervisão. */
   minor: boolean;
+  /** Treino iniciado a partir de uma ficha (permite atualizar as cargas da ficha ao concluir). */
+  hasPlan?: boolean;
 }) {
   const startedAt = useMemo(() => new Date(startedAtIso).getTime(), [startedAtIso]);
   // Hora corrigida pelo relógio do servidor; o tempo sai sempre dos horários gravados, então
@@ -191,6 +216,7 @@ export function SessionLogger({
   useWakeLock(keepAwake);
   const [info, setInfo] = useState<LoggerExercise | null>(null);
   const [swap, setSwap] = useState<LoggerExercise | null>(null);
+  const [nextUp, setNextUp] = useState<string | null>(null);
 
   const valuesOf = (s: LoggerSet): Values => values[s.id] ?? fromSet(s);
   const completedCount = allSets.filter((s) => done[s.id]).length;
@@ -292,13 +318,37 @@ export function SessionLogger({
     });
     if (next) {
       const remaining = allSets.filter((s) => s.id !== set.id && !done[s.id]).length;
+      const upcoming = nextPending(exercises, done, set.id);
+      setNextUp(upcoming ? describeNext(upcoming.exercise, upcoming.set) : null);
       if (remaining > 0 && set.restSeconds > 0) setRest(restFor(set.restSeconds));
       else if (remaining === 0) {
         setRest(null);
         toast.success("Todas as séries feitas! Conclua o treino para salvar.");
       }
+      // Terminou o exercício: leva a tela até o próximo.
+      const finishedExercise = exercise.sets.every((s) => s.id === set.id || done[s.id]);
+      if (finishedExercise && upcoming && upcoming.exercise.key !== exercise.key) {
+        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        setTimeout(() => document.getElementById(`ex-${upcoming.exercise.key}`)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" }), 350);
+      }
     }
   }
+
+  // Exercício atual: o primeiro com série por fazer; o seguinte aparece como "Próximo".
+  const currentIndex = exercises.findIndex((ex) => ex.sets.some((st) => !done[st.id]));
+  const loadChanges = hasPlan
+    ? exercises.flatMap((ex) => {
+        const changed = ex.sets.filter((st) => {
+          if (!done[st.id]) return false;
+          const actual = Number(valuesOf(st).loadKg.replace(",", "."));
+          return Number.isFinite(actual) && actual > 0 && actual !== st.targetLoadKg;
+        });
+        if (changed.length === 0 || ex.measure === "tempo") return [];
+        const planned = ex.sets.map((st) => (st.targetLoadKg ? numberText(st.targetLoadKg) : "—")).join("/");
+        const actual = ex.sets.map((st) => (done[st.id] && valuesOf(st).loadKg ? valuesOf(st).loadKg : "—")).join("/");
+        return [{ exerciseId: ex.exerciseId, name: ex.name, planned, actual }];
+      })
+    : [];
 
   return (
     <div className="pb-24">
@@ -352,6 +402,7 @@ export function SessionLogger({
         }}
         elapsedMin={Math.max(1, Math.round(elapsed / 60))}
         durationPrefill={durationPrefill}
+        loadChanges={loadChanges}
       />
 
       {showForgotten && forgotten && (
@@ -418,17 +469,29 @@ export function SessionLogger({
           const exerciseDone = exercise.sets.every((s) => done[s.id]);
           const lastSet = exercise.sets[exercise.sets.length - 1];
           const timed = exercise.measure === "tempo";
+          const isCurrent = index === currentIndex;
+          const isNext = currentIndex >= 0 && index === currentIndex + 1;
           return (
             <li key={exercise.key}>
-              <section className={cn("rounded-card border bg-surface p-4 transition-colors sm:p-5", exerciseDone ? "border-accent-line" : "border-line")}>
+              <section
+                id={`ex-${exercise.key}`}
+                aria-current={isCurrent ? "step" : undefined}
+                className={cn(
+                  "scroll-mt-44 rounded-card border bg-surface p-4 transition-colors sm:p-5 lg:scroll-mt-6",
+                  exerciseDone ? "border-accent-line" : isCurrent ? "border-accent ring-1 ring-accent/40" : "border-line",
+                )}
+              >
                 <div className="flex items-start gap-3">
                   <span className={cn("num flex size-8 shrink-0 items-center justify-center rounded-xl text-sm font-bold", exerciseDone ? "bg-accent text-white" : "bg-surface-3 text-muted")}>
                     {exerciseDone ? <Check className="check-pop size-4" strokeWidth={3} /> : index + 1}
                   </span>
                   <div className="min-w-0 flex-1">
+                    {(isCurrent || isNext) && (
+                      <p className={cn("mb-0.5 text-[10.5px] font-bold uppercase tracking-[0.14em]", isCurrent ? "text-accent-bright" : "text-dim")}>{isCurrent ? "Agora" : "Próximo"}</p>
+                    )}
                     <h2 className="text-[16px] font-semibold leading-snug text-fg">{exercise.name}</h2>
                     <p className="mt-0.5 text-xs text-muted">
-                      {exercise.muscleGroup} · {exercise.equipment} · meta {exercise.sets.length} × {exercise.sets[0]?.targetReps || "—"}
+                      {exercise.muscleGroup} · {exercise.equipment} · {exercise.sets.length} {exercise.sets.length === 1 ? "série" : "séries"}
                       {exercise.sets[0] && exercise.sets[0].restSeconds > 0 ? ` · descanso ${exercise.sets[0].restSeconds} s` : ""}
                     </p>
                     {exercise.last && (
@@ -464,8 +527,9 @@ export function SessionLogger({
                 {exercise.notes && <p className="mt-3 rounded-xl bg-surface-2 px-3 py-2 text-[13px] leading-relaxed text-muted">{exercise.notes}</p>}
 
                 <div className="mt-4">
-                  <div className={cn("grid items-center gap-2 px-1 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-dim", timed ? "grid-cols-[2rem_1fr_3rem]" : "grid-cols-[2rem_1fr_1fr_3rem]")}>
+                  <div className={cn("grid items-center gap-2 px-1 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-dim", timed ? "grid-cols-[2rem_3.5rem_1fr_3rem]" : "grid-cols-[2rem_3.5rem_1fr_1fr_3rem]")}>
                     <span>Série</span>
+                    <span className="text-center">Ficha</span>
                     {timed ? <span>Segundos</span> : (
                       <>
                         <span>Carga (kg)</span>
@@ -479,8 +543,16 @@ export function SessionLogger({
                       const v = valuesOf(set);
                       const isDone = Boolean(done[set.id]);
                       return (
-                        <li key={set.id} className={cn("grid items-center gap-2 rounded-2xl p-1 transition-colors", timed ? "grid-cols-[2rem_1fr_3rem]" : "grid-cols-[2rem_1fr_1fr_3rem]", isDone ? "bg-accent-soft" : "bg-transparent")}>
+                        <li key={set.id} className={cn("grid items-center gap-2 rounded-2xl p-1 transition-colors", timed ? "grid-cols-[2rem_3.5rem_1fr_3rem]" : "grid-cols-[2rem_3.5rem_1fr_1fr_3rem]", isDone ? "bg-accent-soft" : "bg-transparent")}>
                           <span className={cn("num text-center text-lg font-bold", isDone ? "text-accent-bright" : "text-muted")}>{set.setNumber}</span>
+                          <span className="text-center text-[11px] leading-tight text-muted" aria-label={`Planejado na ficha para a série ${set.setNumber}: ${plannedLabel(set, timed)}`}>
+                            {timed ? (set.targetReps ?? "—") : (
+                              <>
+                                <span className="block font-semibold text-fg">{set.targetLoadKg ? `${numberText(set.targetLoadKg)} kg` : "—"}</span>
+                                <span className="block">× {set.targetReps ?? "—"}</span>
+                              </>
+                            )}
+                          </span>
                           {timed ? (
                             <SetInput id={`dur-${set.id}`} label={`Segundos da série ${set.setNumber}`} value={v.durationSec} placeholder={singleTarget(set.targetReps) ?? set.targetReps ?? "seg"} numeric onChange={(val) => updateValue(set, "durationSec", val)} onBlur={() => onBlurSet(set)} done={isDone} />
                           ) : (
@@ -569,7 +641,7 @@ export function SessionLogger({
         {minor && " Menores de 18 anos: sem cargas máximas e com orientação de um professor."}
       </p>
 
-      <RestTimer rest={rest} setRest={setRest} soundOn={soundOn} setSoundOn={setSoundOn} audioRef={audioRef} />
+      <RestTimer rest={rest} setRest={setRest} soundOn={soundOn} setSoundOn={setSoundOn} audioRef={audioRef} nextUp={nextUp} />
 
       <Sheet open={info !== null} onClose={() => setInfo(null)} title={info?.name ?? "Exercício"}>
         {info && <ExerciseInfo exercise={info.details} />}
@@ -678,12 +750,15 @@ function RestTimer({
   soundOn,
   setSoundOn,
   audioRef,
+  nextUp,
 }: {
   rest: Rest | null;
   setRest: (r: Rest | null) => void;
   soundOn: boolean;
   setSoundOn: (v: boolean) => void;
   audioRef: React.RefObject<AudioContext | null>;
+  /** Próxima série (exercício, número e o planejado na ficha). */
+  nextUp?: string | null;
 }) {
   const now = useNow(0, 250, Boolean(rest));
   const signaled = useRef<number | null>(null);
@@ -783,6 +858,11 @@ function RestTimer({
                 {soundOn ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
               </button>
             </div>
+            {nextUp && (
+              <p className="truncate border-t border-line px-4 py-2 text-xs text-muted">
+                <span className="font-semibold text-fg">Próximo:</span> {nextUp}
+              </p>
+            )}
             <div className="h-1 bg-surface-4">
               <div className={cn("h-full transition-[width] duration-300 ease-linear", finished ? "bg-ok" : "bg-accent")} style={{ width: `${(finished ? 1 : pct) * 100}%` }} />
             </div>
@@ -815,6 +895,7 @@ function FinishSheet({
   onClose,
   elapsedMin,
   durationPrefill,
+  loadChanges = [],
 }: {
   sessionId: string;
   completed: number;
@@ -825,6 +906,8 @@ function FinishSheet({
   elapsedMin: number;
   /** Treino esquecido: duração sugerida já aberta para conferir (0 = a pessoa informa). */
   durationPrefill: number | null;
+  /** Exercícios feitos com carga diferente da ficha: a pessoa escolhe se a ficha passa a usar a de hoje. */
+  loadChanges?: Array<{ exerciseId: string; name: string; planned: string; actual: string }>;
 }) {
   const [effort, setEffort] = useState<number | null>(null);
   const [editDuration, setEditDuration] = useState(false);
@@ -888,6 +971,27 @@ function FinishSheet({
           </div>
           <p className="mt-2 min-h-5 text-xs text-muted">{effort ? `${effort} · ${EFFORT_LABEL[effort]}` : "1 = muito leve · 10 = esforço máximo"}</p>
         </fieldset>
+        {loadChanges.length > 0 && (
+          <fieldset className="rounded-2xl border border-line bg-surface-2 px-4 py-3">
+            <legend className="px-1 text-[13px] font-semibold text-fg">Atualizar a ficha com as cargas de hoje? (opcional)</legend>
+            <p className="mb-2 text-xs text-muted">Você usou cargas diferentes das da ficha. Sem marcar nada, a ficha continua como está.</p>
+            <ul className="space-y-2">
+              {loadChanges.map((c) => (
+                <li key={c.exerciseId}>
+                  <label className="flex min-h-10 cursor-pointer items-start gap-3 text-sm">
+                    <input type="checkbox" name="atualizarFicha" value={c.exerciseId} className="mt-1 size-4 accent-[var(--color-accent)]" />
+                    <span>
+                      <span className="block font-medium text-fg">{c.name}</span>
+                      <span className="block text-xs text-muted">
+                        Ficha: {c.planned} kg → hoje: {c.actual} kg
+                      </span>
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </fieldset>
+        )}
         <Field label="Como foi? (opcional)" htmlFor="finish-notes">
           <Textarea id="finish-notes" name="notes" rows={3} maxLength={2000} placeholder="Sensações, ajustes de carga, o que quer lembrar no próximo treino…" />
         </Field>

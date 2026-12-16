@@ -29,19 +29,29 @@ export type ExerciseDetails = {
   demo: string | null;
 };
 
-export function toExerciseDetails(
-  e: Pick<Exercise, "name" | "muscleGroup" | "category" | "equipment" | "measure" | "instructions" | "safetyTips" | "benefit" | "slug" | "userId">,
-): ExerciseDetails {
+type DetailSource = Pick<Exercise, "name" | "muscleGroup" | "category" | "equipment" | "measure" | "instructions" | "safetyTips" | "benefit" | "slug" | "userId">;
+
+/**
+ * "Como fazer" do exercício. Exercício da pessoa ligado a um da biblioteca (mesmo movimento com o
+ * nome da ficha) usa a demonstração e os textos do da biblioteca quando não tem os próprios.
+ */
+export function toExerciseDetails(e: DetailSource, base?: DetailSource | null): ExerciseDetails {
+  const from = e.userId && base && !base.userId ? base : null;
   return {
     name: e.name,
     muscleGroup: e.muscleGroup,
     category: e.category,
     equipment: e.equipment,
     measure: e.measure,
-    instructions: e.instructions,
-    safetyTips: e.safetyTips,
-    benefit: e.benefit,
-    // Só exercícios da biblioteca têm demonstração (os criados pela pessoa não têm slug).
-    demo: e.userId ? null : demoPatternFor(e.slug),
+    instructions: e.instructions || from?.instructions || "",
+    safetyTips: e.safetyTips || from?.safetyTips || "",
+    benefit: e.benefit || from?.benefit || "",
+    // A demonstração vem da biblioteca (do próprio exercício ou do exercício-base).
+    demo: e.userId ? (from ? demoPatternFor(from.slug) : null) : demoPatternFor(e.slug),
   };
+}
+
+/** Atalho: detalhes de um exercício procurando o exercício-base no mesmo mapa. */
+export function detailsFrom<T extends DetailSource & { basedOnId?: string | null }>(e: T, byId: Map<string, T>): ExerciseDetails {
+  return toExerciseDetails(e, e.basedOnId ? byId.get(e.basedOnId) : null);
 }

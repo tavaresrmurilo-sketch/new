@@ -4,7 +4,7 @@ import { getContext } from "@/lib/context";
 import { getExerciseOptions, getExercisesByIds, getLastPerformance, getPlan, getRecentExerciseSessions, getSessionDetail } from "@/lib/data/training";
 import { availableEquipment } from "@/lib/training/equipment";
 import { MUSCLE_GROUP_LABEL } from "@/lib/training/exercise-library";
-import { toExerciseDetails, toExerciseOption } from "@/lib/training/options";
+import { detailsFrom, toExerciseOption } from "@/lib/training/options";
 import { suggestProgression } from "@/lib/training/progression";
 import { forgottenReason, startedLabel, suggestedDurationSec } from "@/lib/training/session-clock";
 import { isUuid } from "@/lib/validation";
@@ -30,7 +30,10 @@ export default async function SessionPage({ params }: PageProps<"/treino/sessao/
     getExerciseOptions(user.id),
     getRecentExerciseSessions(user.id, exerciseIds, 2),
   ]);
-  const detailMap = new Map(details.map((d) => [d.id, d]));
+  // Exercícios com o nome da ficha ligados à biblioteca: a demonstração vem do exercício-base.
+  const baseIds = [...new Set(details.map((d) => d.basedOnId).filter((id): id is string => Boolean(id) && !exerciseIds.includes(id as string)))];
+  const bases = baseIds.length > 0 ? await getExercisesByIds(user.id, baseIds) : [];
+  const detailMap = new Map([...details, ...bases].map((d) => [d.id, d]));
   const planNotes = new Map((plan?.items ?? []).map((i) => [i.exerciseId, i.notes]));
   const equipment = availableEquipment(profile.equipment, profile.trainingPlace);
 
@@ -53,7 +56,7 @@ export default async function SessionPage({ params }: PageProps<"/treino/sessao/
         equipment: s.exercise.equipment,
         measure: s.exercise.measure,
         details: d
-          ? toExerciseDetails(d)
+          ? detailsFrom(d, detailMap)
           : { name: s.exercise.name, muscleGroup: s.exercise.muscleGroup, category: "forca", equipment: s.exercise.equipment, measure: s.exercise.measure, instructions: "", safetyTips: "", benefit: "", demo: null },
         notes: planNotes.get(s.exerciseId) ?? "",
         last: lastPerf ? { loadKg: lastPerf.loadKg, reps: lastPerf.reps, date: lastPerf.date } : null,
@@ -67,6 +70,7 @@ export default async function SessionPage({ params }: PageProps<"/treino/sessao/
       id: s.id,
       setNumber: s.setNumber,
       targetReps: s.targetReps,
+      targetLoadKg: s.targetLoadKg,
       reps: s.reps,
       loadKg: s.loadKg,
       durationSec: s.durationSec,
@@ -90,6 +94,7 @@ export default async function SessionPage({ params }: PageProps<"/treino/sessao/
       equipment={[...equipment.tags]}
       equipmentInformed={equipment.informed}
       minor={ageGroup === "adolescente"}
+      hasPlan={Boolean(session.planId)}
     />
   );
 }

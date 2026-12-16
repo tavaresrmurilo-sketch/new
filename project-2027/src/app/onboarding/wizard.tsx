@@ -243,7 +243,11 @@ export function OnboardingWizard({ account, defaults }: { account: OnboardingAcc
 
         <Step index={4} step={step} title="Tudo pronto" subtitle="Últimos detalhes para o app já começar útil.">
           <div className="divide-y divide-line rounded-3xl border border-line bg-surface px-4">
-            <Toggle name="importTemplates" defaultChecked label="Criar plano de treino sugerido" description={`${set.name}: ${set.description} Sem cargas definidas — ajuste ao seu ritmo.`} />
+            <Toggle
+              name="importTemplates"
+              label="Usar um treino pronto (opcional)"
+              description={`Tem a ficha da academia ou do personal? Deixe desligado e cadastre ou importe a sua em Treino › Fichas. Treino pronto: ${set.name} — ${set.description}`}
+            />
             <Toggle
               name="createHabits"
               defaultChecked

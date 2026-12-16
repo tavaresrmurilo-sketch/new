@@ -13,7 +13,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="Política de Privacidade"
-      updated="13 de dezembro de 2026"
+      updated="16 de dezembro de 2026"
       intro={
         <p>
           Esta política explica quais dados o PROJECT 2027 coleta, para que eles servem, com quem são compartilhados e como você controla tudo isso, em linha com a Lei
@@ -37,6 +37,11 @@ export default function PrivacyPage() {
             <strong>Dados de saúde e bem-estar (dados sensíveis):</strong> sono, hidratação, check-ins de energia, dor muscular, humor e estresse, treinos, séries e
             cargas (com a duração e os recordes calculados a partir deles), refeições e diário alimentar (alimentos e quantidades que você registrar), hábitos,
             metas, recordes e anotações do diário.
+          </li>
+          <li>
+            <strong>Fichas de treino importadas:</strong> fotos e capturas de tela da ficha são lidas no próprio aparelho (a imagem não é enviada ao app); o texto de
+            um PDF é lido no servidor do app e o arquivo não é guardado. Só se você escolher a leitura com IA (quando disponível e autorizada em Ajustes ›
+            Assistente), a imagem é enviada ao provedor de IA apenas para essa leitura. Fica guardado só o que você confere e salva na revisão.
           </li>
           <li>
             <strong>Organização:</strong> compromissos, tarefas e, se você conectar, eventos do Google Agenda.

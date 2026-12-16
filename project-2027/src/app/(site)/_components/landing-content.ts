@@ -22,10 +22,10 @@ export const TOUR: TourItem[] = [
   {
     id: "treino",
     tab: "Treino",
-    title: "Treine no seu nível, onde estiver",
-    text: "Planos para iniciante, intermediário e avançado: academia, casa sem equipamento, aeróbico ao ar livre, alongamento e mobilidade.",
-    points: ["Modo treino com cronômetro de descanso e pausa", "Séries, repetições e cargas registradas a cada toque", "Recordes pessoais e histórico de cada treino"],
-    image: { src: "/landing/tela-treino.webp", alt: "Tela Treino do PROJECT 2027 com o plano da semana e os exercícios (dados de exemplo)" },
+    title: "A ficha do seu instrutor, no seu celular",
+    text: "Cadastre exatamente o treino que você recebeu da academia ou do personal (fichas A, B, C... com séries, repetições e cargas) ou importe de outro app, foto, captura de tela ou PDF. Treinos prontos são só uma opção.",
+    points: ["Importação por texto, foto, captura de tela ou PDF, com revisão antes de salvar", "Carga planejada e realizada em cada série, com descanso automático", "Recordes, evolução de cada exercício e lembrete com a ficha do dia"],
+    image: { src: "/landing/tela-treino.webp", alt: "Tela Treino do PROJECT 2027 com a ficha da semana e os exercícios (dados de exemplo)" },
   },
   {
     id: "alimentacao",
@@ -78,6 +78,10 @@ export const FAQ: Faq[] = [
   {
     q: "Os lembretes chegam com o app fechado?",
     a: "Sim, depois de instalar o app e permitir as notificações em Ajustes › Lembretes. No iPhone, as notificações funcionam com o app instalado na Tela de Início (iOS 16.4 ou mais recente). Você escolhe o que recebe e pode definir um horário silencioso.",
+  },
+  {
+    q: "Posso usar a ficha que recebi da minha academia ou do personal?",
+    a: "Sim, e esse é o jeito principal de usar o app. Cadastre os exercícios, séries, repetições, cargas, descanso e observações exatamente como estão na sua ficha, ou importe de outro aplicativo, de uma foto, de uma captura de tela ou de um PDF. Você confere tudo antes de salvar, e o app não troca nem gera treinos no lugar da ficha do seu instrutor.",
   },
   {
     q: "Preciso de academia?",

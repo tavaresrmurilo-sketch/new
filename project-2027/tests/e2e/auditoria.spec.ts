@@ -15,6 +15,7 @@ const ROUTES = [
   "/treino/fichas",
   "/treino/historico",
   "/treino/exercicios",
+  "/treino/importar",
   "/treino/evolucao",
   "/nutricao",
   "/nutricao/receitas",

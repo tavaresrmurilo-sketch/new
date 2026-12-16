@@ -305,9 +305,10 @@ export async function deleteAccount(formData: FormData): Promise<ActionResult> {
   }
   // Revoga o acesso ao Google Agenda antes de apagar (se estiver conectado).
   await disconnectGoogle(user.id).catch(() => {});
-  await destroySession();
-  // Todas as tabelas do usuário usam ON DELETE CASCADE.
+  // Todas as tabelas do usuário usam ON DELETE CASCADE. A sessão só é encerrada depois: se algo
+  // falhar, a pessoa continua com acesso e vê o erro, em vez de sair com a conta ainda existindo.
   await db.delete(users).where(eq(users.id, user.id));
+  await destroySession();
   redirect("/entrar?conta=excluida");
 }
 

@@ -1,9 +1,11 @@
 import "server-only";
-import { and, asc, eq, isNull, max, or } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, max, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { exercises, workoutPlanExercises, workoutPlans } from "@/lib/db/schema";
-import { zOptionalNumber, zWeekdays } from "@/lib/validation";
+import { exercises, profiles, workoutPlanExercises, workoutPlans, workoutSessions, workoutSets } from "@/lib/db/schema";
+import { isUuid, zOptionalNumber, zTime, zWeekdays } from "@/lib/validation";
+import { guessMeasure, guessMuscleGroup, matchExercise, normalizeExerciseName } from "./exercise-match";
+import { parseSchemeInput, schemeOf, summarizeScheme, type SetSchemeEntry } from "./set-scheme";
 
 /**
  * Alterações nas fichas de treino, compartilhadas entre a pessoa (app) e o profissional
@@ -21,15 +23,42 @@ export const planSchema = z.object({
   notes: z.string().trim().max(3000).optional().default(""),
   weekdays: zWeekdays,
   color: z.enum(PLAN_COLORS).optional().default("blue"),
+  /** Horário do treino desta ficha (lembrete). Vazio = horário do perfil; ausente = não muda. */
+  reminderTime: z
+    .union([z.literal(""), zTime])
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v || null)),
 });
 
+/**
+ * Exercício da ficha vindo do formulário. Com "setScheme" (JSON), cada série tem as suas repetições
+ * e carga; sem ele (formulários antigos), vale a mesma meta para todas as séries.
+ */
 export const planItemSchema = z.object({
-  sets: z.coerce.number().int().min(1, { error: "Mínimo de 1 série." }).max(12, { error: "Máximo de 12 séries." }),
-  reps: z.string().trim().min(1, { error: "Informe as repetições (ex.: 8-10 ou 30s)." }).max(20),
+  sets: z.coerce.number().int().min(1, { error: "Mínimo de 1 série." }).max(12, { error: "Máximo de 12 séries." }).optional(),
+  reps: z.string().trim().max(20).optional(),
   targetLoadKg: zOptionalNumber(0, 500),
   restSeconds: z.coerce.number().int().min(0).max(600),
   notes: z.string().trim().max(500).optional().default(""),
+  setScheme: z.string().max(4000).optional(),
 });
+
+export type PlanItemData = { sets: number; reps: string; targetLoadKg: number | null; restSeconds: number; notes: string; setScheme: SetSchemeEntry[] | null };
+
+/** Valida os campos do exercício (séries uma a uma ou a meta única das fichas antigas). */
+export function planItemFrom(raw: Record<string, unknown>): { ok: true; data: PlanItemData } | { ok: false; error: string } {
+  const parsed = planItemSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+  const { setScheme, sets, reps, targetLoadKg, restSeconds, notes } = parsed.data;
+  if (setScheme !== undefined && setScheme.trim() !== "") {
+    const scheme = parseSchemeInput(setScheme);
+    if (!scheme) return { ok: false, error: "Confira as séries: cada uma precisa das repetições (ex.: 10, 8-12 ou 30s)." };
+    return { ok: true, data: { ...summarizeScheme(scheme), restSeconds, notes, setScheme: scheme } };
+  }
+  if (!sets) return { ok: false, error: "Informe o número de séries." };
+  if (!reps) return { ok: false, error: "Informe as repetições (ex.: 8-10 ou 30s)." };
+  return { ok: true, data: { sets, reps, targetLoadKg: targetLoadKg ?? null, restSeconds, notes, setScheme: null } };
+}
 
 async function ownedPlan(userId: string, planId: string) {
   const [plan] = await db
@@ -104,13 +133,19 @@ export async function addPlanItemFor(
   userId: string,
   actor: Actor,
   planId: string,
-  exerciseId: string,
-  data: z.output<typeof planItemSchema>,
+  exercise: string | { exerciseId?: unknown; name?: unknown },
+  data: PlanItemData,
 ): Promise<"ok" | "plan" | "exercise"> {
   if (!(await ownedPlan(userId, planId))) return "plan";
-  if (!(await exerciseAllowed(userId, exerciseId))) return "exercise";
+  const resolved =
+    typeof exercise === "string"
+      ? (await exerciseAllowed(userId, exercise))
+        ? exercise
+        : null
+      : (await (await exerciseResolver(userId)).resolve({ ...exercise, reps: (data.setScheme ?? schemeOf(data)).map((s) => s.reps) }))?.id ?? null;
+  if (!resolved) return "exercise";
   const [row] = await db.select({ top: max(workoutPlanExercises.position) }).from(workoutPlanExercises).where(eq(workoutPlanExercises.planId, planId));
-  await db.insert(workoutPlanExercises).values({ planId, exerciseId, position: (row?.top ?? -1) + 1, ...data });
+  await db.insert(workoutPlanExercises).values({ planId, exerciseId: resolved, position: (row?.top ?? -1) + 1, ...data });
   await touch(planId, actor);
   return "ok";
 }
@@ -125,10 +160,53 @@ async function ownedItem(userId: string, itemId: string) {
   return row ?? null;
 }
 
-export async function updatePlanItemFor(userId: string, actor: Actor, itemId: string, data: z.output<typeof planItemSchema>): Promise<boolean> {
+export async function updatePlanItemFor(userId: string, actor: Actor, itemId: string, data: PlanItemData, rename?: string | null): Promise<boolean> {
   const item = await ownedItem(userId, itemId);
   if (!item) return false;
-  await db.update(workoutPlanExercises).set(data).where(eq(workoutPlanExercises.id, itemId));
+  let exerciseId: string | undefined;
+  if (rename && rename.trim()) {
+    // Nome corrigido na ficha: passa a usar o exercício com esse nome (o histórico do anterior fica).
+    const [current] = await db
+      .select({ name: exercises.name })
+      .from(workoutPlanExercises)
+      .innerJoin(exercises, eq(exercises.id, workoutPlanExercises.exerciseId))
+      .where(eq(workoutPlanExercises.id, itemId))
+      .limit(1);
+    if (current && current.name.trim() !== rename.replace(/\s+/g, " ").trim()) {
+      exerciseId = (await (await exerciseResolver(userId)).resolve({ name: rename, reps: (data.setScheme ?? schemeOf(data)).map((s) => s.reps) }))?.id;
+    }
+  }
+  await db
+    .update(workoutPlanExercises)
+    .set({ ...data, ...(exerciseId ? { exerciseId } : {}) })
+    .where(eq(workoutPlanExercises.id, itemId));
+  await touch(item.planId, actor);
+  return true;
+}
+
+/** Duplica um exercício da ficha logo abaixo dele (mesmas séries, cargas, descanso e observações). */
+export async function duplicatePlanItemFor(userId: string, actor: Actor, itemId: string): Promise<boolean> {
+  const item = await ownedItem(userId, itemId);
+  if (!item) return false;
+  const [full] = await db.select().from(workoutPlanExercises).where(eq(workoutPlanExercises.id, itemId)).limit(1);
+  if (!full) return false;
+  await db.transaction(async (tx) => {
+    await tx
+      .update(workoutPlanExercises)
+      .set({ position: sql`${workoutPlanExercises.position} + 1` })
+      .where(and(eq(workoutPlanExercises.planId, full.planId), gt(workoutPlanExercises.position, full.position)));
+    await tx.insert(workoutPlanExercises).values({
+      planId: full.planId,
+      exerciseId: full.exerciseId,
+      position: full.position + 1,
+      sets: full.sets,
+      reps: full.reps,
+      targetLoadKg: full.targetLoadKg,
+      restSeconds: full.restSeconds,
+      notes: full.notes,
+      setScheme: full.setScheme,
+    });
+  });
   await touch(item.planId, actor);
   return true;
 }
@@ -186,6 +264,7 @@ export async function duplicatePlanFor(userId: string, actor: Actor, planId: str
         notes: plan.notes,
         weekdays: [],
         color: plan.color,
+        reminderTime: plan.reminderTime,
         isActive: true,
         sortOrder: (row?.top ?? -1) + 1,
         updatedBy: actor.kind,
@@ -203,6 +282,7 @@ export async function duplicatePlanFor(userId: string, actor: Actor, planId: str
           targetLoadKg: item.targetLoadKg,
           restSeconds: item.restSeconds,
           notes: item.notes,
+          setScheme: item.setScheme,
         })),
       );
     }
@@ -232,4 +312,120 @@ export async function replacePlanItemExerciseFor(userId: string, actor: Actor, i
     .where(eq(workoutPlanExercises.id, item.id));
   await touch(item.planId, actor);
   return "ok";
+}
+
+
+/* ------------------------- Exercícios pelo nome da ficha ------------------------- */
+
+/** Exercício enviado pelo formulário: o escolhido na lista (id) ou o nome digitado, como na ficha. */
+export function exerciseInput(formData: FormData): { exerciseId?: string; name?: string } | null {
+  const id = formData.get("exerciseId");
+  const name = formData.get("exerciseName");
+  const exerciseId = typeof id === "string" && isUuid(id) ? id : undefined;
+  const typed = typeof name === "string" && name.trim().length >= 2 ? name : undefined;
+  return exerciseId || typed ? { exerciseId, name: typed } : null;
+}
+
+const tidyExerciseName = (name: string) => name.replace(/\s+/g, " ").trim().slice(0, 80);
+
+function guessEquipment(name: string): string {
+  const t = normalizeExerciseName(name);
+  if (t.includes("halteres")) return "Halteres";
+  if (t.includes("polia")) return "Polia";
+  if (t.includes("smith")) return "Smith";
+  if (t.includes("barra")) return "Barra";
+  if (t.includes("maquina") || t.includes("cadeira") || t.includes("mesa") || t.includes("leg")) return "Máquina";
+  if (t.includes("elastico")) return "Elástico";
+  if (t.includes("kettlebell")) return "Kettlebell";
+  return "Academia";
+}
+
+/**
+ * Encontra ou cria o exercício para um nome da ficha. Mantém o nome exatamente como na ficha:
+ * - mesmo nome de um exercício da pessoa ou da biblioteca: usa esse;
+ * - outro nome: cria um exercício da pessoa com esse nome, ligado ao da biblioteca quando é o mesmo
+ *   movimento (para a demonstração e o "como fazer").
+ * Carrega a lista uma vez: numa importação, nomes repetidos viram o mesmo exercício.
+ */
+export async function exerciseResolver(userId: string) {
+  const pool = await db
+    .select({ id: exercises.id, name: exercises.name, userId: exercises.userId, muscleGroup: exercises.muscleGroup, category: exercises.category, equipment: exercises.equipment, measure: exercises.measure })
+    .from(exercises)
+    .where(and(or(isNull(exercises.userId), eq(exercises.userId, userId)), isNull(exercises.archivedAt)));
+  const key = (name: string) => normalizeExerciseName(name).join(" ");
+  const byKey = new Map<string, string>();
+  for (const e of pool) if (e.userId || !byKey.has(key(e.name))) byKey.set(key(e.name), e.id);
+  const library = pool.filter((e) => !e.userId);
+  return {
+    async resolve(input: { exerciseId?: unknown; name?: unknown; reps?: string[] }): Promise<{ id: string; created: boolean } | null> {
+      if (isUuid(input.exerciseId) && pool.some((e) => e.id === input.exerciseId)) return { id: input.exerciseId, created: false };
+      const name = typeof input.name === "string" ? tidyExerciseName(input.name) : "";
+      if (name.length < 2) return null;
+      const known = byKey.get(key(name));
+      if (known) return { id: known, created: false };
+      const match = matchExercise(name, library);
+      const base = match ? library.find((e) => e.id === match.id) : undefined;
+      const guess = guessMuscleGroup(name);
+      const measure = input.reps && input.reps.length > 0 ? guessMeasure(input.reps) : (base?.measure ?? "reps");
+      const [row] = await db
+        .insert(exercises)
+        .values({
+          userId,
+          name,
+          muscleGroup: base?.muscleGroup ?? guess.muscleGroup,
+          category: base?.category ?? guess.category,
+          equipment: base?.equipment ?? guessEquipment(name),
+          measure,
+          basedOnId: base?.id ?? null,
+        })
+        .returning({ id: exercises.id });
+      byKey.set(key(name), row!.id);
+      return { id: row!.id, created: true };
+    },
+  };
+}
+
+/** Dias de academia do perfil seguem as fichas ativas que têm dia (lembretes, agenda e painel). */
+export async function syncGymDaysFor(userId: string): Promise<void> {
+  const plans = await db.select({ weekdays: workoutPlans.weekdays }).from(workoutPlans).where(and(eq(workoutPlans.userId, userId), eq(workoutPlans.isActive, true)));
+  const days = [...new Set(plans.flatMap((p) => p.weekdays))].sort((a, b) => a - b);
+  if (days.length === 0) return;
+  await db.update(profiles).set({ gymDays: days, updatedAt: new Date() }).where(eq(profiles.userId, userId));
+}
+
+/**
+ * "Atualizar a ficha com as cargas de hoje": só quando a pessoa pede, ao concluir o treino. Para cada
+ * exercício escolhido, a carga de cada série feita substitui a carga planejada daquela série.
+ */
+export async function applySessionLoadsToPlanFor(userId: string, actor: Actor, sessionId: string, exerciseIds: string[]): Promise<number> {
+  const [session] = await db
+    .select({ id: workoutSessions.id, planId: workoutSessions.planId })
+    .from(workoutSessions)
+    .where(and(eq(workoutSessions.id, sessionId), eq(workoutSessions.userId, userId)))
+    .limit(1);
+  if (!session?.planId || exerciseIds.length === 0) return 0;
+  const plan = await ownedPlan(userId, session.planId);
+  if (!plan) return 0;
+  const [items, sets] = await Promise.all([
+    db.select().from(workoutPlanExercises).where(eq(workoutPlanExercises.planId, plan.id)).orderBy(asc(workoutPlanExercises.position)),
+    db
+      .select({ exerciseId: workoutSets.exerciseId, setNumber: workoutSets.setNumber, loadKg: workoutSets.loadKg, completed: workoutSets.completed })
+      .from(workoutSets)
+      .where(eq(workoutSets.sessionId, session.id))
+      .orderBy(asc(workoutSets.position), asc(workoutSets.setNumber)),
+  ]);
+  let changed = 0;
+  for (const exerciseId of new Set(exerciseIds)) {
+    const item = items.find((i) => i.exerciseId === exerciseId);
+    const done = sets.filter((s) => s.exerciseId === exerciseId && s.completed && s.loadKg !== null);
+    if (!item || done.length === 0) continue;
+    const scheme = schemeOf(item).map((entry, i) => ({ ...entry, loadKg: done[i]?.loadKg ?? entry.loadKg }));
+    await db
+      .update(workoutPlanExercises)
+      .set({ setScheme: scheme, ...summarizeScheme(scheme), sets: scheme.length })
+      .where(eq(workoutPlanExercises.id, item.id));
+    changed++;
+  }
+  if (changed > 0) await touch(plan.id, actor);
+  return changed;
 }

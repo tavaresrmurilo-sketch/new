@@ -14,6 +14,7 @@ import { getCheckin, getSleepFor } from "@/lib/data/recovery";
 import { ActiveSessionNotice } from "@/components/features/active-session";
 import { getActiveSession, getLastPerformance, getPlansWithItems, getRecentExerciseSessions, getRecentSessions } from "@/lib/data/training";
 import { addDays, diffDays, formatDateShort, formatDuration, relativeDayLabel, startOfWeek, weekdayOf, weekdayShort } from "@/lib/dates";
+import { describeScheme, schemeOf } from "@/lib/training/set-scheme";
 import { formatKg, recoveryRecommendations } from "@/lib/training/progress";
 import { suggestProgression } from "@/lib/training/progression";
 import { TreinoNav } from "./_components/treino-nav";
@@ -109,7 +110,7 @@ export default async function TrainingPage() {
             {day.gymDay && plan ? (
               <>
                 <p className="text-sm text-muted">
-                  {profile.gymTime} · {formatDuration(profile.gymDurationMin)} · {plan.items.length} exercícios
+                  {plan.reminderTime ?? profile.gymTime} · {formatDuration(profile.gymDurationMin)} · {plan.items.length} exercícios
                 </p>
                 {plan.focus && <p className="mt-1 text-sm text-dim">{plan.focus}</p>}
                 <ol className="mt-4 divide-y divide-line rounded-2xl border border-line">
@@ -122,8 +123,8 @@ export default async function TrainingPage() {
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-[15px] font-medium text-fg">{item.exercise.name}</p>
                           <p className="text-xs text-muted">
-                            {item.sets} × {item.reps} · descanso {item.restSeconds}s
-                            {prev?.loadKg ? ` · última: ${formatKg(prev.loadKg)}` : item.targetLoadKg ? ` · alvo: ${formatKg(item.targetLoadKg)}` : ""}
+                            {describeScheme(schemeOf(item))} · descanso {item.restSeconds}s
+                            {prev?.loadKg ? ` · última: ${formatKg(prev.loadKg)}` : ""}
                           </p>
                           {suggestion && suggestion.kind !== "manter" && <p className="mt-0.5 text-xs font-medium text-accent-bright">Sugestão: {suggestion.title.charAt(0).toLowerCase() + suggestion.title.slice(1)}</p>}
                         </div>
@@ -146,13 +147,14 @@ export default async function TrainingPage() {
               <EmptyState
                 compact
                 title="Nenhuma ficha para hoje"
-                description="Associe uma ficha a este dia da semana ou faça um treino livre registrando os exercícios na hora."
+                description="Cadastre ou importe a ficha que você recebeu da academia e escolha os dias dela, ou faça um treino livre registrando os exercícios na hora."
                 action={
                   <div className="flex flex-wrap justify-center gap-2">
-                    <StartWorkoutButton label="Treino livre" />
-                    <LinkButton href="/treino/fichas" variant="secondary">
-                      Fichas
+                    <LinkButton href="/treino/fichas">Cadastrar ficha</LinkButton>
+                    <LinkButton href="/treino/importar" variant="secondary">
+                      Importar ficha
                     </LinkButton>
+                    <StartWorkoutButton label="Treino livre" variant="ghost" />
                   </div>
                 }
               />

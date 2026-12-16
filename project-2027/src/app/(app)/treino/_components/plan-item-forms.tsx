@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Info, Pencil } from "lucide-react";
+import { ArrowDown, ArrowUp, Copy, Info, Pencil } from "lucide-react";
 import { useState } from "react";
 import { ExerciseInfo } from "@/components/features/exercise-info";
 import { ActionForm, SubmitButton, type FormResult } from "@/components/ui/action-form";
@@ -9,8 +9,10 @@ import { Field, Input, Textarea } from "@/components/ui/field";
 import { SheetButton, useSheet } from "@/components/ui/sheet";
 import type { EquipmentTag, SubstituteCandidate } from "@/lib/training/equipment";
 import type { ExerciseDetails } from "@/lib/training/options";
-import { addPlanItem, movePlanItem, removePlanItem, replacePlanItemExercise, updatePlanItem } from "../actions";
+import { describeScheme, type SetSchemeEntry } from "@/lib/training/set-scheme";
+import { addPlanItem, duplicatePlanItem, movePlanItem, removePlanItem, replacePlanItemExercise, updatePlanItem } from "../actions";
 import { ExercisePicker, type ExerciseOption } from "./exercise-picker";
+import { SetSchemeEditor } from "./set-scheme-editor";
 import { SubstituteList } from "./substitute-list";
 
 type FormAction = (formData: FormData) => Promise<FormResult | void>;
@@ -18,35 +20,77 @@ type IdAction = (id: string) => Promise<FormResult | void>;
 type MoveAction = (id: string, direction: "up" | "down") => Promise<FormResult | void>;
 
 /** Ações usadas pelos formulários: as da pessoa por padrão, ou as do link do profissional. */
-export type PlanItemActions = { add: FormAction; update: FormAction; remove: IdAction; move: MoveAction; replace?: FormAction };
+export type PlanItemActions = { add: FormAction; update: FormAction; remove: IdAction; move: MoveAction; replace?: FormAction; duplicate?: IdAction };
 
 /** O que a troca de exercício precisa: as opções e os equipamentos disponíveis. */
 export type SwapContext = { options: ExerciseOption[]; equipment: EquipmentTag[]; equipmentInformed: boolean };
 
-const ATHLETE_ACTIONS: PlanItemActions = { add: addPlanItem, update: updatePlanItem, remove: removePlanItem, move: movePlanItem, replace: replacePlanItemExercise };
+const ATHLETE_ACTIONS: PlanItemActions = { add: addPlanItem, update: updatePlanItem, remove: removePlanItem, move: movePlanItem, replace: replacePlanItemExercise, duplicate: duplicatePlanItem };
+
+const REST_CHIPS = [30, 45, 60, 90, 120];
+
+/** Nome do exercício como na ficha, com sugestões da biblioteca e dos exercícios da pessoa. */
+function ExerciseNameField({ id, options, defaultValue, onMeasure }: { id: string; options: ExerciseOption[]; defaultValue?: string; onMeasure?: (measure: string) => void }) {
+  const listId = `${id}-sugestoes`;
+  return (
+    <Field label="Exercício" htmlFor={id} hint="Escreva como está na sua ficha. Se for um exercício da biblioteca, a demonstração aparece junto.">
+      <Input
+        id={id}
+        name="exerciseName"
+        list={listId}
+        defaultValue={defaultValue}
+        required
+        minLength={2}
+        maxLength={80}
+        autoComplete="off"
+        placeholder="Ex.: Supino reto com barra"
+        onChange={(e) => {
+          const hit = options.find((o) => o.name.toLowerCase() === e.target.value.trim().toLowerCase());
+          if (hit) onMeasure?.(hit.measure);
+        }}
+      />
+      <datalist id={listId}>
+        {options.map((o) => (
+          <option key={o.id} value={o.name} />
+        ))}
+      </datalist>
+    </Field>
+  );
+}
+
+/** Descanso entre as séries, com atalhos comuns. */
+function RestField({ id, defaultValue }: { id: string; defaultValue: number }) {
+  const [value, setValue] = useState(String(defaultValue));
+  return (
+    <Field label="Descanso entre as séries (segundos)" htmlFor={id}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Input id={id} name="restSeconds" type="number" inputMode="numeric" min={0} max={600} step={5} value={value} onChange={(e) => setValue(e.target.value)} required className="w-24" />
+        {REST_CHIPS.map((sec) => (
+          <button
+            key={sec}
+            type="button"
+            onClick={() => setValue(String(sec))}
+            aria-pressed={value === String(sec)}
+            className={`h-10 rounded-full px-3 text-[13px] font-semibold ${value === String(sec) ? "bg-accent-soft text-accent-bright" : "bg-surface-3 text-muted"}`}
+          >
+            {sec < 60 ? `${sec}s` : `${sec / 60 === 1 ? "1 min" : sec % 60 === 0 ? `${sec / 60} min` : `${Math.floor(sec / 60)}min${sec % 60}`}`}
+          </button>
+        ))}
+      </div>
+    </Field>
+  );
+}
 
 export function AddPlanItemForm({ planId, options, actions = ATHLETE_ACTIONS }: { planId: string; options: ExerciseOption[]; actions?: PlanItemActions }) {
   const [measure, setMeasure] = useState("reps");
   return (
-    <ActionForm action={actions.add} className="space-y-4">
+    <ActionForm action={actions.add} className="space-y-5">
       <input type="hidden" name="planId" value={planId} />
-      <ExercisePicker options={options} onPick={(o) => setMeasure(o.measure)} />
-      <div className="grid grid-cols-3 gap-3">
-        <Field label="Séries" htmlFor="add-sets">
-          <Input id="add-sets" name="sets" type="number" inputMode="numeric" min={1} max={12} defaultValue={3} required />
-        </Field>
-        <Field label={measure === "tempo" ? "Tempo" : "Repetições"} htmlFor="add-reps">
-          <Input id="add-reps" name="reps" defaultValue={measure === "tempo" ? "30s" : "10"} key={measure} required maxLength={20} />
-        </Field>
-        <Field label="Descanso (s)" htmlFor="add-rest">
-          <Input id="add-rest" name="restSeconds" type="number" inputMode="numeric" min={0} max={600} step={15} defaultValue={90} required />
-        </Field>
-      </div>
-      <Field label="Carga-alvo em kg (opcional)" htmlFor="add-load" hint="Comece leve e ajuste aos poucos. Deixe em branco se ainda não souber.">
-        <Input id="add-load" name="targetLoadKg" type="number" inputMode="decimal" min={0} max={500} step={0.5} />
-      </Field>
-      <Field label="Observações (opcional)" htmlFor="add-notes">
-        <Textarea id="add-notes" name="notes" rows={2} maxLength={500} placeholder="Ex.: cadência controlada, foco na aterrissagem" />
+      <ExerciseNameField id="add-exercise" options={options} onMeasure={setMeasure} />
+      <SetSchemeEditor key={measure} idPrefix="add" measure={measure} />
+      <RestField id="add-rest" defaultValue={60} />
+      <Field label="Observações do instrutor (opcional)" htmlFor="add-notes">
+        <Textarea id="add-notes" name="notes" rows={2} maxLength={500} placeholder="Ex.: cadência 3-1-1, segurar 2 s no alto, banco a 30°" />
       </Field>
       <SubmitButton size="lg" className="w-full">
         Adicionar à ficha
@@ -64,6 +108,8 @@ export type PlanItemData = {
   notes: string;
   exerciseName: string;
   measure: string;
+  /** Séries uma a uma (repetições e carga de cada série). */
+  scheme: SetSchemeEntry[];
 };
 
 function SwapSection({ item, target, swap, replace }: { item: PlanItemData; target: SubstituteCandidate; swap: SwapContext; replace: FormAction }) {
@@ -106,33 +152,36 @@ function SwapSection({ item, target, swap, replace }: { item: PlanItemData; targ
   );
 }
 
-function PlanItemEditForm({ item, actions, target, swap }: { item: PlanItemData; actions: PlanItemActions; target?: SubstituteCandidate; swap?: SwapContext }) {
+function PlanItemEditForm({ item, actions, target, swap, options }: { item: PlanItemData; actions: PlanItemActions; target?: SubstituteCandidate; swap?: SwapContext; options: ExerciseOption[] }) {
   const sheet = useSheet();
   return (
     <div className="space-y-5">
-      <ActionForm action={actions.update} className="grid grid-cols-2 gap-3">
+      <ActionForm action={actions.update} className="space-y-5">
         <input type="hidden" name="id" value={item.id} />
-        <Field label="Séries" htmlFor={`sets-${item.id}`}>
-          <Input id={`sets-${item.id}`} name="sets" type="number" inputMode="numeric" min={1} max={12} defaultValue={item.sets} required />
+        <ExerciseNameField id={`name-${item.id}`} options={options} defaultValue={item.exerciseName} />
+        <SetSchemeEditor idPrefix={`edit-${item.id}`} initial={item.scheme} measure={item.measure} />
+        <RestField id={`rest-${item.id}`} defaultValue={item.restSeconds} />
+        <Field label="Observações do instrutor" htmlFor={`notes-${item.id}`}>
+          <Textarea id={`notes-${item.id}`} name="notes" defaultValue={item.notes} rows={3} maxLength={500} placeholder="Ex.: cadência 3-1-1, segurar 2 s no alto, banco a 30°" />
         </Field>
-        <Field label={item.measure === "tempo" ? "Tempo" : "Repetições"} htmlFor={`reps-${item.id}`}>
-          <Input id={`reps-${item.id}`} name="reps" defaultValue={item.reps} required maxLength={20} />
-        </Field>
-        <Field label="Carga-alvo (kg)" htmlFor={`load-${item.id}`}>
-          <Input id={`load-${item.id}`} name="targetLoadKg" type="number" inputMode="decimal" min={0} max={500} step={0.5} defaultValue={item.targetLoadKg ?? ""} />
-        </Field>
-        <Field label="Descanso (s)" htmlFor={`rest-${item.id}`}>
-          <Input id={`rest-${item.id}`} name="restSeconds" type="number" inputMode="numeric" min={0} max={600} step={15} defaultValue={item.restSeconds} required />
-        </Field>
-        <Field label="Observações" htmlFor={`notes-${item.id}`} className="col-span-2">
-          <Textarea id={`notes-${item.id}`} name="notes" defaultValue={item.notes} rows={3} maxLength={500} placeholder="Ex.: cadência controlada, foco na aterrissagem" />
-        </Field>
-        <SubmitButton size="lg" className="col-span-2 w-full">
+        <SubmitButton size="lg" className="w-full">
           Salvar alterações
         </SubmitButton>
       </ActionForm>
       {swap && target && actions.replace && <SwapSection item={item} target={target} swap={swap} replace={actions.replace} />}
-      <div className="border-t border-line pt-4">
+      <div className="flex flex-wrap gap-2 border-t border-line pt-4">
+        {actions.duplicate && (
+          <ActionButton
+            action={async () => {
+              const result = await actions.duplicate!(item.id);
+              if (!result || result.ok) sheet?.close();
+              return result;
+            }}
+            variant="secondary"
+          >
+            <Copy className="size-3.5" /> Duplicar exercício
+          </ActionButton>
+        )}
         <ConfirmButton
           action={async () => {
             const result = await actions.remove(item.id);
@@ -160,6 +209,7 @@ export function PlanItemRow({
   info,
   target,
   swap,
+  options = [],
 }: {
   item: PlanItemData;
   index: number;
@@ -173,12 +223,10 @@ export function PlanItemRow({
   /** Exercício atual e contexto para a troca. */
   target?: SubstituteCandidate;
   swap?: SwapContext;
+  /** Sugestões para corrigir o nome do exercício. */
+  options?: ExerciseOption[];
 }) {
-  const details = [
-    `${item.sets} × ${item.reps}`,
-    item.targetLoadKg ? `${item.targetLoadKg.toLocaleString("pt-BR")} kg` : null,
-    item.restSeconds > 0 ? `${item.restSeconds} s de descanso` : "sem descanso",
-  ].filter(Boolean);
+  const details = [describeScheme(item.scheme), item.restSeconds > 0 ? `${item.restSeconds} s de descanso` : "sem descanso"].filter(Boolean);
   return (
     <div className="flex items-start gap-3 rounded-card border border-line bg-surface p-4">
       <span className="num flex size-8 shrink-0 items-center justify-center rounded-xl bg-surface-3 text-sm font-bold text-muted">{index + 1}</span>
@@ -192,12 +240,17 @@ export function PlanItemRow({
       </div>
       <div className="flex shrink-0 flex-col items-center gap-1">
         <SheetButton title={item.exerciseName} ariaLabel={`Editar ${item.exerciseName}`} icon={<Pencil className="size-4" />} variant="secondary" size="icon-sm">
-          <PlanItemEditForm item={item} actions={actions} target={target} swap={swap} />
+          <PlanItemEditForm item={item} actions={actions} target={target} swap={swap} options={options.length > 0 ? options : (swap?.options ?? [])} />
         </SheetButton>
         {info && (
           <SheetButton title={item.exerciseName} ariaLabel={`Como fazer: ${item.exerciseName}`} icon={<Info className="size-4" />} variant="ghost" size="icon-sm">
             <ExerciseInfo exercise={info} />
           </SheetButton>
+        )}
+        {actions.duplicate && (
+          <ActionButton action={() => actions.duplicate!(item.id)} variant="ghost" size="icon-sm" ariaLabel={`Duplicar ${item.exerciseName}`}>
+            <Copy className="size-4" />
+          </ActionButton>
         )}
         {!isFirst && (
           <ActionButton action={() => actions.move(item.id, "up")} variant="ghost" size="icon-sm" ariaLabel={`Mover ${item.exerciseName} para cima`}>

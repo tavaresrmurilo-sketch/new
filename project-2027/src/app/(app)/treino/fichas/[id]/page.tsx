@@ -13,7 +13,8 @@ import { getExerciseOptions, getPlan } from "@/lib/data/training";
 import { weekdayLong } from "@/lib/dates";
 import { availableEquipment } from "@/lib/training/equipment";
 import { MUSCLE_GROUP_LABEL } from "@/lib/training/exercise-library";
-import { toExerciseDetails, toExerciseOption } from "@/lib/training/options";
+import { detailsFrom, toExerciseOption } from "@/lib/training/options";
+import { schemeOf } from "@/lib/training/set-scheme";
 import { isUuid } from "@/lib/validation";
 import { deletePlan, duplicatePlan, togglePlanActive } from "../../actions";
 import { AddPlanItemForm, PlanItemRow } from "../../_components/plan-item-forms";
@@ -37,6 +38,8 @@ export default async function PlanPage({ params, searchParams }: PageProps<"/tre
   const swap = { options, equipment: [...equipment.tags], equipmentInformed: equipment.informed };
   const days = [...plan.weekdays].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
   const justCopied = sp.copia === "1";
+  const justImported = sp.importada === "1";
+  const fromReminder = sp.lembrete === "1";
 
   return (
     <div>
@@ -51,7 +54,7 @@ export default async function PlanPage({ params, searchParams }: PageProps<"/tre
         actions={
           <>
             <SheetButton title="Editar ficha" ariaLabel="Editar ficha" icon={<Pencil className="size-4" />} variant="secondary" size="icon">
-              <PlanForm defaults={{ id: plan.id, name: plan.name, focus: plan.focus, notes: plan.notes, weekdays: plan.weekdays, color: plan.color }} />
+              <PlanForm defaults={{ id: plan.id, name: plan.name, focus: plan.focus, notes: plan.notes, weekdays: plan.weekdays, color: plan.color, reminderTime: plan.reminderTime }} />
             </SheetButton>
             {plan.isActive && plan.items.length > 0 && <StartWorkoutButton planId={plan.id} label="Iniciar" />}
           </>
@@ -74,6 +77,21 @@ export default async function PlanPage({ params, searchParams }: PageProps<"/tre
         </div>
       )}
 
+      {fromReminder && plan.isActive && plan.items.length > 0 && (
+        <div role="status" className="mb-4 flex flex-wrap items-center gap-3 rounded-card border border-accent-line bg-accent-soft px-5 py-4">
+          <p className="min-w-0 flex-1 text-sm text-fg">
+            <strong className="font-semibold">Hora do treino!</strong> Quando estiver pronto, toque em Iniciar: o cronômetro começa só então.
+          </p>
+          <StartWorkoutButton planId={plan.id} label="Iniciar treino" />
+        </div>
+      )}
+
+      {justImported && (
+        <div role="status" className="mb-4 rounded-card border border-accent-line bg-accent-soft px-5 py-4 text-sm text-fg">
+          Ficha importada. Confira os dias e o horário em <Pencil className="inline size-3.5" aria-label="editar" />: o lembrete de academia leva direto para esta ficha.
+        </div>
+      )}
+
       {plan.notes && (
         <Card className="mb-4">
           <CardBody className="pt-5">
@@ -92,15 +110,16 @@ export default async function PlanPage({ params, searchParams }: PageProps<"/tre
           {plan.items.map((item, i) => (
             <li key={item.id}>
               <PlanItemRow
-                item={{ id: item.id, sets: item.sets, reps: item.reps, targetLoadKg: item.targetLoadKg, restSeconds: item.restSeconds, notes: item.notes, exerciseName: item.exercise.name, measure: item.exercise.measure }}
+                item={{ id: item.id, sets: item.sets, reps: item.reps, targetLoadKg: item.targetLoadKg, restSeconds: item.restSeconds, notes: item.notes, exerciseName: item.exercise.name, measure: item.exercise.measure, scheme: schemeOf(item) }}
                 index={i}
                 isFirst={i === 0}
                 isLast={i === plan.items.length - 1}
                 muscleLabel={MUSCLE_GROUP_LABEL[item.exercise.muscleGroup as keyof typeof MUSCLE_GROUP_LABEL] ?? item.exercise.muscleGroup}
                 equipment={item.exercise.equipment}
-                info={byId.has(item.exerciseId) ? toExerciseDetails(byId.get(item.exerciseId)!) : undefined}
+                info={byId.has(item.exerciseId) ? detailsFrom(byId.get(item.exerciseId)!, byId) : undefined}
                 target={{ id: item.exerciseId, name: item.exercise.name, muscleGroup: item.exercise.muscleGroup, category: byId.get(item.exerciseId)?.category ?? "forca", equipment: item.exercise.equipment, measure: item.exercise.measure }}
                 swap={swap}
+                options={options}
               />
             </li>
           ))}

@@ -1,5 +1,6 @@
 import { relations, sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   bigint,
   bigserial,
   boolean,
@@ -18,6 +19,7 @@ import {
 } from "drizzle-orm/pg-core";
 import type { WaterContainer } from "@/lib/hydration";
 import type { WorkoutRecord } from "@/lib/training/records";
+import type { SetSchemeEntry } from "@/lib/training/set-scheme";
 
 /* -------------------------------------------------------------------------- */
 /* Tipos compartilhados das colunas JSON                                        */
@@ -387,6 +389,11 @@ export const exercises = pgTable(
     /** Benefício do exercício (coluna mantida com o nome original). */
     benefit: text("diving_benefit").notNull().default(""),
     measure: text("measure").notNull().default("reps"),
+    /**
+     * Exercício da pessoa com o nome exato da ficha da academia, ligado ao da biblioteca quando é o
+     * mesmo movimento: mostra a demonstração e o "como fazer" sem trocar o nome prescrito.
+     */
+    basedOnId: uuid("based_on_id").references((): AnyPgColumn => exercises.id, { onDelete: "set null" }),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
@@ -404,6 +411,8 @@ export const workoutPlans = pgTable(
     focus: text("focus").notNull().default(""),
     notes: text("notes").notNull().default(""),
     weekdays: integer("weekdays").array().notNull().default(sql`'{}'::integer[]`),
+    /** Horário do treino desta ficha ("HH:MM"), usado no lembrete; vazio = horário do perfil. */
+    reminderTime: text("reminder_time"),
     color: text("color").notNull().default("blue"),
     isActive: boolean("is_active").notNull().default(true),
     sortOrder: integer("sort_order").notNull().default(0),
@@ -430,6 +439,11 @@ export const workoutPlanExercises = pgTable(
     sets: integer("sets").notNull().default(3),
     reps: text("reps").notNull().default("10"),
     targetLoadKg: real("target_load_kg"),
+    /**
+     * Séries prescritas uma a uma (repetições e carga de cada série), como na ficha da academia.
+     * Vazio nas fichas antigas: valem "sets", "reps" e "target_load_kg" (lib/training/set-scheme).
+     */
+    setScheme: jsonb("set_scheme").$type<SetSchemeEntry[]>(),
     restSeconds: integer("rest_seconds").notNull().default(90),
     notes: text("notes").notNull().default(""),
   },
@@ -480,6 +494,8 @@ export const workoutSets = pgTable(
     targetReps: text("target_reps"),
     reps: integer("reps"),
     loadKg: real("load_kg"),
+    /** Carga planejada na ficha para esta série (a realizada fica em load_kg). */
+    targetLoadKg: real("target_load_kg"),
     durationSec: integer("duration_sec"),
     restSeconds: integer("rest_seconds").notNull().default(90),
     completed: boolean("completed").notNull().default(false),
