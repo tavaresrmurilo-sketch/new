@@ -137,6 +137,8 @@ export const users = pgTable("users", {
   isTest: boolean("is_test").notNull().default(false),
   /** Origem do cadastro (categoria: google, instagram, whatsapp, indicacao, direto...), sem identificar a pessoa. */
   signupSource: text("signup_source"),
+  /** Código de convite próprio (link /convite/CODIGO), criado na primeira vez que a pessoa abre "Convidar amigos". */
+  referralCode: text("referral_code").unique(),
   /** Conta suspensa por um administrador: não entra e as sessões são encerradas. */
   suspendedAt: timestamp("suspended_at", { withTimezone: true }),
   suspendedReason: text("suspended_reason"),
@@ -1098,6 +1100,34 @@ export const dailyActivity = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.date] }), index("daily_activity_date_idx").on(t.date)],
+);
+
+/**
+ * Indicações: quem convidou quem (pelo link ou código). Quem convidou vê só contagens, nunca o nome
+ * nem os dados de quem entrou. O convite vale depois que a pessoa usa o app de verdade (lib/referrals).
+ */
+export const referrals = pgTable(
+  "referrals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    referrerId: uuid("referrer_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    referredId: uuid("referred_id")
+      .notNull()
+      .unique()
+      .references(() => users.id, { onDelete: "cascade" }),
+    code: text("code").notNull(),
+    /** "pendente" (aguardando uso), "valida" ou "invalida". */
+    status: text("status").notNull().default("pendente"),
+    /** Motivo quando não vale (ex.: limite_rede, limite_diario, propria_conta, sem_uso). */
+    reason: text("reason"),
+    /** HMAC do IP do cadastro (nunca o IP): limita muitos cadastros da mesma rede no mesmo convite. */
+    ipHash: text("ip_hash"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+  },
+  (t) => [index("referrals_referrer_idx").on(t.referrerId, t.status), index("referrals_created_idx").on(t.createdAt)],
 );
 
 /**

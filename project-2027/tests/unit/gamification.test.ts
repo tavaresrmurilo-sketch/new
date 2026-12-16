@@ -16,7 +16,7 @@ import {
 } from "@/lib/gamification/engine";
 
 const TODAY = "2026-12-12"; // sábado
-const zero: Totals = { workoutDays: 0, mobilityDays: 0, restDays: 0, waterDays: 0, habitChecks: 0, checkins: 0, sleepLogs: 0, diaryDays: 0, records: 0 };
+const zero: Totals = { workoutDays: 0, mobilityDays: 0, restDays: 0, waterDays: 0, habitChecks: 0, checkins: 0, sleepLogs: 0, diaryDays: 0, records: 0, validReferrals: 0 };
 const day = (patch: Partial<DayFacts>): DayFacts => ({ ...EMPTY_DAY, ...patch });
 
 describe("XP e níveis", () => {

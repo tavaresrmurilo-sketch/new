@@ -5,6 +5,7 @@ import {
   Check,
   Download,
   Droplets,
+  Gift,
   HeartPulse,
   Lock,
   MonitorSmartphone,
@@ -24,6 +25,8 @@ import { OriginTracker } from "@/components/features/origin-tracker";
 import { LinkButton } from "@/components/ui/button";
 import { getSession } from "@/lib/auth/session";
 import { appUrl } from "@/lib/env";
+import { normalizeReferralCode } from "@/lib/referral-rules";
+import { findReferrer } from "@/lib/referrals";
 import { FeatureTour } from "./_components/feature-tour";
 import { InstallButton } from "./_components/install-button";
 import { DESCRIPTION, FAQ, SLOGAN, STEPS, structuredData, TOUR } from "./_components/landing-content";
@@ -107,15 +110,29 @@ function SectionTitle({ id, eyebrow, title, text }: { id: string; eyebrow: strin
   );
 }
 
-export default async function LandingPage() {
+export default async function LandingPage({ searchParams }: PageProps<"/">) {
   if (await getSession()) redirect("/hoje");
   const base = appUrl() ?? "https://project-2027-app.vercel.app";
+  // Convite (?ref=CODIGO): aviso no topo e o código já vai junto para o cadastro.
+  const ref = normalizeReferralCode((await searchParams).ref);
+  const invited = ref && (await findReferrer(ref)) ? ref : null;
+  const signupHref = invited ? `/cadastro?convite=${invited}` : "/cadastro";
   // "<" escapado: o JSON fica seguro dentro da tag <script>.
   const jsonLd = JSON.stringify(structuredData(base)).replace(/</g, "\\u003c");
   return (
     <main className="overflow-x-clip">
       <OriginTracker countVisit />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
+      {invited && (
+        <div className="mx-auto max-w-6xl px-5 pt-2 sm:px-8">
+          <p role="status" className="flex items-start gap-3 rounded-2xl border border-accent-line bg-accent-soft px-4 py-3 text-sm text-fg">
+            <Gift className="mt-0.5 size-5 shrink-0 text-accent-bright" aria-hidden />
+            <span>
+              <strong className="font-semibold">Você recebeu um convite!</strong> Crie sua conta grátis: o convite já vai junto, é só preencher o cadastro.
+            </span>
+          </p>
+        </div>
+      )}
 
       <section className="mx-auto grid max-w-6xl items-center gap-14 px-5 pb-16 pt-6 sm:px-8 lg:grid-cols-[1.15fr_1fr] lg:pb-24 lg:pt-14">
         <div>
@@ -125,7 +142,7 @@ export default async function LandingPage() {
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">{DESCRIPTION}</p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <LinkButton href="/cadastro" size="lg" data-cta="topo">
+            <LinkButton href={signupHref} size="lg" data-cta="topo">
               Criar conta grátis
             </LinkButton>
             <LinkButton href="#recursos" variant="secondary" size="lg">
@@ -308,7 +325,7 @@ export default async function LandingPage() {
           </h2>
           <p className="relative mx-auto mt-5 max-w-xl text-base leading-relaxed text-muted">Crie a sua conta grátis e receba um plano de treinos, refeições e hábitos feito para a sua rotina.</p>
           <div className="relative mt-8 flex justify-center">
-            <LinkButton href="/cadastro" size="lg" data-cta="final">
+            <LinkButton href={signupHref} size="lg" data-cta="final">
               Criar conta grátis
             </LinkButton>
           </div>

@@ -7,6 +7,8 @@
  *   missão ou desafio premia isso.
  * Módulo puro, testado em tests/unit/gamification.test.ts.
  */
+
+import { INVITE_MILESTONES } from "@/lib/referral-rules";
 import { addDays, eachDay, startOfWeek } from "@/lib/dates";
 
 export type DayFacts = {
@@ -36,6 +38,8 @@ export type Totals = {
   sleepLogs: number;
   diaryDays: number;
   records: number;
+  /** Convites que valeram (lib/referrals): só conquistas, sem XP. */
+  validReferrals: number;
 };
 
 export const XP_WEIGHTS: Record<keyof Totals, number> = {
@@ -48,6 +52,8 @@ export const XP_WEIGHTS: Record<keyof Totals, number> = {
   sleepLogs: 5,
   diaryDays: 5,
   records: 25,
+  // Convidar pessoas não dá XP: o nível mede o cuidado consigo, não a divulgação do app.
+  validReferrals: 0,
 };
 
 export function xpFrom(totals: Totals): number {
@@ -117,7 +123,7 @@ export type Achievement = {
   key: string;
   title: string;
   description: string;
-  icon: "dumbbell" | "flame" | "droplet" | "moon" | "leaf" | "heart" | "check" | "trophy" | "scale" | "notebook";
+  icon: "dumbbell" | "flame" | "droplet" | "moon" | "leaf" | "heart" | "check" | "trophy" | "scale" | "notebook" | "gift";
   current: number;
   target: number;
   unlocked: boolean;
@@ -167,6 +173,7 @@ export function achievements(totals: Totals, days: ReadonlyMap<string, DayFacts>
     a("recorde", "Recorde pessoal", "Bateu a primeira marca pessoal num treino.", "trophy", totals.records, 1),
     a("diario", "Diário em dia", "Registrou o que comeu em 7 dias.", "notebook", totals.diaryDays, 7),
     a("constancia_30", "30 dias de constância", "Cuidou de si 30 dias seguidos (descanso conta!).", "flame", activeRun, 30),
+    ...INVITE_MILESTONES.map((m) => a(m.key, m.title, m.description, "gift", totals.validReferrals, m.target)),
   ];
 }
 

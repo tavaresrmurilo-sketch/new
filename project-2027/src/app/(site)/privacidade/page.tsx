@@ -51,6 +51,11 @@ export default function PrivacyPage() {
             usados para segurança e proteção contra abuso.
           </li>
           <li>
+            <strong>Convites:</strong> o seu código de convite e, se você entrou pelo convite de alguém, o vínculo com essa conta, para a contagem de convites (quem
+            convidou vê só números, nunca o seu nome, e-mail ou dados). Para impedir cadastros em massa, guardamos também um código irreversível da rede usada no
+            cadastro.
+          </li>
+          <li>
             <strong>Origem do cadastro:</strong> só a categoria do canal por onde você chegou (por exemplo, Google, Instagram, WhatsApp ou indicação), sem o endereço
             completo da página de origem. Serve para sabermos quais canais trazem novas pessoas.
           </li>
