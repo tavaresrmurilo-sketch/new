@@ -1,9 +1,10 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { and, count, desc, gte, ne } from "drizzle-orm";
 import { anonymize } from "@/lib/auth/rate-limit";
 import { db } from "@/lib/db";
 import { emailLog } from "@/lib/db/schema";
-import { classifyBrevoError, classifyNetworkError, classifyResendError, failureLogText, type EmailFailure, type EmailFailureCode } from "@/lib/email/errors";
+import { classifyBrevoError, classifyNetworkError, classifyResendError, failureLogText, isDuplicateOfAcceptedSend, type EmailFailure, type EmailFailureCode } from "@/lib/email/errors";
 import { emailConfig, emailDailyLimit, type EmailConfig } from "@/lib/env";
 import { recordApiUsage } from "@/lib/usage";
 
@@ -57,8 +58,13 @@ async function readJson(res: Response): Promise<unknown> {
   }
 }
 
-/** Uma chamada à API do provedor. Nunca lança: devolve o sucesso (com o id) ou a falha traduzida. */
-async function callProvider(cfg: EmailConfig, msg: EmailMessage): Promise<Attempt> {
+/**
+ * Uma chamada à API do provedor. Nunca lança: devolve o sucesso (com o id) ou a falha traduzida.
+ * Na Brevo, cada e-mail leva uma chave de idempotência (a mesma nas duas tentativas): se a
+ * primeira chegou e só a resposta se perdeu, a segunda não gera um e-mail repetido.
+ */
+async function callProvider(cfg: EmailConfig, msg: EmailMessage, idempotencyKey: string): Promise<Attempt> {
+  const idempotent = cfg.provider === "brevo";
   try {
     if (cfg.provider === "brevo") {
       const res = await fetch("https://api.brevo.com/v3/smtp/email", {
@@ -68,9 +74,11 @@ async function callProvider(cfg: EmailConfig, msg: EmailMessage): Promise<Attemp
           sender: { name: cfg.fromName, email: cfg.fromEmail },
           to: [{ email: msg.to }],
           subject: msg.subject,
+          // A Brevo usa um único tipo de corpo por envio (HTML ou texto); o HTML já traz o endereço
+          // do link escrito por extenso.
           htmlContent: msg.html,
-          textContent: msg.text,
           tags: [msg.kind],
+          headers: { idempotencyKey },
         }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
@@ -97,20 +105,27 @@ async function callProvider(cfg: EmailConfig, msg: EmailMessage): Promise<Attemp
     const id = body && typeof body === "object" ? (body as { id?: unknown }).id : null;
     return { ok: true, messageId: typeof id === "string" ? id.slice(0, 200) : null };
   } catch (error) {
-    return { ok: false, failure: classifyNetworkError(error) };
+    return { ok: false, failure: classifyNetworkError(error, { idempotent }) };
   }
 }
 
 /** Pausa antes da nova tentativa (curta: quem pediu o e-mail está esperando a tela responder). */
 export const RETRY_DELAY_MS = { padrao: 500, excesso_pedidos: 1_500 } as const;
 
-/** Envia com uma nova tentativa só para instabilidades passageiras (rede, erro 5xx, excesso de pedidos). */
+/**
+ * Envia com uma nova tentativa só para instabilidades passageiras (rede, erro 5xx, excesso de
+ * pedidos e, com chave de idempotência, tempo esgotado).
+ */
 async function deliver(cfg: EmailConfig, msg: EmailMessage): Promise<{ result: Attempt; attempts: number }> {
-  const first = await callProvider(cfg, msg);
+  const key = randomUUID();
+  const first = await callProvider(cfg, msg, key);
   if (first.ok || !first.failure.retryable) return { result: first, attempts: 1 };
   const delay = first.failure.code === "excesso_pedidos" ? RETRY_DELAY_MS.excesso_pedidos : RETRY_DELAY_MS.padrao;
   await new Promise((resolve) => setTimeout(resolve, delay));
-  return { result: await callProvider(cfg, msg), attempts: 2 };
+  const second = await callProvider(cfg, msg, key);
+  // A primeira tentativa já tinha sido aceita (a resposta é que se perdeu): conta como enviado.
+  if (!second.ok && isDuplicateOfAcceptedSend(second.failure)) return { result: { ok: true, messageId: null }, attempts: 2 };
+  return { result: second, attempts: 2 };
 }
 
 /** Envia (ou, para domínios de teste, guarda) um e-mail transacional. Nunca lança erro. */

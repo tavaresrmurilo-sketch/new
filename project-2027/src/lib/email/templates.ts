@@ -4,7 +4,10 @@ import { appUrl } from "@/lib/env";
  * Modelos dos e-mails transacionais com a identidade do app (cabeçalho escuro com o ícone e o
  * "2027" turquesa, botão no verde-azulado dos botões do app). Tabelas com estilos inline, que
  * funcionam no Gmail, Outlook, Apple Mail e celulares, e versão em texto puro. Nenhum dado de
- * saúde vai nos e-mails.
+ * saúde vai nos e-mails. O endereço de cada link também vai escrito por extenso, como texto: o
+ * provedor reescreve os links clicáveis para contar cliques (no plano gratuito da Brevo isso não
+ * pode ser desligado), e o texto continua levando direto ao app mesmo se o domínio de rastreio
+ * estiver bloqueado na rede de quem recebe.
  */
 
 export type RenderedEmail = { subject: string; html: string; text: string };
@@ -52,7 +55,7 @@ function blockHtml(b: Block): string {
   if (b.kind === "button") {
     const url = escapeHtml(b.url);
     return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0 20px"><tr><td style="border-radius:12px;background-color:${COLORS.button};background-image:linear-gradient(135deg,${COLORS.buttonFrom},${COLORS.button})"><a href="${url}" target="_blank" style="display:inline-block;padding:14px 26px;font-family:${FONT};font-size:16px;font-weight:700;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:12px">${escapeHtml(b.label)}</a></td></tr></table>
-<p style="margin:0 0 18px;font-size:13px;line-height:1.5;color:${COLORS.muted}">Se o botão não funcionar, copie e cole este endereço no navegador:<br><a href="${url}" target="_blank" style="color:${COLORS.link};word-break:break-all">${url}</a></p>`;
+<p style="margin:0 0 18px;font-size:13px;line-height:1.5;color:${COLORS.muted}">Se o botão não funcionar, copie e cole este endereço no navegador:<br><span style="color:${COLORS.link};word-break:break-all">${url}</span></p>`;
   }
   if (b.kind === "link") {
     return `<p style="margin:0 0 14px;font-size:16px;line-height:1.6;color:${COLORS.body}">${escapeHtml(b.before)} <a href="${escapeHtml(b.url)}" target="_blank" style="color:${COLORS.link};font-weight:600;text-decoration:underline">${escapeHtml(b.label)}</a></p>`;

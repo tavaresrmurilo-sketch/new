@@ -98,8 +98,15 @@ export function providerCheckProblems(check: ProviderCheck): string[] {
 }
 
 /**
+ * A rota de eventos da Brevo aceita no máximo 5 pedidos por minuto e 2 por segundo (documentação
+ * "Rate limits"): cada rodada faz até 4 consultas, com intervalo entre elas.
+ */
+export const DELIVERY_LOOKUPS_PER_RUN = 4;
+const LOOKUP_SPACING_MS = 600;
+
+/**
  * Consulta na Brevo o que aconteceu com os e-mails aceitos nos últimos 3 dias (entregue,
- * devolvido, bloqueado, spam). Roda junto com os lembretes, no máximo 15 consultas por vez.
+ * devolvido, bloqueado, spam). Roda junto com os lembretes (a cada 15 minutos).
  */
 export async function syncEmailDeliveries(now = new Date()): Promise<{ checked: number; updated: number } | null> {
   const cfg = emailConfig();
@@ -119,9 +126,10 @@ export async function syncEmailDeliveries(now = new Date()): Promise<{ checked: 
       ),
     )
     .orderBy(asc(emailLog.createdAt))
-    .limit(15);
+    .limit(DELIVERY_LOOKUPS_PER_RUN);
   let updated = 0;
-  for (const row of pending) {
+  for (const [i, row] of pending.entries()) {
+    if (i > 0) await new Promise((resolve) => setTimeout(resolve, LOOKUP_SPACING_MS));
     const query = new URLSearchParams({ messageId: row.messageId!, limit: "50", sort: "desc" });
     const res = await brevoGet(cfg.apiKey, `/smtp/statistics/events?${query.toString()}`);
     if (!res.ok) {

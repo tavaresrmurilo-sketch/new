@@ -11,7 +11,7 @@ import { peekEmailToken } from "@/lib/auth/email-tokens";
 import { hashPassword } from "@/lib/auth/password";
 import { db } from "@/lib/db";
 import { emailLog, emailTokens, incidents, users } from "@/lib/db/schema";
-import { syncEmailDeliveries } from "@/lib/email/provider-status";
+import { DELIVERY_LOOKUPS_PER_RUN, syncEmailDeliveries } from "@/lib/email/provider-status";
 import { RETRY_DELAY_MS, sendEmail } from "@/lib/email/send";
 import { actAs, createUser, expectRedirect, form, freshIp, signOut, signupForm, type TestUser } from "./helpers";
 import { request } from "./request";
@@ -99,15 +99,17 @@ async function realUser(options: { verified?: boolean } = {}) {
   return { ...user!, password: "senha-forte-2027" };
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
 function linkToken(call: Call, path: string): string {
-  const text = String(call.body?.textContent ?? "");
+  const text = String(call.body?.htmlContent ?? "");
   const match = new RegExp(`${path}\\?token=([A-Za-z0-9_-]+)`).exec(text);
   if (!match) throw new Error(`link ${path} não encontrado`);
   return match[1]!;
 }
 
 describe("envio pela API da Brevo", () => {
-  it("manda remetente (de EMAIL_FORM, sem aspas), destinatário, HTML, texto e etiqueta; guarda o id devolvido", async () => {
+  it("manda remetente (de EMAIL_FORM, sem aspas), destinatário, HTML, etiqueta e chave de idempotência; guarda o id devolvido", async () => {
     const to = realEmail();
     const result = await sendEmail({ kind: "verificacao", to: to.toUpperCase(), subject: "Assunto", html: "<p>Oi</p>", text: "Oi" });
     expect(result).toEqual({ ok: true, messageId: "<20261217.1@smtp-relay.mailin.fr>" });
@@ -115,13 +117,14 @@ describe("envio pela API da Brevo", () => {
     const [call] = sends();
     expect(call!.method).toBe("POST");
     expect(call!.headers["api-key"]).toBe(ENV.BREVO_API_KEY);
+    // A Brevo usa um único tipo de corpo por envio: só o HTML vai (o texto puro é para os outros provedores).
     expect(call!.body).toEqual({
       sender: { name: "PROJECT 2027", email: "remetente@meuapp.com.br" },
       to: [{ email: to }],
       subject: "Assunto",
       htmlContent: "<p>Oi</p>",
-      textContent: "Oi",
       tags: ["verificacao"],
+      headers: { idempotencyKey: expect.stringMatching(UUID) },
     });
     const log = await lastLog();
     expect(log).toMatchObject({ kind: "verificacao", provider: "brevo", status: "enviado", attempts: 1, providerMessageId: "<20261217.1@smtp-relay.mailin.fr>", error: null });
@@ -150,11 +153,15 @@ describe("envio pela API da Brevo", () => {
     const started = Date.now();
     expect(await sendEmail({ kind: "senha_alterada", to: realEmail(), subject: "S", html: "<p>x</p>", text: "x" })).toMatchObject({ ok: true });
     expect(sends()).toHaveLength(2);
+    // A mesma chave nas duas tentativas: a Brevo nunca entrega o e-mail em dobro.
+    const keys = sends().map((c) => (c.body?.headers as { idempotencyKey: string }).idempotencyKey);
+    expect(keys[0]).toMatch(UUID);
+    expect(keys[1]).toBe(keys[0]);
     expect(Date.now() - started).toBeGreaterThanOrEqual(RETRY_DELAY_MS.padrao - 50);
     expect(await lastLog()).toMatchObject({ status: "enviado", attempts: 2, providerMessageId: "<20261217.2@smtp-relay.mailin.fr>" });
   });
 
-  it("falha de rede nas duas tentativas fica registrada; tempo esgotado não é repetido", async () => {
+  it("falha de rede nas duas tentativas fica registrada; tempo esgotado é repetido com a mesma chave", async () => {
     respond = () => {
       throw new TypeError("fetch failed");
     };
@@ -169,7 +176,23 @@ describe("envio pela API da Brevo", () => {
       throw error;
     };
     expect(await sendEmail({ kind: "verificacao", to: realEmail(), subject: "S", html: "<p>x</p>", text: "x" })).toMatchObject({ ok: false, code: "tempo_esgotado" });
-    expect(sends()).toHaveLength(1);
+    expect(sends()).toHaveLength(2);
+    expect(await lastLog()).toMatchObject({ status: "erro", errorCode: "tempo_esgotado", attempts: 2 });
+  });
+
+  it("a primeira tentativa chegou e só a resposta se perdeu: a Brevo recusa a repetida (duplicate_parameter) e conta como enviado", async () => {
+    let n = 0;
+    respond = () => {
+      if (++n === 1) {
+        const error = new Error("The operation was aborted due to timeout");
+        error.name = "TimeoutError";
+        throw error;
+      }
+      return json(400, { code: "duplicate_parameter", message: "Duplicate idempotency key" });
+    };
+    expect(await sendEmail({ kind: "verificacao", to: realEmail(), subject: "S", html: "<p>x</p>", text: "x" })).toEqual({ ok: true, messageId: null });
+    expect(sends()).toHaveLength(2);
+    expect(await lastLog()).toMatchObject({ status: "enviado", attempts: 2, providerMessageId: null });
   });
 });
 
@@ -289,6 +312,20 @@ describe("entrega consultada na Brevo e diagnóstico", () => {
     calls = [];
     await syncEmailDeliveries();
     expect(calls.filter((c) => c.url.includes("pendente"))).toHaveLength(0);
+  });
+
+  it("respeita o limite da Brevo (5 consultas por minuto): no máximo 4 por rodada", async () => {
+    const old = new Date(Date.now() - 6 * 60_000);
+    await db.insert(emailLog).values(Array.from({ length: 6 }, (_, i) => ({ kind: "verificacao", toHash: `h-lote-${i}`, provider: "brevo", status: "enviado", providerMessageId: `<lote-${i}@relay>`, createdAt: old })));
+    respond = () => json(200, { events: [{ event: "delivered" }] });
+    calls = [];
+    const result = await syncEmailDeliveries();
+    expect(result!.checked).toBe(DELIVERY_LOOKUPS_PER_RUN);
+    expect(calls).toHaveLength(DELIVERY_LOOKUPS_PER_RUN);
+    // A próxima rodada continua de onde parou.
+    calls = [];
+    await syncEmailDeliveries();
+    expect(calls.length).toBeGreaterThanOrEqual(2);
   });
 
   it("o agendador de 15 em 15 minutos também consulta a entrega", async () => {
