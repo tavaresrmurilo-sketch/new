@@ -37,7 +37,7 @@ test.describe("Academia", () => {
     await expect(page.getByText(planName).first()).toBeVisible();
   });
 
-  test("modo profissional: demonstração, alternativas, duplicar e trocar na ficha, sugestão, troca no treino e recorde", async ({ page }) => {
+  test("modo profissional: demonstração, alternativas, duplicar e trocar na ficha, treino sem sugestões automáticas, troca no treino e recorde", async ({ page }) => {
     const toast = page.locator("[data-sonner-toast]");
 
     // Biblioteca: demonstração animada original, filtros e alternativas.
@@ -89,24 +89,18 @@ test.describe("Academia", () => {
     await page.getByRole("button", { name: "Excluir a ficha?" }).click();
     await page.waitForURL(/\/treino\/fichas$/);
 
-    // Treino da ficha original: sugestão de progressão, demonstração, troca e recorde.
+    // Treino da ficha original: a ficha é seguida como está (planejado × feito, sem sugestões
+    // automáticas na tela), demonstração, troca e recorde.
     await page.goto(originalUrl);
     await page.getByRole("button", { name: "Iniciar" }).first().click();
     await page.waitForURL(/\/treino\/sessao\//);
     const cards = page.locator("main ol > li");
     const first = cards.first();
-    await expect(first.getByText(/^Sugestão:/)).toBeVisible();
-    await snap(page, "treino-ao-vivo-sugestao");
-
-    // Carga diferente da sugerida → o botão "Usar" volta a carga sugerida às séries pendentes.
-    const load = first.locator('input[id^="load-"]').nth(1);
-    await load.fill("20");
-    await serverAction(page, () => load.blur());
-    const use = first.getByRole("button", { name: /^Usar / });
-    await expect(use).toBeVisible();
-    await serverAction(page, () => use.click());
-    await expect(toast.getByText(/nas próximas séries/)).toBeVisible();
-    await expect(load).not.toHaveValue("20");
+    await expect(first.getByText(/^Planejado:/).first()).toBeVisible();
+    await expect(first.getByText(/^Feito:/).first()).toBeVisible();
+    await expect(page.getByText(/^Sugestão:/)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Usar / })).toHaveCount(0);
+    await snap(page, "treino-ao-vivo");
 
     // "Como fazer" com demonstração no segundo exercício e troca dele por uma alternativa.
     const second = cards.nth(1);

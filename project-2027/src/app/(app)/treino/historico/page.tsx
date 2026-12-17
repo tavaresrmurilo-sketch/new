@@ -10,6 +10,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { getContext } from "@/lib/context";
 import { getHistory, getPlansWithItems, getRecentSessions, getSessionDetail } from "@/lib/data/training";
 import { addMonths, capitalize, endOfMonth, formatDateShort, formatMonthYear, startOfMonth, weekdayShort, weekdayOf } from "@/lib/dates";
+import { formatSeconds, isTimedSet } from "@/lib/training/completion";
 import { formatKg } from "@/lib/training/progress";
 import { formatRecord, parseStoredRecords, RECORD_LABEL } from "@/lib/training/records";
 import { isUuid } from "@/lib/validation";
@@ -186,8 +187,8 @@ export default async function HistoryPage({ searchParams }: PageProps<"/treino/h
                             <p className="num mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[15px] text-muted">
                               {ex.sets.map((set) => (
                                 <span key={set.setNumber} className="tabular-nums">
-                                  {ex.measure === "tempo"
-                                    ? `${set.durationSec ?? "—"} s`
+                                  {isTimedSet(ex.measure, set)
+                                    ? formatSeconds(set.durationSec)
                                     : `${set.loadKg ? formatKg(set.loadKg).replace(" kg", "") : "PC"} × ${set.reps ?? "—"}`}
                                 </span>
                               ))}

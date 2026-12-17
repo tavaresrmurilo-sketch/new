@@ -11,6 +11,7 @@ import { SheetButton } from "@/components/ui/sheet";
 import { getContext } from "@/lib/context";
 import { getPreviousPlanSession, getSessionDetail } from "@/lib/data/training";
 import { formatDateLong, formatDuration } from "@/lib/dates";
+import { formatSeconds, isTimedSet } from "@/lib/training/completion";
 import { formatKg } from "@/lib/training/progress";
 import { formatRecord, parseStoredRecords } from "@/lib/training/records";
 import { MAX_SESSION_SEC } from "@/lib/training/session-clock";
@@ -115,7 +116,7 @@ export default async function SessionSummaryPage({ params }: PageProps<"/treino/
                   <p className="mt-1 flex flex-wrap gap-1.5">
                     {g.sets.map((s) => (
                       <span key={s.id} className="num rounded-full border border-line bg-surface-2 px-2.5 py-0.5 text-xs text-muted">
-                        {g.measure === "tempo" ? `${s.durationSec ?? 0} s` : `${s.reps ?? 0} × ${s.loadKg ? formatKg(s.loadKg) : "peso do corpo"}`}
+                        {isTimedSet(g.measure, s) ? formatSeconds(s.durationSec) : `${s.reps ?? "—"} × ${s.loadKg ? formatKg(s.loadKg) : "peso do corpo"}`}
                       </span>
                     ))}
                   </p>

@@ -132,6 +132,13 @@ Bom treino!`);
     expect(unrecognized).toEqual(["Academia Corpo em Forma", "Bom treino!"]);
   });
 
+  it("faixa com unidade de tempo mantém a unidade (a prancha continua em segundos)", () => {
+    const { sheets } = parseWorkoutText("Treino X\nPrancha 3x20-30s\nPrancha lateral 3 x 20 a 30 seg\nBicicleta 1x20-30 min\nAgachamento 4x8-12 40kg");
+    const [x] = sheets as [(typeof sheets)[0]];
+    expect(x.exercises.map((e) => e.scheme[0]!.reps)).toEqual(["20-30s", "20-30s", "20-30 min", "8-12"]);
+    expect(x.exercises[3]!.scheme[0]).toEqual({ reps: "8-12", loadKg: 40 });
+  });
+
   it("repetições sem o número de séries usam 3 e ficam marcadas para conferir", () => {
     const { sheets } = parseWorkoutText("Elevação lateral 12 repetições 8kg");
     expect(sheets[0]!.exercises[0]).toMatchObject({ name: "Elevação lateral", guessed: true });

@@ -231,9 +231,6 @@ export default async function TodayPage() {
                     <p className="mt-2 text-sm text-muted">Nenhum dia de treino definido. Ajuste em Agenda › Rotina.</p>
                   )}
                   <div className="mt-4 flex flex-wrap gap-2">
-                    <LinkButton href="/recuperacao/mobilidade" variant="secondary" size="sm">
-                      Alongamento e mobilidade
-                    </LinkButton>
                     <StartWorkoutButton label="Treino livre" variant="ghost" size="sm" />
                   </div>
                 </div>

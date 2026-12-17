@@ -106,7 +106,8 @@ function loadsIn(text: string): { loads: number[]; match: string } | null {
 
 /** Séries e repetições: "4x10", "4 x 10-12", "3x12/10/8", "3x30s", "4 séries de 10", "3x falha". */
 function volumeIn(text: string): { sets: number | null; reps: string[]; match: string } | null {
-  const repsToken = String.raw`(\d{1,3}\s*(?:-|a|até)\s*\d{1,3}|\d{1,3}(?:\s*\/\s*\d{1,3})+|\d{1,3}\s*(?:s|seg|segundos|min|')(?![a-z])|\d{1,3}|falha|m[aá]x(?:imo)?)`;
+  // Uma faixa pode vir com a unidade de tempo no fim ("20-30s", "20 a 30 min"): a unidade fica junto.
+  const repsToken = String.raw`(\d{1,3}\s*(?:-|a|até)\s*\d{1,3}(?:\s*(?:s|seg|segundos|min|')(?![a-z]))?|\d{1,3}(?:\s*\/\s*\d{1,3})+|\d{1,3}\s*(?:s|seg|segundos|min|')(?![a-z])|\d{1,3}|falha|m[aá]x(?:imo)?)`;
   const x = text.match(new RegExp(String.raw`\b(\d{1,2})\s*x\s*` + repsToken, "i"));
   if (x) {
     const sets = Number(x[1]);
