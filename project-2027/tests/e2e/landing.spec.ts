@@ -91,6 +91,16 @@ test.describe("Página inicial", () => {
     expect(robots).toMatch(/Disallow: \/hoje/);
   });
 
+  test("verificação do Google Search Console: arquivo público, sem login e sem redirecionamento", async ({ playwright }) => {
+    // Contexto sem cookies, como o robô de verificação do Google.
+    const anon = await playwright.request.newContext({ baseURL: E2E.baseURL });
+    const res = await anon.get("/googlefea07aee0ace926d.html", { maxRedirects: 0 });
+    expect(res.status()).toBe(200);
+    expect(res.headers()["content-type"]).toContain("text/html");
+    expect(await res.text()).toBe("google-site-verification: googlefea07aee0ace926d.html");
+    await anon.dispose();
+  });
+
   test("visita contada de forma anônima (uma por aba) e origem guardada para o cadastro", async ({ page, context }) => {
     test.skip(E2E.remote, "Confere o banco: só no servidor local de testes.");
     const db = new Client({ connectionString: E2E.databaseUrl });
