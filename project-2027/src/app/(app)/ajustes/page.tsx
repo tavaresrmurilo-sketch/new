@@ -1,4 +1,4 @@
-import { Brain, CalendarClock, CalendarDays, ChevronRight, Download, Link2, LogOut, MonitorSmartphone, ShieldCheck, Sparkles, Trash2, TriangleAlert } from "lucide-react";
+import { Brain, CalendarClock, CalendarDays, ChevronRight, Download, LifeBuoy, Link2, LogOut, MonitorSmartphone, ShieldCheck, Sparkles, Trash2, TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
@@ -18,7 +18,7 @@ import { countSubscriptions, vapidPublicKey } from "@/lib/push";
 import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { assistantMode } from "@/lib/ai/engine";
-import { aiConfig, aiPaidTier, cronSecret } from "@/lib/env";
+import { aiConfig, aiPaidTier, appVersion, cronSecret } from "@/lib/env";
 import { clearAssistantHistory, clearAssistantMemories, deleteAssistantMemory } from "../assistente/actions";
 import { getMemories, MAX_MEMORIES } from "@/lib/ai/memory";
 import {
@@ -589,6 +589,16 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
                   Política de Privacidade
                 </a>
                 .
+              </span>
+            </li>
+            <li className="flex gap-3">
+              <LifeBuoy className="mt-0.5 size-4 shrink-0 text-accent-bright" />
+              <span>
+                Dúvidas, problemas ou sugestões? Veja a{" "}
+                <Link href="/ajuda" className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
+                  central de ajuda
+                </Link>{" "}
+                ou fale com a equipe. Versão {appVersion()}.
               </span>
             </li>
           </ul>

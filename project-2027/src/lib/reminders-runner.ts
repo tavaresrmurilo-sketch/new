@@ -10,6 +10,7 @@ import { purgeEmailTokens } from "@/lib/auth/email-tokens";
 import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
 import { ageGroupOf, ageOn, sleepRange } from "@/lib/profile-options";
 import { notify, purgeOldNotifications } from "@/lib/notifications";
+import { purgeOldTickets } from "@/lib/support";
 import { applyDailyCap, computeReminders, selectDue, summaryMinutes, withinAwakeWindow, type Reminder, type ReminderItem } from "@/lib/reminders";
 
 type Recipient = { profile: Profile; birthDate: string | null };
@@ -208,8 +209,9 @@ export async function dailyCleanup(now = new Date()): Promise<void> {
   const quarterAgo = new Date(now.getTime() - 90 * 86_400_000);
   await Promise.all([
     db.delete(notificationLog).where(lt(notificationLog.sentAt, weekAgo)),
-    // Central de notificações: histórico de 90 dias.
+    // Central de notificações: histórico de 90 dias. Suporte: resolvidas há mais de 1 ano.
     purgeOldNotifications(now),
+    purgeOldTickets(now),
     db.delete(sessions).where(lt(sessions.expiresAt, now)),
     db.delete(authAttempts).where(and(lt(authAttempts.createdAt, twoDaysAgo))),
     purgeEmailTokens(now),

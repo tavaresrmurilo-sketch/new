@@ -20,7 +20,9 @@ import { openPath } from "@/lib/notification-categories";
 import { markPushed, recordAnnouncement } from "@/lib/notifications";
 import { sendPush } from "@/lib/push";
 import { revalidatePath } from "next/cache";
-import { zUuid } from "@/lib/validation";
+import { adminReply, adminSetStatus } from "@/lib/support";
+import { isSupportStatus, SUPPORT_LIMITS, SUPPORT_STATUS } from "@/lib/support-options";
+import { isUuid, zUuid } from "@/lib/validation";
 
 function refresh() {
   revalidatePath("/admin", "layout");
@@ -223,4 +225,33 @@ export async function toggleFlag(key: string, enabled: boolean): Promise<ActionR
   await logAdminAction(admin, enabled ? "ligou_funcionalidade" : "desligou_funcionalidade", null, { chave: key });
   refresh();
   return done(`${FLAGS[key as FlagKey].label}: ${enabled ? "ligado" : "desligado"}.`);
+}
+
+/* --------------------------------- Suporte --------------------------------- */
+
+const supportReplySchema = z.object({
+  id: zUuid,
+  body: z.string({ error: "Escreva a resposta." }).trim().min(2, { error: "Escreva a resposta." }).max(SUPPORT_LIMITS.bodyMax, { error: `Resposta com até ${SUPPORT_LIMITS.bodyMax} caracteres.` }),
+});
+
+export async function adminReplyTicket(formData: FormData): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  const parsed = parse(supportReplySchema, { id: formData.get("id"), body: formData.get("body") });
+  if (!parsed.ok) return fail(parsed.error);
+  const result = await adminReply(admin.id, parsed.data.id, parsed.data.body);
+  if (!result.ok) return fail(result.error);
+  // Na auditoria, só o fato (o texto da conversa fica na solicitação).
+  await logAdminAction(admin, "respondeu_solicitacao", null, { solicitacao: parsed.data.id });
+  refresh();
+  return done("Resposta enviada. A pessoa recebe o aviso na central de notificações.");
+}
+
+export async function adminChangeTicketStatus(id: string, status: string): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  if (!isUuid(id) || !isSupportStatus(status)) return fail("Solicitação inválida.");
+  const result = await adminSetStatus(id, status);
+  if (!result.ok) return fail(result.error);
+  await logAdminAction(admin, "alterou_status_solicitacao", null, { solicitacao: id, status });
+  refresh();
+  return done(`Status: ${SUPPORT_STATUS[status].label}.`);
 }

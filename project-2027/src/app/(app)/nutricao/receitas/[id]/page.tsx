@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowLeft, Check, Clock, Lightbulb, ShieldAlert, ShoppingBasket, Users, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Clock, Lightbulb, ShieldAlert, ShoppingBasket, Users, Wallet } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -6,7 +6,6 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ActionButton, ConfirmButton } from "@/components/ui/confirm-button";
 import { SheetButton } from "@/components/ui/sheet";
-import { cn } from "@/lib/cn";
 import { getContext } from "@/lib/context";
 import { getRestDaysBetween, isGymDay } from "@/lib/data/agenda";
 import { evaluateForUser, getFavoriteIds, getNutritionKit, getRecipe } from "@/lib/data/nutrition";
@@ -21,6 +20,7 @@ import { addMissingToShopping, deleteRecipe } from "../../actions";
 import { FavoriteButton } from "../../_components/favorite-button";
 import { PlanMealForm } from "../../_components/plan-meal-form";
 import { RecipeHero } from "../../_components/recipe-art";
+import { ServingsScaler } from "../../_components/servings-scaler";
 
 export async function generateMetadata({ params }: PageProps<"/nutricao/receitas/[id]">): Promise<Metadata> {
   const { id } = await params;
@@ -155,32 +155,18 @@ export default async function RecipePage({ params }: PageProps<"/nutricao/receit
             }
           />
           <CardBody className="pt-2">
-            <ul className="divide-y divide-line">
-              {recipe.ingredients.map((ing, i) => {
-                const missing = missingKeys.has(ing.key) && !ing.optional;
-                const staple = ingredientInfo(ing.key)?.staple;
-                return (
-                  <li key={`${ing.key}-${i}`} className="flex items-center gap-3 py-2.5">
-                    <span
-                      role="img"
-                      className={cn(
-                        "flex size-6 shrink-0 items-center justify-center rounded-full border",
-                        ing.optional ? "border-line text-dim" : missing ? "border-warn/50 text-warn" : "border-ok/40 bg-ok/15 text-ok",
-                      )}
-                      aria-label={ing.optional ? "opcional" : missing ? "falta" : "você tem"}
-                    >
-                      {!ing.optional && !missing ? <Check className="size-3.5" strokeWidth={3} /> : <span className="size-1.5 rounded-full bg-current" />}
-                    </span>
-                    <span className={cn("flex-1 text-[15px]", missing ? "text-fg" : "text-fg/90")}>
-                      {ing.name}
-                      {ing.optional && <span className="ml-1.5 text-xs text-dim">opcional</span>}
-                      {staple && !ing.optional && <span className="ml-1.5 text-xs text-dim">básico</span>}
-                    </span>
-                    {ing.quantity && <span className="shrink-0 text-right text-[13px] text-muted">{ing.quantity}</span>}
-                  </li>
-                );
-              })}
-            </ul>
+            <ServingsScaler
+              recipeId={recipe.id}
+              baseServings={recipe.servings}
+              ingredients={recipe.ingredients.map((ing) => ({
+                key: ing.key,
+                name: ing.name,
+                quantity: ing.quantity,
+                optional: ing.optional,
+                missing: missingKeys.has(ing.key) && !ing.optional,
+                staple: Boolean(ingredientInfo(ing.key)?.staple),
+              }))}
+            />
             {allergens.length > 0 && (
               <p className="mt-3 text-xs text-dim">Alérgenos (inclusive opcionais): {allergens.map((a) => ALLERGEN_LABEL[a].toLowerCase()).join(", ")}.</p>
             )}
@@ -203,7 +189,15 @@ export default async function RecipePage({ params }: PageProps<"/nutricao/receit
         )}
 
         <Card>
-          <CardHeader label="Modo de preparo" title={`${recipe.steps.length} ${recipe.steps.length === 1 ? "passo" : "passos"}`} />
+          <CardHeader
+            label="Modo de preparo"
+            title={`${recipe.steps.length} ${recipe.steps.length === 1 ? "passo" : "passos"}`}
+            action={
+              <Link href={`/nutricao/receitas/${recipe.id}/cozinhar`} className="text-sm font-semibold text-accent-bright hover:underline">
+                Passo a passo com cronômetro
+              </Link>
+            }
+          />
           <CardBody className="pt-2">
             <ol className="space-y-4">
               {recipe.steps.map((step, i) => (

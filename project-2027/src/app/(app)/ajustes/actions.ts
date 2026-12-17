@@ -386,6 +386,7 @@ export async function updateNotificationPrefs(formData: FormData): Promise<Actio
     summaryItems: SUMMARY_ITEMS.map((i) => i.key).filter((k) => formData.getAll("summaryItems").includes(k)),
     invites: checkbox(formData, "invites"),
     announcements: checkbox(formData, "announcements"),
+    support: checkbox(formData, "support"),
   };
   if (prefs.dailySummary && prefs.summaryItems?.length === 0) return fail("Escolha pelo menos um item para o resumo do dia (ou desligue o resumo).");
   if (prefs.quietHours && prefs.quietStart === prefs.quietEnd) return fail("O horário silencioso precisa ter início e fim diferentes.");

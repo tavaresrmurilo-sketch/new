@@ -63,7 +63,7 @@ test.describe("Central de notificações", () => {
   test("ajustes por categoria e resumo do dia personalizável", async ({ page }) => {
     await page.goto("/ajustes#notificacoes");
     const section = page.locator("#notificacoes");
-    for (const group of ["Resumos", "Treino e movimento", "Alimentação", "Hidratação", "Sono e recuperação", "Hábitos", "Agenda", "Convites e comunicados"]) {
+    for (const group of ["Resumos", "Treino e movimento", "Alimentação", "Hidratação", "Sono e recuperação", "Hábitos", "Agenda", "Suporte, convites e comunicados"]) {
       await expect(section.locator("legend", { hasText: group })).toBeVisible();
     }
     const summary = section.locator("#notif-resumos");

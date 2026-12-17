@@ -1,12 +1,12 @@
 "use client";
 
-import { Check, Share2, X } from "lucide-react";
+import { Check, MessageCircle, Share2, X } from "lucide-react";
 import { startTransition, useOptimistic } from "react";
 import { toast } from "sonner";
 import { buttonClasses } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { PANTRY_CATEGORY_LABEL, type PantryCategory } from "@/lib/nutrition/ingredients";
-import { deleteShoppingItem, toggleShoppingItem } from "../actions";
+import { deleteShoppingItem, toggleShoppingItem, trackShoppingShare } from "../actions";
 
 export type ShoppingItemView = { id: string; name: string; quantity: string | null; category: string; checked: boolean; sourceLabel: string | null };
 
@@ -45,11 +45,14 @@ export function ShoppingList({ items }: { items: ShoppingItemView[] }) {
     });
   }
 
+  const shareText = [
+    "Lista de compras — PROJECT 2027",
+    ...groups.flatMap((g) => [``, `${PANTRY_CATEGORY_LABEL[g.cat]}:`, ...g.list.map((i) => `• ${i.name}${i.quantity ? ` (${i.quantity})` : ""}`)]),
+  ].join("\n");
+
   async function share() {
-    const text = [
-      "Lista de compras — PROJECT 2027",
-      ...groups.flatMap((g) => [``, `${PANTRY_CATEGORY_LABEL[g.cat]}:`, ...g.list.map((i) => `• ${i.name}${i.quantity ? ` (${i.quantity})` : ""}`)]),
-    ].join("\n");
+    const text = shareText;
+    trackShoppingShare().catch(() => {});
     try {
       if (navigator.share) {
         await navigator.share({ title: "Lista de compras", text });
@@ -94,7 +97,16 @@ export function ShoppingList({ items }: { items: ShoppingItemView[] }) {
   return (
     <div>
       {pending.length > 0 && (
-        <div className="mb-3 flex justify-end">
+        <div className="mb-3 flex flex-wrap justify-end gap-2">
+          <a
+            href={`https://wa.me/?text=${encodeURIComponent(shareText)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => trackShoppingShare().catch(() => {})}
+            className={buttonClasses("ghost", "sm")}
+          >
+            <MessageCircle className="size-3.5" /> Enviar no WhatsApp
+          </a>
           <button type="button" onClick={share} className={buttonClasses("ghost", "sm")}>
             <Share2 className="size-3.5" /> Compartilhar
           </button>

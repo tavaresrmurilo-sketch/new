@@ -127,6 +127,13 @@
       "when": 1797451623635,
       "tag": "0017_central_notificacoes",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797466180656,
+      "tag": "0018_central_suporte",
+      "breakpoints": true
     }
   ]
 }

@@ -32,11 +32,17 @@ const ROUTES = [
   "/evolucao/metas",
   "/evolucao/recordes",
   "/evolucao/relatorio",
+  "/evolucao/relatorio?periodo=mes",
   "/assistente",
   "/ajustes",
   "/ajustes/lembretes",
   "/convites",
   "/notificacoes",
+  "/nutricao/mes",
+  "/nutricao/historico",
+  "/ajuda",
+  "/ajuda/contato",
+  "/ajuda/solicitacoes",
 ];
 
 // Termos das primeiras versões (esportes de um usuário específico) que não podem aparecer para ninguém.

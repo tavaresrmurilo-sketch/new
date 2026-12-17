@@ -42,6 +42,9 @@ function avg(values: number[]): number | null {
   return values.length === 0 ? null : values.reduce((a, b) => a + b, 0) / values.length;
 }
 
+/** Resumo de qualquer período (semana ou mês): os mesmos números, de `weekStart` a `weekEnd`. */
+export type PeriodSummary = WeeklySummary;
+
 /**
  * Resumo de uma semana (segunda a domingo) calculado só com os registros da pessoa.
  * `cutoff` limita os dados considerados (ex.: hoje, ou o mesmo dia da semana passada para comparar).
@@ -55,7 +58,18 @@ export async function getWeeklySummary(
   sleepRef: { min: number; max: number } = { min: 7, max: 9 },
 ): Promise<WeeklySummary> {
   const weekStart = startOfWeek(anyDayInWeek);
-  const weekEnd = addDays(weekStart, 6);
+  return getPeriodSummary(userId, profile, weekStart, addDays(weekStart, 6), cutoff, sleepRef);
+}
+
+/** Resumo de um período qualquer (relatório mensal usa o mês inteiro), com as mesmas regras da semana. */
+export async function getPeriodSummary(
+  userId: string,
+  profile: Profile,
+  weekStart: string,
+  weekEnd: string,
+  cutoff: string,
+  sleepRef: { min: number; max: number } = { min: 7, max: 9 },
+): Promise<PeriodSummary> {
   const lastDay = cutoff < weekEnd ? cutoff : weekEnd;
   const elapsed = lastDay < weekStart ? [] : eachDay(weekStart, lastDay);
   const dataEnd = lastDay < weekStart ? addDays(weekStart, -1) : lastDay;

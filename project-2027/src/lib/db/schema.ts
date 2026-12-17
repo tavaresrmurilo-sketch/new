@@ -86,6 +86,8 @@ export type NotificationPrefs = {
   invites?: boolean;
   /** Comunicados da equipe: também avisam no celular (sempre ficam na central). */
   announcements?: boolean;
+  /** Resposta da equipe a uma solicitação de suporte: também avisa no celular. */
+  support?: boolean;
 };
 
 export type SummaryItem = "treino" | "agenda" | "tarefas" | "refeicoes" | "agua" | "habitos" | "sono";
@@ -1266,6 +1268,63 @@ export const adminAuditLog = pgTable(
   },
   (t) => [index("admin_audit_created_idx").on(t.createdAt)],
 );
+
+/* -------------------------------------------------------------------------- */
+/* Central de suporte                                                          */
+/* -------------------------------------------------------------------------- */
+
+/** Solicitações à equipe: dúvidas, problemas, sugestões e elogios, com acompanhamento. */
+export const supportTickets = pgTable(
+  "support_tickets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** duvida | problema | sugestao | elogio */
+    kind: text("kind").notNull(),
+    subject: text("subject").notNull(),
+    /** aberto (aguardando a equipe) | respondido (aguardando a pessoa) | resolvido */
+    status: text("status").notNull().default("aberto"),
+    /** Área do app em que a dúvida ou o problema aconteceu (opcional). */
+    area: text("area"),
+    /** Navegador e sistema (só com a permissão da pessoa) e versão do app, para reproduzir problemas. */
+    device: text("device"),
+    appVersion: text("app_version"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  },
+  (t) => [index("support_tickets_user_idx").on(t.userId, t.updatedAt), index("support_tickets_status_idx").on(t.status, t.updatedAt)],
+);
+
+export const supportMessages = pgTable(
+  "support_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ticketId: uuid("ticket_id")
+      .notNull()
+      .references(() => supportTickets.id, { onDelete: "cascade" }),
+    /** pessoa | equipe */
+    author: text("author").notNull(),
+    /** Quem da equipe respondeu (some se a conta da equipe for excluída). */
+    authorId: uuid("author_id").references(() => users.id, { onDelete: "set null" }),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("support_messages_ticket_idx").on(t.ticketId, t.createdAt)],
+);
+
+/** Avaliação voluntária do app (uma por pessoa, pode ser alterada). */
+export const appRatings = pgTable("app_ratings", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  score: smallint("score").notNull(),
+  comment: text("comment"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
 
 /** Erros do servidor (sem dados pessoais nem conteúdo de formulários). */
 export const errorLog = pgTable(

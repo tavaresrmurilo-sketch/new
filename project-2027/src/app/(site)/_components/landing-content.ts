@@ -48,7 +48,7 @@ export const TOUR: TourItem[] = [
     tab: "Evolução",
     title: "Veja a sua constância crescer",
     text: "Relatório da semana, metas, recordes pessoais e conquistas mostram o quanto você já avançou, sem comparação com ninguém.",
-    points: ["Relatório semanal claro e objetivo", "Metas e recordes pessoais", "Conquistas, missões do dia e desafios da semana"],
+    points: ["Relatórios da semana e do mês, com PDF", "Metas e recordes pessoais", "Conquistas, missões do dia e desafios da semana"],
     image: { src: "/landing/tela-evolucao.webp", alt: "Tela Evolução do PROJECT 2027 com constância, metas e conquistas (dados de exemplo)" },
   },
   {

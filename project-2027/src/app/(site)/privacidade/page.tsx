@@ -175,7 +175,7 @@ export default function PrivacyPage() {
           <li>Em Ajustes › Segurança você vê os aparelhos conectados e pode desconectar cada um ou todos de uma vez.</li>
           <li>
             A equipe de administração acessa apenas dados de cadastro (nome, e-mail, datas, plano e situação da conta), para suporte e segurança, com permissão
-            conferida no servidor e todas as ações registradas. O painel não mostra treinos, refeições, sono, hidratação, anotações nem conversas.
+            conferida no servidor e todas as ações registradas. O painel não mostra treinos, refeições, sono, hidratação, anotações nem conversas. Quando você abre uma solicitação na central de ajuda, a equipe vê o que você escreveu nela (e, se você permitir, o tipo de aparelho e de navegador), para poder responder.
           </li>
         </ul>
       </LegalSection>
@@ -183,7 +183,7 @@ export default function PrivacyPage() {
       <LegalSection title="8. Por quanto tempo guardamos">
         <ul>
           <li>Dados da conta: enquanto ela existir. Ao apagar a conta, todos os dados são excluídos na hora.</li>
-          <li>Registros de tentativas de acesso: até 2 dias. Registro de notificações enviadas: até 7 dias. Central de notificações (histórico dos avisos que o app mostrou a você): até 90 dias. Sessões: até expirarem.</li>
+          <li>Registros de tentativas de acesso: até 2 dias. Registro de notificações enviadas: até 7 dias. Central de notificações (histórico dos avisos que o app mostrou a você): até 90 dias. Solicitações de suporte: enquanto estiverem abertas e até 1 ano depois de resolvidas (ou até a exclusão da conta). Relatórios em PDF: montados na hora, a seu pedido, e não ficam guardados. Sessões: até expirarem.</li>
           <li>Links enviados por e-mail: apagados 1 dia depois de usados ou vencidos. Registro de e-mails enviados (sem o endereço em texto): até 90 dias.</li>
           <li>Cadastros que exigem confirmação de e-mail e não são confirmados em 7 dias são apagados.</li>
           <li>Métricas de uso (dias de uso e funcionalidades usadas): até 400 dias. Registro de erros do servidor: 30 dias. Registro de ações administrativas: 1 ano.</li>

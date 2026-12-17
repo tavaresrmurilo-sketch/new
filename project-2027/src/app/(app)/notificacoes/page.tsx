@@ -15,6 +15,7 @@ import { CATEGORY_KEYS, isNotificationCategory, NOTIFICATION_CATEGORIES, openPat
 import { categorySummary, countUnread, decodeCursor, listNotifications, NOTIFICATION_RETENTION_DAYS, type InboxItem } from "@/lib/notifications";
 import { countSubscriptions } from "@/lib/push";
 import { getTodayReminders } from "@/lib/reminders-today";
+import { trackFeature } from "@/lib/activity";
 import { markAllNotificationsRead, setNotificationRead } from "./actions";
 
 export const metadata: Metadata = { title: "Notificações" };
@@ -110,6 +111,7 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/no
   const present = CATEGORY_KEYS.filter((c) => summary.some((s) => s.category === c && s.total > 0));
   const filtered = filters.unread || filters.category !== null;
   const groups = groupByDay(items, tz, today);
+  await trackFeature(user.id, "notificacoes");
 
   return (
     <div className="mx-auto max-w-2xl">

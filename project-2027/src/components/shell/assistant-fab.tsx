@@ -7,7 +7,8 @@ import { usePathname } from "next/navigation";
 
 export function AssistantFab() {
   const pathname = usePathname();
-  if (pathname.startsWith("/assistente") || pathname.startsWith("/treino/sessao")) return null;
+  // Telas com barra de controle no rodapé (treino ao vivo e modo de preparo) não ganham o botão flutuante.
+  if (pathname.startsWith("/assistente") || pathname.startsWith("/treino/sessao") || /^\/nutricao\/receitas\/[^/]+\/cozinhar/.test(pathname)) return null;
   return (
     <m.div
       initial={{ scale: 0.6, opacity: 0 }}

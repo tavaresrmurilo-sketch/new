@@ -1,0 +1,381 @@
+/**
+ * Central de ajuda: artigos passo a passo e perguntas frequentes (módulo puro). Os textos
+ * descrevem só o que o app faz de verdade; cada artigo leva à tela certa ("Ir para a tela").
+ */
+
+export const HELP_CATEGORIES = {
+  primeiros: "Primeiros passos",
+  treino: "Treino",
+  alimentacao: "Alimentação",
+  recuperacao: "Água, sono e recuperação",
+  notificacoes: "Notificações e lembretes",
+  conta: "Conta, privacidade e segurança",
+} as const;
+
+export type HelpCategory = keyof typeof HELP_CATEGORIES;
+
+export type HelpArticle = {
+  slug: string;
+  category: HelpCategory;
+  title: string;
+  summary: string;
+  /** Passo a passo, na ordem. */
+  steps: string[];
+  tips?: string[];
+  /** Botão para abrir a tela de que o artigo fala. */
+  action?: { href: string; label: string };
+  /** Palavras extras para a busca. */
+  keywords?: string;
+};
+
+export const HELP_ARTICLES: HelpArticle[] = [
+  {
+    slug: "instalar-no-iphone",
+    category: "primeiros",
+    title: "Instalar o app no iPhone",
+    summary: "Coloque o PROJECT 2027 na Tela de Início para abrir em tela cheia e receber notificações.",
+    steps: [
+      "Abra o PROJECT 2027 no Safari.",
+      "Toque em Compartilhar (o quadrado com a seta para cima).",
+      "Escolha “Adicionar à Tela de Início” e confirme.",
+      "Abra o app pelo novo ícone e entre na sua conta.",
+    ],
+    tips: [
+      "As notificações no iPhone só funcionam no app aberto pela Tela de Início, com iOS 16.4 ou mais novo.",
+      "Se você instalar duas vezes no mesmo aparelho, cada instalação com notificações ativas recebe os lembretes. Para receber uma vez só, desative as notificações em uma delas.",
+    ],
+    keywords: "ios safari tela de inicio atalho icone instalar pwa",
+  },
+  {
+    slug: "instalar-no-android",
+    category: "primeiros",
+    title: "Instalar o app no Android",
+    summary: "Instale pelo Chrome para abrir em tela cheia, como um app comum.",
+    steps: [
+      "Abra o PROJECT 2027 no Chrome.",
+      "Toque em “Instalar agora” na página inicial ou, no menu ⋮, em “Instalar app” (ou “Adicionar à tela inicial”).",
+      "Confirme. O ícone aparece na tela inicial e na gaveta de apps.",
+    ],
+    tips: ["Se o Chrome não oferecer a instalação, atualize o navegador e tente de novo."],
+    keywords: "android chrome instalar app tela inicial pwa",
+  },
+  {
+    slug: "personalizar-o-painel",
+    category: "primeiros",
+    title: "Personalizar a tela Hoje",
+    summary: "Escolha quais cartões aparecem no painel e em que ordem.",
+    steps: [
+      "Na tela Hoje, toque no botão “Personalizar o painel” (ao lado do sino).",
+      "Ligue ou desligue os cartões que quiser ver.",
+      "Use as setas para mudar a ordem e salve.",
+    ],
+    tips: ["Cartões escondidos não carregam dados, e a tela abre mais rápido."],
+    action: { href: "/hoje", label: "Abrir a tela Hoje" },
+    keywords: "painel cartoes dashboard ordem esconder",
+  },
+  {
+    slug: "cadastrar-ficha",
+    category: "treino",
+    title: "Cadastrar a ficha da academia",
+    summary: "Monte o treino exatamente como recebeu do instrutor ou personal: fichas A, B, C… com séries, cargas e observações.",
+    steps: [
+      "Abra Treino › Fichas e toque em “Nova”.",
+      "Dê um nome (ex.: Treino A), escolha os dias da semana e, se quiser, um horário próprio para essa ficha.",
+      "Toque em “Adicionar exercício” e escreva o nome como está na sua ficha (o app sugere exercícios da biblioteca).",
+      "Informe séries, repetições, carga em kg e descanso. Se cada série for diferente (ex.: 12/10/8 com 20/22,5/25 kg), marque “Diferente em cada série”.",
+      "Anote as observações do instrutor e salve. Depois, use as setas para reorganizar ou o botão de duplicar para repetir um exercício.",
+    ],
+    tips: [
+      "Quando o nome corresponde a um exercício da biblioteca, a demonstração aparece sem trocar o nome da sua ficha.",
+      "O app nunca troca nem gera a ficha do seu instrutor sozinho.",
+    ],
+    action: { href: "/treino/fichas", label: "Abrir minhas fichas" },
+    keywords: "ficha treino abc personal instrutor series repeticoes carga kg exercicio",
+  },
+  {
+    slug: "importar-ficha",
+    category: "treino",
+    title: "Importar uma ficha (texto, foto, captura ou PDF)",
+    summary: "Traga a ficha de outro app ou do papel e confira tudo antes de salvar.",
+    steps: [
+      "Abra Treino › Fichas › Importar.",
+      "Escolha a origem: colar o texto, foto ou captura de tela, arquivo PDF, ou começar do zero.",
+      "Revise o que foi encontrado: nomes, séries, repetições, cargas, descanso e observações. Corrija o que for preciso.",
+      "Toque em “Salvar” para criar as fichas.",
+    ],
+    tips: [
+      "A foto é lida no próprio celular (sem enviar a imagem para ninguém). Fotos nítidas, retas e bem iluminadas dão melhor resultado.",
+      "Nada é salvo antes da sua revisão.",
+      "Com o assistente de IA ativo e permitido para você, também dá para pedir a leitura por IA.",
+    ],
+    action: { href: "/treino/importar", label: "Importar ficha" },
+    keywords: "importar ocr foto print captura pdf texto outro app",
+  },
+  {
+    slug: "treino-ao-vivo",
+    category: "treino",
+    title: "Fazer o treino com a ficha",
+    summary: "Siga a ficha série por série, com o planejado ao lado do que você fez.",
+    steps: [
+      "Em Treino (ou na ficha), toque em “Iniciar”.",
+      "O exercício atual aparece como “Agora”. A coluna “Ficha” mostra a carga e as repetições planejadas de cada série.",
+      "Ajuste a carga e as repetições que fez e toque em ✓ para concluir a série. O descanso começa sozinho e mostra o próximo passo.",
+      "Use a pausa se precisar parar e toque em “Concluir” no fim.",
+      "Se quiser levar as cargas de hoje para a ficha, marque “Atualizar a ficha com as cargas de hoje” ao concluir.",
+    ],
+    tips: ["Mudar a carga durante o treino não altera a ficha, a não ser que você peça ao concluir."],
+    action: { href: "/treino", label: "Abrir o treino" },
+    keywords: "sessao treino ao vivo series descanso cronometro concluir carga",
+  },
+  {
+    slug: "lembrete-da-ficha",
+    category: "treino",
+    title: "Lembrete no horário de cada ficha",
+    summary: "Receba o aviso do treino no dia e no horário da ficha e abra o treino com um toque.",
+    steps: [
+      "Na ficha, escolha os dias da semana e, se quiser, um horário próprio.",
+      "Em Ajustes › Notificações › Treino e movimento, deixe “Treino do dia” ligado e escolha com quanta antecedência avisar.",
+      "No dia, toque na notificação: ela abre direto o treino da ficha.",
+    ],
+    tips: ["Os dias de academia da sua rotina seguem os dias das fichas ativas."],
+    action: { href: "/ajustes#notif-treino", label: "Ajustar o lembrete do treino" },
+    keywords: "lembrete treino horario ficha notificacao academia",
+  },
+  {
+    slug: "link-do-profissional",
+    category: "treino",
+    title: "Dar acesso ao seu personal trainer",
+    summary: "Um link seguro para o profissional ver e ajustar as suas fichas, sem precisar de conta.",
+    steps: [
+      "Abra Ajustes › Acesso do profissional e gere um link.",
+      "Envie o link ao seu personal ou professor.",
+      "Para encerrar o acesso, revogue o link na mesma tela.",
+    ],
+    tips: ["O profissional vê apenas fichas e histórico de treinos — nada de alimentação, agenda, sono ou conversas."],
+    action: { href: "/ajustes#profissional", label: "Abrir o acesso do profissional" },
+    keywords: "personal professor instrutor link compartilhar ficha",
+  },
+  {
+    slug: "planejar-a-semana",
+    category: "alimentacao",
+    title: "Planejar as refeições da semana",
+    summary: "Monte a semana com receitas variadas que respeitam alergias e preferências.",
+    steps: [
+      "Abra Nutrição e toque em “Planejar a semana”.",
+      "O app preenche só os horários vazios, sem repetir pratos em dias seguidos.",
+      "Para trocar uma refeição, toque nela e escolha uma das alternativas.",
+    ],
+    tips: ["Cadastre alergias e alimentos que você não gosta em Ajustes › Alimentação: eles ficam fora das sugestões."],
+    action: { href: "/nutricao", label: "Abrir Nutrição" },
+    keywords: "cardapio plano refeicoes semana receitas alergia",
+  },
+  {
+    slug: "diario-alimentar",
+    category: "alimentacao",
+    title: "Registrar o que você comeu",
+    summary: "Diário alimentar com a tabela brasileira de alimentos, medidas caseiras e código de barras.",
+    steps: [
+      "Abra Nutrição › Diário.",
+      "Busque o alimento pelo nome, leia o código de barras da embalagem ou registre à mão.",
+      "Escolha a medida (colher, xícara, unidade…) e a refeição.",
+    ],
+    tips: ["Para menores de 18 anos, o app não mostra calorias."],
+    action: { href: "/nutricao/diario", label: "Abrir o diário" },
+    keywords: "diario alimentar taco codigo de barras calorias registrar comida",
+  },
+  {
+    slug: "lista-de-compras",
+    category: "alimentacao",
+    title: "Lista de compras e “com o que tenho”",
+    summary: "A lista nasce do seu plano, e a geladeira sugere o que preparar com o que você já tem.",
+    steps: [
+      "Abra Nutrição › Lista de compras para ver os ingredientes do plano da semana.",
+      "Marque o que já comprou ou acrescente itens.",
+      "Em Nutrição › Minha geladeira, cadastre o que tem em casa e veja receitas possíveis.",
+    ],
+    action: { href: "/nutricao/compras", label: "Abrir a lista de compras" },
+    keywords: "lista compras mercado geladeira armario ingredientes",
+  },
+  {
+    slug: "registrar-agua",
+    category: "recuperacao",
+    title: "Registrar a água do dia",
+    summary: "Um toque por copo ou garrafa, com meta ajustada à sua idade.",
+    steps: [
+      "Na tela Hoje (ações rápidas) ou em Nutrição › Água, toque no recipiente que você usou.",
+      "Errou? Use “Desfazer”.",
+      "Para mudar a meta ou os recipientes, use as opções da tela de água.",
+    ],
+    tips: ["Sem internet, o registro fica guardado no aparelho e sincroniza sozinho quando a conexão volta."],
+    action: { href: "/nutricao/agua", label: "Abrir a água" },
+    keywords: "agua hidratacao copo garrafa meta",
+  },
+  {
+    slug: "sono-e-check-in",
+    category: "recuperacao",
+    title: "Sono e check-in de bem-estar",
+    summary: "Registre como dormiu e como acordou para acompanhar a sua recuperação.",
+    steps: [
+      "Abra Recuperação.",
+      "Registre o horário em que dormiu e acordou.",
+      "Faça o check-in: energia, dor muscular, humor e estresse (leva uns 20 segundos).",
+    ],
+    tips: ["A referência de horas de sono muda conforme a idade."],
+    action: { href: "/recuperacao", label: "Abrir Recuperação" },
+    keywords: "sono dormir check-in disposicao recuperacao prontidao",
+  },
+  {
+    slug: "ativar-notificacoes",
+    category: "notificacoes",
+    title: "Ativar as notificações",
+    summary: "Receba os lembretes no celular mesmo com o app fechado.",
+    steps: [
+      "Abra Ajustes › Notificações.",
+      "Toque em “Ativar notificações neste aparelho” e permita quando o aparelho perguntar.",
+      "Toque em “Enviar teste” para conferir.",
+    ],
+    tips: [
+      "No iPhone, abra o app pela Tela de Início (iOS 16.4 ou mais novo); no Safari comum não há notificações.",
+      "Se você bloqueou sem querer: no Android, Configurações › Apps › Chrome (ou PROJECT 2027) › Notificações; no iPhone, Ajustes › Notificações › PROJECT 2027.",
+    ],
+    action: { href: "/ajustes#notificacoes", label: "Abrir as notificações" },
+    keywords: "notificacao push permitir ativar bloqueada nao chega",
+  },
+  {
+    slug: "escolher-lembretes",
+    category: "notificacoes",
+    title: "Escolher lembretes e o resumo do dia",
+    summary: "Ligue só o que faz sentido para você, com horário silencioso e limite por dia.",
+    steps: [
+      "Abra Ajustes › Notificações e role até “O que lembrar”.",
+      "Em cada categoria (Treino, Alimentação, Hidratação, Sono, Hábitos, Agenda…), ligue ou desligue e ajuste os horários.",
+      "Em Resumos, escolha o horário do resumo do dia e o que entra nele.",
+      "Se quiser, ligue o horário silencioso e um limite de lembretes por dia. Salve.",
+    ],
+    tips: ["Para mudar só o dia de hoje, use “Lembretes de hoje”: dá para adiar ou pular um lembrete."],
+    action: { href: "/ajustes#notif-resumos", label: "Ajustar os lembretes" },
+    keywords: "lembretes resumo horario silencioso limite categorias",
+  },
+  {
+    slug: "central-de-notificacoes",
+    category: "notificacoes",
+    title: "Central de notificações",
+    summary: "Veja o histórico do que o app avisou, com lidas e não lidas.",
+    steps: [
+      "Toque no sino da tela Hoje (ou em Mais › Notificações).",
+      "Toque num aviso para abrir a tela dele; ele passa a contar como lido.",
+      "Filtre por categoria ou por não lidas, e use “Marcar todas como lidas” quando quiser.",
+    ],
+    tips: ["O histórico fica guardado por 90 dias. Um aviso repetido, como o da água, substitui o anterior ainda não lido."],
+    action: { href: "/notificacoes", label: "Abrir a central" },
+    keywords: "central notificacoes sino historico lidas nao lidas",
+  },
+  {
+    slug: "seus-dados",
+    category: "conta",
+    title: "Exportar ou excluir os seus dados",
+    summary: "Leve tudo com você ou apague a conta quando quiser.",
+    steps: [
+      "Abra Ajustes › Seus dados.",
+      "“Exportar” baixa um arquivo com todos os seus registros.",
+      "“Excluir conta” apaga a conta e todos os dados, depois da confirmação.",
+    ],
+    action: { href: "/ajustes#dados", label: "Abrir Seus dados" },
+    keywords: "exportar excluir apagar conta lgpd dados",
+  },
+  {
+    slug: "senha-e-aparelhos",
+    category: "conta",
+    title: "Senha e aparelhos conectados",
+    summary: "Troque a senha e encerre o acesso em aparelhos que você não usa mais.",
+    steps: [
+      "Abra Ajustes › Segurança.",
+      "Para trocar a senha, informe a atual e a nova.",
+      "Na lista de aparelhos, desconecte o que não reconhecer, ou saia de todos de uma vez.",
+    ],
+    tips: ["Esqueceu a senha? Na tela Entrar, toque em “Esqueci minha senha”."],
+    action: { href: "/ajustes#seguranca", label: "Abrir Segurança" },
+    keywords: "senha trocar esqueci aparelhos sessoes sair",
+  },
+  {
+    slug: "privacidade",
+    category: "conta",
+    title: "Quem vê os seus dados",
+    summary: "Seus registros são seus: veja o que cada pessoa ou serviço pode acessar.",
+    steps: [
+      "Só você vê seus treinos, refeições, sono, agenda e conversas com o assistente.",
+      "O link do profissional mostra apenas fichas e histórico de treinos.",
+      "A equipe do app só vê o que você escrever numa solicitação de suporte, além dos dados da conta (nome, e-mail e plano).",
+      "O assistente com IA externa só é usado com o seu consentimento, em Ajustes › Assistente.",
+    ],
+    action: { href: "/privacidade", label: "Ler a Política de Privacidade" },
+    keywords: "privacidade lgpd seguranca dados saude quem ve",
+  },
+  {
+    slug: "assistente",
+    category: "conta",
+    title: "Usar o assistente",
+    summary: "Pergunte sobre o seu dia, treino e alimentação; ele só cria ou muda algo depois que você confirma.",
+    steps: [
+      "Abra Assistente (ou o botão redondo no canto da tela).",
+      "Escreva ou dite a pergunta, como “Qual é meu treino de hoje?” ou “O que posso comer agora?”.",
+      "Quando ele sugerir criar ou mudar algo, confira e toque em confirmar.",
+    ],
+    tips: ["A memória do assistente pode ser vista, apagada e exportada em Ajustes › Assistente."],
+    action: { href: "/assistente", label: "Abrir o assistente" },
+    keywords: "assistente ia chat perguntar memoria voz",
+  },
+];
+
+export type HelpFaq = { q: string; a: string };
+
+export const HELP_FAQ: HelpFaq[] = [
+  { q: "O PROJECT 2027 é gratuito?", a: "Sim. Hoje todas as funções do app são gratuitas, sem cobrança." },
+  {
+    q: "O app substitui meu instrutor, médico ou nutricionista?",
+    a: "Não. O app organiza a sua rotina e o que o profissional passou para você. Para dor, lesão ou qualquer condição de saúde, procure um profissional.",
+  },
+  { q: "Preciso de internet?", a: "Para abrir telas novas, sim. O que você registrar numa tela aberta (como séries do treino e água) é guardado e enviado sozinho quando a conexão volta." },
+  { q: "Por que não vejo calorias?", a: "Para menores de 18 anos, o app não mostra calorias nem metas de peso, por cuidado com a saúde." },
+  {
+    q: "Não recebo notificações no iPhone. O que faço?",
+    a: "Abra o app pelo ícone da Tela de Início (iOS 16.4 ou mais novo), ative em Ajustes › Notificações e permita. Confira também Ajustes do iPhone › Notificações › PROJECT 2027.",
+  },
+  {
+    q: "Recebi o mesmo lembrete duas vezes.",
+    a: "Cada lembrete sai uma única vez por aparelho com notificações ativas. Se o app está instalado duas vezes no mesmo celular, as duas instalações recebem: desative as notificações em uma delas.",
+  },
+  { q: "Mudei a carga durante o treino. A ficha muda?", a: "Não. A ficha só muda se, ao concluir o treino, você marcar “Atualizar a ficha com as cargas de hoje”." },
+  { q: "A foto da minha ficha vai para algum servidor?", a: "Não. A leitura da foto é feita no próprio celular. Só o texto que você revisar e salvar fica na sua conta." },
+  { q: "Esqueci a senha.", a: "Na tela Entrar, toque em “Esqueci minha senha”. Se você entra com o Google, use “Continuar com Google”." },
+  { q: "Como apago minha conta?", a: "Em Ajustes › Seus dados › Excluir conta. Todos os seus dados são apagados." },
+  { q: "Posso usar no computador?", a: "Sim, pelo navegador. No computador, o menu fica na lateral." },
+];
+
+/** Busca sem acentos nem maiúsculas em títulos, resumos, passos e palavras-chave. */
+export function normalizeSearch(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function searchHelp(query: string): { articles: HelpArticle[]; faq: HelpFaq[] } {
+  const terms = normalizeSearch(query).split(" ").filter((t) => t.length >= 2);
+  if (terms.length === 0) return { articles: [], faq: [] };
+  const matches = (text: string) => {
+    const hay = normalizeSearch(text);
+    return terms.every((t) => hay.includes(t));
+  };
+  return {
+    articles: HELP_ARTICLES.filter((a) => matches([a.title, a.summary, ...a.steps, ...(a.tips ?? []), a.keywords ?? ""].join(" "))),
+    faq: HELP_FAQ.filter((f) => matches(`${f.q} ${f.a}`)),
+  };
+}
+
+export function helpArticle(slug: string): HelpArticle | undefined {
+  return HELP_ARTICLES.find((a) => a.slug === slug);
+}

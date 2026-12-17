@@ -194,7 +194,7 @@ export async function resolveSnoozedUrl(userId: string, url: string): Promise<st
 }
 
 /** Preferências de aviso no celular para convites e comunicados (padrão: ligados). */
-export async function pushAllowed(userId: string, key: "invites" | "announcements"): Promise<boolean> {
+export async function pushAllowed(userId: string, key: "invites" | "announcements" | "support"): Promise<boolean> {
   const [row] = await db.select({ prefs: profiles.notificationPrefs }).from(profiles).where(eq(profiles.userId, userId)).limit(1);
   return row?.prefs?.[key] !== false;
 }

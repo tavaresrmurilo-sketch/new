@@ -4,6 +4,7 @@ import {
   Dumbbell,
   Gift,
   House,
+  LifeBuoy,
   MessageCircle,
   Moon,
   Settings,
@@ -24,6 +25,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/assistente", label: "Assistente", icon: MessageCircle },
   { href: "/notificacoes", label: "Notificações", icon: Bell },
   { href: "/convites", label: "Convidar amigos", icon: Gift },
+  { href: "/ajuda", label: "Ajuda", icon: LifeBuoy },
   { href: "/ajustes", label: "Ajustes", icon: Settings },
 ];
 

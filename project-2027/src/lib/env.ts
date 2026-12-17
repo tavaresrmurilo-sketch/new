@@ -181,3 +181,9 @@ export function googleConfig(): { clientId: string; clientSecret: string } | nul
   if (!clientId || !clientSecret) return null;
   return { clientId, clientSecret };
 }
+
+/** Versão publicada (7 primeiros caracteres do commit na Vercel; "local" fora dela). */
+export function appVersion(): string {
+  const sha = process.env.VERCEL_GIT_COMMIT_SHA?.trim();
+  return sha ? sha.slice(0, 7) : "local";
+}

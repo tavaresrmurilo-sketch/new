@@ -2,7 +2,7 @@
 
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/field";
-import { claimFirstAdmin, createAnnouncement, deleteUserAccount } from "../actions";
+import { adminReplyTicket, claimFirstAdmin, createAnnouncement, deleteUserAccount } from "../actions";
 
 export function DeleteUserForm({ id }: { id: string }) {
   return (
@@ -58,6 +58,18 @@ export function ClaimAdminForm() {
       <SubmitButton size="lg" className="w-full">
         Ativar administração
       </SubmitButton>
+    </ActionForm>
+  );
+}
+
+export function AdminReplyForm({ id }: { id: string }) {
+  return (
+    <ActionForm action={adminReplyTicket} resetOnSuccess className="space-y-3">
+      <input type="hidden" name="id" value={id} />
+      <Field label="Resposta da equipe" htmlFor="adm-reply" hint="A pessoa vê a resposta na solicitação e recebe um aviso na central de notificações (o texto não vai na notificação).">
+        <Textarea id="adm-reply" name="body" rows={5} required minLength={2} maxLength={3000} />
+      </Field>
+      <SubmitButton>Enviar resposta</SubmitButton>
     </ActionForm>
   );
 }
