@@ -162,6 +162,54 @@ async function failureFrom(res: Response): Promise<CalendarFailure> {
   return classifyCalendarError(res.status, body);
 }
 
+export type CalendarAccessCheck = { refresh: "ok" | string; read: "ok" | string };
+
+/**
+ * Verificação da conexão sem ler nem criar eventos: renova o acesso com o token de renovação
+ * guardado e consulta a agenda pedindo só o tipo da resposta (fields=kind). Confirma o token, a
+ * API do Google Agenda ativa no projeto e a permissão da agenda. Atualiza o aviso em Ajustes.
+ */
+export async function checkCalendarAccess(userId: string): Promise<CalendarAccessCheck> {
+  const cfg = googleConfig();
+  const account = await getGoogleAccount(userId);
+  if (!cfg || !account) return { refresh: "nao_conectado", read: "nao_conectado" };
+  let token: string;
+  try {
+    const renewed = await tokenRequest({
+      client_id: cfg.clientId,
+      client_secret: cfg.clientSecret,
+      refresh_token: decrypt(account.refreshTokenEnc),
+      grant_type: "refresh_token",
+    });
+    token = renewed.access_token;
+    await db
+      .update(googleAccounts)
+      .set({ accessTokenEnc: encrypt(renewed.access_token), accessTokenExpiresAt: new Date(Date.now() + (renewed.expires_in - 60) * 1000) })
+      .where(eq(googleAccounts.userId, userId));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "erro";
+    await db.update(googleAccounts).set({ lastError: tokenErrorMessage(message) }).where(eq(googleAccounts.userId, userId));
+    return { refresh: message, read: "nao_testado" };
+  }
+  try {
+    const params = new URLSearchParams({ maxResults: "1", timeMin: new Date().toISOString(), fields: "kind" });
+    const res = await fetch(`${API}/calendars/${encodeURIComponent(account.calendarId)}/events?${params}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(8000),
+      cache: "no-store",
+    });
+    if (!res.ok) {
+      const failed = await failureFrom(res);
+      await recordCalendarResult(userId, failed);
+      return { refresh: "ok", read: failed.code };
+    }
+    await recordCalendarResult(userId, null);
+    return { refresh: "ok", read: "ok" };
+  } catch {
+    return { refresh: "ok", read: "rede" };
+  }
+}
+
 export async function disconnectGoogle(userId: string): Promise<void> {
   const account = await getGoogleAccount(userId);
   if (account) {

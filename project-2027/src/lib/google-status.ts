@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { events, googleAccounts, oauthAccounts } from "@/lib/db/schema";
 import { googleConfig } from "@/lib/env";
 import { isEnabled } from "@/lib/flags";
-import { googleRedirectUri } from "@/lib/google";
+import { checkCalendarAccess, googleRedirectUri } from "@/lib/google";
 
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 
@@ -87,4 +87,15 @@ export async function googleSetup() {
     redirectUris: { login: googleLoginRedirectUri(), agenda: googleRedirectUri() },
     agendaFlagEnabled: await isEnabled("google_agenda"),
   };
+}
+
+/**
+ * Verifica as conexões mais recentes com o Google Agenda (no máximo 3), só pelo resultado: o
+ * acesso renovou? a agenda respondeu? Não devolve nem lê eventos, e-mails ou nomes.
+ */
+export async function verifyCalendarConnections(limit = 3) {
+  const rows = await db.select({ userId: googleAccounts.userId }).from(googleAccounts).orderBy(desc(googleAccounts.connectedAt)).limit(limit);
+  const results = [];
+  for (const row of rows) results.push(await checkCalendarAccess(row.userId));
+  return { checked: rows.length, results };
 }

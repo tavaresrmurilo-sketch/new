@@ -159,7 +159,7 @@ Na tela do Google, a permissão da agenda pode vir com uma caixa de seleção: e
 - se o Google aceita o cliente e o segredo (troca um código inválido de propósito: "invalid_grant" quer dizer que cliente e segredo estão certos);
 - o uso em números: contas que entram com o Google, agendas conectadas, erros e compromissos enviados.
 
-Ela nunca mostra o cliente, o segredo, tokens ou e-mails. O mesmo resumo aparece em **Administração → Sistema**.
+Com `?verificar=agenda`, ela também confere as três conexões mais recentes: renova o acesso e consulta a agenda pedindo só o tipo da resposta. Assim nenhum evento é lido ou criado. Ela nunca mostra o cliente, o segredo, tokens ou e-mails. O mesmo resumo aparece em **Administração → Sistema**.
 
 ### E-mails: confirmação de conta, nova senha e autorização do responsável
 
