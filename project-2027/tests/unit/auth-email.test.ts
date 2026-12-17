@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { parseIdToken } from "@/lib/auth/google-login";
 import { maskEmail } from "@/lib/auth/pending-email";
 import { deliveryFromEvents, isFreeMailbox } from "@/lib/email/delivery-state";
-import { classifyBrevoError, classifyNetworkError, classifyResendError, failureLogText, sanitizeProviderMessage } from "@/lib/email/errors";
+import { classifyBrevoError, classifyNetworkError, classifyResendError, failureLogText, isDuplicateOfAcceptedSend, sanitizeProviderMessage } from "@/lib/email/errors";
 import { isTestRecipient } from "@/lib/email/send";
 import { existingAccountEmail, firstName, guardianEmail, passwordChangedEmail, passwordResetEmail, testEmail, verificationEmail } from "@/lib/email/templates";
 import { brevoKeyKind, emailConfig, emailFromVariable } from "@/lib/env";
@@ -137,11 +137,20 @@ describe("falhas de envio traduzidas a partir da resposta da Brevo", () => {
     expect(sanitizeProviderMessage("a\n  b   c")).toBe("a b c");
   });
 
-  it("rede e tempo esgotado: só a falha de conexão é repetida (o provedor pode ter aceitado o e-mail)", () => {
+  it("rede e tempo esgotado: tempo esgotado só é repetido com chave de idempotência", () => {
     const timeout = new Error("The operation was aborted due to timeout");
     timeout.name = "TimeoutError";
     expect(classifyNetworkError(timeout)).toMatchObject({ code: "tempo_esgotado", retryable: false, status: null });
+    expect(classifyNetworkError(timeout, { idempotent: true })).toMatchObject({ code: "tempo_esgotado", retryable: true });
     expect(classifyNetworkError(new TypeError("fetch failed"))).toMatchObject({ code: "rede", retryable: true });
+  });
+
+  it("chave de idempotência repetida (duplicate_parameter) quer dizer que a primeira tentativa foi aceita", () => {
+    const duplicate = classifyBrevoError(400, { code: "duplicate_parameter", message: "Request with this idempotency key was already processed" });
+    expect(duplicate.providerCode).toBe("duplicate_parameter");
+    expect(isDuplicateOfAcceptedSend(duplicate)).toBe(true);
+    expect(isDuplicateOfAcceptedSend(classifyBrevoError(400, { code: "invalid_parameter", message: "x" }))).toBe(false);
+    expect(isDuplicateOfAcceptedSend(classifyBrevoError(401, { code: "duplicate_parameter" }))).toBe(false);
   });
 
   it("Resend: chave, cota e domínio", () => {
@@ -184,6 +193,9 @@ describe("aparência dos e-mails (identidade do app)", () => {
     expect(mail.html).toContain('href="https://app.test/privacidade"');
     expect(mail.html).toContain('href="https://app.test/termos"');
     expect(mail.html).toContain("Se o botão não funcionar");
+    // O endereço por extenso é texto (não link): fica fora do rastreio de cliques do provedor.
+    expect(mail.html).toContain('<span style="color:#0a6b74;word-break:break-all">https://app.test/verificar-email?token=abc</span>');
+    expect(mail.html.match(/href="https:\/\/app\.test\/verificar-email\?token=abc"/g)).toHaveLength(1);
     expect(mail.text).toContain("Abrir o PROJECT 2027: https://app.test");
   });
 

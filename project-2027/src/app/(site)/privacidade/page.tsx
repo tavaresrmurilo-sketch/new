@@ -146,7 +146,8 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Serviço de envio de e-mails</strong> (Brevo ou Resend, conforme a configuração) — apenas seu e-mail e o conteúdo das mensagens de conta
-            (confirmação de e-mail, nova senha, aviso de alteração de senha e pedido de autorização do responsável). Nenhum dado de saúde vai por e-mail.
+            (confirmação de e-mail, nova senha, aviso de alteração de senha e pedido de autorização do responsável). Nenhum dado de saúde vai por e-mail. O serviço
+            registra a entrega e, como estatística dele, a abertura e os cliques nos links das mensagens; o app consulta apenas se cada mensagem foi entregue.
           </li>
         </ul>
         <p>

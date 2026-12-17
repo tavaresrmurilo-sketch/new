@@ -174,6 +174,14 @@ Sem um serviço de e-mail, o app funciona, mas não confirma e-mails, não ofere
 
 O app aceita o nome `EMAIL_FORM` (letras trocadas) como se fosse `EMAIL_FROM` e avisa no painel: variáveis "sensíveis" da Vercel não podem ser renomeadas, só recriadas.
 
+**Como a Brevo entrega (conferido com e-mails reais em dezembro de 2026):**
+
+- Remetente de provedor gratuito (Gmail, Yahoo...): a Brevo mostra o nome configurado ("PROJECT 2027"), mas troca o endereço por um do domínio dela (`...@NNNNNNNN.brevosend.com`) e põe o e-mail original como "Responder para". É o que mantém a autenticação (DKIM/DMARC) válida. Para exibir um endereço próprio, é preciso um domínio próprio autenticado na Brevo.
+- Links e abertura: no plano gratuito, a Brevo reescreve os links clicáveis para um domínio de rastreio (`*.sendibt3.com`), que redireciona ao app, e acrescenta o pixel de abertura. Pela documentação, o pixel só pode ser removido no plano Enterprise e o rastreio de cliques não muda. Por isso cada e-mail também traz o endereço do link escrito por extenso, como texto, e esse endereço leva direto ao app.
+- Corpo: a Brevo usa um único tipo de corpo por envio, então o app envia só o HTML.
+- Repetição segura: cada envio leva uma chave de idempotência (`idempotencyKey`, válida por 30 minutos). Se a resposta da Brevo se perde e o app tenta de novo, o e-mail não sai em dobro.
+- Entrega: o app consulta os eventos de cada e-mail (entregue, adiado, devolvido, bloqueado, spam) a cada 15 minutos, no máximo 4 consultas por rodada (o limite da Brevo é 5 por minuto).
+
 **Resend** também funciona (`RESEND_API_KEY`), mas só envia para qualquer pessoa depois de verificar um domínio próprio.
 
 Os links e o teto diário ficam no banco (tabelas `email_tokens` e `email_log`, com o destinatário guardado só como HMAC). Nenhum dado de saúde vai por e-mail.

@@ -27,6 +27,8 @@ export type EmailFailure = {
   retryable: boolean;
   /** Resumo da mensagem do provedor, sem e-mails. */
   detail: string;
+  /** Código de erro devolvido pelo provedor (ex.: "duplicate_parameter"), quando houver. */
+  providerCode?: string;
 };
 
 /** O que fazer em cada caso (mostrado no painel administrativo). */
@@ -69,7 +71,7 @@ export function classifyBrevoError(status: number, body: unknown): EmailFailure 
   const message = field(body, "message");
   const text = `${code} ${message}`.toLowerCase();
   const detail = sanitizeProviderMessage([code, message].filter(Boolean).join(": ")) || `HTTP ${status}`;
-  const failure = (c: EmailFailureCode, retryable = false): EmailFailure => ({ code: c, status, retryable, detail });
+  const failure = (c: EmailFailureCode, retryable = false): EmailFailure => ({ code: c, status, retryable, detail, ...(code ? { providerCode: code } : {}) });
 
   // Bloqueio de IP desconhecido: "We have detected you are using an unrecognised IP address ...".
   if ((status === 401 || status === 403) && /unrecogni[sz]ed ip|ip address|authori[sz]ed_?ips|\bip\b.*(not|un)\s?(allowed|authori)/.test(text)) {
@@ -107,13 +109,24 @@ export function classifyResendError(status: number, body: unknown): EmailFailure
   return failure("desconhecido");
 }
 
-/** Falha antes de qualquer resposta (conexão recusada, DNS, tempo esgotado). */
-export function classifyNetworkError(error: unknown): EmailFailure {
+/**
+ * Falha antes de qualquer resposta (conexão recusada, DNS, tempo esgotado). Tempo esgotado só é
+ * repetido quando o envio leva chave de idempotência: sem ela, o provedor pode ter aceitado o
+ * e-mail e só não respondeu a tempo, e a nova tentativa mandaria um segundo e-mail.
+ */
+export function classifyNetworkError(error: unknown, options: { idempotent?: boolean } = {}): EmailFailure {
   const name = error instanceof Error ? error.name : "";
   const message = error instanceof Error ? error.message : String(error);
-  // Tempo esgotado não é repetido: o provedor pode ter aceitado o e-mail e só não respondeu a tempo.
-  if (name === "TimeoutError" || name === "AbortError") return { code: "tempo_esgotado", status: null, retryable: false, detail: "Sem resposta em 8 s." };
+  if (name === "TimeoutError" || name === "AbortError") return { code: "tempo_esgotado", status: null, retryable: Boolean(options.idempotent), detail: "Sem resposta em 8 s." };
   return { code: "rede", status: null, retryable: true, detail: sanitizeProviderMessage(message) || "Falha de conexão." };
+}
+
+/**
+ * Na nova tentativa com a mesma chave de idempotência, a Brevo responde "duplicate_parameter" se
+ * já tinha aceitado o primeiro pedido (documentação: chave válida por 30 minutos). Isso é sucesso.
+ */
+export function isDuplicateOfAcceptedSend(failure: EmailFailure): boolean {
+  return failure.status === 400 && failure.providerCode === "duplicate_parameter";
 }
 
 /** Texto guardado no registro do envio (código + resumo). */
