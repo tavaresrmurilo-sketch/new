@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getSession } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { snoozedReminders } from "@/lib/db/schema";
+import { resolveSnoozedUrl } from "@/lib/notifications";
 
 export const dynamic = "force-dynamic";
 
@@ -41,11 +42,13 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ error: "Lembrete inválido." }, { status: 400 });
   const [row] = await db.select({ n: count() }).from(snoozedReminders).where(eq(snoozedReminders.userId, session.user.id));
   if ((row?.n ?? 0) >= MAX_PENDING) return NextResponse.json({ error: "Muitos lembretes adiados." }, { status: 429 });
+  // O aviso chega com o link da central ("/notificacoes/abrir/<id>"): guarda a tela de destino.
+  const url = await resolveSnoozedUrl(session.user.id, parsed.data.url);
   await db.insert(snoozedReminders).values({
     userId: session.user.id,
     title: parsed.data.title,
     body: parsed.data.body,
-    url: parsed.data.url,
+    url,
     tag: parsed.data.tag ?? null,
     sendAt: new Date(Date.now() + SNOOZE_MINUTES * 60_000),
   });

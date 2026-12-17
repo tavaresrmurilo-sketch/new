@@ -8,7 +8,7 @@ import { db } from "@/lib/db";
 import * as t from "@/lib/db/schema";
 import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
 import { runReminders } from "@/lib/reminders-runner";
-import { actAs, createUser, form, signOut, today, type TestUser } from "./helpers";
+import { actAs, createUser, form, notificationTarget, signOut, today, type TestUser } from "./helpers";
 
 const push = vi.hoisted(() => ({ sent: [] as Array<{ endpoint: string; title: string; body: string; url: string; snooze?: boolean }> }));
 vi.mock("web-push", () => ({
@@ -101,7 +101,8 @@ describe("notificações: silêncio, limite e adiar", () => {
     push.sent = [];
     const result = await runReminders(new Date());
     expect(result.snoozed).toBeGreaterThanOrEqual(1);
-    expect(push.sent.some((p) => p.title === "Hora de alongar" && p.url === "/recuperacao/mobilidade" && p.endpoint.endsWith("/silencio"))).toBe(true);
+    const delivered = push.sent.find((p) => p.title === "Hora de alongar" && p.endpoint.endsWith("/silencio"));
+    expect(await notificationTarget(delivered?.url)).toBe("/recuperacao/mobilidade");
     expect(await db.select().from(t.snoozedReminders).where(eq(t.snoozedReminders.title, "Hora de alongar"))).toEqual([]);
   });
 

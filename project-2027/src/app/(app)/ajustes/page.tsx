@@ -288,7 +288,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
           </Link>
           <div className="mt-6 border-t border-line pt-5">
             <h3 className="mb-3 text-[15px] font-semibold text-fg">O que lembrar</h3>
-            <NotificationPrefsForm prefs={{ ...DEFAULT_NOTIFICATION_PREFS, ...profile.notificationPrefs }} />
+            <NotificationPrefsForm prefs={{ ...DEFAULT_NOTIFICATION_PREFS, ...profile.notificationPrefs }} wakeTime={profile.wakeTime} />
           </div>
         </Section>
 

@@ -392,21 +392,22 @@ function ImportReview({
                     <div className="min-w-0 flex-1 space-y-2">
                       <input aria-label={`Exercício ${i + 1} da ${sheet.name}`} value={ex.name} onChange={(e) => updateExercise(sheet.key, ex.key, { name: e.target.value })} placeholder="Nome do exercício, como na ficha" maxLength={80} className={fieldClass} />
                       <p className="text-xs text-dim">{match ? `Com demonstração (${match.name})` : ex.name.trim().length >= 3 ? "Exercício novo, com o nome da sua ficha" : ""}</p>
-                      <div className="grid grid-cols-[4.5rem_1fr_1fr_5rem] gap-2">
-                        <label>
+                      {/* Celular: 2 colunas (cargas e repetições por série, como "20/22,5/25", precisam de espaço); telas maiores: 4. */}
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-[4.5rem_1fr_1fr_5.5rem]">
+                        <label className="min-w-0">
                           <span className="mb-1 block text-[11px] text-muted">Séries</span>
                           <input value={ex.sets} onChange={(e) => updateExercise(sheet.key, ex.key, { sets: e.target.value.replace(/\D/g, "").slice(0, 2), guessed: false })} inputMode="numeric" className={cn(fieldClass, "text-center", ex.guessed && "border-warn")} aria-label={`Séries de ${ex.name || `exercício ${i + 1}`}`} />
                         </label>
-                        <label>
+                        <label className="min-w-0">
                           <span className="mb-1 block text-[11px] text-muted">Repetições</span>
                           <input value={ex.reps} onChange={(e) => updateExercise(sheet.key, ex.key, { reps: e.target.value })} placeholder="10 ou 12/10/8" maxLength={60} className={cn(fieldClass, "text-center")} aria-label={`Repetições de ${ex.name || `exercício ${i + 1}`}`} />
                         </label>
-                        <label>
+                        <label className="min-w-0">
                           <span className="mb-1 block text-[11px] text-muted">Carga (kg)</span>
                           <input value={ex.loads} onChange={(e) => updateExercise(sheet.key, ex.key, { loads: e.target.value.replace(/[^\d.,/]/g, "") })} placeholder="20 ou 20/25/30" maxLength={60} inputMode="decimal" className={cn(fieldClass, "text-center")} aria-label={`Carga de ${ex.name || `exercício ${i + 1}`}`} />
                         </label>
-                        <label>
-                          <span className="mb-1 block text-[11px] text-muted">Desc. (s)</span>
+                        <label className="min-w-0">
+                          <span className="mb-1 block text-[11px] text-muted">Descanso (s)</span>
                           <input value={ex.rest} onChange={(e) => updateExercise(sheet.key, ex.key, { rest: e.target.value.replace(/\D/g, "").slice(0, 3) })} inputMode="numeric" className={cn(fieldClass, "text-center")} aria-label={`Descanso de ${ex.name || `exercício ${i + 1}`} em segundos`} />
                         </label>
                       </div>

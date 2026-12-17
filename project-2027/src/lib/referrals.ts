@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { and, count, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { referrals, users } from "@/lib/db/schema";
+import { notify, pushAllowed } from "@/lib/notifications";
 import {
   decideReferral,
   emailIdentity,
@@ -103,8 +104,8 @@ export async function attachReferral(input: { referredId: string; referredEmail:
  * diária e quando a pessoa abre "Convidar amigos" (só os convites dela).
  */
 export async function evaluateReferrals(now = new Date(), referrerId?: string): Promise<{ validated: number; expired: number }> {
-  const result = await db.execute<{ id: string; created_at: string | Date; onboarded: boolean; active_days: string | number }>(sql`
-    select r.id, r.created_at,
+  const result = await db.execute<{ id: string; referrer_id: string; created_at: string | Date; onboarded: boolean; active_days: string | number }>(sql`
+    select r.id, r.referrer_id, r.created_at,
       exists (select 1 from profiles p where p.user_id = r.referred_id and p.onboarded_at is not null) as onboarded,
       (select count(distinct d.date) from daily_activity d
         where d.user_id = r.referred_id and d.date <= (r.created_at + make_interval(days => ${REFERRAL_RULES.windowDays}))::date) as active_days
@@ -117,14 +118,34 @@ export async function evaluateReferrals(now = new Date(), referrerId?: string): 
   for (const row of result.rows) {
     const decision = decideReferral({ createdAt: new Date(row.created_at), now, onboarded: Boolean(row.onboarded), activeDays: Number(row.active_days) });
     if (decision.status === "pendente") continue;
-    await db
+    const changed = await db
       .update(referrals)
       .set({ status: decision.status, reason: decision.reason ?? null, decidedAt: now })
-      .where(and(eq(referrals.id, row.id), eq(referrals.status, "pendente")));
-    if (decision.status === "valida") validated++;
-    else expired++;
+      .where(and(eq(referrals.id, row.id), eq(referrals.status, "pendente")))
+      .returning({ id: referrals.id });
+    if (decision.status === "valida") {
+      validated++;
+      // Avisa quem convidou (sem dizer quem entrou); falha no aviso não desfaz a validação.
+      if (changed.length > 0) await notifyReferralValidated(row.referrer_id, row.id, now).catch((err) => console.error("[convites] aviso", err));
+    } else expired++;
   }
   return { validated, expired };
+}
+
+/** Central de notificações (e celular, se a pessoa permitir): um convite foi validado. */
+async function notifyReferralValidated(referrerId: string, referralId: string, now: Date): Promise<void> {
+  await notify(
+    referrerId,
+    {
+      category: "convites",
+      title: "Convite validado",
+      body: "Uma pessoa que você convidou já está usando o PROJECT 2027. Obrigado por indicar!",
+      url: "/convites",
+      tag: "convite",
+      dedupeKey: `convite:${referralId}`,
+    },
+    { push: await pushAllowed(referrerId, "invites"), now },
+  );
 }
 
 export type ReferralStats = {

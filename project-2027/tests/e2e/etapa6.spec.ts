@@ -72,6 +72,7 @@ test.describe("Etapa 6: aparência", () => {
       "/treino/evolucao",
       "/treino/importar",
       "/convites",
+      "/notificacoes",
       "/nutricao",
       "/nutricao/agua",
       "/nutricao/diario",

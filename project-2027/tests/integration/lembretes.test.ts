@@ -4,7 +4,7 @@ import { GET as cronReminders } from "@/app/api/cron/reminders/route";
 import { db } from "@/lib/db";
 import { habitLogs, habits, profiles, pushSubscriptions } from "@/lib/db/schema";
 import { runReminders } from "@/lib/reminders-runner";
-import { createUser, register, today, type TestUser } from "./helpers";
+import { createUser, notificationTarget, register, today, type TestUser } from "./helpers";
 
 // Serviço de push simulado: guarda o que seria enviado a cada aparelho.
 const push = vi.hoisted(() => ({ sent: [] as Array<{ endpoint: string; title: string; body: string; url: string }> }));
@@ -67,8 +67,11 @@ describe("lembretes na nuvem (executor do cron)", () => {
 
     const toU1 = push.sent.filter((s) => s.endpoint.endsWith("/u1"));
     const toU2 = push.sent.filter((s) => s.endpoint.endsWith("/u2-celular"));
-    const habitsU1 = toU1.find((s) => s.url === "/hoje#habitos");
-    const habitsU2 = toU2.find((s) => s.url === "/hoje#habitos");
+    // O aviso leva o link da central de notificações, que abre a tela dos hábitos.
+    const habitsU1 = toU1.find((s) => /hábitos? hoje$/.test(s.title));
+    const habitsU2 = toU2.find((s) => /hábitos? hoje$/.test(s.title));
+    expect(await notificationTarget(habitsU1?.url)).toBe("/hoje#habitos");
+    expect(await notificationTarget(habitsU2?.url)).toBe("/hoje#habitos");
     expect(habitsU1?.title).toBe("Faltam 2 hábitos hoje");
     expect(habitsU1?.body).toContain("Proteína nas principais refeições");
     expect(habitsU1?.body).not.toContain("Beber água");

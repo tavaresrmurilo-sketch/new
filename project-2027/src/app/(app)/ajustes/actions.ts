@@ -20,14 +20,16 @@ import { pingAnthropic } from "@/lib/ai/anthropic";
 import { pingOpenAi } from "@/lib/ai/openai";
 import { getContext } from "@/lib/context";
 import { db } from "@/lib/db";
-import { googleAccounts, oauthAccounts, profiles, sessions, shareLinks, users, type MealTimes, type NotificationPrefs } from "@/lib/db/schema";
+import { googleAccounts, notifications, oauthAccounts, profiles, sessions, shareLinks, users, type MealTimes, type NotificationPrefs } from "@/lib/db/schema";
 import { aiConfig } from "@/lib/env";
 import { disconnectGoogle, getGoogleAccount } from "@/lib/google";
 import { ALLERGEN_LABEL, DIET_LABEL } from "@/lib/nutrition/ingredients";
 import { MEAL_SLOTS } from "@/lib/nutrition/slots";
 import { DEFAULT_NOTIFICATION_PREFS, isValidTimezone } from "@/lib/profile-defaults";
 import { ACTIVITIES, ADULT_AGE, ageOn, isLevel, isPlace, sanitizeGoals } from "@/lib/profile-options";
-import { countSubscriptions, pushAvailable, sendPush } from "@/lib/push";
+import { notify } from "@/lib/notifications";
+import { SUMMARY_ITEMS } from "@/lib/notification-categories";
+import { countSubscriptions, pushAvailable } from "@/lib/push";
 import { hashShareToken, listActiveShareLinks, MAX_ACTIVE_LINKS, newShareToken } from "@/lib/share-links";
 import { zonedNow } from "@/lib/dates";
 import { checkbox, formToObject, splitList, zEmail, zIntIn, zOptionalDate, zOptionalText, zTime, zUuid, zWeekdays } from "@/lib/validation";
@@ -356,6 +358,8 @@ const notificationSchema = z.object({
   quietStart: zTime,
   quietEnd: zTime,
   maxPerDay: zIntIn(0, 20, "Máximo de lembretes por dia"),
+  // Vazio = 5 minutos depois de acordar.
+  summaryTime: z.union([z.literal(""), zTime]).optional().default(""),
 });
 
 export async function updateNotificationPrefs(formData: FormData): Promise<ActionResult> {
@@ -379,10 +383,14 @@ export async function updateNotificationPrefs(formData: FormData): Promise<Actio
     quietHours: checkbox(formData, "quietHours"),
     weeklyReview: checkbox(formData, "weeklyReview"),
     recovery: checkbox(formData, "recovery"),
+    summaryItems: SUMMARY_ITEMS.map((i) => i.key).filter((k) => formData.getAll("summaryItems").includes(k)),
+    invites: checkbox(formData, "invites"),
+    announcements: checkbox(formData, "announcements"),
   };
+  if (prefs.dailySummary && prefs.summaryItems?.length === 0) return fail("Escolha pelo menos um item para o resumo do dia (ou desligue o resumo).");
   if (prefs.quietHours && prefs.quietStart === prefs.quietEnd) return fail("O horário silencioso precisa ter início e fim diferentes.");
   await saveProfile(user.id, { notificationPrefs: prefs });
-  return done("Lembretes atualizados.");
+  return done("Notificações atualizadas.");
 }
 
 export async function sendTestNotification(): Promise<ActionResult> {
@@ -392,8 +400,17 @@ export async function sendTestNotification(): Promise<ActionResult> {
   const key = `pushtest:${user.id}`;
   if (await isRateLimited(key, 5, 10)) return fail("Muitos testes seguidos. Aguarde alguns minutos.");
   await recordAttempt(key, false);
-  const result = await sendPush(user.id, { title: "PROJECT 2027", body: "Tudo certo: as notificações estão chegando neste aparelho.", url: "/ajustes#notificacoes", tag: "teste" });
-  if (result.sent === 0) return fail("Não foi possível entregar. Desative e ative de novo as notificações neste aparelho.");
+  // Também entra na central de notificações (o teste anterior ainda não lido é substituído).
+  const result = await notify(
+    user.id,
+    { category: "sistema", title: "PROJECT 2027", body: "Tudo certo: as notificações estão chegando neste aparelho.", url: "/ajustes#notificacoes", tag: "teste", dedupeKey: `teste:${Date.now()}` },
+    { push: true },
+  );
+  if (result.sent === 0) {
+    if (result.id) await db.delete(notifications).where(and(eq(notifications.id, result.id), eq(notifications.userId, user.id)));
+    return fail("Não foi possível entregar. Desative e ative de novo as notificações neste aparelho.");
+  }
+  revalidateApp();
   return done(result.sent === 1 ? "Notificação enviada." : `Notificação enviada para ${result.sent} aparelhos.`);
 }
 

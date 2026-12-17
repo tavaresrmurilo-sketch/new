@@ -24,6 +24,10 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
   maxPerDay: 0,
   weeklyReview: true,
   recovery: true,
+  summaryTime: "",
+  summaryItems: ["treino", "agenda", "tarefas"],
+  invites: true,
+  announcements: true,
 };
 
 export function isValidTimezone(tz: string): boolean {

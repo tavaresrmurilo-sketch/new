@@ -120,6 +120,13 @@
       "when": 1797450390413,
       "tag": "0016_exclusao_conta_treinos",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797451623635,
+      "tag": "0017_central_notificacoes",
+      "breakpoints": true
     }
   ]
 }

@@ -150,3 +150,17 @@ export async function createUser(options: { signup?: SignupInput; onboarding?: S
   await expectRedirect(completeOnboarding(onboardingForm(options.onboarding)), "/hoje");
   return user;
 }
+
+/**
+ * Tela de destino de um aviso enviado ao celular: o push leva o link da central
+ * ("/notificacoes/abrir/<id>"), que marca como lido e abre a tela guardada na notificação.
+ */
+export async function notificationTarget(pushUrl: string | undefined): Promise<string | null> {
+  const id = /^\/notificacoes\/abrir\/([0-9a-f-]{36})$/.exec(pushUrl ?? "")?.[1];
+  if (!id) return null;
+  const { db } = await import("@/lib/db");
+  const { notifications } = await import("@/lib/db/schema");
+  const { eq } = await import("drizzle-orm");
+  const [row] = await db.select({ url: notifications.url }).from(notifications).where(eq(notifications.id, id));
+  return row?.url ?? null;
+}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
-import { applyDailyCap, computeReminders, inQuietHours, selectDue, withinAwakeWindow, type ReminderInput } from "@/lib/reminders";
+import type { SummaryItem } from "@/lib/db/schema";
+import { applyDailyCap, computeReminders, inQuietHours, selectDue, summaryMinutes, withinAwakeWindow, type ReminderInput } from "@/lib/reminders";
 
 const input = (patch: Partial<ReminderInput> = {}): ReminderInput => ({
   date: "2026-12-07",
@@ -217,5 +218,37 @@ describe("silêncio, limite diário, adiar e novos lembretes", () => {
     const rec = byKey(computeReminders(input({ intenseYesterday: true })));
     expect(rec.get("recuperacao:2026-12-07")).toMatchObject({ at: 8 * 60, url: "/recuperacao", priority: 3 });
     expect(byKey(computeReminders(input({ intenseYesterday: false }))).has("recuperacao:2026-12-07")).toBe(false);
+  });
+});
+
+describe("resumo do dia personalizável", () => {
+  it("sem escolha, continua igual: 5 min depois de acordar, com treino, compromissos e tarefas", () => {
+    const r = byKey(computeReminders(input()));
+    expect(r.get("resumo:2026-12-07")).toMatchObject({ at: 7 * 60 + 5, title: "Bom dia! Seu dia", body: "Hoje: academia às 16:00 (Ficha A), 2 compromissos, 3 tarefas.", url: "/hoje" });
+  });
+
+  it("no horário escolhido e só com os itens escolhidos, na ordem fixa", () => {
+    const prefs = { ...DEFAULT_NOTIFICATION_PREFS, summaryTime: "08:15", summaryItems: ["sono", "agua", "refeicoes"] as SummaryItem[] };
+    const r = byKey(computeReminders(input({ prefs, pendingHabits: ["Ler 10 páginas"] })));
+    const s = r.get("resumo:2026-12-07")!;
+    expect(s.at).toBe(8 * 60 + 15);
+    expect(s.body).toBe("Hoje: 1 refeição planejada, meta de água: 2 L, dormir às 22:30.");
+  });
+
+  it("hábitos do dia e tarde da noite: o título acompanha o horário", () => {
+    const prefs = { ...DEFAULT_NOTIFICATION_PREFS, summaryTime: "19:00", summaryItems: ["habitos"] as SummaryItem[] };
+    const s = byKey(computeReminders(input({ prefs, pendingHabits: ["Ler", "Meditar"] }))).get("resumo:2026-12-07")!;
+    expect(s.title).toBe("Boa noite! Seu dia");
+    expect(s.body).toBe("Hoje: 2 hábitos.");
+    const afternoon = byKey(computeReminders(input({ prefs: { ...prefs, summaryTime: "13:00" }, pendingHabits: ["Ler"] }))).get("resumo:2026-12-07")!;
+    expect(afternoon.title).toBe("Boa tarde! Seu dia");
+  });
+
+  it("nunca antes de acordar; sem nada para dizer, mostra a mensagem padrão", () => {
+    expect(summaryMinutes({ summaryTime: "05:00" }, "07:00")).toBe(7 * 60);
+    expect(summaryMinutes({ summaryTime: "" }, "07:00")).toBe(7 * 60 + 5);
+    expect(summaryMinutes({}, "06:30")).toBe(6 * 60 + 35);
+    const prefs = { ...DEFAULT_NOTIFICATION_PREFS, summaryItems: ["habitos"] as SummaryItem[] };
+    expect(byKey(computeReminders(input({ prefs }))).get("resumo:2026-12-07")!.body).toBe("Nada marcado para hoje. Bom dia para recuperar e organizar a semana.");
   });
 });

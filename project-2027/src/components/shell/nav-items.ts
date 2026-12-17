@@ -1,4 +1,5 @@
 import {
+  Bell,
   CalendarDays,
   Dumbbell,
   Gift,
@@ -21,12 +22,18 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/evolucao", label: "Evolução", icon: Trophy },
   { href: "/recuperacao", label: "Recuperação", icon: Moon },
   { href: "/assistente", label: "Assistente", icon: MessageCircle },
+  { href: "/notificacoes", label: "Notificações", icon: Bell },
   { href: "/convites", label: "Convidar amigos", icon: Gift },
   { href: "/ajustes", label: "Ajustes", icon: Settings },
 ];
 
 /** Itens fixos da barra inferior no celular (o restante fica em "Mais"). */
 export const BOTTOM_ITEMS = ["/hoje", "/treino", "/nutricao", "/agenda"];
+
+/** Texto do contador de não lidas (até "99+"). */
+export function unreadLabel(n: number): string {
+  return n > 99 ? "99+" : String(n);
+}
 
 export function isActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
