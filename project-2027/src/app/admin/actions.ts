@@ -15,14 +15,16 @@ import { db } from "@/lib/db";
 import { announcements, profiles, pushSubscriptions, sessions, users } from "@/lib/db/schema";
 import { emailAvailable } from "@/lib/email/send";
 import { FLAGS, setFlag, type FlagKey } from "@/lib/flags";
-import { isPlan } from "@/lib/plans";
+import { setReleaseNotes } from "@/lib/admin/releases";
+import { createCoupon, grantPremium, revokePremium, setCouponActive, setPlanEntitlement } from "@/lib/monetization";
+import { ENTITLEMENT_LABEL, isPlan, type Entitlement } from "@/lib/plans";
 import { openPath } from "@/lib/notification-categories";
 import { markPushed, recordAnnouncement } from "@/lib/notifications";
 import { sendPush } from "@/lib/push";
 import { revalidatePath } from "next/cache";
 import { adminReply, adminSetStatus } from "@/lib/support";
 import { isSupportStatus, SUPPORT_LIMITS, SUPPORT_STATUS } from "@/lib/support-options";
-import { isUuid, zUuid } from "@/lib/validation";
+import { isUuid, zDate, zUuid } from "@/lib/validation";
 
 function refresh() {
   revalidatePath("/admin", "layout");
@@ -94,10 +96,25 @@ export async function setUserPlan(id: string, plan: string): Promise<ActionResul
   const target = await targetUser(id);
   if (!target) return fail("Conta não encontrada.");
   if (!isPlan(plan)) return fail("Plano inválido.");
-  await db.update(users).set({ plan }).where(eq(users.id, target.id));
+  // Benefício da equipe (sem prazo) ou volta ao Free, com registro no histórico do plano.
+  if (plan === "premium") await grantPremium(target.id, { days: null, source: "equipe", actorId: admin.id, event: "premium_concedido" });
+  else await revokePremium(target.id, admin.id);
   await logAdminAction(admin, "alterou_plano", target.id, { plano: plan });
   refresh();
   return done(`Plano alterado para ${plan === "premium" ? "Premium" : "Free"} (sem cobrança).`);
+}
+
+/** Benefício com prazo: Premium por alguns dias (sem cobrança), registrado no histórico. */
+export async function grantPremiumDays(formData: FormData): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  const parsed = parse(z.object({ id: zUuid, days: z.coerce.number().int().min(1, { error: "De 1 a 365 dias." }).max(365, { error: "De 1 a 365 dias." }) }), { id: formData.get("id"), days: formData.get("days") });
+  if (!parsed.ok) return fail(parsed.error);
+  const target = await targetUser(parsed.data.id);
+  if (!target) return fail("Conta não encontrada.");
+  const until = await grantPremium(target.id, { days: parsed.data.days, source: "equipe", actorId: admin.id, event: "premium_concedido" });
+  await logAdminAction(admin, "concedeu_premium", target.id, { dias: parsed.data.days });
+  refresh();
+  return done(until ? `Premium até ${until.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })} (sem cobrança).` : "Premium sem prazo mantido.");
 }
 
 export async function setUserRole(id: string, role: "admin" | "user"): Promise<ActionResult> {
@@ -254,4 +271,64 @@ export async function adminChangeTicketStatus(id: string, status: string): Promi
   await logAdminAction(admin, "alterou_status_solicitacao", null, { solicitacao: id, status });
   refresh();
   return done(`Status: ${SUPPORT_STATUS[status].label}.`);
+}
+
+/* ------------------------------ Versões e novidades ------------------------------ */
+
+export async function saveReleaseNotes(formData: FormData): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  const parsed = parse(z.object({ id: zUuid, notes: z.string().trim().max(1000, { error: "Até 1.000 caracteres." }) }), { id: formData.get("id"), notes: formData.get("notes") ?? "" });
+  if (!parsed.ok) return fail(parsed.error);
+  if (!(await setReleaseNotes(parsed.data.id, parsed.data.notes || null))) return fail("Versão não encontrada.");
+  await logAdminAction(admin, "editou_novidades", null, { versao: parsed.data.id });
+  refresh();
+  return done(parsed.data.notes ? "Novidades publicadas na central de ajuda." : "Novidades removidas.");
+}
+
+/* ------------------------------ Planos e benefícios ------------------------------ */
+
+const couponSchema = z.object({
+  code: z.string().trim().min(4, { error: "Código com 4 a 24 caracteres." }).max(24, { error: "Código com 4 a 24 caracteres." }),
+  description: z.string().trim().min(3, { error: "Descreva o cupom." }).max(120, { error: "Descrição com até 120 caracteres." }),
+  premiumDays: z.coerce.number().int().min(1, { error: "De 1 a 365 dias de Premium." }).max(365, { error: "De 1 a 365 dias de Premium." }),
+  maxRedemptions: z.union([z.literal(""), z.coerce.number().int().min(1).max(100_000)]).optional(),
+  expiresAt: z.union([z.literal(""), zDate]).optional(),
+});
+
+export async function adminCreateCoupon(formData: FormData): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  const parsed = parse(couponSchema, Object.fromEntries(formData));
+  if (!parsed.ok) return fail(parsed.error);
+  const d = parsed.data;
+  const result = await createCoupon({
+    code: d.code,
+    description: d.description,
+    premiumDays: d.premiumDays,
+    maxRedemptions: typeof d.maxRedemptions === "number" ? d.maxRedemptions : null,
+    expiresAt: d.expiresAt ? new Date(`${d.expiresAt}T23:59:59-03:00`) : null,
+    createdBy: admin.id,
+  });
+  if (!result.ok) return fail(result.error);
+  await logAdminAction(admin, "criou_cupom", null, { codigo: d.code.toUpperCase(), dias: d.premiumDays });
+  refresh();
+  return done("Cupom criado (sem cobrança).");
+}
+
+export async function adminToggleCoupon(id: string, active: boolean): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  if (!isUuid(id)) return fail("Cupom inválido.");
+  if (!(await setCouponActive(id, Boolean(active)))) return fail("Cupom não encontrado.");
+  await logAdminAction(admin, active ? "reativou_cupom" : "encerrou_cupom", null, { cupom: id });
+  refresh();
+  return done(active ? "Cupom reativado." : "Cupom encerrado.");
+}
+
+export async function adminSetEntitlement(plan: string, entitlement: string, enabled: boolean): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  if (!isPlan(plan) || !(entitlement in ENTITLEMENT_LABEL)) return fail("Opção inválida.");
+  const result = await setPlanEntitlement(plan, entitlement as Entitlement, Boolean(enabled), admin.id);
+  if (!result.ok) return fail(result.error);
+  await logAdminAction(admin, "alterou_recursos_do_plano", null, { plano: plan, recurso: entitlement, incluido: Boolean(enabled) });
+  refresh();
+  return done(`${ENTITLEMENT_LABEL[entitlement as Entitlement]}: ${enabled ? "incluído" : "fora"} do plano ${plan === "premium" ? "Premium" : "Free"}.`);
 }

@@ -9,12 +9,20 @@ import { PageHeader } from "@/components/ui/page-header";
 import { requireAdmin } from "@/lib/admin/auth";
 import { activityDays } from "@/lib/admin/metrics";
 import { db } from "@/lib/db";
-import { adminAuditLog, oauthAccounts, pushSubscriptions, sessions, users } from "@/lib/db/schema";
+import { adminAuditLog, oauthAccounts, pushSubscriptions, sessions, subscriptionEvents, users } from "@/lib/db/schema";
 import { emailAvailable } from "@/lib/email/send";
 import { ageOn } from "@/lib/profile-options";
 import { isUuid } from "@/lib/validation";
 import { resendUserVerification, revokeUserSessions, setUserPlan, setUserRole, setUserSuspended } from "../../../actions";
-import { DeleteUserForm } from "../../../_components/forms";
+import { DeleteUserForm, GrantPremiumForm } from "../../../_components/forms";
+
+const PLAN_EVENT_LABEL: Record<string, string> = {
+  teste_iniciado: "Teste gratuito iniciado",
+  cupom_resgatado: "Cupom resgatado",
+  premium_concedido: "Premium concedido pela equipe",
+  premium_removido: "Voltou para o Free (equipe)",
+  premium_expirado: "Benefício venceu: voltou para o Free",
+};
 
 export const metadata: Metadata = { title: "Conta" };
 export const dynamic = "force-dynamic";
@@ -32,6 +40,7 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/usuari
     activityDays(u.id, 30),
     db.select().from(adminAuditLog).where(eq(adminAuditLog.targetUserId, u.id)).orderBy(desc(adminAuditLog.createdAt)).limit(10),
   ]);
+  const planHistory = await db.select().from(subscriptionEvents).where(eq(subscriptionEvents.userId, u.id)).orderBy(desc(subscriptionEvents.createdAt)).limit(20);
   const fmt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
   const age = ageOn(u.birthDate, new Date().toISOString().slice(0, 10));
   const self = u.id === admin.id;
@@ -98,12 +107,32 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/usuari
                 </ActionButton>
               )}
             </div>
-            <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
-              <span className="text-sm text-muted">Plano:</span>
-              <ActionButton action={setUserPlan.bind(null, u.id, u.plan === "premium" ? "free" : "premium")} variant="secondary" size="sm">
-                {u.plan === "premium" ? "Mudar para Free" : "Mudar para Premium"}
-              </ActionButton>
-              <span className="text-xs text-dim">(sem cobrança)</span>
+            <div className="space-y-3 border-t border-line pt-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm text-muted">
+                  Plano: <strong className="text-fg">{u.plan === "premium" ? "Premium" : "Free"}</strong>
+                  {u.plan === "premium" && (u.premiumUntil ? ` até ${fmt.format(u.premiumUntil)}` : " sem prazo")}
+                  {u.planSource ? ` · ${u.planSource === "equipe" ? "benefício da equipe" : u.planSource === "teste" ? "teste gratuito" : "cupom"}` : ""}
+                </span>
+                <ActionButton action={setUserPlan.bind(null, u.id, u.plan === "premium" ? "free" : "premium")} variant="secondary" size="sm">
+                  {u.plan === "premium" ? "Mudar para Free" : "Mudar para Premium"}
+                </ActionButton>
+                <span className="text-xs text-dim">(sem cobrança)</span>
+              </div>
+              <GrantPremiumForm id={u.id} />
+              {planHistory.length > 0 && (
+                <details className="text-sm">
+                  <summary className="cursor-pointer text-muted">Histórico do plano ({planHistory.length})</summary>
+                  <ul className="mt-2 space-y-1 text-xs text-muted">
+                    {planHistory.map((e) => (
+                      <li key={e.id}>
+                        {fmt.format(e.createdAt)} · {PLAN_EVENT_LABEL[e.event] ?? e.event}
+                        {e.premiumUntil ? ` (até ${fmt.format(e.premiumUntil)})` : ""}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
             </div>
             {!self && (
               <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">

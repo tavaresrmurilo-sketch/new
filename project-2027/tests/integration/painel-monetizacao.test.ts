@@ -1,0 +1,141 @@
+import { and, eq, isNull } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { redeemCouponAction, startPremiumTrial } from "@/app/(app)/ajustes/actions";
+import { adminCreateCoupon, adminSetEntitlement, adminToggleCoupon, grantPremiumDays, saveReleaseNotes, setUserPlan, toggleFlag } from "@/app/admin/actions";
+import { checkIncidents } from "@/lib/admin/incidents";
+import { markRunningRelease, publicNews } from "@/lib/admin/releases";
+import { db } from "@/lib/db";
+import { appReleases, coupons, errorLog, featureFlags, incidents, notifications, planEntitlements, subscriptionEvents, users } from "@/lib/db/schema";
+import { expirePremium, monetizationMetrics, planMatrix, planStatus } from "@/lib/monetization";
+import { actAs, createUser, form, type TestUser } from "./helpers";
+
+vi.mock("web-push", () => ({ setVapidDetails: () => {}, sendNotification: async () => ({ statusCode: 201 }) }));
+
+let admin: TestUser;
+let ana: TestUser;
+let bia: TestUser;
+
+async function userRow(u: TestUser) {
+  const [row] = await db.select().from(users).where(eq(users.id, u.id));
+  return row!;
+}
+
+beforeAll(async () => {
+  admin = await createUser();
+  ana = await createUser();
+  bia = await createUser();
+  await db.update(users).set({ role: "admin" }).where(eq(users.id, admin.id));
+});
+
+afterAll(async () => {
+  // Banco compartilhado: sem administradores extras, sem a funcionalidade ligada, sem incidentes abertos.
+  await db.update(users).set({ role: "user" }).where(eq(users.id, admin.id));
+  await db.delete(featureFlags).where(eq(featureFlags.key, "monetizacao"));
+  await db.delete(incidents);
+  await db.delete(planEntitlements);
+});
+
+describe("monetização sem cobrança", () => {
+  it("escondida por padrão: sem a funcionalidade ligada, teste e cupom não existem para as pessoas", async () => {
+    actAs(ana);
+    expect(await startPremiumTrial()).toMatchObject({ ok: false });
+    expect(await redeemCouponAction(form({ code: "QUALQUER" }))).toMatchObject({ ok: false });
+    expect((await userRow(ana)).plan).toBe("free");
+  });
+
+  it("cupom: validade, limite de usos e um uso por conta; teste gratuito uma vez", async () => {
+    actAs(admin);
+    expect(await toggleFlag("monetizacao", true)).toMatchObject({ ok: true });
+    expect(await adminCreateCoupon(form({ code: "lancamento30", description: "Lançamento", premiumDays: "30", maxRedemptions: "1" }))).toMatchObject({ ok: true });
+    expect(await adminCreateCoupon(form({ code: "LANCAMENTO30", description: "Repetido", premiumDays: "10" }))).toMatchObject({ ok: false });
+
+    actAs(ana);
+    const used = await redeemCouponAction(form({ code: " Lancamento30 " }));
+    expect(used).toMatchObject({ ok: true });
+    const a = await userRow(ana);
+    expect(a).toMatchObject({ plan: "premium", planSource: "cupom" });
+    expect(a.premiumUntil!.getTime() - Date.now()).toBeGreaterThan(29 * 86_400_000);
+    expect(await redeemCouponAction(form({ code: "LANCAMENTO30" }))).toMatchObject({ ok: false, error: "Você já usou este cupom." });
+
+    actAs(bia);
+    expect(await redeemCouponAction(form({ code: "LANCAMENTO30" }))).toMatchObject({ ok: false, error: "Este cupom já atingiu o limite de usos." });
+    expect(await redeemCouponAction(form({ code: "NAOEXISTE" }))).toMatchObject({ ok: false });
+    expect(await startPremiumTrial()).toMatchObject({ ok: true });
+    expect(await startPremiumTrial()).toMatchObject({ ok: false, error: "O teste gratuito já foi usado nesta conta." });
+    expect((await planStatus(bia.id)).trialUsed).toBe(true);
+
+    // Cupom encerrado pela equipe deixa de valer.
+    actAs(admin);
+    await adminCreateCoupon(form({ code: "ENCERRADO", description: "Teste", premiumDays: "5" }));
+    const [c] = await db.select().from(coupons).where(eq(coupons.code, "ENCERRADO"));
+    expect(await adminToggleCoupon(c!.id, false)).toMatchObject({ ok: true });
+    actAs(ana);
+    expect(await redeemCouponAction(form({ code: "ENCERRADO" }))).toMatchObject({ ok: false, error: "Cupom inválido ou encerrado." });
+  });
+
+  it("benefício com prazo vence sozinho e volta para o Free; o histórico fica registrado", async () => {
+    actAs(admin);
+    expect(await grantPremiumDays(form({ id: bia.id, days: "3" }))).toMatchObject({ ok: true });
+    await db.update(users).set({ premiumUntil: new Date(Date.now() - 60_000) }).where(eq(users.id, bia.id));
+    expect(await expirePremium()).toBeGreaterThanOrEqual(1);
+    expect(await userRow(bia)).toMatchObject({ plan: "free", premiumUntil: null, planSource: null });
+    const events = (await db.select().from(subscriptionEvents).where(eq(subscriptionEvents.userId, bia.id))).map((e) => e.event);
+    expect(events).toEqual(expect.arrayContaining(["teste_iniciado", "premium_concedido", "premium_expirado"]));
+    // Premium sem prazo pela equipe não vence.
+    expect(await setUserPlan(ana.id, "premium")).toMatchObject({ ok: true });
+    expect((await userRow(ana)).premiumUntil).toBeNull();
+    await expirePremium();
+    expect((await userRow(ana)).plan).toBe("premium");
+    // As contas destes testes são de teste: ficam fora das métricas.
+    const metrics = await monetizationMetrics();
+    expect(metrics.trialsStarted30).toBe(0);
+  });
+
+  it("o que cada plano inclui: ajustável, mas as funções gratuitas de hoje nunca saem do Free", async () => {
+    actAs(admin);
+    expect(await adminSetEntitlement("free", "treinos_basicos", false)).toMatchObject({ ok: false });
+    expect(await adminSetEntitlement("free", "relatorios_completos", true)).toMatchObject({ ok: true });
+    expect((await planMatrix()).free.has("relatorios_completos")).toBe(true);
+    expect((await planMatrix()).free.has("treinos_basicos")).toBe(true);
+    expect(await adminSetEntitlement("free", "inexistente", true)).toMatchObject({ ok: false });
+    // Pessoa comum não usa as ações da equipe.
+    actAs(ana);
+    await expect(adminSetEntitlement("premium", "ia_avancada", false)).rejects.toThrow();
+    await expect(adminCreateCoupon(form({ code: "HACKER", description: "x", premiumDays: "365" }))).rejects.toThrow();
+    await expect(grantPremiumDays(form({ id: ana.id, days: "365" }))).rejects.toThrow();
+  });
+});
+
+describe("painel: incidentes e versões", () => {
+  it("muitos erros abrem um incidente (uma vez), avisam os administradores e fecham sozinhos", async () => {
+    await db.delete(incidents);
+    await db.insert(errorLog).values(Array.from({ length: 12 }, (_, i) => ({ source: "teste", message: `erro de teste ${i}` })));
+    expect((await checkIncidents()).opened).toBeGreaterThanOrEqual(1);
+    const open = await db.select().from(incidents).where(and(eq(incidents.kind, "erros"), isNull(incidents.resolvedAt)));
+    expect(open).toHaveLength(1);
+    const alert = await db.select().from(notifications).where(and(eq(notifications.userId, admin.id), eq(notifications.dedupeKey, `incidente:${open[0]!.id}`)));
+    expect(alert).toHaveLength(1);
+    // Rodar de novo não duplica o incidente.
+    await checkIncidents();
+    expect(await db.select().from(incidents).where(and(eq(incidents.kind, "erros"), isNull(incidents.resolvedAt)))).toHaveLength(1);
+    await db.delete(errorLog).where(eq(errorLog.source, "teste"));
+    expect((await checkIncidents()).resolved).toBeGreaterThanOrEqual(1);
+    expect(await db.select().from(incidents).where(isNull(incidents.resolvedAt))).toEqual([]);
+  });
+
+  it("versão registrada no build: marcada no ar e com novidades visíveis só depois de escritas", async () => {
+    const sha = "abc1234def5678abc1234def5678abc1234def56";
+    await db.insert(appReleases).values({ commitSha: sha, version: sha.slice(0, 7), title: "PROJECT 2027: teste de versão", environment: "production" }).onConflictDoNothing();
+    process.env.VERCEL_GIT_COMMIT_SHA = sha;
+    await markRunningRelease();
+    delete process.env.VERCEL_GIT_COMMIT_SHA;
+    const [r] = await db.select().from(appReleases).where(eq(appReleases.commitSha, sha));
+    expect(r!.liveAt).not.toBeNull();
+    expect((await publicNews()).some((n) => n.version === "abc1234")).toBe(false);
+    actAs(admin);
+    expect(await saveReleaseNotes(form({ id: r!.id, notes: "Agora a central de notificações guarda tudo por 90 dias." }))).toMatchObject({ ok: true });
+    expect((await publicNews()).some((n) => n.version === "abc1234")).toBe(true);
+    actAs(ana);
+    await expect(saveReleaseNotes(form({ id: r!.id, notes: "invasão" }))).rejects.toThrow();
+  });
+});

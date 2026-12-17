@@ -19,23 +19,18 @@ import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { assistantMode } from "@/lib/ai/engine";
 import { aiConfig, aiPaidTier, appVersion, cronSecret } from "@/lib/env";
+import { isEnabled } from "@/lib/flags";
+import { planMatrix, planStatus, TRIAL_DAYS } from "@/lib/monetization";
+import { ENTITLEMENT_LABEL } from "@/lib/plans";
 import { clearAssistantHistory, clearAssistantMemories, deleteAssistantMemory } from "../assistente/actions";
 import { getMemories, MAX_MEMORIES } from "@/lib/ai/memory";
-import {
-  disconnectGoogleAction,
-  logoutEverywhere,
-  resendVerificationEmail,
-  revokeOtherSessions,
-  revokeSession,
-  revokeShareLink,
-  testAiConnection,
-  unlinkGoogleLogin,
-} from "./actions";
+import { disconnectGoogleAction, logoutEverywhere, resendVerificationEmail, revokeOtherSessions, revokeSession, revokeShareLink, startPremiumTrial, testAiConnection, unlinkGoogleLogin } from "./actions";
 import { ShareLinkCreator } from "./_components/share-link-creator";
 import { PushControl } from "./_components/push-control";
 import {
   AssistantForm,
   BasicsForm,
+  CouponRedeemForm,
   DeleteAccountForm,
   FoodForm,
   GoalsForm,
@@ -156,6 +151,10 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
     .where(and(eq(sessions.userId, user.id), gt(sessions.expiresAt, new Date())))
     .orderBy(desc(sessions.lastSeenAt));
   const when = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: profile.timezone });
+  // Plano para as pessoas: só com a funcionalidade "monetizacao" ligada no painel (padrão: escondido).
+  const planInfo = (await isEnabled("monetizacao"))
+    ? await Promise.all([planStatus(user.id), planMatrix()]).then(([status, matrix]) => ({ status, premiumOnly: [...matrix.premium].filter((e) => !matrix.free.has(e)) }))
+    : null;
   const [deviceCount, [lastReminder], google, links, [account], linkedLogins, memories] = await Promise.all([
     countSubscriptions(user.id),
     db
@@ -552,6 +551,27 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
             </div>
           </div>
         </Section>
+
+        {planInfo && (
+          <Section id="plano" title="Seu plano" description="Sem cobrança. Tudo o que é gratuito hoje continua gratuito.">
+            <p className="text-sm text-fg">
+              Plano atual: <strong>{planInfo.status.plan === "premium" ? "Premium" : "Free"}</strong>
+              {planInfo.status.plan === "premium" && planInfo.status.premiumUntil ? ` até ${planInfo.status.premiumUntil.toLocaleDateString("pt-BR", { timeZone: profile.timezone })}` : ""}
+              {planInfo.status.plan === "premium" && !planInfo.status.premiumUntil ? " (sem prazo)" : ""}
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-dim">
+              O Premium reúne recursos avançados: {[...planInfo.premiumOnly].map((e) => ENTITLEMENT_LABEL[e].toLowerCase()).join(", ") || "em preparação"}. Enquanto não houver cobrança, ninguém perde acesso a nada.
+            </p>
+            <div className="mt-4 space-y-3">
+              {planInfo.status.plan === "free" && !planInfo.status.trialUsed && (
+                <ActionButton action={startPremiumTrial} variant="secondary" size="sm">
+                  Testar o Premium por {TRIAL_DAYS} dias (sem cobrança)
+                </ActionButton>
+              )}
+              <CouponRedeemForm />
+            </div>
+          </Section>
+        )}
 
         <Section id="dados" title="Seus dados" description="Seus dados ficam protegidos por senha e isolados da conta de outras pessoas. Você pode levar tudo com você ou apagar a conta quando quiser.">
           <a href="/api/export" className={buttonClasses("secondary")} download>

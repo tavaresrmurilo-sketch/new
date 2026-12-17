@@ -13,7 +13,21 @@ import { MEAL_SLOTS, SLOT_LABEL } from "@/lib/nutrition/slots";
 import { ACTIVITIES, goalsForAge, LEVELS, MAX_GOALS, PLACES } from "@/lib/profile-options";
 import { THEME_OPTIONS, type ThemeChoice } from "@/lib/theme";
 import { EQUIPMENT_OPTIONS } from "@/lib/training/equipment";
-import { changePassword, deleteAccount, resendGuardianEmail, setThemeAction, updateAssistant, updateBasics, updateFood, updateGoals, updateGooglePrefs, updateMilestone, updateNotificationPrefs, updateRoutine } from "../actions";
+import {
+  changePassword,
+  deleteAccount,
+  redeemCouponAction,
+  resendGuardianEmail,
+  setThemeAction,
+  updateAssistant,
+  updateBasics,
+  updateFood,
+  updateGoals,
+  updateGooglePrefs,
+  updateMilestone,
+  updateNotificationPrefs,
+  updateRoutine,
+} from "../actions";
 
 const WEEKDAYS = [
   { value: "1", label: "Seg" },
@@ -505,6 +519,17 @@ export function ThemeForm({ current }: { current: ThemeChoice }) {
       <Segmented name="theme" defaultValue={current} options={THEME_OPTIONS} ariaLabel="Tema do app" />
       <p className="text-xs leading-relaxed text-dim">“Automático” acompanha o modo claro ou escuro do aparelho. A escolha vale para este aparelho.</p>
       <SubmitButton variant="secondary">Salvar aparência</SubmitButton>
+    </ActionForm>
+  );
+}
+
+export function CouponRedeemForm() {
+  return (
+    <ActionForm action={redeemCouponAction} resetOnSuccess className="flex flex-wrap items-end gap-2">
+      <Field label="Tenho um cupom" htmlFor="cupom" className="min-w-0 flex-1">
+        <Input id="cupom" name="code" required minLength={4} maxLength={24} autoCapitalize="characters" autoComplete="off" className="uppercase" />
+      </Field>
+      <SubmitButton variant="secondary">Aplicar</SubmitButton>
     </ActionForm>
   );
 }

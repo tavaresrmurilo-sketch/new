@@ -4,6 +4,8 @@ import { BarSeries, LineSeries } from "@/components/charts/lazy";
 import { StatTile } from "@/components/charts/stat-tile";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import Link from "next/link";
+import { openIncidents } from "@/lib/admin/incidents";
 import { activeByDay, landingSummary, overview, retentionCohorts, signupsByDay, topFeatures } from "@/lib/admin/metrics";
 import { formatDayMonth } from "@/lib/dates";
 
@@ -13,19 +15,25 @@ export const dynamic = "force-dynamic";
 const pct = (v: number | null) => (v === null ? "—" : `${Math.round(v * 100)}%`);
 
 export default async function AdminOverviewPage() {
-  const [o, signups, active, cohorts, features, landing] = await Promise.all([
+  const [o, signups, active, cohorts, features, landing, incidents] = await Promise.all([
     overview(),
     signupsByDay(30),
     activeByDay(30),
     retentionCohorts(6, 4),
     topFeatures(30),
     landingSummary(30),
+    openIncidents(),
   ]);
   const activity = active.map((d, i) => ({ date: d.date, ativos: d.value, cadastros: signups[i]?.value ?? 0 }));
   const maxUses = Math.max(1, ...features.map((f) => f.uses));
   return (
     <div className="space-y-5">
       <PageHeader eyebrow="Administração" title="Visão geral" subtitle="Indicadores agregados do app. Nenhum dado de saúde, conversa ou anotação aparece aqui." />
+      {incidents.length > 0 && (
+        <Link href="/admin/sistema#incidentes" className="flex items-center gap-3 rounded-card border border-danger/40 bg-danger/10 px-4 py-3 text-sm font-semibold text-fg" role="alert">
+          {incidents.length === 1 ? `Incidente aberto: ${incidents[0]!.title}` : `${incidents.length} incidentes abertos`} — ver em Sistema
+        </Link>
+      )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatTile label="Usuários" value={o.totalUsers.toLocaleString("pt-BR")} icon={<Users className="size-3.5" />} hint={`${o.newLast7} novos em 7 dias`} />

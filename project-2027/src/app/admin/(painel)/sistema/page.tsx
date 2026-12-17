@@ -4,7 +4,9 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ActionButton } from "@/components/ui/confirm-button";
 import { PageHeader } from "@/components/ui/page-header";
-import { apiUsageSummary, costEstimate, dbStats, NEON_FREE_STORAGE_BYTES, recentCronRuns, recentErrors, servicesStatus, usageByDay } from "@/lib/admin/system";
+import { INCIDENT_LABEL, openIncidents, resolvedIncidents, type IncidentKind } from "@/lib/admin/incidents";
+import { apiUsageSummary, costEstimate, dbStats, NEON_FREE_STORAGE_BYTES, notificationStats, recentCronRuns, recentErrors, servicesStatus, usageByDay } from "@/lib/admin/system";
+import { NOTIFICATION_CATEGORIES, type NotificationCategory } from "@/lib/notification-categories";
 import { formatDayMonth } from "@/lib/dates";
 import { allFlags } from "@/lib/flags";
 import { toggleFlag } from "../../actions";
@@ -23,7 +25,7 @@ const SERVICE_LABEL: Record<string, string> = { ia: "IA", email: "E-mail", push:
 const mb = (b: number) => `${(b / 1024 / 1024).toFixed(1)} MB`;
 
 export default async function AdminSystemPage() {
-  const [services, stats, usage, aiDaily, cron, errors, flags, costs] = await Promise.all([
+  const [services, stats, usage, aiDaily, cron, errors, flags, costs, incidentsOpen, incidentsDone, notifStats] = await Promise.all([
     servicesStatus(),
     dbStats(),
     apiUsageSummary(),
@@ -32,11 +34,56 @@ export default async function AdminSystemPage() {
     recentErrors(25),
     allFlags(),
     costEstimate(),
+    openIncidents(),
+    resolvedIncidents(10),
+    notificationStats(7),
   ]);
+  const minutes = (a: Date, b: Date) => Math.max(1, Math.round((b.getTime() - a.getTime()) / 60_000));
   const fmt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
   return (
     <div className="space-y-5">
       <PageHeader eyebrow="Administração" title="Sistema" subtitle="Status dos serviços, banco de dados, consumo de APIs, custos, tarefas agendadas, erros e funcionalidades." />
+
+      <Card>
+        <div id="incidentes" className="scroll-mt-28" />
+        <CardHeader label="Monitoramento" title={incidentsOpen.length === 0 ? "Nenhum incidente aberto" : `${incidentsOpen.length} ${incidentsOpen.length === 1 ? "incidente aberto" : "incidentes abertos"}`} />
+        <CardBody>
+          <p className="mb-3 text-xs text-muted">
+            A cada execução dos agendadores, o app confere erros do servidor, atraso dos lembretes, falhas de notificação, espaço do banco e e-mails. Um incidente abre sozinho, avisa os administradores
+            (central de notificações e celular) e fecha quando o sinal volta ao normal.
+          </p>
+          {incidentsOpen.length > 0 && (
+            <ul className="mb-3 space-y-2">
+              {incidentsOpen.map((i) => (
+                <li key={i.id} className="rounded-2xl border border-danger/30 bg-danger/5 px-3 py-2 text-sm">
+                  <p className="flex flex-wrap items-center gap-2 font-semibold text-fg">
+                    <Badge tone={i.severity === "grave" ? "danger" : "warn"}>{i.severity === "grave" ? "Grave" : "Atenção"}</Badge>
+                    {i.title}
+                    <span className="text-xs font-normal text-dim">{INCIDENT_LABEL[i.kind as IncidentKind] ?? i.kind}</span>
+                  </p>
+                  <p className="mt-0.5 text-muted">
+                    {i.detail} Aberto em {fmt.format(i.openedAt)}; visto pela última vez em {fmt.format(i.lastSeenAt)}.
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+          {incidentsDone.length > 0 ? (
+            <details className="text-sm">
+              <summary className="cursor-pointer text-muted">Resolvidos recentemente ({incidentsDone.length})</summary>
+              <ul className="mt-2 divide-y divide-line">
+                {incidentsDone.map((i) => (
+                  <li key={i.id} className="py-1.5 text-xs text-muted">
+                    {fmt.format(i.openedAt)} · {i.title} · durou {minutes(i.openedAt, i.resolvedAt!)} min
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : (
+            incidentsOpen.length === 0 && <p className="text-sm text-muted">Nenhum incidente registrado.</p>
+          )}
+        </CardBody>
+      </Card>
 
       <Card>
         <CardHeader label="Agora" title="Status dos serviços" />
@@ -199,6 +246,40 @@ export default async function AdminSystemPage() {
           </CardBody>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader label="Últimos 7 dias" title="Central de notificações" />
+        <CardBody>
+          {notifStats.length === 0 ? (
+            <p className="text-sm text-muted">Nenhum aviso de contas reais nos últimos 7 dias.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[420px] text-sm">
+                <caption className="sr-only">Avisos por categoria: total, entregues no celular e lidos (sem conteúdo)</caption>
+                <thead className="text-left text-[11px] uppercase tracking-wider text-dim">
+                  <tr>
+                    <th className="py-2 font-semibold">Categoria</th>
+                    <th className="py-2 text-right font-semibold">Avisos</th>
+                    <th className="py-2 text-right font-semibold">No celular</th>
+                    <th className="py-2 text-right font-semibold">Lidos</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {notifStats.map((n) => (
+                    <tr key={n.category}>
+                      <td className="py-2 text-fg">{NOTIFICATION_CATEGORIES[n.category as NotificationCategory]?.label ?? n.category}</td>
+                      <td className="py-2 text-right tabular-nums">{n.total}</td>
+                      <td className="py-2 text-right tabular-nums">{n.total ? `${Math.round((n.pushed / n.total) * 100)}%` : "—"}</td>
+                      <td className="py-2 text-right tabular-nums">{n.total ? `${Math.round((n.read / n.total) * 100)}%` : "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className="mt-2 text-xs text-dim">Só números por categoria: o texto dos avisos não aparece aqui.</p>
+        </CardBody>
+      </Card>
 
       <Card>
         <CardHeader label="Erros" title="Histórico de erros do servidor" />

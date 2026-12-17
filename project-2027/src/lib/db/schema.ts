@@ -147,6 +147,10 @@ export const users = pgTable("users", {
   role: text("role").notNull().default("user"),
   /** Plano da conta: "free" ou "premium" (sem cobrança ativa por enquanto). */
   plan: text("plan").notNull().default("free"),
+  /** Premium com prazo (teste gratuito, cupom ou benefício da equipe); vazio = sem prazo. */
+  premiumUntil: timestamp("premium_until", { withTimezone: true }),
+  /** De onde veio o plano atual: equipe | teste | cupom (vazio = Free padrão). */
+  planSource: text("plan_source"),
   /** Conta de teste (e-mail de domínio reservado a testes): fica fora das métricas e do painel de uso. */
   isTest: boolean("is_test").notNull().default(false),
   /** Origem do cadastro (categoria: google, instagram, whatsapp, indicacao, direto...), sem identificar a pessoa. */
@@ -1325,6 +1329,108 @@ export const appRatings = pgTable("app_ratings", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+/* -------------------------------------------------------------------------- */
+/* Versões e incidentes                                                        */
+/* -------------------------------------------------------------------------- */
+
+/** Versões publicadas: gravadas pelo build da Vercel; a equipe pode escrever as novidades. */
+export const appReleases = pgTable("app_releases", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  commitSha: text("commit_sha").notNull().unique(),
+  version: text("version").notNull(),
+  title: text("title").notNull(),
+  /** production | preview | local */
+  environment: text("environment").notNull(),
+  branch: text("branch"),
+  /** Novidades em linguagem simples, mostradas na central de ajuda (opcional). */
+  notes: text("notes"),
+  builtAt: timestamp("built_at", { withTimezone: true }).defaultNow().notNull(),
+  /** Primeira vez que esta versão foi vista respondendo em produção. */
+  liveAt: timestamp("live_at", { withTimezone: true }),
+});
+
+/** Incidentes abertos e resolvidos pelo monitoramento automático (a cada execução dos agendadores). */
+export const incidents = pgTable(
+  "incidents",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** erros | agendador | push | armazenamento | email */
+    kind: text("kind").notNull(),
+    /** aviso | grave */
+    severity: text("severity").notNull(),
+    title: text("title").notNull(),
+    detail: text("detail").notNull(),
+    openedAt: timestamp("opened_at", { withTimezone: true }).defaultNow().notNull(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).defaultNow().notNull(),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  },
+  (t) => [index("incidents_kind_idx").on(t.kind, t.resolvedAt), index("incidents_opened_idx").on(t.openedAt)],
+);
+
+/* -------------------------------------------------------------------------- */
+/* Monetização (estrutura pronta, sem cobrança)                                 */
+/* -------------------------------------------------------------------------- */
+
+/** Histórico de plano de cada conta: testes, cupons, benefícios da equipe e expirações. */
+export const subscriptionEvents = pgTable(
+  "subscription_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** teste_iniciado | cupom_resgatado | premium_concedido | premium_removido | premium_expirado */
+    event: text("event").notNull(),
+    plan: text("plan").notNull(),
+    premiumUntil: timestamp("premium_until", { withTimezone: true }),
+    couponId: uuid("coupon_id"),
+    actorId: uuid("actor_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("subscription_events_user_idx").on(t.userId, t.createdAt), index("subscription_events_event_idx").on(t.event, t.createdAt)],
+);
+
+/** Cupons de benefício (dias de Premium), sem nenhum valor em dinheiro. */
+export const coupons = pgTable("coupons", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  code: text("code").notNull().unique(),
+  description: text("description").notNull(),
+  premiumDays: integer("premium_days").notNull(),
+  maxRedemptions: integer("max_redemptions"),
+  redemptions: integer("redemptions").notNull().default(0),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  active: boolean("active").notNull().default(true),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const couponRedemptions = pgTable(
+  "coupon_redemptions",
+  {
+    couponId: uuid("coupon_id")
+      .notNull()
+      .references(() => coupons.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    redeemedAt: timestamp("redeemed_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.couponId, t.userId] })],
+);
+
+/** O que cada plano inclui (ajustável pela equipe; as funções gratuitas de hoje nunca saem do Free). */
+export const planEntitlements = pgTable(
+  "plan_entitlements",
+  {
+    plan: text("plan").notNull(),
+    entitlement: text("entitlement").notNull(),
+    enabled: boolean("enabled").notNull(),
+    updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.plan, t.entitlement] })],
+);
 
 /** Erros do servidor (sem dados pessoais nem conteúdo de formulários). */
 export const errorLog = pgTable(

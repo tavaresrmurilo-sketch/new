@@ -134,6 +134,13 @@
       "when": 1797466180656,
       "tag": "0018_central_suporte",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797468379681,
+      "tag": "0019_versoes_incidentes_monetizacao",
+      "breakpoints": true
     }
   ]
 }

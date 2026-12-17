@@ -103,6 +103,22 @@ async function main() {
       });
   }
   console.log(`[migrate] ${RECIPE_LIBRARY.length} receitas da biblioteca atualizadas`);
+
+  // Controle de versões: o build da Vercel registra o commit publicado (uma vez por commit).
+  const sha = process.env.VERCEL_GIT_COMMIT_SHA?.trim();
+  if (sha) {
+    try {
+      const title = (process.env.VERCEL_GIT_COMMIT_MESSAGE ?? "").split("\n")[0]!.trim().slice(0, 200) || "Sem descrição";
+      await db
+        .insert(schema.appReleases)
+        .values({ commitSha: sha, version: sha.slice(0, 7), title, environment: process.env.VERCEL_ENV ?? "production", branch: process.env.VERCEL_GIT_COMMIT_REF ?? null })
+        .onConflictDoNothing({ target: schema.appReleases.commitSha });
+      console.log(`[migrate] versão ${sha.slice(0, 7)} registrada`);
+    } catch (error) {
+      // O registro da versão nunca impede o deploy.
+      console.warn("[migrate] não foi possível registrar a versão:", error instanceof Error ? error.message : error);
+    }
+  }
   await close();
 }
 
