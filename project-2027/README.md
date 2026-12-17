@@ -150,7 +150,16 @@ O app pode mostrar os eventos do Google na agenda e enviar compromissos do app p
 5. Na Vercel: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` e `APP_URL=https://SEU-ENDERECO` (sem barra no final). Faça Redeploy.
 6. No app: **Ajustes → Integrações → Conectar Google Agenda**.
 
-Em modo *Teste*, o Google invalida a autorização a cada 7 dias (você precisaria reconectar toda semana). Para evitar, em **Público-alvo** mude o status para **Em produção**. Como o app não passou pela verificação do Google, aparece um aviso de "app não verificado" ao conectar; por ser o seu próprio app, você pode continuar em **Avançado**.
+Em modo *Teste*, o Google invalida a autorização a cada 7 dias (você precisaria reconectar toda semana), e só as contas em **Usuários de teste** conseguem entrar com o Google ou conectar a agenda (as outras veem "Acesso bloqueado" na tela do Google). Para evitar, em **Público-alvo** mude o status para **Em produção**. Como o app não passou pela verificação do Google, aparece um aviso de "app não verificado" ao conectar; por ser o seu próprio app, você pode continuar em **Avançado**.
+
+Na tela do Google, a permissão da agenda pode vir com uma caixa de seleção: ela precisa ficar marcada. Se for desmarcada, o app não conecta e explica o motivo em Ajustes. Falhas depois de conectado (API desativada no projeto, permissão retirada, acesso expirado) aparecem em **Ajustes → Integrações** e na mensagem ao salvar o compromisso, que continua salvo no app.
+
+**Conferir sem fazer login:** a rota `/api/test/google` (com o segredo `E2E_OUTBOX_SECRET` no cabeçalho `Authorization: Bearer`) mostra:
+- os endereços de retorno;
+- se o Google aceita o cliente e o segredo (troca um código inválido de propósito: "invalid_grant" quer dizer que cliente e segredo estão certos);
+- o uso em números: contas que entram com o Google, agendas conectadas, erros e compromissos enviados.
+
+Ela nunca mostra o cliente, o segredo, tokens ou e-mails. O mesmo resumo aparece em **Administração → Sistema**.
 
 ### E-mails: confirmação de conta, nova senha e autorização do responsável
 

@@ -1,10 +1,11 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import { decrypt, encrypt } from "@/lib/crypto";
 import { addDays, minutesToTime, timeToMinutes, zonedNow, zonedToUtc } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { googleAccounts, type CalendarEvent } from "@/lib/db/schema";
 import { appUrl, googleConfig } from "@/lib/env";
+import { CALENDAR_SCOPE, classifyCalendarError, missingCalendarScope, tokenErrorMessage, type CalendarFailure } from "@/lib/google-errors";
 import { toRRule } from "@/lib/recurrence";
 
 /**
@@ -16,7 +17,7 @@ const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const REVOKE_URL = "https://oauth2.googleapis.com/revoke";
 const API = "https://www.googleapis.com/calendar/v3";
-const SCOPES = ["openid", "email", "https://www.googleapis.com/auth/calendar.events"];
+const SCOPES = ["openid", "email", CALENDAR_SCOPE];
 
 export function googleRedirectUri(): string | null {
   const base = appUrl();
@@ -49,6 +50,8 @@ type TokenResponse = {
   expires_in: number;
   refresh_token?: string;
   id_token?: string;
+  /** Escopos realmente concedidos (o consentimento do Google permite desmarcar a agenda). */
+  scope?: string;
   error?: string;
 };
 
@@ -85,6 +88,7 @@ export async function connectGoogleAccount(userId: string, code: string): Promis
     redirect_uri: redirectUri,
     grant_type: "authorization_code",
   });
+  if (missingCalendarScope(token.scope)) throw new Error("google_scope_missing");
   if (!token.refresh_token) throw new Error("google_no_refresh_token");
   const values = {
     email: emailFromIdToken(token.id_token),
@@ -134,12 +138,28 @@ async function accessToken(userId: string): Promise<string | null> {
     return token.access_token;
   } catch (error) {
     const message = error instanceof Error ? error.message : "erro";
-    await db
-      .update(googleAccounts)
-      .set({ lastError: message === "invalid_grant" ? "Acesso revogado. Conecte novamente." : "Falha ao renovar acesso." })
-      .where(eq(googleAccounts.userId, userId));
+    console.error("[google] falha ao renovar o acesso", message);
+    await db.update(googleAccounts).set({ lastError: tokenErrorMessage(message) }).where(eq(googleAccounts.userId, userId));
     return null;
   }
+}
+
+/** Guarda o motivo da última falha com o Google (aparece em Ajustes) ou limpa depois de um sucesso. */
+async function recordCalendarResult(userId: string, failure: CalendarFailure | null): Promise<void> {
+  if (failure) {
+    console.error("[google] falha na API do Google Agenda", failure.code);
+    await db.update(googleAccounts).set({ lastError: failure.message }).where(eq(googleAccounts.userId, userId));
+    return;
+  }
+  await db
+    .update(googleAccounts)
+    .set({ lastError: null })
+    .where(and(eq(googleAccounts.userId, userId), isNotNull(googleAccounts.lastError)));
+}
+
+async function failureFrom(res: Response): Promise<CalendarFailure> {
+  const body = await res.json().catch(() => null);
+  return classifyCalendarError(res.status, body);
 }
 
 export async function disconnectGoogle(userId: string): Promise<void> {
@@ -198,7 +218,12 @@ export async function listGoogleEvents(userId: string, start: string, end: strin
       signal: AbortSignal.timeout(5000),
       cache: "no-store",
     });
-    if (!res.ok) return [];
+    if (!res.ok) {
+      const failed = await failureFrom(res);
+      if (!failed.transient) await recordCalendarResult(userId, failed);
+      return [];
+    }
+    if (account.lastError) await recordCalendarResult(userId, null);
     const json = (await res.json()) as { items?: GoogleApiEvent[] };
     const out: GoogleAgendaEvent[] = [];
     for (const item of json.items ?? []) {
@@ -255,12 +280,14 @@ function googleBody(event: CalendarEvent, tz: string) {
   };
 }
 
-/** Cria ou atualiza o evento no Google Agenda. Retorna o id do evento no Google. */
-export async function pushEventToGoogle(userId: string, event: CalendarEvent, tz: string): Promise<string | null> {
+export type PushResult = { ok: true; id: string } | { ok: false; message: string };
+
+/** Cria ou atualiza o evento no Google Agenda. Devolve o id do evento no Google ou o motivo da falha. */
+export async function pushEventToGoogle(userId: string, event: CalendarEvent, tz: string): Promise<PushResult> {
   const account = await getGoogleAccount(userId);
-  if (!account) return null;
+  if (!account) return { ok: false, message: "Google Agenda não conectado." };
   const token = await accessToken(userId);
-  if (!token) return null;
+  if (!token) return { ok: false, message: (await getGoogleAccount(userId))?.lastError ?? tokenErrorMessage("") };
   const calendar = encodeURIComponent(account.calendarId);
   const url = event.googleEventId
     ? `${API}/calendars/${calendar}/events/${encodeURIComponent(event.googleEventId)}`
@@ -272,16 +299,25 @@ export async function pushEventToGoogle(userId: string, event: CalendarEvent, tz
       body: JSON.stringify(googleBody(event, tz)),
       signal: AbortSignal.timeout(8000),
     });
-    if (res.status === 404 && event.googleEventId) {
+    // Evento apagado direto no Google: cria de novo.
+    if ((res.status === 404 || res.status === 410) && event.googleEventId) {
       return pushEventToGoogle(userId, { ...event, googleEventId: null }, tz);
     }
-    if (!res.ok) return null;
+    if (!res.ok) {
+      const failed = await failureFrom(res);
+      await recordCalendarResult(userId, failed);
+      return { ok: false, message: failed.message };
+    }
     const json = (await res.json()) as { id?: string };
-    return json.id ?? null;
+    if (!json.id) return { ok: false, message: CALENDAR_FAILURE_FALLBACK };
+    if (account.lastError) await recordCalendarResult(userId, null);
+    return { ok: true, id: json.id };
   } catch {
-    return null;
+    return { ok: false, message: "Não foi possível falar com o Google agora." };
   }
 }
+
+const CALENDAR_FAILURE_FALLBACK = "O Google não confirmou o evento.";
 
 export async function deleteGoogleEvent(userId: string, googleEventId: string): Promise<void> {
   const account = await getGoogleAccount(userId);
@@ -289,11 +325,13 @@ export async function deleteGoogleEvent(userId: string, googleEventId: string): 
   const token = await accessToken(userId);
   if (!token) return;
   try {
-    await fetch(`${API}/calendars/${encodeURIComponent(account.calendarId)}/events/${encodeURIComponent(googleEventId)}`, {
+    const res = await fetch(`${API}/calendars/${encodeURIComponent(account.calendarId)}/events/${encodeURIComponent(googleEventId)}`, {
       method: "DELETE",
       headers: { Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(8000),
     });
+    // 404/410: o evento já não existe no Google (apagado lá), o que é o resultado esperado.
+    if (!res.ok && res.status !== 404 && res.status !== 410) await recordCalendarResult(userId, await failureFrom(res));
   } catch {
     // ignorado: o evento local já foi removido
   }

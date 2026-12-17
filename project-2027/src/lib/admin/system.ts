@@ -2,8 +2,9 @@ import "server-only";
 import { and, count, desc, eq, gte, sql } from "drizzle-orm";
 import { utcDay } from "@/lib/activity";
 import { db } from "@/lib/db";
-import { apiUsage, cronRuns, emailLog, errorLog, googleAccounts, pushSubscriptions } from "@/lib/db/schema";
+import { apiUsage, cronRuns, emailLog, errorLog, pushSubscriptions } from "@/lib/db/schema";
 import { aiConfig, emailConfig, emailDailyLimit, emailFromVariable, googleConfig, vapidConfig } from "@/lib/env";
+import { googleUsage } from "@/lib/google-status";
 import { addUtcDays } from "./metrics";
 
 /* --------------------------------- Banco ---------------------------------- */
@@ -172,12 +173,18 @@ export async function servicesStatus(now = new Date()): Promise<ServiceStatus[]>
   );
 
   // Google
-  const [google] = await db.select({ n: count() }).from(googleAccounts);
-  out.push(
-    googleConfig()
-      ? { key: "google", name: "Google (login e Agenda)", state: "ok", detail: `${google?.n ?? 0} contas com o Google Agenda conectado.` }
-      : { key: "google", name: "Google (login e Agenda)", state: "desligado", detail: "Sem GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET." },
-  );
+  if (!googleConfig()) {
+    out.push({ key: "google", name: "Google (login e Agenda)", state: "desligado", detail: "Sem GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET." });
+  } else {
+    const usage = await googleUsage();
+    const withError = usage.agenda.errors.reduce((sum, e) => sum + e.n, 0);
+    out.push({
+      key: "google",
+      name: "Google (login e Agenda)",
+      state: withError > 0 ? "aviso" : "ok",
+      detail: `${usage.login.linkedAccounts} ${usage.login.linkedAccounts === 1 ? "conta entra" : "contas entram"} com o Google; ${usage.agenda.connected} com a Agenda conectada${withError > 0 ? ` (${withError} com erro: ${usage.agenda.errors[0]!.message})` : ""}; ${usage.agenda.syncedEvents} compromissos enviados ao Google.`,
+    });
+  }
   return out;
 }
 

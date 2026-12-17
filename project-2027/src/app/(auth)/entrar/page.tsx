@@ -12,6 +12,7 @@ const GOOGLE_MESSAGES: Record<string, string> = {
   cancelado: "Login com Google cancelado.",
   erro: "Não foi possível entrar com o Google. Tente de novo.",
   indisponivel: "O login com Google não está disponível no momento.",
+  configuracao: "O login com Google está com a configuração incorreta no servidor. Entre com e-mail e senha e avise o responsável pelo app.",
   suspensa: "Esta conta está suspensa. Fale com o suporte pelo contato da Política de Privacidade.",
 };
 

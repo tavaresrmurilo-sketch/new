@@ -52,19 +52,29 @@ function eventValues(formData: FormData) {
   };
 }
 
-async function syncToGoogle(userId: string, eventId: string, tz: string) {
+/**
+ * Envia (ou retira) o compromisso do Google Agenda. Devolve o motivo quando o envio não deu certo,
+ * para a mensagem da tela dizer a verdade; o compromisso no app fica salvo de qualquer forma.
+ */
+async function syncToGoogle(userId: string, eventId: string, tz: string): Promise<string | null> {
   const [event] = await db.select().from(events).where(and(eq(events.id, eventId), eq(events.userId, userId))).limit(1);
-  if (!event) return;
+  if (!event) return null;
   if (!event.syncGoogle) {
     if (event.googleEventId) {
       await deleteGoogleEvent(userId, event.googleEventId);
       await db.update(events).set({ googleEventId: null }).where(eq(events.id, event.id));
     }
-    return;
+    return null;
   }
-  if (!(await getGoogleAccount(userId))) return;
-  const googleId = await pushEventToGoogle(userId, event, tz);
-  if (googleId && googleId !== event.googleEventId) await db.update(events).set({ googleEventId: googleId }).where(eq(events.id, event.id));
+  if (!(await getGoogleAccount(userId))) return "Conecte o Google Agenda em Ajustes para enviar compromissos.";
+  const result = await pushEventToGoogle(userId, event, tz);
+  if (!result.ok) return result.message;
+  if (result.id !== event.googleEventId) await db.update(events).set({ googleEventId: result.id }).where(eq(events.id, event.id));
+  return null;
+}
+
+function withGoogleWarning(message: string, warning: string | null): string {
+  return warning ? `${message} Não foi enviado ao Google Agenda: ${warning}` : message;
 }
 
 export async function createEvent(formData: FormData): Promise<ActionResult> {
@@ -72,10 +82,10 @@ export async function createEvent(formData: FormData): Promise<ActionResult> {
   const values = eventValues(formData);
   if (!values.ok) return fail(values.error);
   const [row] = await db.insert(events).values({ userId: user.id, ...values.data }).returning({ id: events.id });
-  if (values.data.syncGoogle) await syncToGoogle(user.id, row.id, tz);
+  const warning = values.data.syncGoogle ? await syncToGoogle(user.id, row.id, tz) : null;
   await trackFeature(user.id, "compromisso");
   revalidateApp();
-  return done("Compromisso criado.");
+  return done(withGoogleWarning("Compromisso criado.", warning));
 }
 
 export async function updateEvent(formData: FormData): Promise<ActionResult> {
@@ -90,9 +100,9 @@ export async function updateEvent(formData: FormData): Promise<ActionResult> {
     .where(and(eq(events.id, id.data), eq(events.userId, user.id)))
     .returning({ id: events.id });
   if (updated.length === 0) return fail("Compromisso não encontrado.");
-  await syncToGoogle(user.id, id.data, tz);
+  const warning = await syncToGoogle(user.id, id.data, tz);
   revalidateApp();
-  return done("Compromisso atualizado.");
+  return done(withGoogleWarning("Compromisso atualizado.", warning));
 }
 
 export async function deleteEvent(id: string, occurrence?: string): Promise<ActionResult> {
@@ -106,9 +116,9 @@ export async function deleteEvent(id: string, occurrence?: string): Promise<Acti
       .update(events)
       .set({ exceptions: [...new Set([...event.exceptions, occurrence])], updatedAt: new Date() })
       .where(eq(events.id, event.id));
-    if (event.syncGoogle) await syncToGoogle(user.id, event.id, tz);
+    const warning = event.syncGoogle ? await syncToGoogle(user.id, event.id, tz) : null;
     revalidateApp();
-    return done("Esta ocorrência foi removida.");
+    return done(withGoogleWarning("Esta ocorrência foi removida.", warning));
   }
   await db.delete(events).where(eq(events.id, event.id));
   if (event.googleEventId) await deleteGoogleEvent(user.id, event.googleEventId);

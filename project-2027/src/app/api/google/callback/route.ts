@@ -36,6 +36,9 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     const reason = error instanceof Error ? error.message : "";
     console.error("[google] falha ao conectar", reason);
-    return back(reason === "google_no_refresh_token" ? "sem_permissao" : "erro");
+    if (reason === "google_scope_missing") return back("sem_agenda");
+    if (reason === "google_no_refresh_token") return back("sem_permissao");
+    if (reason === "invalid_client" || reason === "unauthorized_client") return back("configuracao");
+    return back("erro");
   }
 }

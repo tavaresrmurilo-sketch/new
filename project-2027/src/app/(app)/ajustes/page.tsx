@@ -130,6 +130,11 @@ const GOOGLE_STATUS: Record<string, { tone: "ok" | "warn"; text: string }> = {
   conectado: { tone: "ok", text: "Google Agenda conectado." },
   cancelado: { tone: "warn", text: "Conexão cancelada no Google." },
   sem_permissao: { tone: "warn", text: "O Google não liberou acesso contínuo. Tente conectar de novo e aceite todas as permissões." },
+  sem_agenda: {
+    tone: "warn",
+    text: "A permissão da agenda ficou desmarcada na tela do Google, então nada foi conectado. Toque em “Conectar Google Agenda” e marque a permissão de ver e editar eventos.",
+  },
+  configuracao: { tone: "warn", text: "A integração com o Google está com a configuração incorreta no servidor. Avise o responsável pelo app." },
   erro: { tone: "warn", text: "Não foi possível conectar ao Google. Tente novamente." },
   indisponivel: { tone: "warn", text: "A integração com o Google ainda não foi configurada no servidor." },
 };

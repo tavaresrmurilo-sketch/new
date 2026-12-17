@@ -207,8 +207,12 @@ export function cronSecret(): string | undefined {
 }
 
 export function googleConfig(): { clientId: string; clientSecret: string } | null {
-  const clientId = read("GOOGLE_CLIENT_ID");
-  const clientSecret = read("GOOGLE_CLIENT_SECRET");
+  const id = read("GOOGLE_CLIENT_ID");
+  const secret = read("GOOGLE_CLIENT_SECRET");
+  if (!id || !secret) return null;
+  // Aspas coladas junto com o valor ao cadastrar na Vercel são ignoradas.
+  const clientId = unquote(id);
+  const clientSecret = unquote(secret);
   if (!clientId || !clientSecret) return null;
   return { clientId, clientSecret };
 }
