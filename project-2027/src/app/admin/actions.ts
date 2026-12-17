@@ -1,6 +1,6 @@
 "use server";
 
-import { eq, inArray, max } from "drizzle-orm";
+import { and, eq, inArray, max, sql } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { done, fail, parse, type ActionResult } from "@/lib/actions";
@@ -12,10 +12,12 @@ import { isRateLimited, recordAttempt } from "@/lib/auth/rate-limit";
 import { getSession } from "@/lib/auth/session";
 import { safeEqual } from "@/lib/crypto";
 import { db } from "@/lib/db";
-import { announcements, pushSubscriptions, sessions, users } from "@/lib/db/schema";
+import { announcements, profiles, pushSubscriptions, sessions, users } from "@/lib/db/schema";
 import { emailAvailable } from "@/lib/email/send";
 import { FLAGS, setFlag, type FlagKey } from "@/lib/flags";
 import { isPlan } from "@/lib/plans";
+import { openPath } from "@/lib/notification-categories";
+import { markPushed, recordAnnouncement } from "@/lib/notifications";
 import { sendPush } from "@/lib/push";
 import { revalidatePath } from "next/cache";
 import { zUuid } from "@/lib/validation";
@@ -162,6 +164,9 @@ export async function createAnnouncement(formData: FormData): Promise<ActionResu
     .insert(announcements)
     .values({ title: parsed.data.title, body: parsed.data.body, audience: parsed.data.audience, level: parsed.data.level, endsAt: new Date(now.getTime() + parsed.data.days * 86_400_000), createdBy: admin.id })
     .returning({ id: announcements.id });
+  const audiencePlans = parsed.data.audience === "todos" ? ["free", "premium"] : [parsed.data.audience];
+  // Todo comunicado fica na central de notificações de quem é do público (lido ou não).
+  const inbox = await recordAnnouncement({ id: row.id, title: parsed.data.title, body: parsed.data.body, plans: audiencePlans }, now);
   let pushNote = "";
   if (formData.get("push") === "on") {
     // No máximo um comunicado por notificação a cada 24 h (evita excesso de notificações).
@@ -170,16 +175,24 @@ export async function createAnnouncement(formData: FormData): Promise<ActionResu
     if (lastPush && now.getTime() - lastPush.getTime() < 86_400_000) {
       pushNote = " A notificação não foi enviada: já houve um comunicado por notificação nas últimas 24 h.";
     } else {
-      const audiencePlans = parsed.data.audience === "todos" ? ["free", "premium"] : [parsed.data.audience];
+      // Só para quem tem aparelho inscrito e não desligou "Comunicados da equipe" nos ajustes.
       const recipients = await db
         .selectDistinct({ userId: pushSubscriptions.userId })
         .from(pushSubscriptions)
         .innerJoin(users, eq(users.id, pushSubscriptions.userId))
-        .where(inArray(users.plan, audiencePlans));
+        .innerJoin(profiles, eq(profiles.userId, pushSubscriptions.userId))
+        .where(and(inArray(users.plan, audiencePlans), sql`coalesce(${profiles.notificationPrefs}->>'announcements', 'true') <> 'false'`));
       let delivered = 0;
       for (let i = 0; i < recipients.length; i += 4) {
         const batch = recipients.slice(i, i + 4);
-        const results = await Promise.all(batch.map((r) => sendPush(r.userId, { title: parsed.data.title, body: parsed.data.body, url: "/hoje", tag: "comunicado" })));
+        const results = await Promise.all(
+          batch.map(async (r) => {
+            const notificationId = inbox.get(r.userId);
+            const result = await sendPush(r.userId, { title: parsed.data.title, body: parsed.data.body, url: notificationId ? openPath(notificationId) : "/hoje", tag: "comunicado" });
+            if (result.sent > 0 && notificationId) await markPushed(notificationId, now);
+            return result;
+          }),
+        );
         delivered += results.reduce((n, r) => n + r.sent, 0);
       }
       await db.update(announcements).set({ pushSentAt: now, pushRecipients: delivered }).where(eq(announcements.id, row.id));

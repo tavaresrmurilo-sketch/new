@@ -6,6 +6,7 @@ import { FoodPicker } from "@/components/features/food-picker";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Checkbox, ChipGroup, Field, Input, Segmented, Select, Textarea, Toggle } from "@/components/ui/field";
 import type { MealTimes, NotificationPrefs } from "@/lib/db/schema";
+import { DEFAULT_SUMMARY_ITEMS, SUMMARY_ITEMS } from "@/lib/notification-categories";
 import { COMMON_DISLIKES, COMMON_LIKES } from "@/lib/nutrition/food-options";
 import { ALLERGEN_LABEL, DIET_LABEL } from "@/lib/nutrition/ingredients";
 import { MEAL_SLOTS, SLOT_LABEL } from "@/lib/nutrition/slots";
@@ -361,12 +362,25 @@ function MinutesSelect({ name, label, value, options }: { name: string; label: s
   );
 }
 
-export function NotificationPrefsForm({ prefs }: { prefs: NotificationPrefs }) {
+/** Grupo de uma categoria de notificação (o mesmo nome e âncora usados pela central). */
+function NotificationGroup({ id, title, description, children }: { id: string; title: string; description?: string; children: React.ReactNode }) {
+  return (
+    <fieldset id={id} className="scroll-mt-24">
+      <legend className="label-caps mb-2 px-1">{title}</legend>
+      {description && <p className="-mt-1 mb-2 px-1 text-xs leading-relaxed text-dim">{description}</p>}
+      <div className="divide-y divide-line rounded-2xl border border-line bg-surface-2 px-4">{children}</div>
+    </fieldset>
+  );
+}
+
+export function NotificationPrefsForm({ prefs, wakeTime }: { prefs: NotificationPrefs; wakeTime: string }) {
   const cap = prefs.maxPerDay ?? 0;
   const capOptions = [0, 3, 5, 8, 12].includes(cap) ? [0, 3, 5, 8, 12] : [0, 3, 5, 8, 12, cap].sort((a, b) => a - b);
+  const [wh, wm] = wakeTime.split(":").map(Number);
+  const wakePlus5 = `${String(Math.floor((wh * 60 + wm + 5) / 60) % 24).padStart(2, "0")}:${String((wm + 5) % 60).padStart(2, "0")}`;
   return (
-    <ActionForm action={updateNotificationPrefs} className="space-y-4">
-      <div className="divide-y divide-line rounded-2xl border border-line bg-surface-2 px-4">
+    <ActionForm action={updateNotificationPrefs} className="space-y-5">
+      <NotificationGroup id="notif-geral" title="Geral">
         <div>
           <Toggle name="quietHours" defaultChecked={Boolean(prefs.quietHours)} label="Horário silencioso" description="Nenhum lembrete do app nesse intervalo. Compromissos e tarefas com horário que você marcou continuam avisando." />
           <TimeRow name="quietStart" label="Das" value={prefs.quietStart ?? "22:00"} />
@@ -387,12 +401,37 @@ export function NotificationPrefsForm({ prefs }: { prefs: NotificationPrefs }) {
             </Select>
           </span>
         </label>
-      </div>
-      <div className="divide-y divide-line rounded-2xl border border-line bg-surface-2 px-4">
-        <Toggle name="dailySummary" defaultChecked={prefs.dailySummary} label="Resumo da manhã" description="Logo depois do horário de acordar: treino, compromissos e tarefas do dia." />
-        <Toggle name="checkin" defaultChecked={prefs.checkin} label="Check-in de bem-estar" description="30 min depois de acordar, se você ainda não registrou como está." />
+      </NotificationGroup>
+
+      <NotificationGroup id="notif-resumos" title="Resumos">
+        <div className="pb-3">
+          <Toggle name="dailySummary" defaultChecked={prefs.dailySummary} label="Resumo do dia" description="Um aviso só, com o que você escolher abaixo." />
+          <label className="flex items-center justify-between gap-3 pb-3 text-sm text-muted">
+            <span>
+              Horário
+              <span className="block text-xs text-dim">Em branco: {wakePlus5}, 5 min depois de acordar.</span>
+            </span>
+            <input
+              type="time"
+              name="summaryTime"
+              defaultValue={prefs.summaryTime ?? ""}
+              aria-label="Horário do resumo do dia"
+              className="num h-10 w-32 shrink-0 rounded-xl border border-line bg-surface px-3 text-center text-base text-fg focus:border-accent focus:outline-none"
+            />
+          </label>
+          <p className="mb-2 text-sm text-muted" id="summary-items-label">
+            O que entra no resumo
+          </p>
+          <div role="group" aria-labelledby="summary-items-label">
+            <ChipGroup name="summaryItems" size="sm" options={SUMMARY_ITEMS.map((i) => ({ value: i.key, label: i.label }))} defaultValue={prefs.summaryItems ?? DEFAULT_SUMMARY_ITEMS} />
+          </div>
+        </div>
+        <Toggle name="weeklyReview" defaultChecked={prefs.weeklyReview !== false} label="Revisão da semana" description="Domingo às 18h: como foi a semana e o que ajustar na próxima." />
+      </NotificationGroup>
+
+      <NotificationGroup id="notif-treino" title="Treino e movimento">
         <div>
-          <Toggle name="gym" defaultChecked={prefs.gym} label="Treino e academia" description="Nos dias de treino, com o nome do plano. Não avisa em dias de descanso." />
+          <Toggle name="gym" defaultChecked={prefs.gym} label="Treino do dia" description="No horário da ficha do dia (ou no seu horário de treino), com o nome dela. Tocar no aviso abre o treino. Não avisa em dias de descanso." />
           <MinutesSelect name="gymMinutesBefore" label="Avisar antes" value={prefs.gymMinutesBefore} options={[15, 30, 45, 60, 90, 120]} />
         </div>
         <div>
@@ -403,26 +442,47 @@ export function NotificationPrefsForm({ prefs }: { prefs: NotificationPrefs }) {
           <Toggle name="stretch" defaultChecked={prefs.stretch} label="Alongamento" description="Lembrete diário para alongar e soltar o corpo." />
           <TimeRow name="stretchTime" label="Horário" value={prefs.stretchTime} />
         </div>
-        <div>
-          <Toggle name="habits" defaultChecked={prefs.habits} label="Hábitos do dia" description="Só se ainda houver hábitos de hoje por marcar, com os nomes deles." />
-          <TimeRow name="habitsTime" label="Horário" value={prefs.habitsTime} />
-        </div>
+      </NotificationGroup>
+
+      <NotificationGroup id="notif-alimentacao" title="Alimentação">
         <Toggle name="meals" defaultChecked={prefs.meals} label="Refeições" description="No horário de cada refeição ativa na sua rotina, com o que estiver planejado." />
-        <Toggle name="agenda" defaultChecked={prefs.agenda} label="Compromissos" description="Com a antecedência escolhida em cada compromisso (padrão: 30 min)." />
-        <Toggle name="tasks" defaultChecked={prefs.tasks} label="Tarefas com horário" description="No horário marcado em cada tarefa." />
+      </NotificationGroup>
+
+      <NotificationGroup id="notif-hidratacao" title="Hidratação">
         <div>
-          <Toggle name="hydration" defaultChecked={prefs.hydration} label="Água" description="Só quando você estiver abaixo do ritmo da sua meta diária." />
+          <Toggle name="hydration" defaultChecked={prefs.hydration} label="Água" description="Só quando você estiver abaixo do ritmo da sua meta diária. O aviso novo substitui o anterior." />
           <MinutesSelect name="hydrationIntervalMin" label="No máximo a cada" value={prefs.hydrationIntervalMin} options={[60, 90, 120, 180, 240]} />
         </div>
-        <Toggle name="recovery" defaultChecked={prefs.recovery !== false} label="Recuperação" description="Na manhã seguinte a um treino muito intenso (esforço 9 ou 10): sono, água e mobilidade em primeiro lugar." />
-        <Toggle name="weeklyReview" defaultChecked={prefs.weeklyReview !== false} label="Revisão da semana" description="Domingo às 18h: como foi a semana e o que ajustar na próxima." />
+      </NotificationGroup>
+
+      <NotificationGroup id="notif-sono" title="Sono e recuperação">
+        <Toggle name="checkin" defaultChecked={prefs.checkin} label="Check-in de bem-estar" description="30 min depois de acordar, se você ainda não registrou como está." />
         <div>
           <Toggle name="sleep" defaultChecked={prefs.sleep} label="Hora de dormir" description="Para começar a desacelerar e proteger as suas horas de sono." />
           <MinutesSelect name="sleepMinutesBefore" label="Avisar antes" value={prefs.sleepMinutesBefore} options={[0, 15, 30, 45, 60, 90, 120]} />
         </div>
-      </div>
+        <Toggle name="recovery" defaultChecked={prefs.recovery !== false} label="Recuperação" description="Na manhã seguinte a um treino muito intenso (esforço 9 ou 10): sono, água e mobilidade em primeiro lugar." />
+      </NotificationGroup>
+
+      <NotificationGroup id="notif-habitos" title="Hábitos">
+        <div>
+          <Toggle name="habits" defaultChecked={prefs.habits} label="Hábitos do dia" description="Só se ainda houver hábitos de hoje por marcar, com os nomes deles." />
+          <TimeRow name="habitsTime" label="Horário" value={prefs.habitsTime} />
+        </div>
+      </NotificationGroup>
+
+      <NotificationGroup id="notif-agenda" title="Agenda">
+        <Toggle name="agenda" defaultChecked={prefs.agenda} label="Compromissos" description="Com a antecedência escolhida em cada compromisso (padrão: 30 min)." />
+        <Toggle name="tasks" defaultChecked={prefs.tasks} label="Tarefas com horário" description="No horário marcado em cada tarefa." />
+      </NotificationGroup>
+
+      <NotificationGroup id="notif-avisos" title="Convites e comunicados" description="Sempre ficam guardados na central de notificações; aqui você escolhe se também chegam ao celular.">
+        <Toggle name="invites" defaultChecked={prefs.invites !== false} label="Convite validado" description="Quando alguém que você convidou passa a usar o app (sem mostrar quem é)." />
+        <Toggle name="announcements" defaultChecked={prefs.announcements !== false} label="Comunicados da equipe" description="Novidades e avisos importantes do PROJECT 2027, no máximo um por dia." />
+      </NotificationGroup>
+
       <p className="text-xs leading-relaxed text-dim">No Android e no computador, cada lembrete tem o botão “Adiar 30 min”. O iPhone ainda não mostra botões em notificações de apps da web.</p>
-      <SubmitButton variant="secondary">Salvar lembretes</SubmitButton>
+      <SubmitButton variant="secondary">Salvar notificações</SubmitButton>
     </ActionForm>
   );
 }

@@ -1,5 +1,6 @@
-import type { MealSlot, NotificationPrefs } from "@/lib/db/schema";
+import type { MealSlot, NotificationPrefs, SummaryItem } from "@/lib/db/schema";
 import { minutesToTime, timeToMinutes, zonedNow } from "@/lib/dates";
+import { DEFAULT_SUMMARY_ITEMS } from "@/lib/notification-categories";
 import { workoutNoun } from "@/lib/profile-options";
 
 /**
@@ -115,6 +116,12 @@ const MEAL_TITLE: Record<MealSlot, string> = {
   ceia: "Hora da ceia",
 };
 
+/** Horário do resumo (minutos do dia): o escolhido, nunca antes de acordar; sem escolha, 5 min depois de acordar. */
+export function summaryMinutes(prefs: Pick<NotificationPrefs, "summaryTime">, wakeTime: string): number {
+  const wake = timeToMinutes(wakeTime);
+  return prefs.summaryTime ? Math.max(wake, timeToMinutes(prefs.summaryTime)) : wake + 5;
+}
+
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const liters = (ml: number) => (ml / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
 
@@ -139,18 +146,33 @@ export function computeReminders(input: ReminderInput): Reminder[] {
   };
 
   if (prefs.dailySummary) {
+    // Resumo personalizável: a pessoa escolhe o horário e o que entra (padrão: treino, compromissos e tarefas).
+    const chosen = new Set<SummaryItem>(prefs.summaryItems ?? DEFAULT_SUMMARY_ITEMS);
     const parts: string[] = [];
-    if (input.restDay) parts.push("dia de descanso");
-    else if (input.gymDay && !input.sessionDone) parts.push(`${noun.title.toLowerCase()} às ${input.planTime || input.gymTime}${input.planName ? ` (${input.planName})` : ""}`);
-    const commitments = input.items.filter((i) => i.kind === "evento" || i.kind === "google").length;
-    const timedTasks = input.items.filter((i) => i.kind === "tarefa").length;
-    const tasks = timedTasks + input.untimedTaskCount;
-    if (commitments > 0) parts.push(plural(commitments, "compromisso", "compromissos"));
-    if (tasks > 0) parts.push(plural(tasks, "tarefa", "tarefas"));
+    if (chosen.has("treino")) {
+      if (input.restDay) parts.push("dia de descanso");
+      else if (input.gymDay && !input.sessionDone) parts.push(`${noun.title.toLowerCase()} às ${input.planTime || input.gymTime}${input.planName ? ` (${input.planName})` : ""}`);
+    }
+    if (chosen.has("agenda")) {
+      const commitments = input.items.filter((i) => i.kind === "evento" || i.kind === "google").length;
+      if (commitments > 0) parts.push(plural(commitments, "compromisso", "compromissos"));
+    }
+    if (chosen.has("tarefas")) {
+      const tasks = input.items.filter((i) => i.kind === "tarefa").length + input.untimedTaskCount;
+      if (tasks > 0) parts.push(plural(tasks, "tarefa", "tarefas"));
+    }
+    if (chosen.has("refeicoes")) {
+      const planned = input.items.filter((i) => i.kind === "refeicao" && i.meta).length;
+      if (planned > 0) parts.push(plural(planned, "refeição planejada", "refeições planejadas"));
+    }
+    if (chosen.has("agua") && input.hydrationGoalMl > 0) parts.push(`meta de água: ${liters(input.hydrationGoalMl)} L`);
+    if (chosen.has("habitos") && pendingHabits.length > 0) parts.push(plural(pendingHabits.length, "hábito", "hábitos"));
+    if (chosen.has("sono")) parts.push(`dormir às ${input.sleepTime}`);
+    const at = summaryMinutes(prefs, input.wakeTime);
     push({
       key: `resumo:${date}`,
-      at: wake + 5,
-      title: "Bom dia! Seu dia",
+      at,
+      title: at < 12 * 60 ? "Bom dia! Seu dia" : at < 18 * 60 ? "Boa tarde! Seu dia" : "Boa noite! Seu dia",
       body: parts.length ? `Hoje: ${parts.join(", ")}.` : "Nada marcado para hoje. Bom dia para recuperar e organizar a semana.",
       url: "/hoje",
       tag: "resumo",

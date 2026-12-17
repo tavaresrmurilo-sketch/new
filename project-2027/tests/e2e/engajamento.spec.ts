@@ -33,8 +33,8 @@ test.describe("Conquistas e lembretes", () => {
     await section.locator('input[name="quietStart"]').fill("22:30");
     await section.locator('input[name="quietEnd"]').fill("06:45");
     await section.locator('select[name="maxPerDay"]').selectOption("5");
-    await serverAction(page, () => section.getByRole("button", { name: "Salvar lembretes" }).click());
-    await expect(page.locator("[data-sonner-toast]").getByText("Lembretes atualizados.")).toBeVisible();
+    await serverAction(page, () => section.getByRole("button", { name: "Salvar notificações" }).click());
+    await expect(page.locator("[data-sonner-toast]").getByText("Notificações atualizadas.")).toBeVisible();
     await page.reload();
     await expect(section.locator('input[name="quietStart"]')).toHaveValue("22:30");
     await expect(section.locator('input[name="quietEnd"]')).toHaveValue("06:45");

@@ -1,4 +1,4 @@
-import { BedDouble, CalendarDays, CheckCircle2, ChefHat, Droplet, Dumbbell, Flag, Gauge, ListChecks, Moon, Plus, SlidersHorizontal, Sparkles, TrendingUp, Trophy } from "lucide-react";
+import { BedDouble, Bell, CalendarDays, CheckCircle2, ChefHat, Droplet, Dumbbell, Flag, Gauge, ListChecks, Moon, Plus, SlidersHorizontal, Sparkles, TrendingUp, Trophy } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -30,6 +30,7 @@ import { prepDayInfo } from "@/lib/data/summary";
 import { loadToday } from "@/lib/data/today";
 import { addDays, eachDay, formatDateFull, formatDateLong, formatDayMonth, formatDuration, greeting, relativeDayLabel, weekdayLong, weekdayOf, zonedNow, zonedToUtc } from "@/lib/dates";
 import { DEFAULT_WATER_CONTAINERS } from "@/lib/hydration";
+import { countUnread } from "@/lib/notifications";
 import { daySchedule, nextMeal, SLOT_LABEL } from "@/lib/nutrition/slots";
 import { RecipeThumb } from "../nutricao/_components/recipe-art";
 import { QuickActionsCard } from "./_cards/quick-actions";
@@ -54,7 +55,8 @@ export default async function TodayPage() {
   const { user, profile, now, nowMs, today, tz, sleep } = ctx;
   const layout = dashboardLayout(profile.uiPrefs);
   const visible = layout.order.filter((id) => !layout.hidden.has(id));
-  const data = await loadToday(ctx, new Set(visible));
+  // Não lidas: a mesma consulta do layout (memorizada na renderização), sem custo extra.
+  const [data, unread] = await Promise.all([loadToday(ctx, new Set(visible)), countUnread(user.id)]);
   const { day, weekStart, weekEnd, historyStart } = data;
   const weekDays = eachDay(weekStart, weekEnd);
 
@@ -599,17 +601,34 @@ export default async function TodayPage() {
             {day.restDay ? " · Dia de descanso" : day.gymDay ? " · Dia de treino" : ""}
           </p>
         </div>
-        <SheetButton
-          title="Personalizar o painel"
-          description="Escolha os cartões da tela Hoje e a ordem em que aparecem."
-          ariaLabel="Personalizar o painel"
-          icon={<SlidersHorizontal className="size-4" />}
-          variant="secondary"
-          size="icon"
-          className="mt-1 shrink-0"
-        >
-          <DashboardCustomizer order={layout.order} hidden={[...layout.hidden]} />
-        </SheetButton>
+        <div className="mt-1 flex shrink-0 items-center gap-2">
+          <LinkButton
+            href="/notificacoes"
+            variant="secondary"
+            size="icon"
+            className="relative"
+            aria-label={unread > 0 ? `Notificações: ${unread === 1 ? "1 não lida" : `${unread} não lidas`}` : "Notificações"}
+            title="Notificações"
+          >
+            <Bell className="size-[18px]" aria-hidden />
+            {unread > 0 && (
+              <span className="absolute -right-1.5 -top-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[11px] font-bold text-bg ring-2 ring-bg" aria-hidden>
+                {unread > 99 ? "99+" : unread}
+              </span>
+            )}
+          </LinkButton>
+          <SheetButton
+            title="Personalizar o painel"
+            description="Escolha os cartões da tela Hoje e a ordem em que aparecem."
+            ariaLabel="Personalizar o painel"
+            icon={<SlidersHorizontal className="size-4" />}
+            variant="secondary"
+            size="icon"
+            className="shrink-0"
+          >
+            <DashboardCustomizer order={layout.order} hidden={[...layout.hidden]} />
+          </SheetButton>
+        </div>
       </header>
 
       <LegacyReview items={data.legacy} />

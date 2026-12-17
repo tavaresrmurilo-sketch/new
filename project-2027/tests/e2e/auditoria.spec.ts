@@ -36,6 +36,7 @@ const ROUTES = [
   "/ajustes",
   "/ajustes/lembretes",
   "/convites",
+  "/notificacoes",
 ];
 
 // Termos das primeiras versões (esportes de um usuário específico) que não podem aparecer para ninguém.

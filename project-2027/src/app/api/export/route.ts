@@ -51,6 +51,7 @@ export async function GET() {
     shareLinks,
     foodDiary,
     memories,
+    inbox,
   ] = await Promise.all([
     db.select().from(t.tasks).where(eq(t.tasks.userId, userId)),
     db.select().from(t.events).where(eq(t.events.userId, userId)),
@@ -84,6 +85,10 @@ export async function GET() {
       .where(eq(t.shareLinks.userId, userId)),
     db.select().from(t.foodEntries).where(eq(t.foodEntries.userId, userId)),
     db.select({ id: t.aiMemories.id, content: t.aiMemories.content, createdAt: t.aiMemories.createdAt }).from(t.aiMemories).where(eq(t.aiMemories.userId, userId)),
+    db
+      .select({ category: t.notifications.category, title: t.notifications.title, body: t.notifications.body, createdAt: t.notifications.createdAt, readAt: t.notifications.readAt })
+      .from(t.notifications)
+      .where(eq(t.notifications.userId, userId)),
   ]);
 
   const planIds = plans.map((p) => p.id);
@@ -139,6 +144,8 @@ export async function GET() {
     recovery: { sleep, hydration, checkins, restDays, mobility },
     assistant: { conversations, messages, memories },
     instructorLinks: shareLinks,
+    // Central de notificações (últimos 90 dias).
+    notifications: inbox,
   };
   return new NextResponse(JSON.stringify(payload, null, 2), {
     headers: {

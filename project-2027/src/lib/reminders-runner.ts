@@ -3,14 +3,14 @@ import { and, count, eq, gte, inArray, isNotNull, isNull, lt, lte, sql } from "d
 import { getEventsBetween, getDayAgenda } from "@/lib/data/agenda";
 import { getHabitsWithLogs } from "@/lib/data/habits";
 import { getHydrationTotal, getReadiness } from "@/lib/data/recovery";
-import { addDays, timeToMinutes, zonedNow } from "@/lib/dates";
+import { addDays, zonedNow } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { adminAuditLog, authAttempts, cronRuns, dailyActivity, emailLog, errorLog, featureUsage, foodProducts, type MealSlot, mobilityLogs, notificationLog, type Profile, profiles, pushSubscriptions, sessions, snoozedReminders, users, workoutSessions } from "@/lib/db/schema";
 import { purgeEmailTokens } from "@/lib/auth/email-tokens";
 import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
 import { ageGroupOf, ageOn, sleepRange } from "@/lib/profile-options";
-import { sendPush } from "@/lib/push";
-import { applyDailyCap, computeReminders, selectDue, withinAwakeWindow, type Reminder, type ReminderItem } from "@/lib/reminders";
+import { notify, purgeOldNotifications } from "@/lib/notifications";
+import { applyDailyCap, computeReminders, selectDue, summaryMinutes, withinAwakeWindow, type Reminder, type ReminderItem } from "@/lib/reminders";
 
 type Recipient = { profile: Profile; birthDate: string | null };
 
@@ -115,23 +115,26 @@ async function sentSince(userId: string, since: Date): Promise<number> {
   return row?.n ?? 0;
 }
 
-/** Entrega os lembretes adiados que venceram (uma tentativa cada). */
+/** Entrega os lembretes adiados que venceram (uma tentativa cada); cada um volta à central como aviso novo. */
 async function deliverSnoozed(now: Date): Promise<number> {
   const due = await db.select().from(snoozedReminders).where(lte(snoozedReminders.sendAt, now)).limit(200);
   let sent = 0;
   for (const r of due) {
     await db.delete(snoozedReminders).where(eq(snoozedReminders.id, r.id));
-    const result = await sendPush(r.userId, { title: r.title, body: r.body, url: r.url, tag: r.tag ?? undefined, snooze: true });
+    const result = await notify(r.userId, { title: r.title, body: r.body, url: r.url, tag: r.tag, dedupeKey: `adiado:${r.id}` }, { push: true, snooze: true, now });
     sent += result.sent;
   }
   return sent;
 }
 
-/** Envia um lembrete só se ainda não tiver saído (chave única por conta). */
-async function deliver(userId: string, r: Reminder): Promise<number> {
+/**
+ * Envia um lembrete só se ainda não tiver saído (chave única por conta). Ele também entra na
+ * central de notificações, e o toque no aviso abre a tela dele marcando-o como lido.
+ */
+async function deliver(userId: string, r: Reminder, now: Date): Promise<number> {
   const claimed = await db.insert(notificationLog).values({ userId, key: r.key }).onConflictDoNothing().returning({ key: notificationLog.key });
   if (claimed.length === 0) return 0;
-  const result = await sendPush(userId, { title: r.title, body: r.body, url: r.url, tag: r.tag, snooze: true });
+  const result = await notify(userId, { title: r.title, body: r.body, url: r.url, tag: r.tag, dedupeKey: r.key }, { push: true, snooze: true, now });
   // Nenhum aparelho recebeu por falha temporária: libera para nova tentativa na próxima execução.
   if (result.sent === 0 && result.failed > 0) {
     await db.delete(notificationLog).where(and(eq(notificationLog.userId, userId), eq(notificationLog.key, r.key)));
@@ -160,7 +163,7 @@ export async function runReminders(now = new Date()): Promise<{ users: number; c
       if (cap > 0 && list.length > 0) list = applyDailyCap(list, await sentSince(recipient.profile.userId, dayStart), cap);
       for (const r of list) {
         due += 1;
-        sent += await deliver(recipient.profile.userId, r);
+        sent += await deliver(recipient.profile.userId, r, now);
       }
     } catch (err) {
       console.error("[lembretes] falha para uma conta", err);
@@ -170,8 +173,8 @@ export async function runReminders(now = new Date()): Promise<{ users: number; c
 }
 
 /**
- * Resumo da manhã para quem só tem o cron diário da Vercel (plano gratuito): envia uma vez
- * por dia, entre o horário de acordar e o meio-dia.
+ * Resumo do dia para quem só tem o cron diário da Vercel (plano gratuito): envia uma vez por dia,
+ * depois do horário escolhido para o resumo (padrão: logo depois de acordar) e antes do meio-dia.
  */
 export async function runMorningDigest(now = new Date()): Promise<number> {
   const recipients = await usersWithDevices();
@@ -180,13 +183,13 @@ export async function runMorningDigest(now = new Date()): Promise<number> {
     const prefs = { ...DEFAULT_NOTIFICATION_PREFS, ...profile.notificationPrefs };
     if (!prefs.dailySummary) return false;
     const zn = zonedNow(profile.timezone, now);
-    return zn.minutes >= timeToMinutes(profile.wakeTime) && zn.minutes < 12 * 60;
+    return zn.minutes >= summaryMinutes(prefs, profile.wakeTime) && zn.minutes < 12 * 60;
   });
   await forEachLimited(eligible, 4, async (recipient) => {
     try {
       const { reminders } = await remindersFor(recipient, now);
       const summary = reminders.find((r) => r.key.startsWith("resumo:"));
-      if (summary) sent += await deliver(recipient.profile.userId, summary);
+      if (summary) sent += await deliver(recipient.profile.userId, summary, now);
     } catch (err) {
       console.error("[resumo] falha para uma conta", err);
     }
@@ -205,6 +208,8 @@ export async function dailyCleanup(now = new Date()): Promise<void> {
   const quarterAgo = new Date(now.getTime() - 90 * 86_400_000);
   await Promise.all([
     db.delete(notificationLog).where(lt(notificationLog.sentAt, weekAgo)),
+    // Central de notificações: histórico de 90 dias.
+    purgeOldNotifications(now),
     db.delete(sessions).where(lt(sessions.expiresAt, now)),
     db.delete(authAttempts).where(and(lt(authAttempts.createdAt, twoDaysAgo))),
     purgeEmailTokens(now),

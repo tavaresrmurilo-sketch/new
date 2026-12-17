@@ -183,7 +183,7 @@ export default function PrivacyPage() {
       <LegalSection title="8. Por quanto tempo guardamos">
         <ul>
           <li>Dados da conta: enquanto ela existir. Ao apagar a conta, todos os dados são excluídos na hora.</li>
-          <li>Registros de tentativas de acesso: até 2 dias. Registro de notificações enviadas: até 7 dias. Sessões: até expirarem.</li>
+          <li>Registros de tentativas de acesso: até 2 dias. Registro de notificações enviadas: até 7 dias. Central de notificações (histórico dos avisos que o app mostrou a você): até 90 dias. Sessões: até expirarem.</li>
           <li>Links enviados por e-mail: apagados 1 dia depois de usados ou vencidos. Registro de e-mails enviados (sem o endereço em texto): até 90 dias.</li>
           <li>Cadastros que exigem confirmação de e-mail e não são confirmados em 7 dias são apagados.</li>
           <li>Métricas de uso (dias de uso e funcionalidades usadas): até 400 dias. Registro de erros do servidor: 30 dias. Registro de ações administrativas: 1 ano.</li>

@@ -78,7 +78,17 @@ export type NotificationPrefs = {
   weeklyReview?: boolean;
   /** Dica de recuperação na manhã seguinte a um treino muito intenso (esforço 9–10). */
   recovery?: boolean;
+  /** Horário do resumo do dia ("HH:MM"); vazio = 5 minutos depois do horário de acordar. */
+  summaryTime?: string;
+  /** O que entra no resumo do dia (padrão: treino, compromissos e tarefas). */
+  summaryItems?: SummaryItem[];
+  /** Convite validado: também avisa no celular (sempre fica na central). */
+  invites?: boolean;
+  /** Comunicados da equipe: também avisam no celular (sempre ficam na central). */
+  announcements?: boolean;
 };
+
+export type SummaryItem = "treino" | "agenda" | "tarefas" | "refeicoes" | "agua" | "habitos" | "sono";
 
 export type RecipeIngredient = {
   /** Chave canônica usada no cruzamento com a despensa (ex.: "ovo", "banana"). */
@@ -915,6 +925,39 @@ export const notificationLog = pgTable(
     status: text("status").notNull().default("enviado"),
   },
   (t) => [primaryKey({ columns: [t.userId, t.key] })],
+);
+
+/**
+ * Central de notificações: histórico do que o app avisou (lembretes, comunicados, convites),
+ * guardado por 90 dias, com lidas e não lidas. Cada aviso abre a tela certa ao ser tocado.
+ */
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** treino | alimentacao | hidratacao | sono | habitos | agenda | resumos | convites | comunicados | sistema */
+    category: text("category").notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    /** Tela do app aberta ao tocar (sempre um caminho interno). */
+    url: text("url").notNull(),
+    /** Etiqueta do aviso: um aviso novo com a mesma etiqueta substitui o anterior ainda não lido. */
+    tag: text("tag"),
+    /** Controle de duplicidade: a mesma chave nunca gera duas notificações para a mesma conta. */
+    dedupeKey: text("dedupe_key").notNull(),
+    /** Quando chegou em pelo menos um aparelho (vazio = só na central). */
+    pushedAt: timestamp("pushed_at", { withTimezone: true }),
+    readAt: timestamp("read_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("notifications_user_dedupe_idx").on(t.userId, t.dedupeKey),
+    index("notifications_user_created_idx").on(t.userId, t.createdAt),
+    index("notifications_unread_idx").on(t.userId).where(sql`${t.readAt} is null`),
+  ],
 );
 
 /** Lembretes adiados pela pessoa ("Adiar 30 min" na notificação), entregues pelo agendador. */

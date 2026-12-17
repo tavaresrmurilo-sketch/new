@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { cn } from "@/lib/cn";
 import { Sheet } from "@/components/ui/sheet";
-import { BOTTOM_ITEMS, isActive, NAV_ITEMS } from "./nav-items";
+import { BOTTOM_ITEMS, isActive, NAV_ITEMS, unreadLabel } from "./nav-items";
 
 const EXTRA_LINKS = [
   { href: "/evolucao/diario", label: "Diário de treino" },
@@ -18,7 +18,7 @@ const EXTRA_LINKS = [
   { href: "/ajustes/lembretes", label: "Lembretes de hoje" },
 ];
 
-export function BottomNav({ logout }: { logout: () => Promise<void> }) {
+export function BottomNav({ logout, unread = 0 }: { logout: () => Promise<void>; unread?: number }) {
   const pathname = usePathname();
   // Guarda em qual página o painel foi aberto: ao navegar, ele fecha sem precisar de efeito.
   const [openedAt, setOpenedAt] = useState<string | null>(null);
@@ -58,10 +58,14 @@ export function BottomNav({ logout }: { logout: () => Promise<void> }) {
               className="relative flex h-full w-full flex-col items-center justify-center gap-1 transition-transform duration-150 active:scale-95 motion-reduce:active:scale-100"
               aria-haspopup="dialog"
             >
-              <span className={cn("flex h-8 w-14 items-center justify-center rounded-full transition-colors duration-200", moreActive && "bg-accent-soft")}>
+              <span className={cn("relative flex h-8 w-14 items-center justify-center rounded-full transition-colors duration-200", moreActive && "bg-accent-soft")}>
                 <Ellipsis className={cn("size-[22px]", moreActive ? "text-accent-bright" : "text-dim")} />
+                {unread > 0 && <span className="absolute right-2.5 top-0.5 size-2.5 rounded-full bg-accent ring-2 ring-bg" aria-hidden />}
               </span>
-              <span className={cn("text-[11px] font-semibold", moreActive ? "text-fg" : "text-dim")}>Mais</span>
+              <span className={cn("text-[11px] font-semibold", moreActive ? "text-fg" : "text-dim")}>
+                Mais
+                {unread > 0 && <span className="sr-only"> ({unread === 1 ? "1 notificação não lida" : `${unread} notificações não lidas`})</span>}
+              </span>
             </button>
           </li>
         </ul>
@@ -77,7 +81,15 @@ export function BottomNav({ logout }: { logout: () => Promise<void> }) {
                 isActive(pathname, href) ? "border-accent-line bg-accent-soft" : "border-line bg-surface-2 hover:border-line-strong",
               )}
             >
-              <Icon className="size-6 text-accent" />
+              <span className="flex items-start justify-between gap-2">
+                <Icon className="size-6 text-accent" />
+                {href === "/notificacoes" && unread > 0 && (
+                  <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-accent px-1.5 text-xs font-bold text-bg">
+                    {unreadLabel(unread)}
+                    <span className="sr-only"> não lidas</span>
+                  </span>
+                )}
+              </span>
               <span className="text-[15px] font-semibold text-fg">{label}</span>
             </Link>
           ))}
