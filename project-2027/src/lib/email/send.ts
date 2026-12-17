@@ -1,12 +1,13 @@
 import "server-only";
-import { and, count, gte, ne } from "drizzle-orm";
+import { and, count, desc, gte, ne } from "drizzle-orm";
 import { anonymize } from "@/lib/auth/rate-limit";
 import { db } from "@/lib/db";
 import { emailLog } from "@/lib/db/schema";
+import { classifyBrevoError, classifyNetworkError, classifyResendError, failureLogText, type EmailFailure, type EmailFailureCode } from "@/lib/email/errors";
 import { emailConfig, emailDailyLimit, type EmailConfig } from "@/lib/env";
 import { recordApiUsage } from "@/lib/usage";
 
-export type EmailKind = "verificacao" | "conta_existente" | "nova_senha" | "senha_alterada" | "responsavel" | "comunicado";
+export type EmailKind = "verificacao" | "conta_existente" | "nova_senha" | "senha_alterada" | "responsavel" | "comunicado" | "teste";
 
 export type EmailMessage = {
   kind: EmailKind;
@@ -16,7 +17,9 @@ export type EmailMessage = {
   text: string;
 };
 
-export type SendResult = { ok: true } | { ok: false; reason: "not_configured" | "daily_limit" | "provider_error" };
+export type SendResult =
+  | { ok: true; messageId: string | null }
+  | { ok: false; reason: "not_configured" | "daily_limit" | "provider_error"; code?: EmailFailureCode };
 
 /** O app só oferece recursos que dependem de e-mail quando um provedor está configurado. */
 export function emailAvailable(): boolean {
@@ -42,39 +45,72 @@ async function sentToday(): Promise<number> {
   return row?.n ?? 0;
 }
 
-async function deliver(cfg: EmailConfig, msg: EmailMessage): Promise<void> {
-  const signal = AbortSignal.timeout(10_000);
-  if (cfg.provider === "brevo") {
-    const res = await fetch("https://api.brevo.com/v3/smtp/email", {
-      method: "POST",
-      headers: { "api-key": cfg.apiKey, "content-type": "application/json", accept: "application/json" },
-      body: JSON.stringify({
-        sender: { name: cfg.fromName, email: cfg.fromEmail },
-        to: [{ email: msg.to }],
-        subject: msg.subject,
-        htmlContent: msg.html,
-        textContent: msg.text,
-        tags: [msg.kind],
-      }),
-      signal,
-    });
-    if (!res.ok) throw new Error(`brevo_${res.status}`);
-    return;
+type Attempt = { ok: true; messageId: string | null } | { ok: false; failure: EmailFailure };
+
+const TIMEOUT_MS = 8_000;
+
+async function readJson(res: Response): Promise<unknown> {
+  try {
+    return await res.json();
+  } catch {
+    return null;
   }
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { authorization: `Bearer ${cfg.apiKey}`, "content-type": "application/json" },
-    body: JSON.stringify({
-      from: `${cfg.fromName} <${cfg.fromEmail}>`,
-      to: [msg.to],
-      subject: msg.subject,
-      html: msg.html,
-      text: msg.text,
-      tags: [{ name: "tipo", value: msg.kind }],
-    }),
-    signal,
-  });
-  if (!res.ok) throw new Error(`resend_${res.status}`);
+}
+
+/** Uma chamada à API do provedor. Nunca lança: devolve o sucesso (com o id) ou a falha traduzida. */
+async function callProvider(cfg: EmailConfig, msg: EmailMessage): Promise<Attempt> {
+  try {
+    if (cfg.provider === "brevo") {
+      const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+        method: "POST",
+        headers: { "api-key": cfg.apiKey, "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({
+          sender: { name: cfg.fromName, email: cfg.fromEmail },
+          to: [{ email: msg.to }],
+          subject: msg.subject,
+          htmlContent: msg.html,
+          textContent: msg.text,
+          tags: [msg.kind],
+        }),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      const body = await readJson(res);
+      if (!res.ok) return { ok: false, failure: classifyBrevoError(res.status, body) };
+      const id = body && typeof body === "object" ? (body as { messageId?: unknown }).messageId : null;
+      return { ok: true, messageId: typeof id === "string" ? id.slice(0, 200) : null };
+    }
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { authorization: `Bearer ${cfg.apiKey}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        from: `${cfg.fromName} <${cfg.fromEmail}>`,
+        to: [msg.to],
+        subject: msg.subject,
+        html: msg.html,
+        text: msg.text,
+        tags: [{ name: "tipo", value: msg.kind }],
+      }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    const body = await readJson(res);
+    if (!res.ok) return { ok: false, failure: classifyResendError(res.status, body) };
+    const id = body && typeof body === "object" ? (body as { id?: unknown }).id : null;
+    return { ok: true, messageId: typeof id === "string" ? id.slice(0, 200) : null };
+  } catch (error) {
+    return { ok: false, failure: classifyNetworkError(error) };
+  }
+}
+
+/** Pausa antes da nova tentativa (curta: quem pediu o e-mail está esperando a tela responder). */
+export const RETRY_DELAY_MS = { padrao: 500, excesso_pedidos: 1_500 } as const;
+
+/** Envia com uma nova tentativa só para instabilidades passageiras (rede, erro 5xx, excesso de pedidos). */
+async function deliver(cfg: EmailConfig, msg: EmailMessage): Promise<{ result: Attempt; attempts: number }> {
+  const first = await callProvider(cfg, msg);
+  if (first.ok || !first.failure.retryable) return { result: first, attempts: 1 };
+  const delay = first.failure.code === "excesso_pedidos" ? RETRY_DELAY_MS.excesso_pedidos : RETRY_DELAY_MS.padrao;
+  await new Promise((resolve) => setTimeout(resolve, delay));
+  return { result: await callProvider(cfg, msg), attempts: 2 };
 }
 
 /** Envia (ou, para domínios de teste, guarda) um e-mail transacional. Nunca lança erro. */
@@ -93,25 +129,59 @@ export async function sendEmail(msg: EmailMessage): Promise<SendResult> {
       testTo: to,
       testBody: JSON.stringify({ subject: msg.subject, text: msg.text }),
     });
-    return { ok: true };
+    return { ok: true, messageId: null };
   }
 
   if ((await sentToday()) >= emailDailyLimit()) {
-    await db.insert(emailLog).values({ kind: msg.kind, toHash, provider: cfg.provider, status: "limite" });
+    await db.insert(emailLog).values({ kind: msg.kind, toHash, provider: cfg.provider, status: "limite", errorCode: "limite_diario" });
     console.warn("[email] limite diário atingido");
     return { ok: false, reason: "daily_limit" };
   }
 
-  try {
-    await deliver(cfg, { ...msg, to });
-    await db.insert(emailLog).values({ kind: msg.kind, toHash, provider: cfg.provider, status: "enviado" });
+  const { result, attempts } = await deliver(cfg, { ...msg, to });
+  if (result.ok) {
+    await db.insert(emailLog).values({ kind: msg.kind, toHash, provider: cfg.provider, status: "enviado", attempts, providerMessageId: result.messageId });
     await recordApiUsage("email", "enviados");
-    return { ok: true };
-  } catch (error) {
-    const reason = error instanceof Error ? error.message.slice(0, 120) : "erro";
-    await db.insert(emailLog).values({ kind: msg.kind, toHash, provider: cfg.provider, status: "erro", error: reason });
-    await recordApiUsage("email", "erros");
-    console.error("[email] falha no envio", reason);
-    return { ok: false, reason: "provider_error" };
+    return { ok: true, messageId: result.messageId };
   }
+  const { failure } = result;
+  await db.insert(emailLog).values({ kind: msg.kind, toHash, provider: cfg.provider, status: "erro", attempts, errorCode: failure.code, error: failureLogText(failure) });
+  await recordApiUsage("email", "erros");
+  console.error("[email] falha no envio", failure.code, failure.status ?? "", failure.detail);
+  return { ok: false, reason: "provider_error", code: failure.code };
+}
+
+export type RecentEmail = {
+  id: number;
+  kind: string;
+  status: string;
+  attempts: number;
+  errorCode: string | null;
+  error: string | null;
+  hasProviderId: boolean;
+  delivery: string | null;
+  deliveryDetail: string | null;
+  createdAt: Date;
+};
+
+/** Últimos envios reais (sem os de teste), para o painel. Nunca inclui endereços. */
+export async function recentEmails(limit = 20): Promise<RecentEmail[]> {
+  const rows = await db
+    .select({
+      id: emailLog.id,
+      kind: emailLog.kind,
+      status: emailLog.status,
+      attempts: emailLog.attempts,
+      errorCode: emailLog.errorCode,
+      error: emailLog.error,
+      providerMessageId: emailLog.providerMessageId,
+      delivery: emailLog.delivery,
+      deliveryDetail: emailLog.deliveryDetail,
+      createdAt: emailLog.createdAt,
+    })
+    .from(emailLog)
+    .where(ne(emailLog.provider, "teste"))
+    .orderBy(desc(emailLog.createdAt), desc(emailLog.id))
+    .limit(limit);
+  return rows.map(({ providerMessageId, ...r }) => ({ ...r, hasProviderId: Boolean(providerMessageId) }));
 }

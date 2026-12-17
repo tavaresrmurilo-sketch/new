@@ -167,7 +167,12 @@ Sem um serviço de e-mail, o app funciona, mas não confirma e-mails, não ofere
 1. Crie a conta em [brevo.com](https://www.brevo.com).
 2. **Senders, Domains & Dedicated IPs → Senders → Add a sender:** use o e-mail que vai aparecer como remetente e confirme o código que chega nele.
 3. **SMTP & API → API Keys → Generate a new API key.**
-4. Na Vercel: `BREVO_API_KEY` = a chave e `EMAIL_FROM` = `PROJECT 2027 <o-email-verificado>`. Faça Redeploy.
+4. Na Vercel: `BREVO_API_KEY` = a chave (começa com `xkeysib-`; a chave SMTP `xsmtpsib-` não serve) e `EMAIL_FROM` = `PROJECT 2027 <o-email-verificado>`, sem aspas. Publique de novo **em produção** (um "Redeploy" de uma prévia não leva as variáveis para o endereço principal).
+5. **Security → Authorised IPs:** desative o bloqueio de IPs não reconhecidos. Os servidores da Vercel mudam de IP a cada execução; com o bloqueio ativo, a Brevo recusa envios com "unrecognised IP address".
+
+**Conferir e acompanhar:** em **Administração → Sistema → E-mails** há "Testar conexão com a Brevo" (chave, bloqueio de IP, plano e remetente, sem enviar nada), "Enviar e-mail de teste para mim" e os últimos envios com o motivo de cada falha e a entrega na caixa do destinatário (consultada na Brevo a cada 15 minutos, por até 3 dias). Falhas passageiras (rede, erro 5xx, excesso de pedidos) têm uma nova tentativa automática; se o e-mail não sai, o link anterior continua valendo e a tela de cadastro avisa a pessoa. Com 5 falhas ou devoluções em 24 h, abre um incidente para os administradores.
+
+O app aceita o nome `EMAIL_FORM` (letras trocadas) como se fosse `EMAIL_FROM` e avisa no painel: variáveis "sensíveis" da Vercel não podem ser renomeadas, só recriadas.
 
 **Resend** também funciona (`RESEND_API_KEY`), mas só envia para qualquer pessoa depois de verificar um domínio próprio.
 
@@ -309,7 +314,7 @@ Modelo comentado: [`.env.example`](./.env.example).
 | `CRON_SECRET` | para lembretes | Protege `/api/cron/*`. Enviado como `Authorization: Bearer ...`. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | para Google Agenda e login com Google | Cliente OAuth "Aplicativo da Web". |
 | `BREVO_API_KEY` (ou `RESEND_API_KEY`) | para e-mails | Liga confirmação de e-mail, nova senha e autorização do responsável. |
-| `EMAIL_FROM` | com a chave acima | Remetente verificado no provedor, ex.: `PROJECT 2027 <contato@exemplo.com>`. |
+| `EMAIL_FROM` | com a chave acima | Remetente verificado no provedor, ex.: `PROJECT 2027 <contato@exemplo.com>`. O nome `EMAIL_FORM` também é aceito. |
 | `EMAIL_PROVIDER` | não | `brevo` ou `resend` (escolhido pela chave presente se faltar). |
 | `EMAIL_DAILY_LIMIT` | não | Teto de e-mails por dia (padrão 250; a Brevo gratuita permite 300). |
 | `ADMIN_SETUP_TOKEN` | para ativar o painel | Token (24+ caracteres) usado uma única vez em `/admin/ativar` para criar o primeiro administrador. |
@@ -394,7 +399,7 @@ Tecnologias: Next.js 16 (App Router, Server Actions), React 19, TypeScript, Tail
 - Limites contra abuso também no suporte (5 solicitações por dia) e nos cupons (10 tentativas por hora).
 - Contas de teste (domínios reservados como example.com) ficam marcadas e fora de todas as métricas e avaliações.
 - Nenhum dado de saúde vai para provedores externos sem consentimento: IA só com consentimento em Ajustes › Assistente; notificações no celular levam só o texto do lembrete (a resposta do suporte nem isso).
-- **Pendente do responsável pelo app:** ativar o envio de e-mails (Brevo): sem isso, a recuperação de senha por e-mail e a autorização do responsável por e-mail mostram o aviso de que o envio não está ativo (veja [E-mails](#e-mails-confirmação-de-conta-nova-senha-e-autorização-do-responsável)).
+- Envio de e-mails pela Brevo ativo em produção (veja [E-mails](#e-mails-confirmação-de-conta-nova-senha-e-autorização-do-responsável)): confirmação de cadastro, aviso de conta existente, nova senha, aviso de senha alterada e autorização do responsável.
 
 ## Problemas comuns
 

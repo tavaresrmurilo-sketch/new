@@ -6,7 +6,9 @@ import { z } from "zod";
 import { done, fail, parse, type ActionResult } from "@/lib/actions";
 import { logAdminAction } from "@/lib/admin/audit";
 import { adminCount, requireAdmin } from "@/lib/admin/auth";
-import { sendVerification } from "@/lib/auth/account-email";
+import { sendFailureMessage, sendTestEmail, sendVerification } from "@/lib/auth/account-email";
+import { EMAIL_FAILURE_HELP } from "@/lib/email/errors";
+import { checkEmailProvider, providerCheckProblems } from "@/lib/email/provider-status";
 import { maskEmail } from "@/lib/auth/pending-email";
 import { isRateLimited, recordAttempt } from "@/lib/auth/rate-limit";
 import { getSession } from "@/lib/auth/session";
@@ -138,7 +140,38 @@ export async function resendUserVerification(id: string): Promise<ActionResult> 
   if (target.emailVerifiedAt) return done("Este e-mail já está confirmado.");
   const result = await sendVerification({ id: target.id, email: target.email, name: target.name });
   await logAdminAction(admin, "reenviou_confirmacao", target.id);
-  return result.ok ? done("Link de confirmação enviado.") : fail("Não foi possível enviar agora (limite ou provedor).");
+  if (result.ok) return done("Link de confirmação enviado.");
+  if (result.reason === "rate_limited") return fail("Já saíram 3 e-mails para este endereço na última hora. Tente de novo mais tarde.");
+  return fail(result.reason === "provider_error" && result.code ? `O provedor recusou o envio: ${EMAIL_FAILURE_HELP[result.code]}` : sendFailureMessage(result));
+}
+
+/* ------------------------------- E-mails ------------------------------- */
+
+/** Confere chave, bloqueio de IP, plano e remetente na Brevo, sem enviar nada. */
+export async function testEmailConnection(): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  if (await isRateLimited(`admin-email-check:${admin.id}`, 10, 10, { success: true })) return fail("Muitas verificações seguidas. Aguarde alguns minutos.");
+  await recordAttempt(`admin-email-check:${admin.id}`, true);
+  const check = await checkEmailProvider();
+  const problems = providerCheckProblems(check);
+  if (!check.configured) return fail(problems[0] ?? "O envio de e-mails não está configurado.");
+  if (check.provider !== "brevo") return done("Provedor Resend configurado. A verificação detalhada está disponível só para a Brevo.");
+  if (problems.length > 0) return fail(problems.join(" "));
+  const c = check.connection;
+  const plan = c?.ok && c.plan ? ` Plano ${c.plan}${c.credits !== null ? `, ${c.credits.toLocaleString("pt-BR")} créditos` : ""}.` : "";
+  return done(`Conexão com a Brevo funcionando: chave aceita, IP do servidor liberado e remetente validado.${plan}`);
+}
+
+/** Envia um e-mail de teste para o próprio administrador (mesmo caminho dos e-mails do app). */
+export async function sendAdminTestEmail(): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  if (!emailAvailable()) return fail("O envio de e-mails não está configurado.");
+  const result = await sendTestEmail({ email: admin.email, name: admin.name });
+  await logAdminAction(admin, "enviou_email_teste", null, { ok: result.ok });
+  refresh();
+  if (result.ok) return done(`E-mail de teste aceito pela Brevo e enviado para ${maskEmail(admin.email)}. Confira a caixa de entrada (e o spam).`);
+  if (result.reason === "rate_limited") return fail("Já saíram 3 e-mails para o seu endereço na última hora. Tente de novo mais tarde.");
+  return fail(result.reason === "provider_error" && result.code ? EMAIL_FAILURE_HELP[result.code] : sendFailureMessage(result));
 }
 
 const deleteSchema = z.object({ id: zUuid, confirm: z.string().trim().max(200) });

@@ -56,7 +56,7 @@ export function evaluateSignals(s: {
     out.push({ kind: "armazenamento", severity: ratio >= 0.95 ? "grave" : "aviso", title: "Banco perto do limite gratuito", detail: `${Math.round(ratio * 100)}% dos 512 MB do plano gratuito da Neon.` });
   }
   if (s.emailConfigured && s.emailErrors24h >= 5) {
-    out.push({ kind: "email", severity: "aviso", title: "E-mails falhando", detail: `${s.emailErrors24h} e-mails com erro nas últimas 24 h.` });
+    out.push({ kind: "email", severity: "aviso", title: "E-mails falhando", detail: `${s.emailErrors24h} e-mails com erro ou não entregues nas últimas 24 h (veja Sistema → E-mails).` });
   }
   return out;
 }
@@ -78,7 +78,7 @@ async function readSignals(now: Date) {
     db
       .select({ n: count() })
       .from(emailLog)
-      .where(and(gte(emailLog.createdAt, dayAgo), sql`${emailLog.provider} <> 'teste'`, sql`${emailLog.status} in ('erro', 'limite')`)),
+      .where(and(gte(emailLog.createdAt, dayAgo), sql`${emailLog.provider} <> 'teste'`, sql`(${emailLog.status} in ('erro', 'limite') or ${emailLog.delivery} = 'falhou')`)),
   ]);
   const push = Object.fromEntries(pushRows.map((r) => [r.metric, Number(r.total)])) as Record<string, number>;
   return {

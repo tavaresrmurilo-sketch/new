@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, gt, isNull, lt, or } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, ne, or } from "drizzle-orm";
 import { hashToken, randomToken } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { emailTokens } from "@/lib/db/schema";
@@ -13,18 +13,34 @@ export const TOKEN_TTL_MS: Record<TokenPurpose, number> = {
   responsavel: 7 * 24 * 3_600_000,
 };
 
-/** Cria um link novo (os anteriores do mesmo tipo deixam de valer). Devolve o token em claro. */
-export async function issueEmailToken(userId: string, purpose: TokenPurpose, email: string): Promise<string> {
+/**
+ * Cria um link novo e devolve o token em claro. Os links anteriores continuam valendo até o novo
+ * e-mail sair: se o envio falhar, quem já recebeu um link não fica sem nenhum (ver
+ * `retireOtherTokens` e `discardEmailToken`).
+ */
+export async function issueEmailToken(userId: string, purpose: TokenPurpose, email: string): Promise<{ token: string; id: string }> {
   const token = randomToken(32);
-  await db.delete(emailTokens).where(and(eq(emailTokens.userId, userId), eq(emailTokens.purpose, purpose), isNull(emailTokens.usedAt)));
-  await db.insert(emailTokens).values({
-    userId,
-    purpose,
-    email: email.toLowerCase(),
-    tokenHash: hashToken(token),
-    expiresAt: new Date(Date.now() + TOKEN_TTL_MS[purpose]),
-  });
-  return token;
+  const [row] = await db
+    .insert(emailTokens)
+    .values({
+      userId,
+      purpose,
+      email: email.toLowerCase(),
+      tokenHash: hashToken(token),
+      expiresAt: new Date(Date.now() + TOKEN_TTL_MS[purpose]),
+    })
+    .returning({ id: emailTokens.id });
+  return { token, id: row!.id };
+}
+
+/** Depois do envio: os outros links do mesmo tipo e ainda não usados deixam de valer. */
+export async function retireOtherTokens(userId: string, purpose: TokenPurpose, keepId: string): Promise<void> {
+  await db.delete(emailTokens).where(and(eq(emailTokens.userId, userId), eq(emailTokens.purpose, purpose), isNull(emailTokens.usedAt), ne(emailTokens.id, keepId)));
+}
+
+/** O e-mail com este link não saiu: o link é apagado (nunca chegou a ninguém). */
+export async function discardEmailToken(id: string): Promise<void> {
+  await db.delete(emailTokens).where(eq(emailTokens.id, id));
 }
 
 function validToken(token: unknown): token is string {

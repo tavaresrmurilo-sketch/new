@@ -3,7 +3,7 @@ import { and, count, desc, eq, gte, sql } from "drizzle-orm";
 import { utcDay } from "@/lib/activity";
 import { db } from "@/lib/db";
 import { apiUsage, cronRuns, emailLog, errorLog, googleAccounts, pushSubscriptions } from "@/lib/db/schema";
-import { aiConfig, emailConfig, emailDailyLimit, googleConfig, vapidConfig } from "@/lib/env";
+import { aiConfig, emailConfig, emailDailyLimit, emailFromVariable, googleConfig, vapidConfig } from "@/lib/env";
 import { addUtcDays } from "./metrics";
 
 /* --------------------------------- Banco ---------------------------------- */
@@ -127,20 +127,31 @@ export async function servicesStatus(now = new Date()): Promise<ServiceStatus[]>
   // E-mail
   const mail = emailConfig();
   if (!mail) {
-    out.push({ key: "email", name: "E-mails transacionais", state: "desligado", detail: "Sem provedor configurado (BREVO_API_KEY ou RESEND_API_KEY + EMAIL_FROM)." });
+    const hasKey = Boolean(process.env.BREVO_API_KEY?.trim() || process.env.RESEND_API_KEY?.trim());
+    out.push({
+      key: "email",
+      name: "E-mails transacionais",
+      state: hasKey ? "aviso" : "desligado",
+      detail: hasKey ? "A chave do provedor existe, mas falta o remetente EMAIL_FROM (ou ele está em formato inválido)." : "Sem provedor configurado (BREVO_API_KEY + EMAIL_FROM).",
+    });
   } else {
     const rows = await db
-      .select({ status: emailLog.status, n: count() })
+      .select({ status: emailLog.status, delivery: emailLog.delivery, n: count() })
       .from(emailLog)
       .where(and(gte(emailLog.createdAt, dayAgo), sql`${emailLog.provider} <> 'teste'`))
-      .groupBy(emailLog.status);
-    const by = Object.fromEntries(rows.map((r) => [r.status, r.n])) as Record<string, number>;
-    const errors = (by.erro ?? 0) + (by.limite ?? 0);
+      .groupBy(emailLog.status, emailLog.delivery);
+    const total = (pick: (r: (typeof rows)[number]) => boolean) => rows.filter(pick).reduce((sum, r) => sum + r.n, 0);
+    const sent = total((r) => r.status === "enviado");
+    const delivered = total((r) => r.delivery === "entregue");
+    const bounced = total((r) => r.delivery === "falhou");
+    const failed = total((r) => r.status === "erro");
+    const capped = total((r) => r.status === "limite");
+    const variable = emailFromVariable() === "EMAIL_FORM" ? " Remetente lido de EMAIL_FORM (renomeie para EMAIL_FROM)." : "";
     out.push({
       key: "email",
       name: `E-mails transacionais (${mail.provider === "brevo" ? "Brevo" : "Resend"})`,
-      state: errors > 0 ? "aviso" : "ok",
-      detail: `24 h: ${by.enviado ?? 0} enviados, ${by.erro ?? 0} com erro, ${by.limite ?? 0} barrados pelo teto (${emailDailyLimit()}/dia).`,
+      state: failed + capped + bounced > 0 ? "aviso" : "ok",
+      detail: `24 h: ${sent} aceitos (${delivered} entregues, ${bounced} não entregues), ${failed} com erro, ${capped} barrados pelo teto (${emailDailyLimit()}/dia).${variable}`,
     });
   }
 
