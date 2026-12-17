@@ -9,7 +9,9 @@ import { apiUsageSummary, costEstimate, dbStats, NEON_FREE_STORAGE_BYTES, notifi
 import { NOTIFICATION_CATEGORIES, type NotificationCategory } from "@/lib/notification-categories";
 import { formatDayMonth } from "@/lib/dates";
 import { allFlags } from "@/lib/flags";
+import { recentEmails } from "@/lib/email/send";
 import { toggleFlag } from "../../actions";
+import { EmailCard } from "./email-card";
 
 export const metadata: Metadata = { title: "Sistema" };
 export const dynamic = "force-dynamic";
@@ -25,7 +27,7 @@ const SERVICE_LABEL: Record<string, string> = { ia: "IA", email: "E-mail", push:
 const mb = (b: number) => `${(b / 1024 / 1024).toFixed(1)} MB`;
 
 export default async function AdminSystemPage() {
-  const [services, stats, usage, aiDaily, cron, errors, flags, costs, incidentsOpen, incidentsDone, notifStats] = await Promise.all([
+  const [services, stats, usage, aiDaily, cron, errors, flags, costs, incidentsOpen, incidentsDone, notifStats, emails] = await Promise.all([
     servicesStatus(),
     dbStats(),
     apiUsageSummary(),
@@ -37,12 +39,13 @@ export default async function AdminSystemPage() {
     openIncidents(),
     resolvedIncidents(10),
     notificationStats(7),
+    recentEmails(15),
   ]);
   const minutes = (a: Date, b: Date) => Math.max(1, Math.round((b.getTime() - a.getTime()) / 60_000));
   const fmt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Administração" title="Sistema" subtitle="Status dos serviços, banco de dados, consumo de APIs, custos, tarefas agendadas, erros e funcionalidades." />
+      <PageHeader eyebrow="Administração" title="Sistema" subtitle="Status dos serviços, e-mails, banco de dados, consumo de APIs, custos, tarefas agendadas, erros e funcionalidades." />
 
       <Card>
         <div id="incidentes" className="scroll-mt-28" />
@@ -99,6 +102,8 @@ export default async function AdminSystemPage() {
           </ul>
         </CardBody>
       </Card>
+
+      <EmailCard recent={emails} />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card>

@@ -5,7 +5,15 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { done, fail, type ActionResult } from "@/lib/actions";
-import { requestPasswordReset, sendExistingAccountNotice, sendGuardianRequest, sendPasswordChangedNotice, sendVerification } from "@/lib/auth/account-email";
+import {
+  type AccountSendResult,
+  requestPasswordReset,
+  sendExistingAccountNotice,
+  sendFailureMessage,
+  sendGuardianRequest,
+  sendPasswordChangedNotice,
+  sendVerification,
+} from "@/lib/auth/account-email";
 import { isDisposableEmail } from "@/lib/auth/disposable-domains";
 import { consumeEmailToken } from "@/lib/auth/email-tokens";
 import { checkFormToken } from "@/lib/auth/form-token";
@@ -66,9 +74,12 @@ export async function loginAction(formData: FormData): Promise<ActionResult> {
   }
   // Conta criada com a confirmação por e-mail ativa: só entra depois de confirmar o endereço.
   if (user.verificationRequired && !user.emailVerifiedAt && emailAvailable()) {
-    await sendVerification({ id: user.id, email: user.email, name: user.name });
+    // Senha correta: aqui já dá para dizer a verdade sobre o envio (a pessoa é a dona da conta).
+    const sent = await sendVerification({ id: user.id, email: user.email, name: user.name });
     await rememberPendingEmail(user.email);
-    return fail("Confirme seu e-mail para entrar: enviamos um novo link para o seu endereço (confira também o spam).");
+    if (sent.ok) return fail("Confirme seu e-mail para entrar: enviamos um novo link para o seu endereço (confira também o spam).");
+    if (sent.reason === "rate_limited") return fail("Confirme seu e-mail para entrar: use o link do e-mail mais recente que enviamos (confira também o spam). Um novo link pode ser pedido daqui a uma hora.");
+    return fail(`Confirme seu e-mail para entrar. ${sendFailureMessage(sent)}`);
   }
   await recordAttempt(emailKey, true);
   await createSession(user.id, "senha");
@@ -230,16 +241,20 @@ export async function registerAction(formData: FormData): Promise<ActionResult> 
   }
 
   if (safeMode) {
-    // Modo protegido: a resposta é a mesma, exista ou não uma conta com este e-mail.
+    // Modo protegido: a resposta é a mesma, exista ou não uma conta com este e-mail. Nos dois casos
+    // sai um e-mail (link de confirmação ou aviso ao dono), então uma falha do provedor pode ser
+    // mostrada sem revelar nada.
+    let sent: AccountSendResult;
     if (user) {
       await recordAttempt(`signup-ok-ip:${ip}`, true);
-      await sendVerification({ id: user.id, email, name });
+      sent = await sendVerification({ id: user.id, email, name });
+      // Se o pedido ao responsável não sair agora, o app mostra "Ver ou reenviar" depois da confirmação.
       if (gate.guardianEmail) await sendGuardianRequest({ id: user.id, name }, gate.guardianEmail);
     } else {
-      await sendExistingAccountNotice(email);
+      sent = await sendExistingAccountNotice(email);
     }
     await rememberPendingEmail(email);
-    redirect("/confirme-seu-email");
+    redirect(!sent.ok && sent.reason !== "rate_limited" ? "/confirme-seu-email?envio=falhou" : "/confirme-seu-email");
   }
 
   // Sem envio de e-mails configurado, não há como confirmar o endereço nem avisar o dono.
@@ -261,7 +276,9 @@ export async function resendPendingVerification(): Promise<ActionResult> {
   if (await isRateLimited(`resend-ip:${ip}`, 10, 60, { success: true })) return fail("Muitos pedidos. Tente novamente mais tarde.");
   await recordAttempt(`resend-ip:${ip}`, true);
   const [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
-  if (user && !user.emailVerifiedAt) await sendVerification({ id: user.id, email: user.email, name: user.name });
+  // Como no cadastro, sai um e-mail exista ou não a confirmação pendente (link novo ou aviso ao dono).
+  const sent = !user ? null : !user.emailVerifiedAt ? await sendVerification({ id: user.id, email: user.email, name: user.name }) : await sendExistingAccountNotice(user.email);
+  if (sent && !sent.ok && sent.reason !== "rate_limited") return fail(sendFailureMessage(sent));
   return done("Se houver um cadastro aguardando confirmação, um novo link foi enviado. Confira também o spam.");
 }
 

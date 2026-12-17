@@ -11,7 +11,7 @@ import { EQUIPMENT_OPTIONS, sanitizeEquipment, type EquipmentTag } from "@/lib/t
 import { done, fail, parse, revalidateApp, type ActionResult } from "@/lib/actions";
 import { hashPassword, passwordProblem, verifyPassword } from "@/lib/auth/password";
 import { isRateLimited, recordAttempt } from "@/lib/auth/rate-limit";
-import { sendGuardianRequest, sendVerification } from "@/lib/auth/account-email";
+import { sendFailureMessage, sendGuardianRequest, sendVerification } from "@/lib/auth/account-email";
 import { destroyAllSessions, destroyOtherSessions, destroySession, getSession, requireUser } from "@/lib/auth/session";
 import { isDisposableEmail } from "@/lib/auth/disposable-domains";
 import { emailAvailable } from "@/lib/email/send";
@@ -233,7 +233,7 @@ export async function resendVerificationEmail(): Promise<ActionResult> {
   if (session.user.emailVerified) return done("Seu e-mail já está confirmado.");
   const result = await sendVerification({ id: session.user.id, email: session.user.email, name: session.user.name });
   if (!result.ok) {
-    return fail(result.reason === "rate_limited" ? "Você já pediu vários links. Aguarde uma hora e tente de novo." : "Não foi possível enviar agora. Tente mais tarde.");
+    return fail(result.reason === "rate_limited" ? "Você já pediu vários links. Aguarde uma hora e tente de novo." : sendFailureMessage(result));
   }
   return done("Link enviado. Confira seu e-mail (e a caixa de spam).");
 }
@@ -268,7 +268,7 @@ export async function resendGuardianEmail(formData: FormData): Promise<ActionRes
   const result = await sendGuardianRequest({ id: session.user.id, name: session.user.name }, target);
   revalidateApp();
   if (!result.ok) {
-    return fail(result.reason === "rate_limited" ? "Muitos envios para este e-mail. Aguarde uma hora." : "Não foi possível enviar agora. Tente mais tarde.");
+    return fail(result.reason === "rate_limited" ? "Muitos envios para este e-mail. Aguarde uma hora." : sendFailureMessage(result));
   }
   return done("Pedido enviado ao responsável.");
 }

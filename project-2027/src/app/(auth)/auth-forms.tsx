@@ -94,9 +94,14 @@ export function ResetRequestForm() {
   const [sent, setSent] = useState(false);
   if (sent) {
     return (
-      <p className="rounded-2xl border border-accent-line bg-accent-soft px-4 py-3 text-sm leading-relaxed text-fg" role="status">
-        Se houver uma conta com este e-mail, você vai receber um link em alguns minutos. O link vale por 1 hora. Confira também a caixa de spam.
-      </p>
+      <div className="space-y-3">
+        <p className="rounded-2xl border border-accent-line bg-accent-soft px-4 py-3 text-sm leading-relaxed text-fg" role="status">
+          Se houver uma conta com este e-mail, você vai receber um link em alguns minutos. O link vale por 1 hora e só o mais recente funciona. Confira também a caixa de spam.
+        </p>
+        <button type="button" onClick={() => setSent(false)} className="w-full text-center text-sm font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
+          Não chegou? Pedir outro link
+        </button>
+      </div>
     );
   }
   return (

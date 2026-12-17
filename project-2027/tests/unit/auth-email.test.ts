@@ -1,13 +1,15 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { parseIdToken } from "@/lib/auth/google-login";
 import { maskEmail } from "@/lib/auth/pending-email";
+import { deliveryFromEvents, isFreeMailbox } from "@/lib/email/delivery-state";
+import { classifyBrevoError, classifyNetworkError, classifyResendError, failureLogText, sanitizeProviderMessage } from "@/lib/email/errors";
 import { isTestRecipient } from "@/lib/email/send";
-import { firstName, guardianEmail, passwordResetEmail, verificationEmail } from "@/lib/email/templates";
-import { emailConfig } from "@/lib/env";
+import { existingAccountEmail, firstName, guardianEmail, passwordChangedEmail, passwordResetEmail, testEmail, verificationEmail } from "@/lib/email/templates";
+import { brevoKeyKind, emailConfig, emailFromVariable } from "@/lib/env";
 
 const saved = { ...process.env };
 afterEach(() => {
-  for (const key of ["EMAIL_PROVIDER", "BREVO_API_KEY", "RESEND_API_KEY", "EMAIL_FROM", "EMAIL_FROM_NAME"]) {
+  for (const key of ["EMAIL_PROVIDER", "BREVO_API_KEY", "RESEND_API_KEY", "EMAIL_FROM", "EMAIL_FORM", "EMAIL_FROM_NAME", "APP_URL"]) {
     if (saved[key] === undefined) delete process.env[key];
     else process.env[key] = saved[key];
   }
@@ -71,6 +73,138 @@ describe("configuração do envio de e-mails", () => {
     expect(emailConfig()).toMatchObject({ provider: "resend", fromName: "PROJECT 2027" });
     process.env.EMAIL_FROM = "sem-arroba";
     expect(emailConfig()).toBeNull();
+  });
+});
+
+describe("remetente e chave com erros comuns de cadastro na Vercel", () => {
+  it("aceita EMAIL_FORM (letras trocadas) quando EMAIL_FROM não existe, e EMAIL_FROM tem prioridade", () => {
+    process.env.BREVO_API_KEY = "xkeysib-abc";
+    delete process.env.EMAIL_FROM;
+    process.env.EMAIL_FORM = "PROJECT 2027 <avisos@meuapp.com>";
+    expect(emailFromVariable()).toBe("EMAIL_FORM");
+    expect(emailConfig()).toMatchObject({ provider: "brevo", fromEmail: "avisos@meuapp.com", fromName: "PROJECT 2027" });
+    process.env.EMAIL_FROM = "Outro <outro@meuapp.com>";
+    expect(emailFromVariable()).toBe("EMAIL_FROM");
+    expect(emailConfig()).toMatchObject({ fromEmail: "outro@meuapp.com", fromName: "Outro" });
+  });
+
+  it("ignora aspas coladas no valor, no nome e na chave", () => {
+    process.env.BREVO_API_KEY = '"xkeysib-abc"';
+    process.env.EMAIL_FROM = '"PROJECT 2027 <avisos@meuapp.com>"';
+    expect(emailConfig()).toEqual({ provider: "brevo", apiKey: "xkeysib-abc", fromEmail: "avisos@meuapp.com", fromName: "PROJECT 2027" });
+    process.env.EMAIL_FROM = '"Equipe 2027" <avisos@meuapp.com>';
+    expect(emailConfig()).toMatchObject({ fromName: "Equipe 2027", fromEmail: "avisos@meuapp.com" });
+    process.env.EMAIL_FROM = "'avisos@meuapp.com'";
+    expect(emailConfig()).toMatchObject({ fromName: "PROJECT 2027", fromEmail: "avisos@meuapp.com" });
+  });
+
+  it("identifica pelo prefixo a chave SMTP colada no lugar da chave de API", () => {
+    process.env.BREVO_API_KEY = "xsmtpsib-123";
+    expect(brevoKeyKind()).toBe("smtp");
+    process.env.BREVO_API_KEY = "xkeysib-123";
+    expect(brevoKeyKind()).toBe("api");
+    delete process.env.BREVO_API_KEY;
+    expect(brevoKeyKind()).toBeNull();
+  });
+});
+
+describe("falhas de envio traduzidas a partir da resposta da Brevo", () => {
+  it("IP não autorizado, chave recusada, conta inativa e sem permissão", () => {
+    const ip = classifyBrevoError(401, {
+      code: "unauthorized",
+      message: "We have detected you are using an unrecognised IP address 2600:1f18::1. If you performed this action make sure to add the new IP address in this link: https://app.brevo.com/security/authorised_ips",
+    });
+    expect(ip).toMatchObject({ code: "ip_bloqueado", status: 401, retryable: false });
+    expect(classifyBrevoError(401, { code: "unauthorized", message: "Key not found" })).toMatchObject({ code: "chave_invalida", retryable: false });
+    expect(classifyBrevoError(403, { code: "permission_denied", message: "Your SMTP account is not yet activated. Please contact us" })).toMatchObject({ code: "conta_inativa" });
+    expect(classifyBrevoError(403, { code: "permission_denied", message: "Unauthorized action" })).toMatchObject({ code: "sem_permissao" });
+  });
+
+  it("remetente não validado, destinatário inválido, créditos, excesso de pedidos e instabilidade", () => {
+    expect(classifyBrevoError(400, { code: "invalid_parameter", message: "Sending has been rejected because the sender you used avisos@gmail.com is not valid." })).toMatchObject({ code: "remetente_invalido" });
+    expect(classifyBrevoError(400, { code: "invalid_parameter", message: "email is not valid in to" })).toMatchObject({ code: "destinatario_invalido" });
+    expect(classifyBrevoError(402, { code: "not_enough_credits", message: "Not enough credits" })).toMatchObject({ code: "sem_creditos", retryable: false });
+    expect(classifyBrevoError(429, { code: "too_many_requests", message: "Too many requests" })).toMatchObject({ code: "excesso_pedidos", retryable: true });
+    expect(classifyBrevoError(502, null)).toMatchObject({ code: "indisponivel", retryable: true, detail: "HTTP 502" });
+    expect(classifyBrevoError(400, { code: "missing_parameter", message: "subject is missing" })).toMatchObject({ code: "requisicao_invalida" });
+  });
+
+  it("o texto guardado nunca leva endereços de e-mail", () => {
+    const f = classifyBrevoError(400, { code: "invalid_parameter", message: "Sending has been rejected because the sender you used avisos@gmail.com is not valid. Contact: suporte.x+1@empresa.com.br" });
+    expect(f.detail).not.toMatch(/@/);
+    expect(f.detail).toContain("[e-mail]");
+    expect(failureLogText(f)).toMatch(/^remetente_invalido \(HTTP 400\): /);
+    expect(sanitizeProviderMessage("a\n  b   c")).toBe("a b c");
+  });
+
+  it("rede e tempo esgotado: só a falha de conexão é repetida (o provedor pode ter aceitado o e-mail)", () => {
+    const timeout = new Error("The operation was aborted due to timeout");
+    timeout.name = "TimeoutError";
+    expect(classifyNetworkError(timeout)).toMatchObject({ code: "tempo_esgotado", retryable: false, status: null });
+    expect(classifyNetworkError(new TypeError("fetch failed"))).toMatchObject({ code: "rede", retryable: true });
+  });
+
+  it("Resend: chave, cota e domínio", () => {
+    expect(classifyResendError(401, { name: "missing_api_key", message: "Missing API key" })).toMatchObject({ code: "chave_invalida" });
+    expect(classifyResendError(429, { name: "daily_quota_exceeded", message: "You have reached your daily email sending quota" })).toMatchObject({ code: "sem_creditos", retryable: false });
+    expect(classifyResendError(403, { name: "validation_error", message: "The example.org domain is not verified" })).toMatchObject({ code: "remetente_invalido" });
+  });
+});
+
+describe("situação da entrega pelos eventos da Brevo", () => {
+  it("falha definitiva vence; entregue vence adiado; sem eventos úteis fica pendente", () => {
+    expect(deliveryFromEvents([{ event: "requests" }])).toBeNull();
+    expect(deliveryFromEvents([{ event: "requests" }, { event: "delivered" }, { event: "opened" }])).toEqual({ state: "entregue", detail: null });
+    expect(deliveryFromEvents([{ event: "softBounces", reason: "Mailbox full" }, { event: "requests" }])).toEqual({ state: "adiado", detail: "Mailbox full" });
+    expect(deliveryFromEvents([{ event: "softBounces" }, { event: "delivered" }])).toMatchObject({ state: "entregue" });
+    expect(deliveryFromEvents([{ event: "delivered" }, { event: "hardBounces", reason: "550 5.1.1 <ana@exemplo.com.br> user unknown" }])).toEqual({
+      state: "falhou",
+      detail: "550 5.1.1 <[e-mail]> user unknown",
+    });
+    expect(deliveryFromEvents([{ event: "blocked" }])).toMatchObject({ state: "falhou" });
+    expect(deliveryFromEvents([{ event: "delivered" }, { event: "spam" }])).toMatchObject({ state: "spam" });
+  });
+
+  it("remetentes de provedores gratuitos", () => {
+    expect(isFreeMailbox("alguem@gmail.com")).toBe(true);
+    expect(isFreeMailbox("alguem@Yahoo.com.br")).toBe(true);
+    expect(isFreeMailbox("avisos@meuapp.com")).toBe(false);
+  });
+});
+
+describe("aparência dos e-mails (identidade do app)", () => {
+  it("cabeçalho com o ícone do app, cores da marca, resumo de prévia e links do rodapé", () => {
+    process.env.APP_URL = "https://app.test";
+    const mail = verificationEmail("Ana", "https://app.test/verificar-email?token=abc");
+    expect(mail.html).toContain('<html lang="pt-BR">');
+    expect(mail.html).toContain('src="https://app.test/icons/icon-192.png"');
+    expect(mail.html).toContain("#40e0d0");
+    expect(mail.html).toContain("#08808a");
+    expect(mail.html).toContain("Confirme seu endereço para ativar a conta. O link vale por 24 horas.");
+    expect(mail.html).toContain('href="https://app.test/privacidade"');
+    expect(mail.html).toContain('href="https://app.test/termos"');
+    expect(mail.html).toContain("Se o botão não funcionar");
+    expect(mail.text).toContain("Abrir o PROJECT 2027: https://app.test");
+  });
+
+  it("todos os modelos têm assunto, botão com link e versão em texto", () => {
+    process.env.APP_URL = "https://app.test";
+    const mails = [
+      verificationEmail("Ana", "https://app.test/v?token=1"),
+      existingAccountEmail("https://app.test/entrar", "https://app.test/recuperar-senha"),
+      passwordResetEmail("Bia", "https://app.test/r?token=2"),
+      passwordChangedEmail("Caio", "17/12/2026 10:00", "https://app.test/recuperar-senha"),
+      guardianEmail("Duda", "https://app.test/responsavel?token=3"),
+      testEmail("Eva", "https://app.test/admin/sistema#emails"),
+    ];
+    for (const m of mails) {
+      expect(m.subject.length).toBeGreaterThan(10);
+      expect(m.html).toMatch(/<a href="https:\/\/app\.test\/[^"]+" target="_blank" style="display:inline-block/);
+      expect(m.text.length).toBeGreaterThan(80);
+      expect(m.html).not.toMatch(/undefined|null/);
+    }
+    expect(mails[1]!.html).toContain('href="https://app.test/recuperar-senha"');
+    expect(mails[1]!.text).toContain("Esqueceu a senha? Criar uma nova senha: https://app.test/recuperar-senha");
   });
 });
 

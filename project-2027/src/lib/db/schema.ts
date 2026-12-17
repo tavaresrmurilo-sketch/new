@@ -229,6 +229,16 @@ export const emailLog = pgTable(
     provider: text("provider").notNull(),
     status: text("status").notNull(),
     error: text("error"),
+    /** Código da falha (ver src/lib/email/errors.ts), para agrupar e orientar no painel. */
+    errorCode: text("error_code"),
+    /** Tentativas feitas (1 ou 2: uma nova tentativa em instabilidade passageira do provedor). */
+    attempts: integer("attempts").notNull().default(1),
+    /** Identificador devolvido pelo provedor (prova de que ele aceitou o e-mail). */
+    providerMessageId: text("provider_message_id"),
+    /** Situação da entrega consultada depois na Brevo: entregue, adiado, falhou ou spam. */
+    delivery: text("delivery"),
+    deliveryDetail: text("delivery_detail"),
+    deliveryCheckedAt: timestamp("delivery_checked_at", { withTimezone: true }),
     /** Só para destinatários de teste (example.com, .test): assunto e corpo, apagados em 1 dia. */
     testTo: text("test_to"),
     testBody: text("test_body"),

@@ -94,15 +94,46 @@ export function emailConfig(): EmailConfig | null {
   const provider: EmailProviderName | null =
     explicit === "brevo" || explicit === "resend" ? explicit : brevoKey ? "brevo" : resendKey ? "resend" : null;
   if (!provider) return null;
-  const apiKey = provider === "brevo" ? brevoKey : resendKey;
-  const from = read("EMAIL_FROM");
-  if (!apiKey || !from) return null;
+  const rawKey = provider === "brevo" ? brevoKey : resendKey;
+  const apiKey = rawKey ? unquote(rawKey) : undefined;
+  const fromVariable = emailFromVariable();
+  const raw = fromVariable ? read(fromVariable) : undefined;
+  if (!apiKey || !raw) return null;
+  // Aspas coladas junto com o valor ("PROJECT 2027 <email>") são ignoradas.
+  const from = unquote(raw);
   // Aceita "Nome <email@dominio>" ou só o e-mail.
   const match = /^\s*(.*?)\s*<([^>]+)>\s*$/.exec(from);
-  const fromEmail = (match ? match[2] : from).trim();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fromEmail)) return null;
-  const fromName = (match?.[1] || read("EMAIL_FROM_NAME") || "PROJECT 2027").trim();
+  const fromEmail = (match ? match[2]! : from).trim();
+  if (!/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(fromEmail)) return null;
+  const fromName = unquote(match?.[1] || read("EMAIL_FROM_NAME") || "PROJECT 2027") || "PROJECT 2027";
   return { provider, apiKey, fromEmail, fromName };
+}
+
+function unquote(value: string): string {
+  return value.trim().replace(/^(["'])(.*)\1$/s, "$2").trim();
+}
+
+/**
+ * Variável com o remetente: EMAIL_FROM; aceita também EMAIL_FORM (erro de digitação comum ao
+ * cadastrar na Vercel, onde variáveis "sensíveis" não podem ser renomeadas). O painel avisa.
+ */
+export function emailFromVariable(): "EMAIL_FROM" | "EMAIL_FORM" | null {
+  if (read("EMAIL_FROM")) return "EMAIL_FROM";
+  if (read("EMAIL_FORM")) return "EMAIL_FORM";
+  return null;
+}
+
+/**
+ * Tipo da chave da Brevo pelo prefixo (o valor nunca é mostrado): a chave de API começa com
+ * "xkeysib-"; a chave SMTP ("xsmtpsib-") não funciona na API de envio.
+ */
+export function brevoKeyKind(): "api" | "smtp" | "outra" | null {
+  const key = read("BREVO_API_KEY");
+  if (!key) return null;
+  const clean = unquote(key);
+  if (clean.startsWith("xkeysib-")) return "api";
+  if (clean.startsWith("xsmtpsib-")) return "smtp";
+  return "outra";
 }
 
 /** Teto diário de e-mails (o plano gratuito da Brevo permite 300 por dia). */

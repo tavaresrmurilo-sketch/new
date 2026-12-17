@@ -99,6 +99,15 @@ test.describe("Painel administrativo", () => {
     await row.getByRole("button", { name: "Ligar" }).click();
     await expect(row.getByText("Ligado", { exact: true })).toBeVisible();
 
+    // E-mails: configuração sem a chave, e-mail de teste para o próprio administrador (conta de
+    // teste: fica na caixa de saída do servidor) e a lista dos últimos envios sem endereços.
+    const emails = page.locator("#emails").locator("..");
+    await expect(emails.getByText("Envio pela Brevo", { exact: true })).toBeVisible();
+    await expect(emails.getByText("PROJECT 2027 <no-reply@example.com>")).toBeVisible();
+    await expect(emails.getByText("e2e-chave-falsa")).toHaveCount(0);
+    await emails.getByRole("button", { name: "Enviar e-mail de teste para mim" }).click();
+    await expect(page.locator("[data-sonner-toast]").getByText(/E-mail de teste aceito pela Brevo/)).toBeVisible();
+
     // Gerenciar a própria conta na lista; plano sem cobrança.
     await page.goto(`/admin/usuarios?q=${encodeURIComponent(E2E.person.email)}`);
     await page.getByRole("link", { name: E2E.person.name }).click();
@@ -113,7 +122,7 @@ test.describe("Painel administrativo", () => {
 
     // Auditoria registra tudo.
     await page.goto("/admin/auditoria");
-    for (const action of ["ativou primeiro admin", "criou comunicado", "respondeu solicitacao", "criou cupom", "desligou funcionalidade", "ligou funcionalidade", "alterou plano"]) {
+    for (const action of ["ativou primeiro admin", "criou comunicado", "respondeu solicitacao", "criou cupom", "desligou funcionalidade", "ligou funcionalidade", "alterou plano", "enviou email teste"]) {
       await expect(page.getByText(action, { exact: true }).first()).toBeVisible();
     }
   });

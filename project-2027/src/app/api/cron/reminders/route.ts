@@ -3,6 +3,7 @@ import { cronAuthorized } from "@/lib/cron-auth";
 import { runCronJob } from "@/lib/cron-lock";
 import { checkIncidents } from "@/lib/admin/incidents";
 import { markRunningRelease } from "@/lib/admin/releases";
+import { syncEmailDeliveries } from "@/lib/email/provider-status";
 import { runReminders } from "@/lib/reminders-runner";
 
 export const dynamic = "force-dynamic";
@@ -15,10 +16,11 @@ async function handle(request: Request) {
   if (auth === "denied") return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   const run = await runCronJob("lembretes", 90, async () => {
     const result = await runReminders();
-    // Monitoramento de incidentes e versão no ar: nunca atrapalham os lembretes.
+    // Entrega dos e-mails, monitoramento de incidentes e versão no ar: nunca atrapalham os lembretes.
+    const emails = await syncEmailDeliveries().catch((err) => (console.error("[email] entrega", err), null));
     const incidents = await checkIncidents().catch((err) => (console.error("[incidentes]", err), null));
     await markRunningRelease().catch(() => undefined);
-    return { ...result, incidents };
+    return { ...result, emails, incidents };
   });
   if (!run.ran) return NextResponse.json({ ok: true, skipped: run.reason, at: new Date().toISOString() });
   return NextResponse.json({ ok: true, ...run.result, at: new Date().toISOString() });

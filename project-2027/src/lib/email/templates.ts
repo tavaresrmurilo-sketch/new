@@ -1,6 +1,10 @@
+import { appUrl } from "@/lib/env";
+
 /**
- * Modelos dos e-mails transacionais: HTML simples (compatível com os principais leitores de
- * e-mail, com estilos inline) e versão em texto puro. Nenhum dado de saúde vai nos e-mails.
+ * Modelos dos e-mails transacionais com a identidade do app (cabeçalho escuro com o ícone e o
+ * "2027" turquesa, botão no verde-azulado dos botões do app). Tabelas com estilos inline, que
+ * funcionam no Gmail, Outlook, Apple Mail e celulares, e versão em texto puro. Nenhum dado de
+ * saúde vai nos e-mails.
  */
 
 export type RenderedEmail = { subject: string; html: string; text: string };
@@ -14,38 +18,86 @@ export function firstName(name: string | null | undefined): string {
   return first.slice(0, 40) || "olá";
 }
 
-type Block = { kind: "p"; text: string } | { kind: "button"; label: string; url: string } | { kind: "small"; text: string };
+type Block =
+  | { kind: "p"; text: string }
+  | { kind: "button"; label: string; url: string }
+  | { kind: "link"; before: string; label: string; url: string }
+  | { kind: "small"; text: string }
+  | { kind: "note"; text: string };
 
-function render(subject: string, heading: string, blocks: Block[], footer: string): RenderedEmail {
-  const htmlBlocks = blocks
-    .map((b) => {
-      if (b.kind === "button") {
-        return `<p style="margin:28px 0"><a href="${escapeHtml(b.url)}" style="display:inline-block;background:#0a8466;color:#ffffff;text-decoration:none;font-weight:600;padding:14px 22px;border-radius:12px;font-size:16px">${escapeHtml(b.label)}</a></p>
-<p style="margin:0 0 16px;font-size:13px;color:#6b7280">Se o botão não funcionar, copie e cole este endereço no navegador:<br><span style="word-break:break-all;color:#08808a">${escapeHtml(b.url)}</span></p>`;
-      }
-      if (b.kind === "small") return `<p style="margin:16px 0 0;font-size:13px;line-height:1.5;color:#6b7280">${escapeHtml(b.text)}</p>`;
-      return `<p style="margin:0 0 14px;font-size:16px;line-height:1.55;color:#1f2937">${escapeHtml(b.text)}</p>`;
-    })
-    .join("\n");
+const COLORS = {
+  page: "#eef2f4",
+  header: "#071113",
+  card: "#ffffff",
+  heading: "#0e1726",
+  body: "#1f2937",
+  muted: "#5b6676",
+  link: "#0a6b74",
+  button: "#08808a",
+  buttonFrom: "#0a8466",
+  brand: "#40e0d0",
+  line: "#e3e8ec",
+  footer: "#f7f9fa",
+  note: "#eef7f7",
+} as const;
+
+const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+
+/** Endereço público do app (links do rodapé e o ícone do cabeçalho). */
+function baseUrl(): string {
+  return appUrl() ?? "http://localhost:3000";
+}
+
+function blockHtml(b: Block): string {
+  if (b.kind === "button") {
+    const url = escapeHtml(b.url);
+    return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0 20px"><tr><td style="border-radius:12px;background-color:${COLORS.button};background-image:linear-gradient(135deg,${COLORS.buttonFrom},${COLORS.button})"><a href="${url}" target="_blank" style="display:inline-block;padding:14px 26px;font-family:${FONT};font-size:16px;font-weight:700;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:12px">${escapeHtml(b.label)}</a></td></tr></table>
+<p style="margin:0 0 18px;font-size:13px;line-height:1.5;color:${COLORS.muted}">Se o botão não funcionar, copie e cole este endereço no navegador:<br><a href="${url}" target="_blank" style="color:${COLORS.link};word-break:break-all">${url}</a></p>`;
+  }
+  if (b.kind === "link") {
+    return `<p style="margin:0 0 14px;font-size:16px;line-height:1.6;color:${COLORS.body}">${escapeHtml(b.before)} <a href="${escapeHtml(b.url)}" target="_blank" style="color:${COLORS.link};font-weight:600;text-decoration:underline">${escapeHtml(b.label)}</a></p>`;
+  }
+  if (b.kind === "note") {
+    return `<p style="margin:18px 0 0;padding:12px 14px;background:${COLORS.note};border-radius:12px;font-size:13px;line-height:1.55;color:#334155">${escapeHtml(b.text)}</p>`;
+  }
+  if (b.kind === "small") return `<p style="margin:16px 0 0;font-size:13px;line-height:1.55;color:${COLORS.muted}">${escapeHtml(b.text)}</p>`;
+  return `<p style="margin:0 0 14px;font-size:16px;line-height:1.6;color:${COLORS.body}">${escapeHtml(b.text)}</p>`;
+}
+
+function render(subject: string, preheader: string, heading: string, blocks: Block[], footer: string): RenderedEmail {
+  const base = baseUrl();
+  const link = (path: string, label: string) => `<a href="${escapeHtml(`${base}${path}`)}" target="_blank" style="color:${COLORS.link};text-decoration:underline">${label}</a>`;
+  // Espaços invisíveis depois do resumo: o leitor de e-mail não completa a prévia com o corpo.
+  const filler = "&#8199;&#65279;&#847; ".repeat(40);
   const html = `<!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(subject)}</title></head>
-<body style="margin:0;background:#f3f5f6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f5f6;padding:24px 12px"><tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:18px;overflow:hidden">
-<tr><td style="background:#071113;padding:20px 28px"><span style="font-size:18px;font-weight:800;letter-spacing:0.5px;color:#ffffff">PROJECT <span style="color:#2bd49b">2027</span></span></td></tr>
-<tr><td style="padding:28px">
-<h1 style="margin:0 0 18px;font-size:22px;line-height:1.3;color:#0b1215">${escapeHtml(heading)}</h1>
-${htmlBlocks}
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${escapeHtml(subject)}</title></head>
+<body style="margin:0;padding:0;background:${COLORS.page};font-family:${FONT};-webkit-text-size-adjust:100%">
+<div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:${COLORS.page};mso-hide:all">${escapeHtml(preheader)}${filler}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${COLORS.page}"><tr><td align="center" style="padding:28px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px">
+<tr><td style="background-color:${COLORS.header};background-image:linear-gradient(135deg,#0d1a1c,#040809);border-radius:20px 20px 0 0;padding:20px 28px">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td style="padding-right:12px;vertical-align:middle"><img src="${escapeHtml(`${base}/icons/icon-192.png`)}" width="40" height="40" alt="" style="display:block;width:40px;height:40px;border:0;border-radius:10px"></td>
+<td style="vertical-align:middle;font-family:${FONT};font-size:19px;font-weight:800;letter-spacing:1px;color:#f4f5f7">PROJECT <span style="color:${COLORS.brand}">2027</span></td>
+</tr></table>
 </td></tr>
-<tr><td style="padding:18px 28px;border-top:1px solid #e5e7eb;font-size:12px;line-height:1.5;color:#6b7280">${escapeHtml(footer)}</td></tr>
-</table></td></tr></table></body></html>`;
+<tr><td style="height:4px;line-height:4px;font-size:0;background-color:${COLORS.brand};background-image:linear-gradient(90deg,#2bd49b,#40e0d0,#45e3f7)">&nbsp;</td></tr>
+<tr><td style="background:${COLORS.card};padding:32px 28px 28px">
+<h1 style="margin:0 0 18px;font-size:22px;line-height:1.3;font-weight:800;color:${COLORS.heading}">${escapeHtml(heading)}</h1>
+${blocks.map(blockHtml).join("\n")}
+</td></tr>
+<tr><td style="background:${COLORS.footer};border-top:1px solid ${COLORS.line};border-radius:0 0 20px 20px;padding:18px 28px;font-size:12px;line-height:1.6;color:${COLORS.muted}">${escapeHtml(footer)}<br>${link("/", "Abrir o PROJECT 2027")} · ${link("/privacidade", "Privacidade")} · ${link("/termos", "Termos de uso")}</td></tr>
+</table>
+</td></tr></table>
+</body></html>`;
   const text = [
     heading,
     "",
-    ...blocks.map((b) => (b.kind === "button" ? `${b.label}: ${b.url}` : b.text)),
+    ...blocks.map((b) => (b.kind === "button" ? `${b.label}: ${b.url}` : b.kind === "link" ? `${b.before} ${b.label}: ${b.url}` : b.text)),
     "",
     "—",
     footer,
+    `Abrir o PROJECT 2027: ${base}`,
   ].join("\n");
   return { subject, html, text };
 }
@@ -55,11 +107,12 @@ const FOOTER = "PROJECT 2027 — saúde, alimentação, treinos e hábitos. Este
 export function verificationEmail(name: string, url: string): RenderedEmail {
   return render(
     "Confirme seu e-mail no PROJECT 2027",
+    "Confirme seu endereço para ativar a conta. O link vale por 24 horas.",
     `Oi, ${firstName(name)}! Falta só confirmar seu e-mail`,
     [
       { kind: "p", text: "Para ativar sua conta e proteger seus dados, confirme que este endereço é seu." },
       { kind: "button", label: "Confirmar e-mail", url },
-      { kind: "small", text: "O link vale por 24 horas. Se você não criou uma conta no PROJECT 2027, ignore este e-mail: nada será feito." },
+      { kind: "note", text: "O link vale por 24 horas. Se você não criou uma conta no PROJECT 2027, ignore este e-mail: nada será feito." },
     ],
     FOOTER,
   );
@@ -68,12 +121,13 @@ export function verificationEmail(name: string, url: string): RenderedEmail {
 export function existingAccountEmail(loginUrl: string, resetUrl: string): RenderedEmail {
   return render(
     "Tentativa de cadastro com seu e-mail",
+    "Alguém tentou criar uma conta com este e-mail. Nenhuma conta nova foi criada.",
     "Este e-mail já tem uma conta",
     [
       { kind: "p", text: "Alguém (talvez você) tentou criar uma conta no PROJECT 2027 com este endereço, mas ele já está cadastrado. Nenhuma conta nova foi criada." },
       { kind: "button", label: "Entrar na minha conta", url: loginUrl },
-      { kind: "p", text: `Esqueceu a senha? Crie uma nova em ${resetUrl}` },
-      { kind: "small", text: "Se não foi você, ignore este e-mail. Sua conta continua protegida." },
+      { kind: "link", before: "Esqueceu a senha?", label: "Criar uma nova senha", url: resetUrl },
+      { kind: "note", text: "Se não foi você, ignore este e-mail. Sua conta continua protegida." },
     ],
     FOOTER,
   );
@@ -82,11 +136,12 @@ export function existingAccountEmail(loginUrl: string, resetUrl: string): Render
 export function passwordResetEmail(name: string, url: string): RenderedEmail {
   return render(
     "Crie uma nova senha para o PROJECT 2027",
+    "Use o link em até 1 hora para criar uma nova senha.",
     `${firstName(name)}, vamos criar uma nova senha`,
     [
       { kind: "p", text: "Recebemos um pedido para redefinir a senha da sua conta." },
       { kind: "button", label: "Criar nova senha", url },
-      { kind: "small", text: "O link vale por 1 hora e só pode ser usado uma vez. Se você não pediu, ignore este e-mail: sua senha atual continua valendo." },
+      { kind: "note", text: "O link vale por 1 hora e só pode ser usado uma vez. Se você não pediu, ignore este e-mail: sua senha atual continua valendo." },
     ],
     FOOTER,
   );
@@ -95,6 +150,7 @@ export function passwordResetEmail(name: string, url: string): RenderedEmail {
 export function passwordChangedEmail(name: string, when: string, resetUrl: string): RenderedEmail {
   return render(
     "Sua senha foi alterada",
+    `A senha da sua conta foi alterada em ${when}.`,
     `${firstName(name)}, sua senha foi alterada`,
     [
       { kind: "p", text: `A senha da sua conta no PROJECT 2027 foi alterada em ${when}. Por segurança, os outros aparelhos foram desconectados.` },
@@ -109,6 +165,7 @@ export function guardianEmail(teenName: string, url: string): RenderedEmail {
   const teen = firstName(teenName);
   return render(
     `${teen} quer usar o PROJECT 2027 — confirme sua autorização`,
+    `${teen} pediu sua autorização para usar o PROJECT 2027. O link vale por 7 dias.`,
     `Autorização para ${teen} usar o PROJECT 2027`,
     [
       {
@@ -120,7 +177,21 @@ export function guardianEmail(teenName: string, url: string): RenderedEmail {
         text: "Para menores de idade, o app não oferece metas de emagrecimento, dietas restritivas nem contagem de calorias, e não envia dados ao assistente de inteligência artificial externo.",
       },
       { kind: "button", label: "Ver detalhes e responder", url },
-      { kind: "small", text: "O link vale por 7 dias. Se você não conhece quem fez o pedido, basta responder “Não autorizo” na página: a conta é excluída." },
+      { kind: "note", text: "O link vale por 7 dias. Se você não conhece quem fez o pedido, basta responder “Não autorizo” na página: a conta é excluída." },
+    ],
+    FOOTER,
+  );
+}
+
+export function testEmail(name: string, panelUrl: string): RenderedEmail {
+  return render(
+    "Teste de envio do PROJECT 2027",
+    "Se você recebeu esta mensagem, o envio de e-mails do app está funcionando.",
+    `${firstName(name)}, o envio de e-mails está funcionando`,
+    [
+      { kind: "p", text: "Esta é uma mensagem de teste pedida no painel administrativo do PROJECT 2027. Ela passou pelo mesmo caminho dos e-mails de confirmação, nova senha e autorização do responsável." },
+      { kind: "button", label: "Abrir o painel de e-mails", url: panelUrl },
+      { kind: "note", text: "Se ela caiu no spam, marque como “não é spam”: isso ajuda os próximos e-mails do app a chegarem na caixa de entrada." },
     ],
     FOOTER,
   );

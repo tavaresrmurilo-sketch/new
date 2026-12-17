@@ -141,6 +141,13 @@
       "when": 1797468379681,
       "tag": "0019_versoes_incidentes_monetizacao",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797510113981,
+      "tag": "0020_entrega_emails",
+      "breakpoints": true
     }
   ]
 }
