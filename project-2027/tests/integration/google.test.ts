@@ -206,6 +206,42 @@ describe("diagnóstico do Google (testes do app publicado)", () => {
     expect(bad.credentials.result).toBe("cliente_ou_segredo_incorreto");
   });
 
+  it("?verificar=agenda: renova o acesso e consulta a agenda só pelo tipo da resposta (sem ler eventos)", async () => {
+    const url = "http://localhost:3000/api/test/google?verificar=agenda";
+    const auth = { authorization: `Bearer ${ENV.E2E_OUTBOX_SECRET}` };
+    respond = (u, call) => {
+      if (u === "https://oauth2.googleapis.com/token") {
+        const body = new URLSearchParams(call.body);
+        if (body.get("grant_type") === "refresh_token") return json(200, { access_token: "acesso-renovado", expires_in: 3600 });
+        return json(400, { error: "invalid_grant" });
+      }
+      const parsed = new URL(u);
+      expect(parsed.pathname).toBe("/calendar/v3/calendars/primary/events");
+      expect(parsed.searchParams.get("fields")).toBe("kind");
+      expect(parsed.searchParams.get("maxResults")).toBe("1");
+      return json(200, { kind: "calendar#events" });
+    };
+    const ok = (await (await diagnosticsRoute(new NextRequest(url, { headers: auth }))).json()) as { verification: { checked: number; results: unknown[] } };
+    expect(ok.verification.checked).toBeGreaterThanOrEqual(1);
+    expect(ok.verification.results[0]).toEqual({ refresh: "ok", read: "ok" });
+
+    // API desativada no projeto: a verificação aponta e Ajustes passa a mostrar o motivo.
+    respond = (u) =>
+      u === "https://oauth2.googleapis.com/token"
+        ? json(200, { access_token: "acesso-renovado", expires_in: 3600 })
+        : json(403, { error: { code: 403, errors: [{ reason: "accessNotConfigured" }], status: "PERMISSION_DENIED" } });
+    const off = (await (await diagnosticsRoute(new NextRequest(url, { headers: auth }))).json()) as { verification: { results: { read: string }[] } };
+    expect(off.verification.results[0]!.read).toBe("api_desativada");
+    const [row] = await db.select().from(googleAccounts).where(eq(googleAccounts.userId, person.id));
+    expect(row!.lastError).toMatch(/API do Google Agenda não está ativa/);
+
+    // Acesso revogado (ou vencido no modo de teste do Google): renovação recusada.
+    respond = () => json(400, { error: "invalid_grant", error_description: "Token has been expired or revoked." });
+    const revoked = (await (await diagnosticsRoute(new NextRequest(url, { headers: auth }))).json()) as { verification: { results: unknown[] } };
+    expect(revoked.verification.results[0]).toEqual({ refresh: "invalid_grant", read: "nao_testado" });
+    await db.update(googleAccounts).set({ lastError: null }).where(eq(googleAccounts.userId, person.id));
+  });
+
   it("o painel administrativo resume o uso do Google e avisa quando há conexão com erro", async () => {
     await db.update(googleAccounts).set({ lastError: "Falta a permissão para gerenciar eventos da agenda." }).where(eq(googleAccounts.userId, person.id));
     const line = (await servicesStatus()).find((s) => s.key === "google");
