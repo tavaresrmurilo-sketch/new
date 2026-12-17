@@ -30,8 +30,9 @@ export async function GET(request: NextRequest) {
   try {
     identity = await exchangeGoogleLoginCode(code, verifier);
   } catch (error) {
-    console.error("[google-login] falha", error instanceof Error ? error.message : error);
-    return go("/entrar?google=erro");
+    const reason = error instanceof Error ? error.message : String(error);
+    console.error("[google-login] falha", reason);
+    return go(reason === "invalid_client" || reason === "unauthorized_client" ? "/entrar?google=configuracao" : "/entrar?google=erro");
   }
 
   // Pessoa já logada (Ajustes › Segurança): vincula o Google à conta atual.
