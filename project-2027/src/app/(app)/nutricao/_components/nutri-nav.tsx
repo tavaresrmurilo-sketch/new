@@ -8,9 +8,11 @@ export function NutriNav() {
         { href: "/nutricao", label: "Hoje", exact: true },
         { href: "/nutricao/diario", label: "Diário" },
         { href: "/nutricao/agua", label: "Água" },
+        { href: "/nutricao/mes", label: "Mês" },
         { href: "/nutricao/receitas", label: "Receitas" },
         { href: "/nutricao/geladeira", label: "Geladeira" },
         { href: "/nutricao/compras", label: "Compras" },
+        { href: "/nutricao/historico", label: "Histórico" },
       ]}
     />
   );

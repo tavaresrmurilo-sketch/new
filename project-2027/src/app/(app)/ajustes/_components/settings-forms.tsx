@@ -476,7 +476,8 @@ export function NotificationPrefsForm({ prefs, wakeTime }: { prefs: Notification
         <Toggle name="tasks" defaultChecked={prefs.tasks} label="Tarefas com horário" description="No horário marcado em cada tarefa." />
       </NotificationGroup>
 
-      <NotificationGroup id="notif-avisos" title="Convites e comunicados" description="Sempre ficam guardados na central de notificações; aqui você escolhe se também chegam ao celular.">
+      <NotificationGroup id="notif-avisos" title="Suporte, convites e comunicados" description="Sempre ficam guardados na central de notificações; aqui você escolhe se também chegam ao celular.">
+        <Toggle name="support" defaultChecked={prefs.support !== false} label="Respostas do suporte" description="Quando a equipe responde uma solicitação sua na central de ajuda." />
         <Toggle name="invites" defaultChecked={prefs.invites !== false} label="Convite validado" description="Quando alguém que você convidou passa a usar o app (sem mostrar quem é)." />
         <Toggle name="announcements" defaultChecked={prefs.announcements !== false} label="Comunicados da equipe" description="Novidades e avisos importantes do PROJECT 2027, no máximo um por dia." />
       </NotificationGroup>

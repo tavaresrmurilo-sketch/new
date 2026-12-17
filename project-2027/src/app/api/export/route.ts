@@ -1,6 +1,7 @@
 import { eq, inArray } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { referralStats } from "@/lib/referrals";
+import { supportExport } from "@/lib/support";
 import { trackFeature } from "@/lib/activity";
 import { getSession, getProfile } from "@/lib/auth/session";
 import { zonedNow } from "@/lib/dates";
@@ -146,6 +147,8 @@ export async function GET() {
     instructorLinks: shareLinks,
     // Central de notificações (últimos 90 dias).
     notifications: inbox,
+    // Central de suporte: solicitações, mensagens e a avaliação do app.
+    support: await supportExport(userId),
   };
   return new NextResponse(JSON.stringify(payload, null, 2), {
     headers: {

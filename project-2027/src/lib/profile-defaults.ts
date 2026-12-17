@@ -28,6 +28,7 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
   summaryItems: ["treino", "agenda", "tarefas"],
   invites: true,
   announcements: true,
+  support: true,
 };
 
 export function isValidTimezone(tz: string): boolean {

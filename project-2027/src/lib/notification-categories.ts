@@ -14,6 +14,7 @@ export const NOTIFICATION_CATEGORIES = {
   habitos: { label: "Hábitos", short: "Hábitos" },
   agenda: { label: "Agenda", short: "Agenda" },
   resumos: { label: "Resumos", short: "Resumos" },
+  suporte: { label: "Suporte", short: "Suporte" },
   convites: { label: "Convites", short: "Convites" },
   comunicados: { label: "Comunicados", short: "Comunicados" },
   sistema: { label: "Sistema", short: "Sistema" },
@@ -51,6 +52,8 @@ export function categoryOfTag(tag: string | null | undefined): NotificationCateg
       return "resumos";
     case "convite":
       return "convites";
+    case "suporte":
+      return "suporte";
     case "comunicado":
       return "comunicados";
     default:

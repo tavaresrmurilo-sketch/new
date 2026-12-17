@@ -29,8 +29,8 @@ import {
   swapPlannedMeal,
   type PantryLocation,
 } from "@/lib/nutrition/service";
-import { MEAL_SLOTS } from "@/lib/nutrition/slots";
-import { formToObject, splitList, zDate, zOptionalDate, zOptionalText, zUuid } from "@/lib/validation";
+import { daySchedule, isMealSlot, MEAL_SLOTS, SLOT_LABEL } from "@/lib/nutrition/slots";
+import { formToObject, isUuid, splitList, zDate, zOptionalDate, zOptionalText, zUuid } from "@/lib/validation";
 
 const zSlot = z.enum(MEAL_SLOTS as [MealSlot, ...MealSlot[]], { error: "Escolha a refeição." });
 const zLocation = z.enum(["geladeira", "despensa", "freezer"]).default("geladeira");
@@ -198,6 +198,47 @@ export async function planWeek(withShopping = false): Promise<ActionResult> {
   }
   const emptyNote = result.empty > 0 ? ` ${result.empty} ${result.empty === 1 ? "horário ficou" : "horários ficaram"} sem sugestão.` : "";
   return done(`${result.planned} ${result.planned === 1 ? "refeição planejada" : "refeições planejadas"} para os próximos 7 dias.${emptyNote}${shoppingNote}`);
+}
+
+/** Planejamento do mês: preenche os horários vazios dos próximos 28 dias, com as mesmas regras da semana. */
+export async function planMonth(): Promise<ActionResult> {
+  const { user, profile, today, now } = await getContext();
+  const result = await autoPlanDays(user.id, profile, today, { days: 28, nowMinutes: now.minutes });
+  await trackFeature(user.id, "plano_mes");
+  revalidateApp();
+  if (result.planned === 0 && result.empty === 0) return done("As próximas 4 semanas já estão planejadas.");
+  if (result.planned === 0) {
+    return fail("Não encontramos receitas compatíveis com suas preferências e restrições. Cadastre uma receita sua ou revise as preferências em Ajustes.");
+  }
+  const emptyNote = result.empty > 0 ? ` ${result.empty} ${result.empty === 1 ? "horário ficou" : "horários ficaram"} sem sugestão.` : "";
+  return done(`${result.planned} ${result.planned === 1 ? "refeição planejada" : "refeições planejadas"} para as próximas 4 semanas.${emptyNote}`);
+}
+
+/**
+ * "Terminei de cozinhar": registra a receita como refeita hoje, no horário de refeição mais próximo
+ * em que ela combina. As mesmas proteções de alergia e padrão alimentar do planejamento valem aqui.
+ */
+export async function cookedRecipe(recipeId: string): Promise<ActionResult> {
+  const { user, profile, today, now } = await getContext();
+  if (!isUuid(recipeId)) return fail("Receita não encontrada.");
+  const recipe = await getRecipe(user.id, recipeId);
+  if (!recipe) return fail("Receita não encontrada.");
+  const schedule = daySchedule(profile.mealTimes, true);
+  const recipeSlots = recipe.slots.filter(isMealSlot) as MealSlot[];
+  const candidates = schedule.filter((s) => recipeSlots.length === 0 || recipeSlots.includes(s.slot));
+  const closest = [...(candidates.length ? candidates : schedule)].sort((a, b) => Math.abs(a.minutes - now.minutes) - Math.abs(b.minutes - now.minutes))[0];
+  const result = await planMealFor(user.id, profile, { date: today, slot: closest?.slot ?? "almoco", recipeId: recipe.id, status: "feita" });
+  if (!result.ok) return fail(result.error);
+  await trackFeature(user.id, "refeicao");
+  revalidateApp();
+  return done(`${recipe.title} registrado como ${SLOT_LABEL[closest?.slot ?? "almoco"].toLowerCase()} de hoje.`);
+}
+
+/** Conta quando a pessoa compartilha a lista (o texto sai só do aparelho dela). */
+export async function trackShoppingShare(): Promise<ActionResult> {
+  const { user } = await getContext();
+  await trackFeature(user.id, "lista_compartilhada");
+  return done();
 }
 
 export async function addMissingToShopping(recipeId: string): Promise<ActionResult> {

@@ -10,7 +10,7 @@ import { BOTTOM_ITEMS, isActive, NAV_ITEMS, unreadLabel } from "./nav-items";
 
 const EXTRA_LINKS = [
   { href: "/evolucao/diario", label: "Diário de treino" },
-  { href: "/evolucao/relatorio", label: "Relatório semanal" },
+  { href: "/evolucao/relatorio", label: "Relatórios (semana e mês)" },
   { href: "/nutricao/compras", label: "Lista de compras" },
   { href: "/nutricao/geladeira", label: "Minha geladeira" },
   { href: "/agenda/tarefas", label: "Tarefas" },

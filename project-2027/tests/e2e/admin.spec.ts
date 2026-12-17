@@ -42,6 +42,23 @@ test.describe("Painel administrativo", () => {
     await page.reload();
     await expect(page.getByText("Aviso de teste")).toHaveCount(0);
 
+    // Suporte: a pessoa abre uma solicitação; a equipe responde pelo painel; a resposta chega na central.
+    await page.goto("/ajuda/contato");
+    await page.fill("#sp-subject", "Dúvida para a equipe");
+    await page.fill("#sp-body", "Como faço para importar a ficha do meu personal?");
+    await page.getByRole("button", { name: "Enviar solicitação" }).click();
+    await page.waitForURL(/\/ajuda\/solicitacoes\/[0-9a-f-]{36}\?nova=1$/);
+    await page.goto("/admin/suporte");
+    await page.getByRole("link", { name: /Dúvida para a equipe/ }).click();
+    await page.fill("#adm-reply", "Use Treino › Fichas › Importar e confira a revisão antes de salvar.");
+    await page.getByRole("button", { name: "Enviar resposta" }).click();
+    await expect(page.locator("[data-sonner-toast]").getByText(/Resposta enviada/)).toBeVisible();
+    await page.goto("/notificacoes");
+    await page.locator("li[data-notification]", { hasText: "A equipe respondeu" }).first().getByRole("link").click();
+    await page.waitForURL(/\/ajuda\/solicitacoes\/[0-9a-f-]{36}$/);
+    await expect(page.getByText("Use Treino › Fichas › Importar e confira a revisão antes de salvar.")).toBeVisible();
+    await expect(page.getByText("Respondida", { exact: true })).toBeVisible();
+
     // Feature flag: desligar e religar as receitas com IA.
     await page.goto("/admin/sistema");
     await expect(page.getByText("Status dos serviços", { exact: true })).toBeVisible();
@@ -63,7 +80,7 @@ test.describe("Painel administrativo", () => {
 
     // Auditoria registra tudo.
     await page.goto("/admin/auditoria");
-    for (const action of ["ativou primeiro admin", "criou comunicado", "desligou funcionalidade", "ligou funcionalidade", "alterou plano"]) {
+    for (const action of ["ativou primeiro admin", "criou comunicado", "respondeu solicitacao", "desligou funcionalidade", "ligou funcionalidade", "alterou plano"]) {
       await expect(page.getByText(action, { exact: true }).first()).toBeVisible();
     }
   });

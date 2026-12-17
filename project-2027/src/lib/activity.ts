@@ -48,6 +48,15 @@ export const FEATURES = {
   compromisso: "Criar compromisso",
   assistente: "Conversar com o assistente",
   exportacao: "Exportar dados",
+  notificacoes: "Central de notificações",
+  ajuda: "Central de ajuda (artigos)",
+  suporte: "Solicitação de suporte",
+  avaliacao: "Avaliar o app",
+  relatorio: "Relatório semanal ou mensal",
+  relatorio_pdf: "Baixar relatório em PDF",
+  modo_preparo: "Modo de preparo (receitas)",
+  plano_mes: "Planejar o mês (refeições)",
+  lista_compartilhada: "Compartilhar lista de compras",
 } as const;
 
 export type FeatureKey = keyof typeof FEATURES;
