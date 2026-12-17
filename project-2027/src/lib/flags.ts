@@ -12,6 +12,11 @@ export const FLAGS = {
   cadastro: { label: "Novos cadastros", description: "Permite criar contas novas (com senha ou Google).", default: true },
   codigo_barras: { label: "Código de barras", description: "Consultar produtos pelo código de barras no Open Food Facts.", default: true },
   foto_alimentos: { label: "Alimentos por foto", description: "Estimar alimentos de uma foto com o provedor de IA (quando configurado).", default: true },
+  monetizacao: {
+    label: "Planos para as pessoas",
+    description: "Mostra o plano em Ajustes, o teste gratuito do Premium e o resgate de cupons. Sem cobrança: nada do Free é bloqueado.",
+    default: false,
+  },
 } as const;
 
 export type FlagKey = keyof typeof FLAGS;

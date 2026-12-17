@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { cronAuthorized } from "@/lib/cron-auth";
 import { runCronJob } from "@/lib/cron-lock";
+import { checkIncidents } from "@/lib/admin/incidents";
+import { markRunningRelease } from "@/lib/admin/releases";
+import { expirePremium } from "@/lib/monetization";
 import { evaluateReferrals } from "@/lib/referrals";
 import { dailyCleanup, runMorningDigest } from "@/lib/reminders-runner";
 
@@ -17,7 +20,11 @@ async function handle(request: Request) {
     const digests = await runMorningDigest();
     // Convites pendentes: valem com uso real ou deixam de valer depois de 14 dias sem uso.
     const referrals = await evaluateReferrals();
-    return { digests, referrals };
+    // Benefícios com prazo (teste gratuito, cupom) que venceram voltam para o Free.
+    const expired = await expirePremium();
+    const incidents = await checkIncidents().catch((err) => (console.error("[incidentes]", err), null));
+    await markRunningRelease().catch(() => undefined);
+    return { digests, referrals, expired, incidents };
   });
   if (!run.ran) return NextResponse.json({ ok: true, skipped: run.reason, at: new Date().toISOString() });
   return NextResponse.json({ ok: true, ...run.result, at: new Date().toISOString() });

@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/lib/cn";
 import { getContext } from "@/lib/context";
 import { HELP_ARTICLES, HELP_CATEGORIES, HELP_FAQ, searchHelp, type HelpCategory } from "@/lib/help/content";
+import { publicNews } from "@/lib/admin/releases";
 import { firstSteps, getRating, listTickets } from "@/lib/support";
 import { RatingForm } from "./_components/forms";
 
@@ -44,7 +45,7 @@ export default async function HelpPage({ searchParams }: PageProps<"/ajuda">) {
   const sp = await searchParams;
   const q = (Array.isArray(sp.q) ? sp.q[0] : sp.q)?.trim().slice(0, 80) ?? "";
   const { user } = await getContext();
-  const [steps, tickets, rating] = await Promise.all([firstSteps(user.id), listTickets(user.id), getRating(user.id)]);
+  const [steps, tickets, rating, news] = await Promise.all([firstSteps(user.id), listTickets(user.id), getRating(user.id), publicNews(3)]);
   const results = q ? searchHelp(q) : null;
   const doneCount = steps.filter((s) => s.done).length;
   const waiting = tickets.filter((t) => t.status === "respondido").length;
@@ -170,6 +171,22 @@ export default async function HelpPage({ searchParams }: PageProps<"/ajuda">) {
             </CardBody>
           </Card>
         </div>
+      )}
+
+      {news.length > 0 && (
+        <Card className="mt-4">
+          <CardHeader label="Novidades" title="O que mudou no app" />
+          <CardBody>
+            <ul className="space-y-3">
+              {news.map((n) => (
+                <li key={n.version} className="text-sm">
+                  <p className="text-xs text-dim">{n.liveAt ? new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZone: "America/Sao_Paulo" }).format(n.liveAt) : ""}</p>
+                  <p className="whitespace-pre-line leading-relaxed text-fg">{n.notes}</p>
+                </li>
+              ))}
+            </ul>
+          </CardBody>
+        </Card>
       )}
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">

@@ -156,13 +156,13 @@ describe("central de notificações", () => {
   });
 
   it("adiar pelo aviso guarda a tela de destino; o lembrete adiado volta como aviso novo", async () => {
-    const { id } = await notify(bia.id, { title: "Hora de alongar", body: "5 minutos já ajudam.", url: "/recuperacao/mobilidade", tag: "alongamento", dedupeKey: "t:alongar" });
+    const { id } = await notify(bia.id, { title: "Lembrete adiado de teste", body: "5 minutos já ajudam.", url: "/recuperacao/mobilidade", tag: "teste-adiado", dedupeKey: "t:alongar" });
     actAs(bia);
     const res = await snooze(
       new Request("https://app.test/api/push/snooze", {
         method: "POST",
         headers: { "content-type": "application/json", origin: "https://app.test" },
-        body: JSON.stringify({ title: "Hora de alongar", body: "5 minutos já ajudam.", url: `/notificacoes/abrir/${id}`, tag: "alongamento" }),
+        body: JSON.stringify({ title: "Lembrete adiado de teste", body: "5 minutos já ajudam.", url: `/notificacoes/abrir/${id}`, tag: "teste-adiado" }),
       }),
     );
     expect(res.status).toBe(200);
@@ -173,7 +173,8 @@ describe("central de notificações", () => {
     await db.update(snoozedReminders).set({ sendAt: new Date(Date.now() - 60_000) }).where(eq(snoozedReminders.id, snoozed!.id));
     push.sent = [];
     await runReminders(new Date());
-    const again = sentTo(bia).find((p) => p.title === "Hora de alongar");
+    // Etiqueta própria: um lembrete normal que saia na mesma execução (ex.: alongamento às 22h) não o substitui.
+    const again = sentTo(bia).find((p) => p.title === "Lembrete adiado de teste");
     const newId = openPathRe.exec(again?.url ?? "")?.[1];
     expect(newId).toBeTruthy();
     expect(newId).not.toBe(id);

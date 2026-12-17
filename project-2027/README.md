@@ -215,12 +215,22 @@ O que o painel mostra (só números agregados e dados de cadastro, nunca dados d
   - reenviar a confirmação de e-mail;
   - excluir a conta (digitando o e-mail).
 - **Comunicados:** mensagem no topo do app para todos ou por plano, guardada na central de notificações de quem é do público, com notificação opcional no celular (no máximo uma por dia; só para quem não desligou "Comunicados da equipe" nos ajustes).
-- **Planos:** Free e Premium, com a matriz de recursos. A cobrança não está ativa e nada é bloqueado (`PREMIUM_ENFORCED = false` em `src/lib/plans.ts`).
+- **Suporte:** fila de solicitações (quem aguarda a equipe primeiro), resposta, status, mediana do tempo da 1ª resposta e avaliações voluntárias (sem nomes e sem contas de teste).
+- **Planos e benefícios** (estrutura de monetização **sem cobrança**):
+  - Free e Premium com a **matriz de recursos editável**; as funções gratuitas de hoje ficam travadas no Free (cadeado) e nada é bloqueado enquanto `PREMIUM_ENFORCED = false` (`src/lib/plans.ts`);
+  - **cupons** de dias de Premium (código, descrição, dias, limite de usos e validade; encerrar e reativar), resgate uma vez por conta e com limite de tentativas;
+  - **teste gratuito** do Premium (7 dias, uma vez por conta) e **benefícios da equipe** (Premium por N dias ou sem prazo, na página de cada conta, com histórico do plano);
+  - prazos vencidos voltam sozinhos para o Free na tarefa diária, sem perder nada;
+  - **métricas de conversão** (Premium por origem, testes, cupons, vencimentos; só contas reais);
+  - para as pessoas, o plano, o teste e o cupom só aparecem com a funcionalidade **"Planos para as pessoas"** ligada (padrão: desligada).
+- **Versões:** cada deploy na Vercel registra o commit publicado (`app_releases`, gravado pelo `scripts/migrate.ts` no build); o painel mostra a versão no ar, o histórico e um campo para as **novidades** em linguagem simples, que aparecem na central de ajuda.
 - **Sistema:**
   - status dos serviços (banco, agendador, e-mail, notificações, IA, Google);
   - tamanho e tabelas do banco;
   - consumo de APIs;
   - custos estimados frente aos limites gratuitos;
+  - **monitoramento de incidentes**: a cada execução dos agendadores, o app confere erros do servidor (10 ou mais por hora), atraso dos lembretes (mais de 40 min sem rodar), falhas de notificação, espaço do banco (80% do limite gratuito) e e-mails com erro; um incidente abre sozinho, avisa os administradores pela central de notificações e pelo celular, aparece em destaque na visão geral e fecha quando o sinal volta ao normal;
+  - **central de notificações** (7 dias): avisos por categoria, quanto chegou ao celular e quanto foi lido (só números);
   - execuções agendadas e histórico de erros;
   - **feature flags** para ligar e desligar o assistente, as receitas com IA, os comunicados, o link do profissional, o Google Agenda e os novos cadastros, sem novo deploy.
 
@@ -245,6 +255,8 @@ As tarefas agendadas (`/api/cron/*`) usam uma trava no banco: duas chamadas ao m
 Em **Ajustes → Acesso do profissional**, gere um link (válido por 7, 30 ou 90 dias) e envie ao personal trainer ou professor. Sem criar conta, ele pode criar e editar fichas (exercícios, séries, repetições, cargas e descanso) e ver os treinos das últimas 6 semanas e as melhores marcas. Nada além disso fica visível. O link pode ser revogado a qualquer momento (até 5 ativos).
 
 ### Apple Saúde, Health Connect, relógios e widgets (o que exige app nativo)
+
+Avaliação completa (Capacitor, Apple Saúde, Health Connect, Apple Watch, widgets, notificações nativas, offline e custos de publicação): [docs/avaliacao-apps-nativos.md](docs/avaliacao-apps-nativos.md). Decisão atual: manter a PWA, sem pagamentos.
 
 O PROJECT 2027 é um app web instalável (PWA). Estas integrações **não existem no app** — e nada é simulado:
 
@@ -376,6 +388,13 @@ Tecnologias: Next.js 16 (App Router, Server Actions), React 19, TypeScript, Tail
 - Cabeçalhos de segurança: Content-Security-Policy com nonce, HSTS, `X-Frame-Options: DENY`, `Referrer-Policy`.
 - **Ajustes → Seus dados:** exportação completa em JSON e exclusão definitiva da conta.
 - Segredos só em variáveis de ambiente; `.env*` fica fora do Git.
+- Dependências de produção sem vulnerabilidades conhecidas (`npm audit --omit=dev`, dezembro de 2026).
+- Isolamento entre contas testado em todas as áreas novas (notificações, suporte, relatórios, refeições, planos): uma conta nunca lê, altera nem abre o que é de outra.
+- Ações administrativas conferem o papel no servidor e entram na auditoria (inclusive respostas de suporte, cupons, benefícios, recursos dos planos e novidades).
+- Limites contra abuso também no suporte (5 solicitações por dia) e nos cupons (10 tentativas por hora).
+- Contas de teste (domínios reservados como example.com) ficam marcadas e fora de todas as métricas e avaliações.
+- Nenhum dado de saúde vai para provedores externos sem consentimento: IA só com consentimento em Ajustes › Assistente; notificações no celular levam só o texto do lembrete (a resposta do suporte nem isso).
+- **Pendente do responsável pelo app:** ativar o envio de e-mails (Brevo): sem isso, a recuperação de senha por e-mail e a autorização do responsável por e-mail mostram o aviso de que o envio não está ativo (veja [E-mails](#e-mails-confirmação-de-conta-nova-senha-e-autorização-do-responsável)).
 
 ## Problemas comuns
 

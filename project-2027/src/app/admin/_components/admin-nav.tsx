@@ -12,6 +12,7 @@ const ITEMS = [
   { href: "/admin/comunicados", label: "Comunicados" },
   { href: "/admin/planos", label: "Planos" },
   { href: "/admin/sistema", label: "Sistema" },
+  { href: "/admin/versoes", label: "Versões" },
   { href: "/admin/auditoria", label: "Auditoria" },
 ];
 

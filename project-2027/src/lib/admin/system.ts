@@ -235,3 +235,23 @@ export async function costEstimate(now = new Date()): Promise<CostLine[]> {
     { service: "Notificações push (Web Push)", plan: "Gratuito", usage: `${used("push", "enviadas")} enviadas no mês`, limit: "Sem custo", share: null, monthly: "R$ 0" },
   ];
 }
+
+/* ------------------------- Central de notificações ------------------------- */
+
+export type NotificationStat = { category: string; total: number; pushed: number; read: number };
+
+/** Avisos dos últimos dias por categoria (contas reais): quantos saíram, chegaram ao celular e foram lidos. */
+export async function notificationStats(days = 7, now = new Date()): Promise<NotificationStat[]> {
+  const result = await db.execute<{ category: string; total: number; pushed: number; read: number }>(sql`
+    select n.category,
+      count(*)::int as total,
+      count(*) filter (where n.pushed_at is not null)::int as pushed,
+      count(*) filter (where n.read_at is not null)::int as read
+    from notifications n
+    join users u on u.id = n.user_id and u.is_test = false
+    where n.created_at >= ${new Date(now.getTime() - days * 86_400_000).toISOString()}::timestamptz
+    group by n.category
+    order by total desc
+  `);
+  return result.rows.map((r) => ({ category: r.category, total: Number(r.total), pushed: Number(r.pushed), read: Number(r.read) }));
+}

@@ -27,6 +27,7 @@ import { ALLERGEN_LABEL, DIET_LABEL } from "@/lib/nutrition/ingredients";
 import { MEAL_SLOTS } from "@/lib/nutrition/slots";
 import { DEFAULT_NOTIFICATION_PREFS, isValidTimezone } from "@/lib/profile-defaults";
 import { ACTIVITIES, ADULT_AGE, ageOn, isLevel, isPlace, sanitizeGoals } from "@/lib/profile-options";
+import { redeemCoupon, startTrial } from "@/lib/monetization";
 import { notify } from "@/lib/notifications";
 import { SUMMARY_ITEMS } from "@/lib/notification-categories";
 import { countSubscriptions, pushAvailable } from "@/lib/push";
@@ -481,4 +482,30 @@ export async function setThemeAction(formData: FormData): Promise<ActionResult> 
   (await cookies()).set(THEME_COOKIE, theme, { path: "/", maxAge: 400 * 86_400, sameSite: "lax", httpOnly: true, secure: process.env.NODE_ENV === "production" });
   revalidatePath("/", "layout");
   return done(theme === "claro" ? "Tema claro ativado." : theme === "auto" ? "O tema agora segue o aparelho." : "Tema escuro ativado.");
+}
+
+/* --------------------------- Plano (sem cobrança) --------------------------- */
+
+export async function startPremiumTrial(): Promise<ActionResult> {
+  const { user } = await getContext();
+  const result = await startTrial(user.id);
+  if (!result.ok) return fail(result.error);
+  revalidateApp();
+  return done(`Teste do Premium ativo até ${result.data.until.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}. Sem cobrança: depois volta sozinho para o Free.`);
+}
+
+export async function redeemCouponAction(formData: FormData): Promise<ActionResult> {
+  const { user } = await getContext();
+  // Contra tentativas em série de adivinhar códigos.
+  const key = `cupom:${user.id}`;
+  if (await isRateLimited(key, 10, 60)) return fail("Muitas tentativas. Aguarde alguns minutos.");
+  await recordAttempt(key, false);
+  const result = await redeemCoupon(user.id, formData.get("code"));
+  if (!result.ok) return fail(result.error);
+  revalidateApp();
+  return done(
+    result.data.until
+      ? `Cupom aplicado: Premium até ${result.data.until.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })} (sem cobrança).`
+      : "Cupom aplicado: seu Premium continua sem prazo.",
+  );
 }

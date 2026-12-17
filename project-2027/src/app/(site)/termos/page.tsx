@@ -11,7 +11,7 @@ export default function TermsPage() {
   return (
     <LegalPage
       title="Termos de Uso"
-      updated="12 de dezembro de 2026"
+      updated="17 de dezembro de 2026"
       intro={
         <p>
           Ao criar uma conta no PROJECT 2027, você concorda com estes termos. Eles existem para que a plataforma seja segura, útil e justa para todas as pessoas que a
@@ -91,7 +91,20 @@ export default function TermsPage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="8. Disponibilidade e mudanças">
+      <LegalSection title="8. Planos, cupons e cobrança">
+        <ul className="list-disc space-y-2 pl-5">
+          <li>Hoje o PROJECT 2027 não faz nenhuma cobrança e não pede dados de pagamento.</li>
+          <li>
+            A equipe pode oferecer benefícios sem custo, como um teste do plano Premium ou cupons com dias de Premium. Quando o prazo termina, a conta volta sozinha para o plano Free, sem perder nenhum
+            registro.
+          </li>
+          <li>Se um dia houver planos pagos, você será avisado antes, com as condições, e só pagará se escolher assinar.</li>
+        </ul>
+      </LegalSection>
+      <LegalSection title="9. Suporte">
+        <p>Dúvidas, problemas, sugestões e elogios podem ser enviados pela central de ajuda do app. A resposta aparece na própria solicitação e na central de notificações.</p>
+      </LegalSection>
+      <LegalSection title="10. Disponibilidade e mudanças">
         <p>
           Trabalhamos para manter o serviço estável e seguro, mas ele pode passar por manutenções, mudanças ou interrupções. Lembretes dependem do aparelho, do
           navegador e da conexão e podem atrasar ou não chegar. Funcionalidades podem ser criadas, alteradas ou descontinuadas; mudanças relevantes nestes termos
@@ -99,7 +112,7 @@ export default function TermsPage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="9. Responsabilidade">
+      <LegalSection title="11. Responsabilidade">
         <p>
           O PROJECT 2027 é oferecido gratuitamente, “no estado em que se encontra”. Na medida permitida pela lei, não respondemos por decisões de saúde, alimentação
           ou treino tomadas apenas com base no app, nem por danos causados por uso em desacordo com estes termos. Nada aqui limita direitos garantidos pelo Código de
@@ -107,7 +120,7 @@ export default function TermsPage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="10. Lei aplicável">
+      <LegalSection title="12. Lei aplicável">
         <p>Estes termos seguem as leis da República Federativa do Brasil.</p>
       </LegalSection>
     </LegalPage>
