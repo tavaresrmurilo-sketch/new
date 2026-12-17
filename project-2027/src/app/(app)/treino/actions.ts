@@ -6,9 +6,9 @@ import { z } from "zod";
 import { trackFeature } from "@/lib/activity";
 import { done, fail, parse, revalidateApp, type ActionResult } from "@/lib/actions";
 import { getContext } from "@/lib/context";
-import { getActiveSession, getLastPerformance, getPlan, getPreviousBests } from "@/lib/data/training";
+import { getActiveSession, getLastPerformance, getPreviousBests } from "@/lib/data/training";
 import { db } from "@/lib/db";
-import { exercises, users, workoutPlans, workoutSessions, workoutSets } from "@/lib/db/schema";
+import { exercises, workoutPlans, workoutSessions, workoutSets } from "@/lib/db/schema";
 import { CATEGORY_LABEL, MUSCLE_GROUP_LABEL } from "@/lib/training/exercise-library";
 import {
   addPlanItemFor,
@@ -31,12 +31,12 @@ import {
   type Actor,
 } from "@/lib/training/plan-mutations";
 import { formatKg, sessionDurationSec } from "@/lib/training/progress";
-import { schemeOf } from "@/lib/training/set-scheme";
 import { detectRecords } from "@/lib/training/records";
 import { durationFromMinutes, idleGapSec, MAX_SESSION_SEC } from "@/lib/training/session-clock";
 import { importTemplateSet } from "@/lib/training/service";
+import { openSessionForPlan, setWriteSchema, touchSession, writeExerciseCompletion, writeSessionSets } from "@/lib/training/session-writes";
 import { findTemplateSet, templateSetFor } from "@/lib/training/templates";
-import { formToObject, isUuid, zIntIn, zOptionalNumber, zOptionalText, zUuid } from "@/lib/validation";
+import { formToObject, isUuid, zIntIn, zOptionalText, zUuid } from "@/lib/validation";
 
 async function actor(): Promise<{ userId: string; actor: Actor }> {
   const { user } = await getContext();
@@ -50,63 +50,11 @@ export async function startSession(planId?: string | null): Promise<ActionResult
   const { user, today } = await getContext();
   const active = await getActiveSession(user.id);
   if (active) redirect(`/treino/sessao/${active.id}`);
-
-  let planName = "Treino livre";
-  let rows: Array<{ exerciseId: string; position: number; setNumber: number; targetReps: string; targetLoadKg: number | null; loadKg: number | null; restSeconds: number }> = [];
-  let resolvedPlanId: string | null = null;
-  if (planId) {
-    const plan = await getPlan(user.id, planId);
-    if (!plan) return fail("Ficha não encontrada.");
-    resolvedPlanId = plan.id;
-    planName = plan.name;
-    const last = await getLastPerformance(user.id, plan.items.map((i) => i.exerciseId));
-    rows = plan.items.flatMap((item, position) =>
-      schemeOf(item).map((entry, n) => ({
-        exerciseId: item.exerciseId,
-        position,
-        setNumber: n + 1,
-        targetReps: entry.reps,
-        // A carga planejada na ficha (série a série); sem carga na ficha, sugere a última usada.
-        targetLoadKg: entry.loadKg,
-        loadKg: entry.loadKg ?? last.get(item.exerciseId)?.loadKg ?? null,
-        restSeconds: item.restSeconds,
-      })),
-    );
-  }
-  // Trava por conta: dois toques rápidos (ou duas abas) não criam dois treinos em andamento.
-  const result = await db.transaction(async (tx) => {
-    await tx.execute(sql`select 1 from ${users} where ${users.id} = ${user.id} for update`);
-    const [open] = await tx
-      .select({ id: workoutSessions.id })
-      .from(workoutSessions)
-      .where(and(eq(workoutSessions.userId, user.id), eq(workoutSessions.status, "em_andamento")))
-      .limit(1);
-    if (open) return { id: open.id, created: false };
-    const [session] = await tx
-      .insert(workoutSessions)
-      .values({ userId: user.id, planId: resolvedPlanId, planName, date: today, lastActivityAt: new Date() })
-      .returning({ id: workoutSessions.id });
-    if (rows.length > 0) await tx.insert(workoutSets).values(rows.map((r) => ({ ...r, sessionId: session.id })));
-    return { id: session.id, created: true };
-  });
-  if (result.created) await trackFeature(user.id, "treino_iniciado");
+  const opened = await openSessionForPlan(user.id, planId ?? null, today);
+  if (!opened.ok) return fail(opened.error);
+  if (opened.data.created) await trackFeature(user.id, "treino_iniciado");
   revalidateApp();
-  redirect(`/treino/sessao/${result.id}`);
-}
-
-/**
- * Marca atividade no treino (série salva, adicionada, trocada...). Se estava pausado, retoma: o
- * tempo da pausa passa a ser descontado do cronômetro.
- */
-async function touchSession(sessionId: string) {
-  await db
-    .update(workoutSessions)
-    .set({
-      lastActivityAt: sql`now()`,
-      pausedSec: sql`${workoutSessions.pausedSec} + case when ${workoutSessions.pausedAt} is null then 0 else greatest(0, floor(extract(epoch from (now() - ${workoutSessions.pausedAt}))))::int end`,
-      pausedAt: null,
-    })
-    .where(and(eq(workoutSessions.id, sessionId), eq(workoutSessions.status, "em_andamento")));
+  redirect(`/treino/sessao/${opened.data.id}`);
 }
 
 async function openSessionOf(userId: string, sessionId: string) {
@@ -176,12 +124,6 @@ async function ownedSet(userId: string, setId: string) {
   return row ?? null;
 }
 
-const setSchema = z.object({
-  reps: zOptionalNumber(0, 500),
-  loadKg: zOptionalNumber(0, 500),
-  durationSec: zOptionalNumber(0, 3600),
-});
-
 /** Salva os valores de uma série e marca/desmarca como concluída. */
 export async function saveSet(setId: string, values: { reps?: string; loadKg?: string; durationSec?: string }, completed: boolean): Promise<ActionResult> {
   const { userId } = await actor();
@@ -189,22 +131,55 @@ export async function saveSet(setId: string, values: { reps?: string; loadKg?: s
   if (!id.ok) return fail(id.error);
   const owned = await ownedSet(userId, id.data);
   if (!owned) return fail("Série não encontrada.");
-  if (owned.sessionStatus !== "em_andamento") return fail("Este treino já foi concluído.");
-  const parsed = parse(setSchema, values);
+  return saveSets(owned.set.sessionId, [{ id: id.data, ...values, completed }]);
+}
+
+const setBatchSchema = z.array(setWriteSchema).max(200);
+
+/**
+ * Salvamento automático: grava de uma vez as séries alteradas na tela (valores digitados e
+ * séries marcadas ou desmarcadas). A tela repete o envio enquanto não houver confirmação.
+ */
+export async function saveSets(sessionId: string, sets: Array<{ id: string; reps?: string | null; loadKg?: string | null; durationSec?: string | null; completed: boolean }>): Promise<ActionResult> {
+  const { userId } = await actor();
+  const parsed = parse(setBatchSchema, sets);
   if (!parsed.ok) return fail(parsed.error);
-  await db
-    .update(workoutSets)
-    .set({
-      reps: parsed.data.reps === null ? null : Math.round(parsed.data.reps),
-      loadKg: parsed.data.loadKg,
-      durationSec: parsed.data.durationSec === null ? null : Math.round(parsed.data.durationSec),
-      completed,
-      completedAt: completed ? new Date() : null,
-    })
-    .where(eq(workoutSets.id, id.data));
-  await touchSession(owned.set.sessionId);
+  const result = await writeSessionSets(userId, sessionId, parsed.data);
+  if (!result.ok) return fail(result.error);
   revalidateApp();
   return done();
+}
+
+const exerciseDoneSchema = z.object({
+  sessionId: zUuid.nullish(),
+  planId: zUuid.nullish(),
+  position: z.number().int().min(0).max(200),
+  done: z.boolean(),
+});
+
+/**
+ * Marca ou desmarca um exercício inteiro (todas as séries). Direto na ficha do dia: sem treino
+ * aberto, abre o treino da ficha no primeiro toque (a ficha não muda). Devolve o treino usado.
+ */
+export async function setExerciseDone(input: { sessionId?: string | null; planId?: string | null; position: number; done: boolean }): Promise<ActionResult<{ sessionId: string }>> {
+  const { user, today } = await getContext();
+  const parsed = parse(exerciseDoneSchema, input);
+  if (!parsed.ok) return fail(parsed.error);
+  let sessionId = parsed.data.sessionId ?? null;
+  if (!sessionId) {
+    if (!parsed.data.planId) return fail("Escolha a ficha do treino.");
+    const opened = await openSessionForPlan(user.id, parsed.data.planId, today);
+    if (!opened.ok) return fail(opened.error);
+    if (opened.data.planId !== parsed.data.planId) {
+      return fail(`Há outro treino em andamento (${opened.data.planName}). Conclua ou descarte esse treino antes.`);
+    }
+    if (opened.data.created) await trackFeature(user.id, "treino_iniciado");
+    sessionId = opened.data.id;
+  }
+  const result = await writeExerciseCompletion(user.id, sessionId, parsed.data.position, parsed.data.done);
+  if (!result.ok) return fail(result.error);
+  revalidateApp();
+  return done(undefined, { sessionId });
 }
 
 export async function addSet(sessionId: string, exerciseId: string): Promise<ActionResult> {

@@ -130,7 +130,7 @@ function WeekOverview({ plans, gymDays }: { plans: Array<{ id: string; name: str
 /** Treinos prontos ficam como opção: a ficha principal é a do instrutor, cadastrada ou importada. */
 function OptionalTemplates({ recommended }: { recommended: TemplateSet }) {
   return (
-    <details className="group rounded-[var(--radius-card)] border border-line bg-surface">
+    <details id="prontos" className="group scroll-mt-24 rounded-[var(--radius-card)] border border-line bg-surface">
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-fg">
         <span>
           Não tem uma ficha? <span className="text-muted">Use um treino pronto (opcional)</span>

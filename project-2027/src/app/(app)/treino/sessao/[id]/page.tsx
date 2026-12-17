@@ -1,19 +1,19 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getContext } from "@/lib/context";
-import { getExerciseOptions, getExercisesByIds, getLastPerformance, getPlan, getRecentExerciseSessions, getSessionDetail } from "@/lib/data/training";
+import { getExerciseOptions, getExercisesByIds, getLastPerformance, getPlan, getSessionDetail } from "@/lib/data/training";
 import { availableEquipment } from "@/lib/training/equipment";
 import { MUSCLE_GROUP_LABEL } from "@/lib/training/exercise-library";
 import { detailsFrom, toExerciseOption } from "@/lib/training/options";
-import { suggestProgression } from "@/lib/training/progression";
 import { forgottenReason, startedLabel, suggestedDurationSec } from "@/lib/training/session-clock";
 import { isUuid } from "@/lib/validation";
 import { SessionLogger, type LoggerExercise } from "./session-logger";
 
 export const metadata: Metadata = { title: "Treino em andamento" };
 
-export default async function SessionPage({ params }: PageProps<"/treino/sessao/[id]">) {
+export default async function SessionPage({ params, searchParams }: PageProps<"/treino/sessao/[id]">) {
   const { id } = await params;
+  const openFinish = (await searchParams).concluir === "1";
   if (!isUuid(id)) notFound();
   const { user, profile, ageGroup, today, nowMs: now } = await getContext();
   const session = await getSessionDetail(user.id, id);
@@ -23,12 +23,11 @@ export default async function SessionPage({ params }: PageProps<"/treino/sessao/
   const reason = forgottenReason(clock, now, session.date, today);
 
   const exerciseIds = [...new Set(session.sets.map((s) => s.exerciseId))];
-  const [details, last, plan, options, recent] = await Promise.all([
+  const [details, last, plan, options] = await Promise.all([
     getExercisesByIds(user.id, exerciseIds),
     getLastPerformance(user.id, exerciseIds),
     session.planId ? getPlan(user.id, session.planId) : Promise.resolve(null),
     getExerciseOptions(user.id),
-    getRecentExerciseSessions(user.id, exerciseIds, 2),
   ]);
   // Exercícios com o nome da ficha ligados à biblioteca: a demonstração vem do exercício-base.
   const baseIds = [...new Set(details.map((d) => d.basedOnId).filter((id): id is string => Boolean(id) && !exerciseIds.includes(id as string)))];
@@ -60,7 +59,6 @@ export default async function SessionPage({ params }: PageProps<"/treino/sessao/
           : { name: s.exercise.name, muscleGroup: s.exercise.muscleGroup, category: "forca", equipment: s.exercise.equipment, measure: s.exercise.measure, instructions: "", safetyTips: "", benefit: "", demo: null },
         notes: planNotes.get(s.exerciseId) ?? "",
         last: lastPerf ? { loadKg: lastPerf.loadKg, reps: lastPerf.reps, date: lastPerf.date } : null,
-        suggestion: suggestProgression({ measure: s.exercise.measure, target: s.targetReps, history: recent.get(s.exerciseId) ?? [], ageGroup }),
         sets: [],
       };
       byKey.set(key, group);
@@ -95,6 +93,7 @@ export default async function SessionPage({ params }: PageProps<"/treino/sessao/
       equipmentInformed={equipment.informed}
       minor={ageGroup === "adolescente"}
       hasPlan={Boolean(session.planId)}
+      openFinish={openFinish}
     />
   );
 }

@@ -1,6 +1,5 @@
-import { CheckCircle2, Moon, ShieldCheck, Timer } from "lucide-react";
+import { CheckCircle2, Footprints, Moon, Timer } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { StartWorkoutButton } from "@/components/features/start-workout";
 import { Badge } from "@/components/ui/badge";
 import { LinkButton } from "@/components/ui/button";
@@ -10,51 +9,70 @@ import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/lib/cn";
 import { getContext } from "@/lib/context";
 import { getAgendaRange } from "@/lib/data/agenda";
-import { getCheckin, getSleepFor } from "@/lib/data/recovery";
 import { ActiveSessionNotice } from "@/components/features/active-session";
-import { getActiveSession, getLastPerformance, getPlansWithItems, getRecentExerciseSessions, getRecentSessions } from "@/lib/data/training";
-import { addDays, diffDays, formatDateShort, formatDuration, relativeDayLabel, startOfWeek, weekdayOf, weekdayShort } from "@/lib/dates";
+import { getActiveSession, getPlansWithItems, getRecentSessions, getSessionDetail, type SetView } from "@/lib/data/training";
+import { addDays, formatDateShort, formatDuration, relativeDayLabel, startOfWeek, weekdayOf, weekdayShort } from "@/lib/dates";
 import { describeScheme, schemeOf } from "@/lib/training/set-scheme";
-import { formatKg, recoveryRecommendations } from "@/lib/training/progress";
-import { suggestProgression } from "@/lib/training/progression";
+import { formatSeconds, isTimedExercise, isTimedSet } from "@/lib/training/completion";
 import { TreinoNav } from "./_components/treino-nav";
 import { planColor } from "./_components/plan-color";
+import { TodayChecklist, type ChecklistRow } from "./_components/today-checklist";
 
 export const metadata: Metadata = { title: "Treino" };
 
-const TONE_CLASS = { ok: "border-ok/25 bg-ok-soft text-ok", warn: "border-warn/25 bg-warn-soft text-warn", danger: "border-danger/30 bg-danger-soft text-danger", info: "border-line bg-surface-2 text-muted" } as const;
+const kg = (n: number) => `${n.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} kg`;
+
+/** Linhas da ficha do dia a partir do treino aberto: planejado (da ficha) e o que já foi feito. */
+function rowsFromSession(sets: SetView[]): ChecklistRow[] {
+  const groups = new Map<number, SetView[]>();
+  for (const set of sets) groups.set(set.position, [...(groups.get(set.position) ?? []), set]);
+  return [...groups.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([position, list]) => {
+      const first = list[0]!;
+      const timed = isTimedExercise(first.exercise.measure, first.targetReps);
+      const scheme = describeScheme(list.map((s) => ({ reps: s.targetReps ?? "", loadKg: timed ? null : s.targetLoadKg })));
+      const done = list.filter((s) => s.completed);
+      const realized = done
+        .map((s) => (timed || isTimedSet(s.exercise.measure, s) ? (s.durationSec ? formatSeconds(s.durationSec) : "feita") : `${s.loadKg ? `${kg(s.loadKg)} × ` : ""}${s.reps ?? "feita"}`))
+        .join(", ");
+      return {
+        position,
+        name: first.exercise.name,
+        planned: `${scheme}${first.restSeconds > 0 ? ` · descanso ${first.restSeconds} s` : ""}`,
+        totalSets: list.length,
+        doneSets: done.length,
+        realized: done.length > 0 ? `${done.length} de ${list.length} séries · ${realized}` : null,
+      };
+    });
+}
 
 export default async function TrainingPage() {
-  const { user, profile, today, tz, ageGroup, nowMs } = await getContext();
+  const { user, profile, today, tz, nowMs } = await getContext();
   const weekStart = startOfWeek(today);
-  const [range, plans, active, recent, checkin, sleep] = await Promise.all([
+  const [range, plans, active, recent] = await Promise.all([
     getAgendaRange(user.id, profile, weekStart, addDays(weekStart, 6), { includeMeals: false, includeRoutine: false }),
     getPlansWithItems(user.id, true),
     getActiveSession(user.id),
     getRecentSessions(user.id, 14),
-    getCheckin(user.id, today),
-    getSleepFor(user.id, today),
   ]);
   const day = range.get(today)!;
   const plan = day.plan ? plans.find((p) => p.id === day.plan!.id) ?? null : null;
-  const planExerciseIds = plan ? plan.items.map((i) => i.exerciseId) : [];
-  const [last, history] = await Promise.all([getLastPerformance(user.id, planExerciseIds), getRecentExerciseSessions(user.id, planExerciseIds, 2)]);
-
-  // Dias seguidos com treino (terminando hoje ou ontem).
-  const doneDates = new Set(recent.map((s) => s.date));
-  let streak = 0;
-  for (let d = doneDates.has(today) ? today : addDays(today, -1); doneDates.has(d); d = addDays(d, -1)) streak++;
-  const lastSession = recent[0] ?? null;
-  const recommendations = recoveryRecommendations({
-    daysSinceLastSession: lastSession ? diffDays(lastSession.date, today) : null,
-    consecutiveTrainingDays: streak,
-    lastEffort: lastSession?.perceivedEffort ?? null,
-    soreness: checkin?.soreness ?? null,
-    sleepMinutes: sleep?.durationMin ?? null,
-    pain: Boolean(checkin?.pain),
-    isGymDay: day.gymDay,
-    isRestDay: Boolean(day.restDay),
-  });
+  // Ficha do dia com marcação direta: o treino aberto (se houver) ou a ficha de hoje.
+  const activeDetail = active ? await getSessionDetail(user.id, active.id) : null;
+  const rows: ChecklistRow[] = activeDetail
+    ? rowsFromSession(activeDetail.sets)
+    : plan
+      ? plan.items.map((item, position) => ({
+          position,
+          name: item.exercise.name,
+          planned: `${describeScheme(schemeOf(item))}${item.restSeconds > 0 ? ` · descanso ${item.restSeconds} s` : ""}`,
+          totalSets: schemeOf(item).length,
+          doneSets: 0,
+          realized: null,
+        }))
+      : [];
+  const checklistTitle = activeDetail?.planName ?? plan?.name ?? (day.gymDay ? "Treino livre" : day.restDay ? "Dia de descanso" : "Sem academia hoje");
 
   return (
     <div>
@@ -105,41 +123,41 @@ export default async function TrainingPage() {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <Card>
-          <CardHeader label={day.gymDay ? "Treino de hoje" : "Hoje"} title={plan?.name ?? (day.gymDay ? "Treino livre" : day.restDay ? "Dia de descanso" : "Sem academia hoje")} />
+          <CardHeader label={activeDetail ? "Treino em andamento" : day.gymDay ? "Treino de hoje" : "Hoje"} title={checklistTitle} />
           <CardBody>
-            {day.gymDay && plan ? (
+            {activeDetail && rows.length > 0 ? (
+              <TodayChecklist planId={activeDetail.planId} sessionId={activeDetail.id} rows={rows} />
+            ) : day.gymDay && plan && !day.sessionDone ? (
               <>
-                <p className="text-sm text-muted">
-                  {plan.reminderTime ?? profile.gymTime} · {formatDuration(profile.gymDurationMin)} · {plan.items.length} exercícios
+                <p className="mb-3 text-sm text-muted">
+                  {plan.reminderTime ?? profile.gymTime} · {formatDuration(profile.gymDurationMin)} · {plan.items.length} exercícios. Toque no número para marcar o exercício como feito.
                 </p>
-                {plan.focus && <p className="mt-1 text-sm text-dim">{plan.focus}</p>}
-                <ol className="mt-4 divide-y divide-line rounded-2xl border border-line">
-                  {plan.items.map((item, i) => {
-                    const prev = last.get(item.exerciseId);
-                    const suggestion = suggestProgression({ measure: item.exercise.measure, target: item.reps, history: history.get(item.exerciseId) ?? [], ageGroup });
-                    return (
-                      <li key={item.id} className="flex items-center gap-3 px-4 py-3">
-                        <span className="num w-5 text-sm font-bold text-dim">{i + 1}</span>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-[15px] font-medium text-fg">{item.exercise.name}</p>
-                          <p className="text-xs text-muted">
-                            {describeScheme(schemeOf(item))} · descanso {item.restSeconds}s
-                            {prev?.loadKg ? ` · última: ${formatKg(prev.loadKg)}` : ""}
-                          </p>
-                          {suggestion && suggestion.kind !== "manter" && <p className="mt-0.5 text-xs font-medium text-accent-bright">Sugestão: {suggestion.title.charAt(0).toLowerCase() + suggestion.title.slice(1)}</p>}
-                        </div>
-                      </li>
-                    );
-                  })}
+                {plan.focus && <p className="-mt-2 mb-3 text-sm text-dim">{plan.focus}</p>}
+                <TodayChecklist planId={plan.id} sessionId={null} rows={rows} />
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <StartWorkoutButton planId={plan.id} label="Abrir treino com cronômetro" variant="secondary" size="lg" />
+                  <LinkButton href={`/treino/fichas/${plan.id}`} variant="ghost" size="lg">
+                    Editar ficha
+                  </LinkButton>
+                </div>
+              </>
+            ) : day.gymDay && plan ? (
+              <>
+                <ol className="divide-y divide-line rounded-2xl border border-line">
+                  {plan.items.map((item, i) => (
+                    <li key={item.id} className="flex items-center gap-3 px-4 py-3">
+                      <span className="num w-5 text-sm font-bold text-dim">{i + 1}</span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[15px] font-medium text-fg">{item.exercise.name}</p>
+                        <p className="text-xs text-muted">{describeScheme(schemeOf(item))}</p>
+                      </div>
+                    </li>
+                  ))}
                 </ol>
                 <div className="mt-4 flex flex-wrap gap-2">
-                  {day.sessionDone ? (
-                    <Badge tone="ok">Treino de hoje registrado</Badge>
-                  ) : (
-                    <StartWorkoutButton planId={plan.id} size="lg" />
-                  )}
-                  <LinkButton href={`/treino/fichas/${plan.id}`} variant="secondary" size={day.sessionDone ? "sm" : "lg"}>
-                    Editar ficha
+                  <Badge tone="ok">Treino de hoje registrado</Badge>
+                  <LinkButton href={`/treino/fichas/${plan.id}`} variant="secondary" size="sm">
+                    Ver ficha
                   </LinkButton>
                 </div>
               </>
@@ -159,40 +177,28 @@ export default async function TrainingPage() {
                 }
               />
             ) : (
-              <div>
-                <p className="text-sm leading-relaxed text-muted">
-                  {day.restDay ? "Descanso planejado: o corpo fica mais forte quando se recupera." : "Hoje não é dia de treino."} Se quiser, faça uma caminhada leve ou uma rotina de mobilidade.
-                </p>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <LinkButton href="/recuperacao/mobilidade" variant="secondary">
-                    Mobilidade
-                  </LinkButton>
-                  <StartWorkoutButton label="Registrar treino extra" variant="ghost" />
-                </div>
-              </div>
+              <p className="text-sm leading-relaxed text-muted">{day.restDay ? "Dia de descanso planejado." : "Hoje não é dia de treino na sua rotina."}</p>
             )}
           </CardBody>
         </Card>
 
         <div className="space-y-4">
           <Card>
-            <CardHeader label="Recuperação e prontidão" icon={<ShieldCheck className="size-3.5" />} />
+            <CardHeader label="Outras atividades (opcional)" icon={<Footprints className="size-3.5" />} />
             <CardBody>
-              <ul className="space-y-2">
-                {recommendations.map((r, i) => (
-                  <li key={i} className={cn("rounded-2xl border px-4 py-3 text-sm leading-relaxed", TONE_CLASS[r.tone])}>
-                    {r.text}
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-3 text-[11px] leading-relaxed text-dim">
-                Baseado no seu check-in, sono e treinos registrados.{" "}
-                {!checkin && (
-                  <Link href="/recuperacao" className="text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
-                    Faça o check-in de hoje
-                  </Link>
-                )}
-              </p>
+              <p className="mb-3 text-xs leading-relaxed text-dim">Ficam fora da sua ficha: use só se quiser.</p>
+              <div className="flex flex-col gap-2">
+                <LinkButton href="/recuperacao/mobilidade" variant="secondary" className="justify-start">
+                  Mobilidade e alongamento
+                </LinkButton>
+                <LinkButton href="/recuperacao" variant="secondary" className="justify-start">
+                  Recuperação e check-in
+                </LinkButton>
+                {!activeDetail && <StartWorkoutButton label="Treino livre (fora da ficha)" variant="secondary" className="justify-start" />}
+                <LinkButton href="/treino/fichas#prontos" variant="ghost" className="justify-start">
+                  Treinos prontos
+                </LinkButton>
+              </div>
             </CardBody>
           </Card>
           <Card>
