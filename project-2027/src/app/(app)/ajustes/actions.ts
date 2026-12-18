@@ -17,6 +17,7 @@ import { isDisposableEmail } from "@/lib/auth/disposable-domains";
 import { emailAvailable } from "@/lib/email/send";
 import { isEnabled } from "@/lib/flags";
 import { pingAnthropic } from "@/lib/ai/anthropic";
+import { assistantMode } from "@/lib/ai/engine";
 import { pingOpenAi } from "@/lib/ai/openai";
 import { getContext } from "@/lib/context";
 import { db } from "@/lib/db";
@@ -322,27 +323,33 @@ export async function updateAssistant(formData: FormData): Promise<ActionResult>
   const enabled = checkbox(formData, "aiEnabled");
   if (!enabled) {
     // Desativar também retira o consentimento: para voltar, a pessoa consente de novo.
-    await saveProfile(user.id, { aiEnabled: false, aiConsentAt: null });
+    await saveProfile(user.id, { aiEnabled: false, aiConsentAt: null, aiConsentProvider: null });
     return done("IA desativada: o assistente usará o modo básico.");
   }
   const [account] = await db.select({ birthDate: users.birthDate }).from(users).where(eq(users.id, user.id)).limit(1);
   const age = ageOn(account?.birthDate, today);
   if (age === null || age < ADULT_AGE) return fail("O assistente com IA está disponível a partir de 18 anos. O modo básico continua ativo.");
-  if (!profile.aiConsentAt && !checkbox(formData, "aiConsent")) {
+  const config = aiConfig();
+  if (!config) return fail("Nenhum provedor de IA configurado no servidor. O modo básico continua ativo.");
+  if (!(await isEnabled("ia_externa"))) return fail("A IA externa ainda não foi liberada. O modo básico continua ativo.");
+  // O consentimento vale para o provedor informado: com outro provedor, a pessoa consente de novo.
+  const consentValid = Boolean(profile.aiConsentAt) && profile.aiConsentProvider === config.provider;
+  if (!consentValid && !checkbox(formData, "aiConsent")) {
     return fail("Para ativar a IA, confirme que leu e concorda com o envio dos dados descritos.");
   }
-  await saveProfile(user.id, { aiEnabled: true, aiConsentAt: profile.aiConsentAt ?? new Date() });
+  await saveProfile(user.id, { aiEnabled: true, aiConsentAt: consentValid ? profile.aiConsentAt : new Date(), aiConsentProvider: config.provider });
   return done("IA ativada no assistente.");
 }
 
 export async function testAiConnection(): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user, profile, age } = await getContext();
   const config = aiConfig();
   if (!config) return fail("Nenhuma chave de IA configurada no servidor.");
+  if ((await assistantMode(profile, age)).mode !== "ia") return fail("A IA não está ativa para esta conta.");
   const key = `aitest:${user.id}`;
   if (await isRateLimited(key, 5, 10)) return fail("Muitos testes seguidos. Aguarde alguns minutos.");
   await recordAttempt(key, false);
-  const result = config.provider === "openai" ? await pingOpenAi(config) : await pingAnthropic(config);
+  const result = config.provider === "anthropic" ? await pingAnthropic(config) : await pingOpenAi(config, user.id);
   if (!result.ok) return fail(`Falha na conexão: ${result.error}`);
   return done(`Conexão funcionando (${config.model}).`);
 }

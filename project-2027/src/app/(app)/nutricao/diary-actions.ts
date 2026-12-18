@@ -228,7 +228,7 @@ export async function identifyPhotoAction(dataUrl: string): Promise<ActionResult
   if (await isRateLimited(key, 10, 24 * 60, { success: true })) return fail("Limite de 10 fotos por dia atingido. Registre pela busca ou manualmente.");
   await recordAttempt(key, true);
   try {
-    const { foods, note } = await identifyFoodsInPhoto(dataUrl);
+    const { foods, note } = await identifyFoodsInPhoto(dataUrl, ctx.user.id);
     const items = foods.map((f) => {
       const match = searchFoods(f.name, 1)[0] ?? null;
       return { ...f, tacoId: match?.tacoId ?? null, tacoName: match?.name ?? null };

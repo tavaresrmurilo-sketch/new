@@ -3,14 +3,23 @@ import type { AssistantActionView } from "@/lib/db/schema";
 import type { AiConfig } from "@/lib/env";
 import { AiTurnError } from "./anthropic";
 import { buildContextBlock, SYSTEM_PROMPT } from "./prompt";
-import { addToolCallDelta, finishedToolCalls, isRetryableStatus, sseData, type ToolCallDelta, type ToolCallSlot } from "./openai-stream";
+import { addToolCallDelta, finishedToolCalls, isRetryableStatus, sseData, trimHistory, type ToolCallDelta, type ToolCallSlot } from "./openai-stream";
+import { Redactor, REDACTION_NOTE } from "./privacy";
+import { AiQuotaError, UsageMeter, type AiFeature, type UsageNumbers } from "./quota";
 import { ASSISTANT_TOOLS, runTool, toolJsonSchema } from "./tools";
-import type { ChatTurn, StreamCallbacks, ToolContext } from "./types";
+import type { ChatTurn, StreamCallbacks, ToolContext, ToolOutcome } from "./types";
 
 /**
- * Adaptador para provedores com API compatível com o formato "chat/completions" (opcional,
- * via AI_PROVIDER=openai). Implementado com fetch + SSE, sem dependências extras.
+ * Adaptador para provedores com API compatível com o formato "chat/completions": OpenAI e afins
+ * (AI_PROVIDER=openai) e a Cloudflare Workers AI. Implementado com fetch + SSE, sem dependências.
+ *
+ * Na Cloudflare, cada pedido passa pelo medidor da cota diária (reserva antes, consumo real
+ * depois), o raciocínio interno do modelo fica desligado (gasta cota sem melhorar respostas
+ * curtas), o histórico enviado é menor e contatos e documentos viram marcadores (privacy.ts).
  */
+
+/** Na Cloudflare: histórico enviado, saída máxima por resposta e rodadas de ferramentas. */
+export const CLOUDFLARE_LIMITS = { history: 12, maxTokens: 1200, toolRounds: 4 } as const;
 
 type OpenAiToolCall = { id: string; type: "function"; function: { name: string; arguments: string }; extra_content?: unknown };
 type OpenAiMessage =
@@ -29,11 +38,17 @@ function errorFor(status: number, body: string, emittedText: boolean): AiTurnErr
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Corpo final do pedido. Na Cloudflare, o raciocínio interno do modelo fica desligado. */
+export function chatBody(config: AiConfig, model: string, body: Record<string, unknown>): Record<string, unknown> {
+  if (config.provider === "cloudflare") return { model, chat_template_kwargs: { enable_thinking: false }, ...body };
+  return { model, ...body, ...(config.reasoningEffort ? { reasoning_effort: config.reasoningEffort } : {}) };
+}
+
 function postChat(config: AiConfig, model: string, body: Record<string, unknown>, timeoutMs: number): Promise<Response> {
   return fetch(`${config.baseUrl}/chat/completions`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${config.apiKey}` },
-    body: JSON.stringify({ model, ...body, ...(config.reasoningEffort ? { reasoning_effort: config.reasoningEffort } : {}) }),
+    body: JSON.stringify(chatBody(config, model, body)),
     signal: AbortSignal.timeout(timeoutMs),
   });
 }
@@ -47,18 +62,41 @@ export async function requestChat(
   config: AiConfig,
   state: { model: string },
   body: Record<string, unknown>,
-  opts: { allowSwitch: boolean; timeoutMs: number },
+  opts: { allowSwitch: boolean; timeoutMs: number; meter?: UsageMeter },
 ): Promise<Response> {
-  const first = await postChat(config, state.model, body, opts.timeoutMs);
-  if (first.ok || !isRetryableStatus(first.status)) return first;
-  await first.body?.cancel().catch(() => undefined);
-  if (opts.allowSwitch && config.fallbackModel && config.fallbackModel !== state.model) {
-    state.model = config.fallbackModel;
-  } else {
-    await sleep(1500);
+  // Na Cloudflare todo pedido é medido: sem medidor, nada é enviado (a cota gratuita é o limite).
+  const meter = config.provider === "cloudflare" ? opts.meter : undefined;
+  if (config.provider === "cloudflare" && !meter) throw new Error("Pedido à Cloudflare sem medidor de cota.");
+  if (meter) await meter.reserve(chatBody(config, state.model, body));
+  try {
+    const first = await postChat(config, state.model, body, opts.timeoutMs);
+    if (first.ok || !isRetryableStatus(first.status)) {
+      if (!first.ok) await meter?.release();
+      return first;
+    }
+    await first.body?.cancel().catch(() => undefined);
+    if (opts.allowSwitch && config.fallbackModel && config.fallbackModel !== state.model) {
+      state.model = config.fallbackModel;
+    } else {
+      await sleep(1500);
+    }
+    const second = await postChat(config, state.model, body, opts.timeoutMs);
+    if (!second.ok) await meter?.release();
+    return second;
+  } catch (err) {
+    await meter?.release();
+    throw err;
   }
-  return postChat(config, state.model, body, opts.timeoutMs);
 }
+
+export type TurnOptions = {
+  /** Quem executa as ferramentas (padrão: as do app). O diagnóstico usa uma versão com dados fictícios. */
+  runTool?: (ctx: ToolContext, name: string, input: unknown) => Promise<ToolOutcome>;
+  /** Medidor da cota (padrão na Cloudflare: o da pessoa da conversa). */
+  meter?: UsageMeter;
+  /** Recebe o número de dados trocados por marcadores (para o diagnóstico). */
+  onRedacted?: (count: number) => void;
+};
 
 export async function runOpenAiTurn(
   config: AiConfig,
@@ -66,19 +104,28 @@ export async function runOpenAiTurn(
   history: ChatTurn[],
   message: string,
   cb: StreamCallbacks,
+  opts: TurnOptions = {},
 ): Promise<{ text: string; actions: AssistantActionView[]; notice?: string }> {
+  const cloudflare = config.provider === "cloudflare";
+  const redactor = cloudflare ? new Redactor() : null;
+  const hide = (value: string) => (redactor ? redactor.redact(value) : value);
+  const meter = opts.meter ?? (cloudflare ? new UsageMeter(ctx.userId, "assistente", config.model) : undefined);
+  const execute = opts.runTool ?? runTool;
   const tools = ASSISTANT_TOOLS.map((t) => ({ type: "function" as const, function: { name: t.name, description: t.description, parameters: toolJsonSchema(t) } }));
-  const messages: OpenAiMessage[] = [
-    { role: "system", content: `${SYSTEM_PROMPT}\n\n${buildContextBlock(ctx)}` },
-    ...history.map((h) => ({ role: h.role, content: h.content }) as OpenAiMessage),
-    { role: "user", content: message },
-  ];
+  const recent = cloudflare ? trimHistory(history, CLOUDFLARE_LIMITS.history) : history;
+  const contextBlock = hide(buildContextBlock(ctx));
+  const turns = recent.map((h) => ({ role: h.role, content: hide(h.content) }) as OpenAiMessage);
+  const userMessage = hide(message);
+  const note = redactor && redactor.count > 0 ? `\n${REDACTION_NOTE}` : "";
+  const messages: OpenAiMessage[] = [{ role: "system", content: `${SYSTEM_PROMPT}\n\n${contextBlock}${note}` }, ...turns, { role: "user", content: userMessage }];
   const actions: AssistantActionView[] = [];
+  const maxRounds = cloudflare ? CLOUDFLARE_LIMITS.toolRounds : MAX_TOOL_ROUNDS;
+  const restorer = redactor?.streamRestorer();
   let text = "";
   let pendingBreak = false;
   let notice: string | undefined;
 
-  const emit = (delta: string) => {
+  const emitRaw = (delta: string) => {
     if (!delta) return;
     if (pendingBreak && text.length > 0 && !text.endsWith("\n\n")) {
       const sep = text.endsWith("\n") ? "\n" : "\n\n";
@@ -89,13 +136,23 @@ export async function runOpenAiTurn(
     text += delta;
     cb.onText(delta);
   };
+  // Marcadores voltam a ser os dados reais só aqui no app (nunca no que vai para o provedor).
+  const emit = (delta: string) => emitRaw(restorer ? restorer.push(delta) : delta);
+  const flushRestorer = () => {
+    if (restorer) emitRaw(restorer.flush());
+  };
 
   const state = { model: config.model };
-  for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
+  const body = (extra: Record<string, unknown>) =>
+    cloudflare
+      ? { stream: true, messages, tools, max_tokens: CLOUDFLARE_LIMITS.maxTokens, stream_options: { include_usage: true }, ...extra }
+      : { stream: true, messages, tools, max_tokens: 8000, ...extra };
+  for (let round = 0; round <= maxRounds; round++) {
     let res: Response;
     try {
-      res = await requestChat(config, state, { stream: true, messages, tools, max_tokens: 8000 }, { allowSwitch: round === 0, timeoutMs: 90_000 });
+      res = await requestChat(config, state, body({}), { allowSwitch: round === 0, timeoutMs: 90_000, meter });
     } catch (err) {
+      if (err instanceof AiQuotaError) throw err;
       throw new AiTurnError("unavailable", err instanceof Error ? err.message : String(err), text.length > 0);
     }
     if (!res.ok || !res.body) throw errorFor(res.status, await res.text().catch(() => ""), text.length > 0);
@@ -103,23 +160,31 @@ export async function runOpenAiTurn(
     const calls: ToolCallSlot[] = [];
     let roundText = "";
     let finish: string | null = null;
-    for await (const data of sseData(res.body)) {
-      if (data === "[DONE]") break;
-      let chunk: { choices?: Array<{ delta?: { content?: string | null; tool_calls?: ToolCallDelta[] }; finish_reason?: string | null }> };
-      try {
-        chunk = JSON.parse(data);
-      } catch {
-        continue;
+    let usage: UsageNumbers = null;
+    try {
+      for await (const data of sseData(res.body)) {
+        if (data === "[DONE]") break;
+        let chunk: { choices?: Array<{ delta?: { content?: string | null; tool_calls?: ToolCallDelta[] }; finish_reason?: string | null }>; usage?: UsageNumbers };
+        try {
+          chunk = JSON.parse(data);
+        } catch {
+          continue;
+        }
+        if (chunk.usage) usage = chunk.usage;
+        const choice = chunk.choices?.[0];
+        if (!choice) continue;
+        if (choice.delta?.content) {
+          roundText += choice.delta.content;
+          emit(choice.delta.content);
+        }
+        for (const tc of choice.delta?.tool_calls ?? []) addToolCallDelta(calls, tc);
+        if (choice.finish_reason) finish = choice.finish_reason;
       }
-      const choice = chunk.choices?.[0];
-      if (!choice) continue;
-      if (choice.delta?.content) {
-        roundText += choice.delta.content;
-        emit(choice.delta.content);
-      }
-      for (const tc of choice.delta?.tool_calls ?? []) addToolCallDelta(calls, tc);
-      if (choice.finish_reason) finish = choice.finish_reason;
+    } finally {
+      // Sem o consumo informado (conexão caiu), a reserva fica como consumo: nunca mede a menos.
+      await meter?.settle(usage);
     }
+    flushRestorer();
 
     const validCalls = finishedToolCalls(calls, round);
     if (finish === "content_filter") {
@@ -131,7 +196,7 @@ export async function runOpenAiTurn(
       break;
     }
     if (validCalls.length === 0) break;
-    if (round === MAX_TOOL_ROUNDS) {
+    if (round === maxRounds) {
       notice = "Foram necessárias muitas consultas para esta pergunta. Tente dividi-la em partes.";
       break;
     }
@@ -158,8 +223,8 @@ export async function runOpenAiTurn(
       if (input === undefined) {
         content = JSON.stringify({ INVALID_JSON: "Os argumentos da ferramenta não são um JSON válido. Envie novamente." });
       } else {
-        const outcome = await runTool(ctx, c.name, input);
-        content = outcome.content;
+        const outcome = await execute(ctx, c.name, redactor ? redactor.restoreDeep(input) : input);
+        content = hide(outcome.content);
         if (outcome.action) {
           actions.push(outcome.action);
           cb.onAction?.(outcome.action);
@@ -170,21 +235,74 @@ export async function runOpenAiTurn(
     pendingBreak = true;
   }
 
+  flushRestorer();
+  opts.onRedacted?.(redactor?.count ?? 0);
   return { text, actions, notice };
 }
 
-export async function pingOpenAi(config: AiConfig): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function pingOpenAi(config: AiConfig, userId: string | null = null): Promise<{ ok: true } | { ok: false; error: string }> {
+  const meter = config.provider === "cloudflare" ? new UsageMeter(userId, "diagnostico", config.model) : undefined;
   try {
     const res = await requestChat(
       config,
       { model: config.model },
       { max_tokens: 64, messages: [{ role: "user", content: "Responda apenas: ok" }] },
-      { allowSwitch: true, timeoutMs: 30_000 },
+      { allowSwitch: true, timeoutMs: 30_000, meter },
     );
-    if (res.ok) return { ok: true };
+    if (res.ok) {
+      const body = (await res.json().catch(() => null)) as { usage?: UsageNumbers } | null;
+      await meter?.settle(body?.usage);
+      return { ok: true };
+    }
     const e = errorFor(res.status, await res.text().catch(() => ""), false);
     return { ok: false, error: e.kind === "auth" ? "Chave recusada pela API." : e.message };
   } catch (err) {
+    if (err instanceof AiQuotaError) return { ok: false, error: err.message };
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+/**
+ * Pedido sem streaming que devolve JSON (receitas, foto, ficha). Tenta a saída estruturada
+ * (json_schema) e, se o provedor recusar (400), o modo JSON simples. Na Cloudflare, mede a cota
+ * da pessoa e do app; sem cota, lança AiQuotaError (com a mensagem para a pessoa).
+ */
+export async function requestJson(
+  config: AiConfig,
+  o: { userId: string | null; feature: AiFeature; maxTokens: number; timeoutMs: number; messages: unknown[]; schemaName: string; schema: Record<string, unknown> },
+): Promise<unknown> {
+  const meter = config.provider === "cloudflare" ? new UsageMeter(o.userId, o.feature, config.model) : undefined;
+  const base = { max_tokens: o.maxTokens, messages: o.messages };
+  const state = { model: config.model };
+  let res = await requestChat(
+    config,
+    state,
+    { ...base, response_format: { type: "json_schema", json_schema: { name: o.schemaName, strict: true, schema: o.schema } } },
+    { allowSwitch: true, timeoutMs: o.timeoutMs, meter },
+  );
+  if (res.status === 400) {
+    await res.body?.cancel().catch(() => undefined);
+    res = await requestChat(config, state, { ...base, response_format: { type: "json_object" } }, { allowSwitch: false, timeoutMs: o.timeoutMs, meter });
+  }
+  if (!res.ok) {
+    await res.body?.cancel().catch(() => undefined);
+    if (res.status === 401 || res.status === 403) throw new Error("A chave da API foi recusada.");
+    if (res.status === 429) throw new Error("Limite de uso da IA atingido. Tente mais tarde.");
+    throw new Error(`A IA respondeu com erro ${res.status}.`);
+  }
+  let body: { choices?: Array<{ message?: { content?: string | null } }>; usage?: UsageNumbers };
+  try {
+    body = (await res.json()) as typeof body;
+  } catch {
+    // Sem o consumo informado, a reserva fica como consumo (nunca mede a menos).
+    await meter?.settle(undefined);
+    throw new Error("A IA não devolveu o resultado no formato esperado.");
+  }
+  await meter?.settle(body.usage);
+  const text = body.choices?.[0]?.message?.content ?? "";
+  try {
+    return JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+  } catch {
+    throw new Error("A IA não devolveu o resultado no formato esperado.");
   }
 }

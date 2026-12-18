@@ -9,12 +9,16 @@ import { apiUsageSummary, costEstimate, dbStats, NEON_FREE_STORAGE_BYTES, notifi
 import { NOTIFICATION_CATEGORIES, type NotificationCategory } from "@/lib/notification-categories";
 import { formatDayMonth } from "@/lib/dates";
 import { allFlags } from "@/lib/flags";
+import { aiAdminStatus } from "@/lib/ai/diagnostic";
 import { recentEmails } from "@/lib/email/send";
 import { toggleFlag } from "../../actions";
+import { AiCard } from "./ai-card";
 import { EmailCard } from "./email-card";
 
 export const metadata: Metadata = { title: "Sistema" };
 export const dynamic = "force-dynamic";
+// O teste completo da IA (várias chamadas seguidas à Cloudflare) roda por ação desta página.
+export const maxDuration = 300;
 
 const STATE: Record<string, { tone: "ok" | "warn" | "danger" | "neutral"; label: string }> = {
   ok: { tone: "ok", label: "Funcionando" },
@@ -27,7 +31,7 @@ const SERVICE_LABEL: Record<string, string> = { ia: "IA", email: "E-mail", push:
 const mb = (b: number) => `${(b / 1024 / 1024).toFixed(1)} MB`;
 
 export default async function AdminSystemPage() {
-  const [services, stats, usage, aiDaily, cron, errors, flags, costs, incidentsOpen, incidentsDone, notifStats, emails] = await Promise.all([
+  const [services, stats, usage, aiDaily, cron, errors, flags, costs, incidentsOpen, incidentsDone, notifStats, emails, aiStatus, aiNeurons] = await Promise.all([
     servicesStatus(),
     dbStats(),
     apiUsageSummary(),
@@ -40,6 +44,8 @@ export default async function AdminSystemPage() {
     resolvedIncidents(10),
     notificationStats(7),
     recentEmails(15),
+    aiAdminStatus(),
+    usageByDay("ia", "neuronios", 14),
   ]);
   const minutes = (a: Date, b: Date) => Math.max(1, Math.round((b.getTime() - a.getTime()) / 60_000));
   const fmt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
@@ -104,6 +110,8 @@ export default async function AdminSystemPage() {
       </Card>
 
       <EmailCard recent={emails} />
+
+      <AiCard status={aiStatus} daily={aiNeurons} />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card>

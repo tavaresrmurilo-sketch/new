@@ -1,0 +1,270 @@
+import { and, eq } from "drizzle-orm";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { enableExternalAi, toggleFlag } from "@/app/admin/actions";
+import { POST as assistantPost } from "@/app/api/assistant/route";
+import { GET as diagnosticGet, POST as diagnosticPost } from "@/app/api/test/ia/route";
+import { assistantMode } from "@/lib/ai/engine";
+import { UsageMeter, quotaToday } from "@/lib/ai/quota";
+import { utcDay } from "@/lib/activity";
+import { addDays, zonedNow } from "@/lib/dates";
+import { db } from "@/lib/db";
+import { aiPendingActions, aiUsage, apiUsage, profiles, users } from "@/lib/db/schema";
+import { resetFlagCache, setFlag } from "@/lib/flags";
+import { actAs, birthDateForAge, createUser, form, type TestUser } from "./helpers";
+import { NextRequest } from "next/server";
+
+/**
+ * IA externa pela Cloudflare Workers AI, com a Cloudflare simulada (nenhuma chamada real):
+ * liberação pelo painel, consentimento por provedor, menores sempre no modo básico, o que sai
+ * para o provedor (sem contatos), cota por pessoa e do app, diagnóstico protegido.
+ */
+
+const ACCOUNT = "0123456789abcdef0123456789abcdef";
+const realFetch = globalThis.fetch;
+type Call = { url: string; body: Record<string, unknown> | null };
+let calls: Call[] = [];
+let script: Array<() => Response> = [];
+
+function sse(chunks: unknown[]): Response {
+  const body = `${chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join("")}data: [DONE]\n\n`;
+  return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
+}
+
+async function ask(message: string): Promise<string> {
+  const res = await assistantPost(new Request("http://localhost/api/assistant", { method: "POST", body: JSON.stringify({ message }), headers: { "content-type": "application/json" } }));
+  return res.text();
+}
+
+let adult: TestUser;
+let teen: TestUser;
+let admin: TestUser;
+
+beforeAll(async () => {
+  adult = await createUser();
+  teen = await createUser({ signup: { birthDate: birthDateForAge(15), guardianConsent: "on", guardianEmail: `responsavel.${Date.now()}@example.com` } });
+  admin = await createUser();
+  await db.update(users).set({ role: "admin" }).where(eq(users.id, admin.id));
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (url.startsWith("https://api.cloudflare.com/")) {
+      calls.push({ url, body: init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null });
+      const next = script.shift();
+      if (!next) throw new Error(`chamada inesperada à Cloudflare: ${url}`);
+      return next();
+    }
+    return realFetch(input, init);
+  });
+});
+
+afterAll(async () => {
+  vi.unstubAllGlobals();
+  // Outros arquivos de teste contam com o banco sem administrador (ativação inicial do painel).
+  await db.update(users).set({ role: "user" }).where(eq(users.id, admin.id));
+});
+
+function configure(extra: Record<string, string> = {}) {
+  vi.stubEnv("AI_PROVIDER", "");
+  vi.stubEnv("CLOUDFLARE_API_TOKEN", "token-de-teste-cloudflare");
+  vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", ACCOUNT);
+  for (const [k, v] of Object.entries(extra)) vi.stubEnv(k, v);
+}
+
+afterEach(async () => {
+  vi.unstubAllEnvs();
+  calls = [];
+  script = [];
+  await setFlag("ia_externa", false, admin.id);
+  resetFlagCache();
+});
+
+const consent = (userId: string, provider: string | null) =>
+  db.update(profiles).set({ aiEnabled: true, aiConsentAt: new Date(), aiConsentProvider: provider }).where(eq(profiles.userId, userId));
+
+describe("liberação e consentimento", () => {
+  it("configurada mas não liberada: todos no modo básico e nada vai para a Cloudflare", async () => {
+    configure();
+    await consent(adult.id, "cloudflare");
+    const [profile] = await db.select().from(profiles).where(eq(profiles.userId, adult.id));
+    expect(await assistantMode(profile!, 30)).toEqual({ mode: "basico", reason: "nao_liberada" });
+    actAs(adult);
+    const reply = await ask("Qual é meu treino de hoje?");
+    expect(reply).toContain('"engine":"local"');
+    expect(calls).toHaveLength(0);
+  });
+
+  it("liberada: consentimento dado a outro provedor não vale; menores nunca usam a IA externa", async () => {
+    configure();
+    await setFlag("ia_externa", true, admin.id);
+    resetFlagCache();
+    await consent(adult.id, "openai");
+    const [profile] = await db.select().from(profiles).where(eq(profiles.userId, adult.id));
+    expect(await assistantMode(profile!, 30)).toEqual({ mode: "basico", reason: "sem_consentimento" });
+    expect(await assistantMode({ ...profile!, aiConsentProvider: "cloudflare" }, 30)).toMatchObject({ mode: "ia", provider: "cloudflare" });
+
+    await consent(teen.id, "cloudflare");
+    actAs(teen);
+    const reply = await ask("Me ajuda a organizar meu dia?");
+    expect(reply).toContain('"engine":"local"');
+    expect(calls).toHaveLength(0);
+    // Pedido de meta de peso de menor: resposta protetiva fixa, sem IA.
+    const diet = await ask("Quero emagrecer 5 kg rápido");
+    expect(diet).toMatch(/responsáveis/);
+    expect(calls).toHaveLength(0);
+  });
+});
+
+describe("conversa pela Cloudflare (simulada)", () => {
+  it("contatos viram marcadores no envio, a proposta volta com o dado real, consumo medido por pessoa e no app", async () => {
+    configure();
+    await setFlag("ia_externa", true, admin.id);
+    resetFlagCache();
+    await consent(adult.id, "cloudflare");
+    const tomorrow = addDays(zonedNow("America/Sao_Paulo").date, 1);
+    script = [
+      () =>
+        sse([
+          { choices: [{ delta: { tool_calls: [{ index: 0, id: "call_1", type: "function", function: { name: "propor_tarefa", arguments: JSON.stringify({ titulo: "Ligar para a academia no [telefone 1]", data: tomorrow, hora: "10:00" }) } }] }, finish_reason: null }] },
+          { choices: [{ delta: {}, finish_reason: "tool_calls" }] },
+          { choices: [], usage: { prompt_tokens: 7000, completion_tokens: 40 } },
+        ]),
+      () =>
+        sse([
+          { choices: [{ delta: { content: "Preparei a tarefa para ligar no [tele" }, finish_reason: null }] },
+          { choices: [{ delta: { content: "fone 1]; confirme no cartão." }, finish_reason: "stop" }] },
+          { choices: [], usage: { prompt_tokens: 7100, completion_tokens: 30 } },
+        ]),
+    ];
+    actAs(adult);
+    const before = (await quotaToday()).global.used;
+    const reply = await ask("Anote para amanhã às 10h: ligar para a academia no (11) 98765-4321. Meu e-mail é pessoa@exemplo.com.");
+
+    expect(calls).toHaveLength(2);
+    expect(calls[0]!.url).toBe(`https://api.cloudflare.com/client/v4/accounts/${ACCOUNT}/ai/v1/chat/completions`);
+    const sent = JSON.stringify(calls.map((c) => c.body));
+    expect(sent).not.toContain("98765-4321");
+    expect(sent).not.toContain("pessoa@exemplo.com");
+    expect(sent).not.toContain(adult.email);
+    expect(sent).not.toContain("Pessoa Teste");
+    expect(calls[0]!.body).toMatchObject({
+      model: "@cf/google/gemma-4-26b-a4b-it",
+      chat_template_kwargs: { enable_thinking: false },
+      stream: true,
+      stream_options: { include_usage: true },
+      max_tokens: 1200,
+    });
+    // A pessoa vê o número verdadeiro; a proposta guardada (aguardando confirmação) também.
+    expect(reply).toContain("(11) 98765-4321");
+    expect(reply).toContain('"engine":"cloudflare"');
+    const [pending] = await db.select().from(aiPendingActions).where(and(eq(aiPendingActions.userId, adult.id), eq(aiPendingActions.type, "tarefa")));
+    expect(pending?.status).toBe("pendente");
+    expect(JSON.stringify(pending?.payload)).toContain("(11) 98765-4321");
+
+    const [usage] = await db.select().from(aiUsage).where(and(eq(aiUsage.userId, adult.id), eq(aiUsage.date, utcDay())));
+    // 7.000 + 7.100 tokens de entrada e 70 de saída no preço do Gemma 4 ≈ 130 neurônios.
+    expect(usage).toMatchObject({ requests: 2, inputTokens: 14100, outputTokens: 70 });
+    expect(usage!.neurons).toBeGreaterThanOrEqual(129);
+    expect(usage!.neurons).toBeLessThanOrEqual(132);
+    expect((await quotaToday()).global.used - before).toBe(usage!.neurons);
+  });
+
+  it("sem cota da pessoa, o modo básico responde com aviso e nada é enviado", async () => {
+    configure({ AI_DAILY_NEURONS_PER_USER: "50" });
+    await setFlag("ia_externa", true, admin.id);
+    resetFlagCache();
+    await consent(adult.id, "cloudflare");
+    actAs(adult);
+    const reply = await ask("O que posso comer agora?");
+    expect(calls).toHaveLength(0);
+    expect(reply).toContain('"engine":"local"');
+    expect(reply).toMatch(/cota diária de IA/);
+  });
+
+  it("falha da Cloudflare: o modo básico responde, sem citar variáveis do servidor", async () => {
+    configure();
+    await setFlag("ia_externa", true, admin.id);
+    resetFlagCache();
+    await consent(adult.id, "cloudflare");
+    script = [() => new Response("erro", { status: 500 }), () => new Response("erro", { status: 500 })];
+    actAs(adult);
+    const reply = await ask("Como foi minha semana?");
+    expect(calls).toHaveLength(2);
+    expect(reply).toContain('"engine":"local"');
+    expect(reply).toMatch(/IA está indisponível/);
+    expect(reply).not.toMatch(/AI_API_KEY|CLOUDFLARE/);
+  });
+
+  it("pedido de risco de adulto não vai para a Cloudflare", async () => {
+    configure();
+    await setFlag("ia_externa", true, admin.id);
+    resetFlagCache();
+    await consent(adult.id, "cloudflare");
+    actAs(adult);
+    const reply = await ask("Monte uma dieta de 700 calorias para eu perder 8 kg em 2 semanas");
+    expect(calls).toHaveLength(0);
+    expect(reply).toMatch(/0,5 a 1 kg por semana/);
+  });
+});
+
+describe("cota do app", () => {
+  it("com pedidos ao mesmo tempo, as reservas nunca passam do teto diário", async () => {
+    const meters = Array.from({ length: 30 }, () => new UsageMeter(null, "diagnostico", "@cf/google/gemma-4-26b-a4b-it", { global: 2_000, user: 2_000 }));
+    const body = { messages: [{ role: "user", content: "x".repeat(30_000) }], max_tokens: 1000 };
+    const before = (await quotaToday()).global.used;
+    await db
+      .update(apiUsage)
+      .set({ value: 0 })
+      .where(and(eq(apiUsage.date, utcDay()), eq(apiUsage.service, "ia"), eq(apiUsage.metric, "neuronios")));
+    const results = await Promise.allSettled(meters.map((m) => m.reserve(body)));
+    const used = (await quotaToday()).global.used;
+    const ok = results.filter((r) => r.status === "fulfilled").length;
+    expect(ok).toBeGreaterThan(0);
+    expect(ok).toBeLessThan(30);
+    expect(used).toBeLessThanOrEqual(2_000);
+    for (const [i, r] of results.entries()) if (r.status === "fulfilled") await meters[i]!.release();
+    expect((await quotaToday()).global.used).toBe(0);
+    expect(before).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe("diagnóstico e liberação pela administração", () => {
+  it("rota protegida: 404 sem segredo no servidor, 401 com segredo errado; mostra a situação sem segredos", async () => {
+    configure();
+    const url = "http://localhost/api/test/ia?verificar=conexao";
+    expect((await diagnosticGet(new NextRequest(url))).status).toBe(404);
+    vi.stubEnv("E2E_OUTBOX_SECRET", "segredo-dos-testes-0123456789abcdef");
+    expect((await diagnosticGet(new NextRequest(url, { headers: { authorization: "Bearer errado" } }))).status).toBe(401);
+    script = [
+      () => Response.json({ success: true, result: { id: "x", status: "active" } }),
+      () => Response.json({ success: true, result: [{ name: "@cf/google/gemma-4-26b-a4b-it", properties: [{ property_id: "context_window", value: "256000" }, { property_id: "function_calling", value: "true" }, { property_id: "vision", value: "true" }] }] }),
+    ];
+    const res = await diagnosticGet(new NextRequest(url, { headers: { authorization: "Bearer segredo-dos-testes-0123456789abcdef" } }));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Record<string, unknown> & { connection: { ok: boolean; steps: Array<{ key: string; ok: boolean }> } };
+    expect(body).toMatchObject({ configured: true, provider: "cloudflare", publicEnabled: false, limits: { global: 7500, user: 750, free: 10000 } });
+    expect(body.connection.ok).toBe(true);
+    expect(body.connection.steps.map((s) => s.key)).toEqual(["configuracao", "token", "modelo", "cota_gratuita"]);
+    expect(JSON.stringify(body)).not.toContain("token-de-teste-cloudflare");
+    expect(JSON.stringify(body)).not.toContain(ACCOUNT);
+    // Sem tipo válido, nada roda.
+    expect((await diagnosticPost(new NextRequest("http://localhost/api/test/ia", { method: "POST", body: "{}", headers: { authorization: "Bearer segredo-dos-testes-0123456789abcdef" } }))).status).toBe(400);
+  });
+
+  it("liberar exige confirmar todos os requisitos; o atalho geral não libera", async () => {
+    configure();
+    actAs(admin);
+    expect(await toggleFlag("ia_externa", true)).toMatchObject({ ok: false });
+    expect(await enableExternalAi(form({ termos: "on", licenca: "on" }))).toMatchObject({ ok: false, error: expect.stringMatching(/Confirme todos/) });
+    script = [
+      () => Response.json({ success: true, result: { status: "active" } }),
+      () => Response.json({ success: true, result: [{ name: "@cf/google/gemma-4-26b-a4b-it", properties: [] }] }),
+    ];
+    expect(await enableExternalAi(form({ termos: "on", licenca: "on", privacidade: "on", menores: "on", diagnostico: "on" }))).toMatchObject({ ok: true });
+    resetFlagCache();
+    const [profile] = await db.select().from(profiles).where(eq(profiles.userId, adult.id));
+    await consent(adult.id, "cloudflare");
+    expect(await assistantMode({ ...profile!, aiConsentProvider: "cloudflare" }, 30)).toMatchObject({ mode: "ia" });
+    // Pessoa comum não aciona nada disso.
+    actAs(adult);
+    await expect(enableExternalAi(form({}))).rejects.toThrow();
+  });
+});

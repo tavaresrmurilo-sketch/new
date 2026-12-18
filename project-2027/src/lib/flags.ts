@@ -5,6 +5,12 @@ import { featureFlags } from "@/lib/db/schema";
 /** Funcionalidades que o painel pode ligar e desligar sem novo deploy. */
 export const FLAGS = {
   assistente: { label: "Assistente", description: "Conversa com o assistente (básico ou com IA).", default: true },
+  ia_externa: {
+    label: "IA externa para o público",
+    description:
+      "Libera a IA externa (Cloudflare Workers AI) para maiores de 18 anos que consentirem. Desligada até a revisão dos termos da Cloudflare, da licença do modelo e da privacidade. Desligada, todos usam o modo básico.",
+    default: false,
+  },
   receitas_ia: { label: "Receitas com IA", description: "Gerar receitas com o provedor de IA (quando configurado).", default: true },
   comunicados: { label: "Comunicados no app", description: "Exibe os comunicados ativos para as pessoas.", default: true },
   link_profissional: { label: "Link do profissional", description: "Criar links para personal trainers editarem fichas.", default: true },

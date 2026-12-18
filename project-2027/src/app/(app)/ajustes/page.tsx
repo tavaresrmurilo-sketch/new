@@ -17,7 +17,8 @@ import { and, desc, eq, gt } from "drizzle-orm";
 import { countSubscriptions, vapidPublicKey } from "@/lib/push";
 import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
-import { assistantMode } from "@/lib/ai/engine";
+import { assistantMode, PROVIDER_LABEL } from "@/lib/ai/engine";
+import { quotaResetLabel, quotaToday } from "@/lib/ai/quota";
 import { aiConfig, aiPaidTier, appVersion, cronSecret } from "@/lib/env";
 import { isEnabled } from "@/lib/flags";
 import { planMatrix, planStatus, TRIAL_DAYS } from "@/lib/monetization";
@@ -86,9 +87,12 @@ const NAV = [
   ["sobre", "Sobre"],
 ] as const;
 
-/** Aviso sobre o tratamento de dados pelo provedor de IA (Google Gemini no plano gratuito). */
+/** Aviso sobre o tratamento de dados pelo provedor de IA (Cloudflare; Google Gemini no plano gratuito). */
 function aiProviderNote(config: ReturnType<typeof aiConfig>): string | null {
   if (!config) return null;
+  if (config.provider === "cloudflare") {
+    return "Provedor atual: Cloudflare Workers AI, com o modelo Gemma 4 (do Google) rodando na infraestrutura da Cloudflare. Segundo a Cloudflare, o conteúdo é processado só para gerar a resposta, não fica guardado depois e não é usado para treinar modelos; o processamento pode acontecer fora do Brasil. O app não envia seu nome, e-mail nem data de nascimento, e troca por marcadores telefones, e-mails e documentos escritos no chat antes do envio. Há um limite diário de uso: quando ele acaba, o modo básico continua funcionando.";
+  }
   const gemini = config.provider === "openai" && (config.baseUrl ?? "").includes("generativelanguage.googleapis.com");
   const provider = gemini ? "Google Gemini" : config.provider === "anthropic" ? "Anthropic (Claude)" : "o provedor configurado";
   if (gemini && !aiPaidTier()) {
@@ -149,6 +153,9 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
         ? { tone: "warn" as const, text: "Esta conta Google já está vinculada a outra conta do PROJECT 2027." }
         : undefined;
   const { user, profile, age, today } = await getContext();
+  const aiMode = await assistantMode(profile, age);
+  const aiCfg = aiConfig();
+  const aiQuota = aiMode.mode === "ia" && aiCfg?.provider === "cloudflare" ? await quotaToday(user.id) : null;
   const current = await getSession();
   const devices = await db
     .select({ id: sessions.id, userAgent: sessions.userAgent, lastSeenAt: sessions.lastSeenAt, createdAt: sessions.createdAt, method: sessions.method })
@@ -395,8 +402,8 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
 
         <Section id="assistente" title="Assistente" description="O assistente responde com os seus dados do app e só cria ou altera algo depois que você confirma.">
           {(() => {
-            const mode = assistantMode(profile, age);
-            const config = aiConfig();
+            const mode = aiMode;
+            const config = aiCfg;
             return (
               <div className="space-y-4">
                 <div className="flex items-start gap-3 rounded-2xl border border-line bg-surface-2 p-4">
@@ -406,8 +413,20 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
                       <>
                         <p className="font-semibold text-fg">IA conectada</p>
                         <p className="mt-0.5 text-muted">
-                          Provedor: {mode.provider === "anthropic" ? "Anthropic (Claude)" : "compatível com OpenAI"} · modelo {mode.model}
+                          Provedor: {PROVIDER_LABEL[mode.provider]} · modelo {mode.model}
                           {config?.provider === "anthropic" ? ` · esforço ${config.effort}` : ""}
+                        </p>
+                        {aiQuota?.user && (
+                          <p className="mt-0.5 text-muted">
+                            Uso de hoje: {Math.min(100, Math.round((aiQuota.user.used / aiQuota.user.limit) * 100))}% da sua cota diária (renova às {quotaResetLabel(profile.timezone)}).
+                          </p>
+                        )}
+                      </>
+                    ) : mode.reason === "nao_liberada" ? (
+                      <>
+                        <p className="font-semibold text-fg">Modo básico</p>
+                        <p className="mt-0.5 leading-relaxed text-muted">
+                          A IA externa ainda não foi liberada no app. O modo básico responde sobre refeições, receitas, treino, agenda, hidratação e organização do dia com os seus dados, sem enviar nada para fora.
                         </p>
                       </>
                     ) : mode.reason === "desativado" || mode.reason === "sem_consentimento" ? (
@@ -434,10 +453,10 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
                 </div>
                 <AssistantForm
                   aiEnabled={profile.aiEnabled}
-                  configured={Boolean(config)}
-                  consented={Boolean(profile.aiConsentAt)}
+                  configured={Boolean(config) && !(mode.mode === "basico" && mode.reason === "nao_liberada")}
+                  consented={Boolean(profile.aiConsentAt) && profile.aiConsentProvider === config?.provider}
                   adult={age !== null && age >= ADULT_AGE}
-                  providerNote={aiProviderNote(config)}
+                  providerNote={mode.mode === "basico" && mode.reason === "nao_liberada" ? null : aiProviderNote(config)}
                 />
                 <div id="memoria" className="scroll-mt-24 border-t border-line pt-4">
                   <h3 className="flex items-center gap-2 text-sm font-semibold text-fg">

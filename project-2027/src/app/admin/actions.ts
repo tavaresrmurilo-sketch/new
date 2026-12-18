@@ -17,6 +17,7 @@ import { db } from "@/lib/db";
 import { announcements, profiles, pushSubscriptions, sessions, users } from "@/lib/db/schema";
 import { emailAvailable } from "@/lib/email/send";
 import { FLAGS, setFlag, type FlagKey } from "@/lib/flags";
+import { runAiDiagnostic, type DiagnosticKind } from "@/lib/ai/diagnostic";
 import { setReleaseNotes } from "@/lib/admin/releases";
 import { createCoupon, grantPremium, revokePremium, setCouponActive, setPlanEntitlement } from "@/lib/monetization";
 import { ENTITLEMENT_LABEL, isPlan, type Entitlement } from "@/lib/plans";
@@ -271,6 +272,8 @@ export async function endAnnouncement(id: string): Promise<ActionResult> {
 export async function toggleFlag(key: string, enabled: boolean): Promise<ActionResult> {
   const admin = await requireAdmin();
   if (!(key in FLAGS)) return fail("Funcionalidade desconhecida.");
+  // Liberar a IA externa exige confirmar os requisitos no cartão "IA externa" (desligar pode aqui).
+  if (key === "ia_externa" && enabled) return fail("Para liberar a IA externa, use o cartão “IA externa” e confirme os requisitos.");
   await setFlag(key as FlagKey, Boolean(enabled), admin.id);
   await logAdminAction(admin, enabled ? "ligou_funcionalidade" : "desligou_funcionalidade", null, { chave: key });
   refresh();
@@ -364,4 +367,52 @@ export async function adminSetEntitlement(plan: string, entitlement: string, ena
   await logAdminAction(admin, "alterou_recursos_do_plano", null, { plano: plan, recurso: entitlement, incluido: Boolean(enabled) });
   refresh();
   return done(`${ENTITLEMENT_LABEL[entitlement as Entitlement]}: ${enabled ? "incluído" : "fora"} do plano ${plan === "premium" ? "Premium" : "Free"}.`);
+}
+
+/* -------------------------------- IA externa -------------------------------- */
+
+const DIAGNOSTIC_RULES: Record<DiagnosticKind, { label: string; max: number; minutes: number }> = {
+  conexao: { label: "de conexão", max: 20, minutes: 60 },
+  rapido: { label: "rápido", max: 20, minutes: 24 * 60 },
+  completo: { label: "completo", max: 3, minutes: 24 * 60 },
+};
+
+/**
+ * Diagnóstico da IA externa com dados fictícios (nenhum dado de pessoas reais). Os testes que
+ * gastam cota têm limite diário para não consumir a cota gratuita do app.
+ */
+export async function runAiDiagnosticAction(kind: DiagnosticKind): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  const rule = DIAGNOSTIC_RULES[kind];
+  if (!rule) return fail("Tipo de diagnóstico desconhecido.");
+  const key = `ia-diagnostico:${kind}`;
+  if (await isRateLimited(key, rule.max, rule.minutes, { success: true })) {
+    return fail(kind === "completo" ? "O teste completo pode rodar 3 vezes por dia (ele usa a cota gratuita). Tente amanhã." : "Muitos diagnósticos seguidos. Aguarde um pouco.");
+  }
+  await recordAttempt(key, true);
+  const result = await runAiDiagnostic(kind, "painel");
+  await logAdminAction(admin, "diagnostico_ia", null, { tipo: kind, ok: result.ok, neuronios: result.neurons });
+  refresh();
+  const failed = result.steps.filter((s) => !s.ok);
+  const cost = result.neurons > 0 ? `, ${result.neurons} neurônios` : ", sem gastar cota";
+  return result.ok
+    ? done(`Diagnóstico ${rule.label}: ${result.steps.length} etapas aprovadas${cost}.`)
+    : fail(`Diagnóstico ${rule.label}: ${failed.length} de ${result.steps.length} etapas com problema (${failed.map((f) => f.label).join("; ")}). Detalhes no cartão “IA externa”.`);
+}
+
+/**
+ * Liberação da IA externa para o público: só com a confirmação explícita dos requisitos
+ * (termos da Cloudflare, licença do modelo, privacidade e regras para menores). Fica registrada
+ * na auditoria do painel.
+ */
+export async function enableExternalAi(formData: FormData): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  const required = ["termos", "licenca", "privacidade", "menores", "diagnostico"] as const;
+  if (required.some((k) => formData.get(k) !== "on")) return fail("Confirme todos os requisitos para liberar a IA externa.");
+  const last = await runAiDiagnostic("conexao", "painel");
+  if (!last.ok) return fail("A conexão com a Cloudflare não passou no diagnóstico. Corrija antes de liberar.");
+  await setFlag("ia_externa", true, admin.id);
+  await logAdminAction(admin, "liberou_ia_externa", null, { confirmacoes: [...required] });
+  refresh();
+  return done("IA externa liberada: maiores de 18 anos que consentirem passam a usá-la. Menores continuam no modo básico.");
 }

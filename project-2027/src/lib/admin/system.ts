@@ -3,7 +3,10 @@ import { and, count, desc, eq, gte, sql } from "drizzle-orm";
 import { utcDay } from "@/lib/activity";
 import { db } from "@/lib/db";
 import { apiUsage, cronRuns, emailLog, errorLog, pushSubscriptions } from "@/lib/db/schema";
-import { aiConfig, emailConfig, emailDailyLimit, emailFromVariable, googleConfig, vapidConfig } from "@/lib/env";
+import { aiConfig, aiDailyNeuronLimit, aiUserDailyNeuronLimit, emailConfig, emailDailyLimit, emailFromVariable, googleConfig, vapidConfig } from "@/lib/env";
+import { isEnabled } from "@/lib/flags";
+import { PROVIDER_LABEL } from "@/lib/ai/engine";
+import { quotaToday } from "@/lib/ai/quota";
 import { googleUsage } from "@/lib/google-status";
 import { addUtcDays } from "./metrics";
 
@@ -166,11 +169,18 @@ export async function servicesStatus(now = new Date()): Promise<ServiceStatus[]>
 
   // IA
   const ai = aiConfig();
-  out.push(
-    ai
-      ? { key: "ia", name: "Assistente com IA", state: "ok", detail: `Provedor ${ai.provider === "anthropic" ? "Anthropic" : "compatível com OpenAI"}, modelo ${ai.model}.` }
-      : { key: "ia", name: "Assistente com IA", state: "desligado", detail: "Sem chave de IA: o assistente usa o modo básico, por regras." },
-  );
+  if (!ai) {
+    out.push({ key: "ia", name: "Assistente com IA", state: "desligado", detail: "Sem chave de IA: o assistente usa o modo básico, por regras." });
+  } else {
+    const released = await isEnabled("ia_externa");
+    const quota = ai.provider === "cloudflare" ? await quotaToday() : null;
+    out.push({
+      key: "ia",
+      name: ai.provider === "cloudflare" ? "IA externa (Cloudflare Workers AI)" : "Assistente com IA",
+      state: released ? "ok" : "aviso",
+      detail: `Provedor ${PROVIDER_LABEL[ai.provider]}, modelo ${ai.model}. ${released ? "Liberada para maiores de 18 anos que consentiram." : "Liberação para o público desligada: todos usam o modo básico."}${quota ? ` Hoje: ${quota.global.used.toLocaleString("pt-BR")} de ${quota.global.limit.toLocaleString("pt-BR")} neurônios.` : ""}`,
+    });
+  }
 
   // Google
   if (!googleConfig()) {
@@ -234,14 +244,24 @@ export async function costEstimate(now = new Date()): Promise<CostLine[]> {
       share: mail ? (emailsToday?.n ?? 0) / (mail.provider === "resend" ? 100 : 300) : null,
       monthly: "R$ 0",
     },
-    {
-      service: "IA (assistente e receitas)",
-      plan: aiConfig() ? "Conforme a chave configurada" : "Não configurada",
-      usage: `${used("ia", "requisicoes")} requisições no mês`,
-      limit: "Limites do plano gratuito do provedor",
-      share: null,
-      monthly: "R$ 0 no plano gratuito",
-    },
+    aiConfig()?.provider === "cloudflare"
+      ? {
+          service: "IA externa (Cloudflare Workers AI)",
+          plan: "Cota gratuita: 10.000 neurônios por dia",
+          usage: `${used("ia", "neuronios").toLocaleString("pt-BR")} neurônios no mês · ${used("ia", "requisicoes")} conversas`,
+          limit: `Teto do app: ${aiDailyNeuronLimit().toLocaleString("pt-BR")} por dia (${aiUserDailyNeuronLimit().toLocaleString("pt-BR")} por pessoa)`,
+          share: null,
+          monthly: "R$ 0 (o teto fica abaixo da cota gratuita)",
+          note: "O app recusa modelos que exigem plano pago e para de usar a IA ao atingir o teto do dia.",
+        }
+      : {
+          service: "IA (assistente e receitas)",
+          plan: aiConfig() ? "Conforme a chave configurada" : "Não configurada",
+          usage: `${used("ia", "requisicoes")} requisições no mês`,
+          limit: "Limites do plano gratuito do provedor",
+          share: null,
+          monthly: "R$ 0 no plano gratuito",
+        },
     {
       service: "cron-job.org (agendador)",
       plan: "Gratuito",

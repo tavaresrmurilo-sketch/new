@@ -3,31 +3,45 @@ import { recordApiUsage } from "@/lib/usage";
 import { and, asc, count, desc, eq, gte } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { aiConversations, aiMessages, type AssistantActionView, type Profile } from "@/lib/db/schema";
-import { aiConfig } from "@/lib/env";
+import { aiConfig, type AiProviderName } from "@/lib/env";
+import { isEnabled } from "@/lib/flags";
 import { ADULT_AGE } from "@/lib/profile-options";
 import { AiTurnError, runAnthropicTurn } from "./anthropic";
 import { runLocalTurn } from "./local";
 import { runOpenAiTurn } from "./openai";
 import { getActionStatuses } from "./pending";
+import { AiQuotaError, quotaMessage } from "./quota";
+import { screenMessage } from "./safety";
 import type { ChatTurn, StreamCallbacks, ToolContext, TurnResult } from "./types";
 
 export const MESSAGES_PER_HOUR = 60;
 
 export type AssistantMode =
-  | { mode: "ia"; provider: "anthropic" | "openai"; model: string }
-  | { mode: "basico"; reason: "sem_chave" | "desativado" | "idade" | "sem_consentimento" };
+  | { mode: "ia"; provider: AiProviderName; model: string }
+  | { mode: "basico"; reason: "sem_chave" | "nao_liberada" | "desativado" | "idade" | "sem_consentimento" };
+
+/** Nome do provedor para as telas e para o aviso de privacidade. */
+export const PROVIDER_LABEL: Record<AiProviderName, string> = {
+  anthropic: "Anthropic (Claude)",
+  openai: "compatível com OpenAI",
+  cloudflare: "Cloudflare Workers AI",
+};
 
 /**
  * Como o assistente vai responder para esta pessoa (sem expor a chave). A IA externa só é usada
- * por maiores de 18 anos que consentiram com o envio dos dados (regras do provedor e LGPD);
- * nos demais casos, o modo básico responde dentro do app, sem enviar nada para fora.
+ * quando a administração a libera para o público (chave "ia_externa" do painel, desligada por
+ * padrão), por maiores de 18 anos que consentiram com o envio dos dados para aquele provedor
+ * (regras do provedor e LGPD). Nos demais casos, o modo básico responde dentro do app, sem
+ * enviar nada para fora.
  */
-export function assistantMode(profile: Pick<Profile, "aiEnabled" | "aiConsentAt">, age: number | null): AssistantMode {
+export async function assistantMode(profile: Pick<Profile, "aiEnabled" | "aiConsentAt" | "aiConsentProvider">, age: number | null): Promise<AssistantMode> {
   const config = aiConfig();
   if (!config) return { mode: "basico", reason: "sem_chave" };
   if (age === null || age < ADULT_AGE) return { mode: "basico", reason: "idade" };
+  if (!(await isEnabled("ia_externa"))) return { mode: "basico", reason: "nao_liberada" };
   if (!profile.aiEnabled) return { mode: "basico", reason: "desativado" };
-  if (!profile.aiConsentAt) return { mode: "basico", reason: "sem_consentimento" };
+  // O consentimento vale para o provedor informado na hora: trocar de provedor pede um novo.
+  if (!profile.aiConsentAt || profile.aiConsentProvider !== config.provider) return { mode: "basico", reason: "sem_consentimento" };
   return { mode: "ia", provider: config.provider, model: config.model };
 }
 
@@ -107,6 +121,14 @@ const FAILURE_REASON: Record<AiTurnError["kind"], string> = {
   unavailable: "A IA está indisponível no momento.",
 };
 
+/** Na Cloudflare, os avisos às pessoas não citam variáveis (o diagnóstico fica no painel). */
+const CLOUDFLARE_FAILURE: Record<AiTurnError["kind"], string> = {
+  auth: "A IA está indisponível no momento.",
+  rate_limit: "O limite de uso da IA foi atingido.",
+  bad_request: "A IA não conseguiu processar este pedido.",
+  unavailable: "A IA está indisponível no momento.",
+};
+
 /**
  * Responde a uma mensagem: com IA quando configurada e ativada; senão (ou se a IA falhar antes
  * de responder), no modo básico, que usa as mesmas ferramentas com regras fixas.
@@ -134,21 +156,37 @@ export async function runAssistantTurn(ctx: ToolContext, history: ChatTurn[], me
     return { text: streamed, actions: streamedActions, engine: "local", notice };
   };
 
-  const mode = assistantMode(ctx.profile, ctx.age);
+  // Pedidos de risco (crise, compensações, dietas extremas, substâncias; para menores, qualquer
+  // meta de peso) têm resposta fixa e segura, em qualquer modo, sem enviar nada ao provedor.
+  const risk = screenMessage(message, ctx.age);
+  if (risk) {
+    out.onText(risk.text);
+    return { text: streamed, actions: [], engine: "local" };
+  }
+
+  const mode = await assistantMode(ctx.profile, ctx.age);
   const config = aiConfig();
   if (mode.mode === "basico" || !config) return local();
 
   try {
-    const run = config.provider === "openai" ? runOpenAiTurn : runAnthropicTurn;
     await recordApiUsage("ia", "requisicoes");
-    const result = await run(config, ctx, history, message, out);
+    const result = config.provider === "anthropic" ? await runAnthropicTurn(config, ctx, history, message, out) : await runOpenAiTurn(config, ctx, history, message, out);
     if (!result.text.trim() && result.actions.length === 0) out.onText("Não consegui montar uma resposta agora. Pode reformular a pergunta?");
     if (result.notice) out.onText(`\n\n_${result.notice}_`);
     return { text: streamed, actions: streamedActions, engine: config.provider, notice: result.notice };
   } catch (err) {
+    if (err instanceof AiQuotaError) {
+      // Cota do dia acabou (da pessoa ou do app): o modo básico assume, com aviso.
+      const notice = quotaMessage(err.scope, ctx.profile.timezone);
+      if (streamed.trim()) {
+        out.onText(`\n\n_${notice}_`);
+        return { text: streamed, actions: streamedActions, engine: config.provider, notice };
+      }
+      return local(notice);
+    }
     const e = err instanceof AiTurnError ? err : new AiTurnError("unavailable", err instanceof Error ? err.message : String(err), streamed.length > 0);
     console.error(`[assistente] falha na IA (${e.kind}):`, e.message);
-    const reason = FAILURE_REASON[e.kind];
+    const reason = (config.provider === "cloudflare" ? CLOUDFLARE_FAILURE : FAILURE_REASON)[e.kind];
     if (streamed.trim()) {
       out.onText(`\n\n_${reason} A resposta foi interrompida._`);
       return { text: streamed, actions: streamedActions, engine: config.provider, notice: reason };

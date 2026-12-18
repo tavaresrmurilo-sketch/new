@@ -413,7 +413,7 @@ const aiRecipeSchema = z.object({
 export async function generateAiRecipes(formData: FormData): Promise<ActionResult<{ recipes: Array<{ id: string; title: string }>; rejected: number }>> {
   const { user, profile, age } = await getContext();
   if (!(await isEnabled("receitas_ia"))) return fail("As receitas com IA estão temporariamente desativadas.");
-  if (assistantMode(profile, age).mode !== "ia") return fail("A IA não está disponível. Veja Ajustes › Assistente.");
+  if ((await assistantMode(profile, age)).mode !== "ia") return fail("A IA não está disponível. Veja Ajustes › Assistente.");
   const parsed = parse(aiRecipeSchema, formToObject(formData));
   if (!parsed.ok) return fail(parsed.error);
   const [recent] = await db

@@ -51,7 +51,7 @@ export default async function RecipesPage({ searchParams }: PageProps<"/nutricao
   const sp = await searchParams;
   const filters = parseRecipeFilters(sp);
   const { user, profile, today, age } = await getContext();
-  const aiAvailable = assistantMode(profile, age).mode === "ia";
+  const aiAvailable = (await assistantMode(profile, age)).mode === "ia";
   const allergiesLabel = profile.allergies.length ? `alergias: ${profile.allergies.map((a) => ALLERGEN_LABEL[a as Allergen] ?? a).join(", ").toLowerCase()}` : "nenhuma alergia cadastrada";
   const [kit, favorites] = await Promise.all([getNutritionKit(user.id, profile, today), getFavoriteIds(user.id)]);
 

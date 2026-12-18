@@ -80,6 +80,12 @@ export default defineConfig({
           AI_API_KEY: "",
           ANTHROPIC_API_KEY: "",
           OPENAI_API_KEY: "",
+          // Cloudflare "configurada" com valores falsos: a IA externa fica desligada para o público
+          // (padrão), como em produção, e nada é enviado para fora.
+          AI_PROVIDER: "",
+          CLOUDFLARE_API_TOKEN: "e2e-token-falso",
+          CLOUDFLARE_ACCOUNT_ID: "0123456789abcdef0123456789abcdef",
+          CLOUDFLARE_AI_MODEL: "",
           VAPID_PUBLIC_KEY: "",
           VAPID_PRIVATE_KEY: "",
           GOOGLE_CLIENT_ID: "",

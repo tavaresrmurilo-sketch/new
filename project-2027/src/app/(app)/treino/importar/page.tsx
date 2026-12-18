@@ -14,6 +14,7 @@ export const metadata: Metadata = { title: "Importar ficha" };
 const AI_REASON: Record<string, string | null> = {
   sem_chave: null,
   idade: "disponível só para maiores de 18 anos.",
+  nao_liberada: "a leitura com IA ainda não foi liberada; a leitura no aparelho funciona normalmente.",
   desativado: "ative o uso de IA em Ajustes › Assistente, se quiser.",
   sem_consentimento: "autorize o envio de dados ao provedor de IA em Ajustes › Assistente, se quiser.",
 };
@@ -21,7 +22,7 @@ const AI_REASON: Record<string, string | null> = {
 /** Importar fichas de outros apps ou da academia: texto, foto/captura (lida no aparelho), PDF ou do zero. */
 export default async function ImportSheetPage() {
   const { profile, age } = await getContext();
-  const mode = assistantMode(profile, age);
+  const mode = await assistantMode(profile, age);
   // Nomes da biblioteca: só para indicar na revisão quais exercícios têm demonstração.
   const library = await db
     .select({ id: exercises.id, name: exercises.name })

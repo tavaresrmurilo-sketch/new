@@ -89,7 +89,18 @@ Tudo abaixo é opcional. Sem a configuração, o app continua funcionando e most
 
 ### Assistente com IA
 
-O assistente e as receitas com IA funcionam com dois tipos de provedor. A produção usa o **Google Gemini (gratuito)**.
+O assistente, as receitas, a foto de refeição e a leitura de ficha em imagem usam o provedor de IA configurado. A produção usa a **Cloudflare Workers AI** (cota gratuita), ainda **desligada para o público**.
+
+**Cloudflare Workers AI (cota gratuita de 10.000 neurônios por dia):**
+1. Na Cloudflare, crie um token de API com a permissão **Workers AI → Read** (e nada mais) e anote o ID da conta (32 caracteres).
+2. Na Vercel (Production), crie `CLOUDFLARE_API_TOKEN` (marque como *Sensitive*) e `CLOUDFLARE_ACCOUNT_ID`, e faça o redeploy. Modelo padrão: `@cf/google/gemma-4-26b-a4b-it` (troque com `CLOUDFLARE_AI_MODEL`; modelos que exigem plano pago são recusados).
+3. Tetos diários (dia UTC, como a cota da Cloudflare): `AI_DAILY_NEURONS` para o app (padrão 7.500, nunca acima de 9.500) e `AI_DAILY_NEURONS_PER_USER` por pessoa (padrão 750). Cada pedido reserva o custo estimado antes de sair e é acertado com os tokens informados pela Cloudflare; ao atingir um teto, o modo básico responde, com aviso.
+4. Em **/admin/sistema → IA externa**: verificar conexão (sem custo), teste rápido e teste completo com dados fictícios (pessoa e imagens geradas para o teste), consumo do dia e dos últimos 14 dias.
+5. **Liberação para o público:** só pelo cartão **IA externa**, confirmando os requisitos (termos vigentes da Cloudflare para um app usado também por adolescentes, licença do Gemma 4, Política de Privacidade e aviso de consentimento, diagnóstico completo aprovado). Até lá, todos usam o modo básico. Depois de liberada, cada pessoa maior de 18 anos ainda precisa ativar e consentir em **Ajustes → Assistente**; menores de 18 anos usam sempre o modo básico.
+
+Proteções: o token e a conta ficam só no servidor (nunca no navegador nem nas respostas do diagnóstico); nome, e-mail e data de nascimento não são enviados; telefones, e-mails, documentos, cartões e CEP escritos no chat viram marcadores antes do envio (e voltam só dentro do app); fotos vão sem metadados (EXIF/GPS); pedidos de risco (crise, compensações, dietas extremas, substâncias e, para menores, qualquer meta de peso) recebem uma resposta fixa e segura, sem IA. Segundo a Cloudflare, as inferências comuns não ficam guardadas e não são usadas para treinar modelos.
+
+Outros provedores continuam possíveis:
 
 **Google Gemini (gratuito, com limites diários):**
 1. Em [Google AI Studio → API keys](https://aistudio.google.com/apikey), com uma conta Google de adulto, crie uma chave. Não ative faturamento no projeto (assim fica na camada gratuita).
@@ -319,8 +330,11 @@ Modelo comentado: [`.env.example`](./.env.example).
 | `PRIVACY_CONTACT` | recomendada | Contato do encarregado de dados (e-mail ou página), exibido na Política de Privacidade. |
 | `AI_PAID_TIER` | não | `true` quando a chave de IA é de plano pago (ajusta o aviso de privacidade do assistente). |
 | `APP_URL` | para Google com domínio próprio | Endereço público, sem barra no final. Na Vercel, o domínio de produção é usado se ela faltar. |
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | não | IA externa pela Cloudflare Workers AI (cota gratuita). Liberação para o público no painel. |
+| `CLOUDFLARE_AI_MODEL` | não | Modelo da Cloudflare (padrão `@cf/google/gemma-4-26b-a4b-it`; modelos pagos são recusados). |
+| `AI_DAILY_NEURONS`, `AI_DAILY_NEURONS_PER_USER` | não | Tetos diários de neurônios do app (padrão 7.500, máx. 9.500) e por pessoa (padrão 750). |
 | `ANTHROPIC_API_KEY` (ou `AI_API_KEY`) | não | Liga o assistente e as receitas com IA. |
-| `AI_PROVIDER` | não | `anthropic` (padrão) ou `openai` (qualquer API compatível). |
+| `AI_PROVIDER` | não | `anthropic` (padrão), `openai` (qualquer API compatível) ou `cloudflare`. Sem chave para o provedor indicado, vale a Cloudflare. |
 | `AI_MODEL` | não (sim com `openai`) | Modelo. Padrão: `claude-opus-5-5`. |
 | `AI_EFFORT` | não | `low` (padrão), `medium`, `high`, `xhigh`, `max`. Só Anthropic. |
 | `AI_BASE_URL` | não | Endereço alternativo da API (proxy ou provedor compatível). |

@@ -61,13 +61,15 @@ test.describe("Diário alimentar e hidratação", () => {
     }
   });
 
-  test("foto: sem provedor de IA configurado, o app explica e oferece as outras formas", async ({ page }) => {
-    test.skip(E2E.expect.ai, "com IA configurada a foto fica disponível");
+  test("foto: sem IA disponível (sem provedor ou ainda não liberada), o app explica e oferece as outras formas", async ({ page }) => {
+    test.skip(E2E.expect.ai, "com IA liberada a foto fica disponível");
     await page.goto("/nutricao");
     await page.getByRole("button", { name: "Alimento", exact: true }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("tab", { name: "Foto" }).click();
-    await expect(dialog.getByText("A identificação por foto precisa de um provedor de IA configurado no servidor.")).toBeVisible();
+    await expect(
+      dialog.getByText(/A identificação por foto precisa de um provedor de IA configurado no servidor\.|A identificação por foto com IA ainda não foi liberada\./),
+    ).toBeVisible();
     await dialog.getByRole("tab", { name: "Manual" }).click();
     await dialog.locator("#manual-name").fill("Salada de frutas");
     await dialog.locator("#manual-grams").fill("150");

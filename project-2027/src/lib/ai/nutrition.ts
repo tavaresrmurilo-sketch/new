@@ -8,7 +8,8 @@ import { aiConfig, type AiConfig } from "@/lib/env";
 import { ALLERGEN_LABEL, DIET_LABEL, type Allergen, type DietaryPattern } from "@/lib/nutrition/ingredients";
 import { MEAL_SLOTS, SLOT_LABEL } from "@/lib/nutrition/slots";
 import { GOAL_LABEL } from "@/lib/profile-options";
-import { requestChat } from "./openai";
+import { requestJson } from "./openai";
+import { Redactor } from "./privacy";
 import type { RawAiRecipe } from "./recipe-validation";
 
 /** Formato pedido ao modelo (sem restrições numéricas: os limites são aplicados na validação). */
@@ -82,56 +83,38 @@ async function viaAnthropic(config: AiConfig, profile: Profile, req: RecipeReque
   return message.parsed_output.recipes;
 }
 
-async function viaOpenAi(config: AiConfig, profile: Profile, req: RecipeRequest): Promise<RawAiRecipe[]> {
+async function viaOpenAi(config: AiConfig, profile: Profile, req: RecipeRequest, userId: string | null): Promise<RawAiRecipe[]> {
   const schema = z.toJSONSchema(RecipesOutput) as Record<string, unknown>;
   delete schema.$schema;
-  const base = {
-    max_tokens: 12000,
+  // Na Cloudflare, contatos e documentos escritos no pedido viram marcadores (minimização de dados).
+  const request = describe(profile, req);
+  const data = await requestJson(config, {
+    userId,
+    feature: "receitas",
+    maxTokens: config.provider === "cloudflare" ? Math.min(3500, 1200 * Math.max(1, req.count)) : 12000,
+    timeoutMs: 110_000,
+    schemaName: "receitas",
+    schema,
     messages: [
       {
         role: "system",
         content: `${RECIPE_SYSTEM}\n\nResponda somente com JSON no formato {"recipes":[{"title":"","description":"","prepMinutes":0,"servings":1,"slots":["almoco"],"ingredients":[{"name":"","quantity":"","optional":false}],"steps":[""],"substitutions":[{"ingredient":"","options":[""]}],"tips":""}]}. Valores de slots: ${MEAL_SLOTS.join(", ")}.`,
       },
-      { role: "user", content: describe(profile, req) },
+      { role: "user", content: config.provider === "cloudflare" ? new Redactor().redact(request) : request },
     ],
-  };
-  const state = { model: config.model };
-  // Saída estruturada (o provedor garante o formato); sem suporte a ela, modo JSON simples.
-  let res = await requestChat(
-    config,
-    state,
-    { ...base, response_format: { type: "json_schema", json_schema: { name: "receitas", strict: true, schema } } },
-    { allowSwitch: true, timeoutMs: 110_000 },
-  );
-  if (res.status === 400) {
-    await res.body?.cancel().catch(() => undefined);
-    res = await requestChat(config, state, { ...base, response_format: { type: "json_object" } }, { allowSwitch: false, timeoutMs: 110_000 });
-  }
-  if (!res.ok) {
-    if (res.status === 401 || res.status === 403) throw new Error("A chave da API foi recusada.");
-    if (res.status === 429) throw new Error("Limite de uso da IA atingido. Tente mais tarde.");
-    throw new Error(`A IA respondeu com erro ${res.status}.`);
-  }
-  const body = (await res.json()) as { choices?: Array<{ message?: { content?: string | null } }> };
-  const text = body.choices?.[0]?.message?.content ?? "";
-  let data: unknown;
-  try {
-    data = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
-  } catch {
-    throw new Error("A IA não devolveu receitas no formato esperado.");
-  }
+  });
   const parsed = RecipesOutput.safeParse(data);
   if (!parsed.success) throw new Error("A IA não devolveu receitas no formato esperado.");
   return parsed.data.recipes;
 }
 
 /** Gera receitas com a IA configurada. A validação (alérgenos etc.) acontece em quem chama. */
-export async function generateRecipeDrafts(profile: Profile, req: RecipeRequest): Promise<RawAiRecipe[]> {
+export async function generateRecipeDrafts(profile: Profile, req: RecipeRequest, opts: { userId?: string | null } = {}): Promise<RawAiRecipe[]> {
   await recordApiUsage("ia", "requisicoes");
   const config = aiConfig();
   if (!config) throw new Error("A IA não está configurada.");
   try {
-    return config.provider === "openai" ? await viaOpenAi(config, profile, req) : await viaAnthropic(config, profile, req);
+    return config.provider === "anthropic" ? await viaAnthropic(config, profile, req) : await viaOpenAi(config, profile, req, opts.userId === undefined ? profile.userId : opts.userId);
   } catch (err) {
     if (err instanceof Anthropic.AuthenticationError) throw new Error("A chave da API foi recusada.");
     if (err instanceof Anthropic.RateLimitError) throw new Error("Limite de uso da IA atingido. Tente mais tarde.");

@@ -33,11 +33,13 @@ export default async function AssistantPage({ searchParams }: PageProps<"/assist
   const conversations = await listConversations(user.id);
   if (c && !conversations.some((x) => x.id === c)) redirect("/assistente");
   const messages = c ? await getConversationMessages(user.id, c) : [];
-  const mode = assistantMode(profile, age);
+  const mode = await assistantMode(profile, age);
   const modeLabel =
     mode.mode === "ia"
       ? "IA conectada"
-      : mode.reason === "desativado"
+      : mode.reason === "nao_liberada"
+        ? "Modo básico"
+        : mode.reason === "desativado"
         ? "IA desativada · modo básico"
         : mode.reason === "sem_consentimento"
           ? "Modo básico · ative a IA em Ajustes"
