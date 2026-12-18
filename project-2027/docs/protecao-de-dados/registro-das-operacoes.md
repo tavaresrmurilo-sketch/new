@@ -1,0 +1,62 @@
+# Registro das operações de tratamento de dados pessoais (LGPD art. 37)
+
+**Minuta para revisão do controlador e da assessoria jurídica.** Este documento não é parecer jurídico.
+Ele foi montado a partir do que o código do PROJECT 2027 faz em 18/12/2026, versão `36d04d2`. Os pontos
+marcados com **[revisar]** dependem de decisão do controlador.
+
+| Campo | Valor |
+|---|---|
+| Controlador | Conforme a seção 11 da Política de Privacidade (variável `PRIVACY_CONTROLLER`) |
+| Encarregado | Conforme a seção 11 da Política de Privacidade (variável `PRIVACY_CONTACT`) |
+| Produto | PROJECT 2027 (https://project-2027-app.vercel.app), app web/PWA de saúde, alimentação, atividade física e hábitos |
+| Público | Pessoas a partir de 13 anos; de 13 a 17 anos, com autorização do responsável |
+| Revisão | A cada mudança relevante do app e, no mínimo, uma vez por ano |
+
+## 1. Operações
+
+| # | Operação | Titulares | Dados | Finalidade | Base legal (sugestão) [revisar] | Retenção |
+|---|---|---|---|---|---|---|
+| 1 | Cadastro e acesso | Usuários; responsáveis | Nome, e-mail, data de nascimento, senha (só hash scrypt), aceites e datas; login Google (identificador e e-mail) | Criar e proteger a conta, adequar o app à idade | Execução de contrato (art. 7º, V); para menores, art. 14 com autorização do responsável | Enquanto a conta existir; cadastros não confirmados, 7 dias |
+| 2 | Segurança e antiabuso | Usuários e visitantes | IP e e-mail transformados em códigos irreversíveis (HMAC), aparelho e navegador das sessões | Limitar tentativas, evitar contas em massa, mostrar aparelhos conectados | Legítimo interesse e prevenção à fraude (art. 7º, IX; art. 11, II, "g") | Tentativas, 2 dias; sessões, até expirar |
+| 3 | Perfil e rotina | Usuários | Objetivos, nível, local e dias de treino, horários, preferências e restrições alimentares, **alergias e limitações físicas** | Personalizar treinos, refeições, lembretes e assistente | Consentimento específico para dados de saúde (art. 11, I), colhido no cadastro | Enquanto a conta existir |
+| 4 | Registros de saúde e bem-estar | Usuários | Treinos, séries, cargas, refeições, diário alimentar, sono, hidratação, check-ins (energia, dor, humor, estresse), hábitos, metas e diário | Funções principais do app, relatórios e conquistas | Consentimento específico (art. 11, I) | Enquanto a conta existir |
+| 5 | Assistente (modo básico) | Usuários | Mensagens, memórias confirmadas pela pessoa | Responder com os dados do próprio app | Consentimento específico (art. 11, I) | Conversas enquanto a conta existir (a pessoa pode apagar); memórias até 30 frases, apagáveis |
+| 6 | Assistente com IA externa (**desligada ao público**) | Adultos que consentirem | Mensagens e dados do app ligados ao pedido, faixa etária; sem nome, e-mail nem data de nascimento; contatos e documentos trocados por marcadores; fotos sem metadados | Respostas, receitas, leitura de ficha e de foto | Consentimento específico do adulto, por provedor (art. 11, I) | Na Cloudflare: segundo ela, sem retenção após a resposta. No app: consumo só em números por 90 dias; diagnósticos com dados fictícios por 90 dias |
+| 7 | Notificações | Usuários | Inscrição de push do aparelho, texto dos lembretes, central de notificações | Lembretes e avisos | Execução de contrato e permissão do navegador | Central, 90 dias; registro de envios, 7 dias |
+| 8 | E-mails transacionais | Usuários e responsáveis | E-mail, primeiro nome, link de uso único | Confirmar e-mail, nova senha, autorização do responsável, convite do painel | Execução de contrato; art. 14 para o responsável | Links, 1 dia depois de usados ou vencidos; registro (destinatário em HMAC), 90 dias |
+| 9 | Google Agenda (opcional; menores só com permissão do responsável) | Usuários | Tokens cifrados (AES-256-GCM), eventos lidos e enviados | Mostrar e enviar compromissos | Consentimento (art. 7º, I) | Até desconectar ou excluir a conta |
+| 10 | Link do profissional (menores só com permissão do responsável) | Usuários; profissional convidado | Fichas e histórico de treinos; rótulo do link | Permitir que o instrutor veja e ajuste as fichas | Consentimento do titular (art. 11, I) | Até a validade (7, 30 ou 90 dias) ou a revogação |
+| 11 | Painel da família | Adolescentes e responsáveis | Vínculo, permissões, total de minutos de uso por dia, histórico da supervisão, pedido de exclusão | Supervisão parental (ECA Digital, arts. 17 e 18) | Cumprimento de obrigação legal (art. 7º, II) e melhor interesse (art. 14) [revisar] | Minutos de uso, 90 dias; histórico, 1 ano; vínculos e permissões enquanto as contas existirem |
+| 12 | Convites (indicações; desligados para menores) | Usuários adultos | Código, vínculo entre quem convidou e quem entrou, código irreversível da rede | Programa de convites e antifraude | Legítimo interesse (art. 7º, IX) | Enquanto a conta existir |
+| 13 | Suporte | Usuários | Mensagens, área do app e, se permitido, tipo de aparelho e navegador | Atender e responder | Execução de contrato; exercício de direitos | Até 1 ano depois de resolvida |
+| 14 | Métricas e operação | Usuários; visitantes (anônimos) | Dias de uso, funcionalidades usadas, erros do servidor, auditoria do painel; visitas à página inicial só em totais por dia, sem IP | Operar, corrigir falhas e medir uso | Legítimo interesse (art. 7º, IX) | Métricas, 400 dias; erros, 30 dias; auditoria, 1 ano |
+| 15 | Plano (sem cobrança) | Usuários | Plano, testes gratuitos, cupons (sem dados de pagamento) | Benefícios do plano | Execução de contrato | Enquanto a conta existir |
+| 16 | Exportação e exclusão | Usuários e responsáveis | Todos os dados da conta | Direitos do titular (art. 18) | Cumprimento de obrigação legal (art. 7º, II) | Exportação gerada na hora; exclusão imediata, ou em 7 dias quando pedida pelo responsável |
+| 17 | Código de barras e relatórios | Usuários | Só o código de barras vai ao Open Food Facts; relatórios PDF montados na hora | Identificar produtos e gerar relatórios | Execução de contrato | Cache de produtos sem dados pessoais (até 120 dias); PDF não é guardado |
+
+## 2. Operadores e outros destinatários
+
+| Fornecedor | Papel | Dados | Local (a confirmar nos contratos) | Garantias [revisar] |
+|---|---|---|---|---|
+| Vercel | Hospedagem e execução do app | Todos os dados em trânsito pelo servidor | Região das funções definida no projeto (padrão da Vercel: EUA) | Termos e DPA da Vercel |
+| Neon | Banco de dados PostgreSQL | Todos os dados armazenados | AWS `sa-east-1` (São Paulo) | Termos e DPA da Neon |
+| Brevo | Envio de e-mails | E-mail, primeiro nome, links | União Europeia (França) | Termos e DPA da Brevo |
+| Cloudflare (Workers AI) | IA externa (desligada ao público) | Ver operação 6 | Rede global | DPA da Cloudflare (revisão informada como concluída pelo proprietário em 18/12/2026) |
+| Google | Login e Google Agenda (opcionais) | Identificador, e-mail, tokens e eventos | EUA e outros | Termos das APIs do Google |
+| Apple, Google e Mozilla (push) | Entrega de notificações | Texto do lembrete e endereço de push | Vários | Termos dos serviços de push |
+| cron-job.org | Agendador | Nenhum dado pessoal (só chama o endereço do app) | Alemanha | — |
+| Open Food Facts | Base pública de produtos | Só o código de barras | França | — |
+
+**Transferência internacional (art. 33):** acontece com Vercel, Brevo, Google, serviços de push e, quando ligada,
+Cloudflare. Está prevista na Política de Privacidade. **[revisar]** O instrumento de cada fornecedor (cláusulas-padrão
+da ANPD, Resolução CD/ANPD nº 19/2024, ou outro previsto no art. 33) e a região de execução na Vercel.
+
+## 3. Medidas de segurança (art. 46)
+
+- Senhas com scrypt. Tokens do Google cifrados com AES-256-GCM. E-mails e IPs de controle guardados só como HMAC.
+- Sessões no banco, cookie `httpOnly`, `secure` e `SameSite=Lax`. Lista de aparelhos com desconexão.
+- Todo acesso a dados filtrado pela conta logada no servidor; isolamento entre contas e entre famílias coberto por testes automatizados.
+- Painel administrativo com papel conferido no servidor e auditoria das ações; não mostra dados de saúde.
+- Cabeçalhos de segurança: CSP com nonce, HSTS, `X-Frame-Options: DENY` e outros. Limites contra abuso em cadastro, login, suporte, cupons e convites.
+- Segredos só em variáveis de ambiente. Dependências de produção sem vulnerabilidades conhecidas na última verificação.
+- Retenção aplicada por uma tarefa diária, que apaga o que passou do prazo.
