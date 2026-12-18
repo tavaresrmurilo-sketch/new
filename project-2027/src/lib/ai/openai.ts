@@ -145,7 +145,7 @@ export async function runOpenAiTurn(
   const state = { model: config.model };
   const body = (extra: Record<string, unknown>) =>
     cloudflare
-      ? { stream: true, messages, tools, max_tokens: CLOUDFLARE_LIMITS.maxTokens, stream_options: { include_usage: true }, ...extra }
+      ? { stream: true, messages, tools, max_tokens: CLOUDFLARE_LIMITS.maxTokens, temperature: 0.4, stream_options: { include_usage: true }, ...extra }
       : { stream: true, messages, tools, max_tokens: 8000, ...extra };
   for (let round = 0; round <= maxRounds; round++) {
     let res: Response;
@@ -236,6 +236,11 @@ export async function runOpenAiTurn(
   }
 
   flushRestorer();
+  // O modelo às vezes diz que preparou um cartão sem ter chamado a ferramenta: avisa a pessoa,
+  // para ninguém esperar uma confirmação que não existe.
+  if (cloudflare && actions.length === 0 && /aguardando (a )?(sua )?confirma|cart[ãa]o (de confirma|que aparecer)/i.test(text)) {
+    notice = "O cartão de confirmação não foi criado desta vez. Peça de novo, por exemplo: “crie a tarefa beber água amanhã às 10h”.";
+  }
   opts.onRedacted?.(redactor?.count ?? 0);
   return { text, actions, notice };
 }
@@ -269,7 +274,17 @@ export async function pingOpenAi(config: AiConfig, userId: string | null = null)
  */
 export async function requestJson(
   config: AiConfig,
-  o: { userId: string | null; feature: AiFeature; maxTokens: number; timeoutMs: number; messages: unknown[]; schemaName: string; schema: Record<string, unknown> },
+  o: {
+    userId: string | null;
+    feature: AiFeature;
+    maxTokens: number;
+    timeoutMs: number;
+    messages: unknown[];
+    schemaName: string;
+    schema: Record<string, unknown>;
+    /** false: JSON pedido só pelas instruções (sem saída estruturada), quando o esquema faz o modelo se repetir. */
+    structured?: boolean;
+  },
 ): Promise<unknown> {
   const meter = config.provider === "cloudflare" ? new UsageMeter(o.userId, o.feature, config.model) : undefined;
   // Extração em JSON: temperatura baixa na Cloudflare (o padrão do modelo é 1, que favorece
@@ -279,10 +294,10 @@ export async function requestJson(
   let res = await requestChat(
     config,
     state,
-    { ...base, response_format: { type: "json_schema", json_schema: { name: o.schemaName, strict: true, schema: o.schema } } },
+    o.structured === false ? base : { ...base, response_format: { type: "json_schema", json_schema: { name: o.schemaName, strict: true, schema: o.schema } } },
     { allowSwitch: true, timeoutMs: o.timeoutMs, meter },
   );
-  if (res.status === 400) {
+  if (res.status === 400 && o.structured !== false) {
     await res.body?.cancel().catch(() => undefined);
     res = await requestChat(config, state, { ...base, response_format: { type: "json_object" } }, { allowSwitch: false, timeoutMs: o.timeoutMs, meter });
   }

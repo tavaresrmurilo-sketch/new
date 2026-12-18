@@ -91,12 +91,21 @@ async function viaOpenAi(config: AiConfig, dataUrl: string, userId: string | nul
   return requestJson(config, {
     userId,
     feature: "ficha",
-    maxTokens: config.provider === "cloudflare" ? 3000 : 8000,
+    maxTokens: config.provider === "cloudflare" ? 2500 : 8000,
     timeoutMs: 90_000,
     schemaName: "ficha",
     schema,
+    // Na Cloudflare, a saída estruturada por esquema fazia o modelo se repetir até o limite:
+    // o formato vai nas instruções e a resposta é conferida pelo esquema do app do mesmo jeito.
+    structured: config.provider !== "cloudflare",
     messages: [
-      { role: "system", content: SYSTEM },
+      {
+        role: "system",
+        content:
+          config.provider === "cloudflare"
+            ? `${SYSTEM}\n\nResponda somente com um JSON compacto, numa linha, no formato {"sheets":[{"name":"","weekdays":[],"exercises":[{"name":"","sets":0,"reps":[""],"loadsKg":[null],"restSeconds":null,"notes":""}]}],"note":""}.`
+            : SYSTEM,
+      },
       {
         role: "user",
         content: [
