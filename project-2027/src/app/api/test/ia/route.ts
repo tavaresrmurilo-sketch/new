@@ -26,6 +26,9 @@ async function summary() {
     setup: s.setup,
     limits: s.limits,
     today: s.today,
+    // Últimos diagnósticos (só resultados com dados fictícios e números), para conferir um teste
+    // longo mesmo quando a conexão de quem pediu caiu antes do fim.
+    recent: s.recent.map((d) => ({ createdAt: d.createdAt, kind: d.kind, source: d.source, ok: d.ok, neurons: d.neurons, steps: d.steps })),
   };
 }
 
