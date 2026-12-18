@@ -5,7 +5,7 @@ import { getHabitsWithLogs } from "@/lib/data/habits";
 import { getHydrationTotal, getReadiness } from "@/lib/data/recovery";
 import { addDays, zonedNow } from "@/lib/dates";
 import { db } from "@/lib/db";
-import { adminAuditLog, authAttempts, cronRuns, dailyActivity, emailLog, errorLog, featureUsage, foodProducts, type MealSlot, mobilityLogs, notificationLog, type Profile, profiles, pushSubscriptions, sessions, snoozedReminders, users, workoutSessions } from "@/lib/db/schema";
+import { adminAuditLog, aiDiagnostics, aiUsage, authAttempts, cronRuns, dailyActivity, emailLog, errorLog, featureUsage, foodProducts, mobilityLogs, notificationLog, profiles, pushSubscriptions, sessions, snoozedReminders, type MealSlot, type Profile, users, workoutSessions } from "@/lib/db/schema";
 import { purgeEmailTokens } from "@/lib/auth/email-tokens";
 import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
 import { ageGroupOf, ageOn, sleepRange } from "@/lib/profile-options";
@@ -218,6 +218,9 @@ export async function dailyCleanup(now = new Date()): Promise<void> {
     // Caixa de saída de testes some em 1 dia; o registro de envios, em 90 dias.
     db.delete(emailLog).where(and(eq(emailLog.provider, "teste"), lt(emailLog.createdAt, dayAgo))),
     db.delete(emailLog).where(lt(emailLog.createdAt, quarterAgo)),
+    // IA externa: consumo por pessoa e diagnósticos por 90 dias (só números e resultados de teste).
+    db.delete(aiUsage).where(lt(aiUsage.date, quarterAgo.toISOString().slice(0, 10))),
+    db.delete(aiDiagnostics).where(lt(aiDiagnostics.createdAt, quarterAgo)),
     // Operação: erros e execuções agendadas por 30 dias; auditoria por 1 ano; métricas por 400 dias.
     db.delete(errorLog).where(lt(errorLog.createdAt, new Date(now.getTime() - 30 * 86_400_000))),
     db.delete(cronRuns).where(lt(cronRuns.startedAt, new Date(now.getTime() - 30 * 86_400_000))),

@@ -161,6 +161,7 @@ export function AiCard({ status, daily }: { status: AiAdminStatus; daily: Array<
               <Checkbox name="privacidade" label="A Política de Privacidade e o aviso de consentimento estão atualizados." />
               <Checkbox name="menores" label="Entendo que menores de 18 anos não usam a IA externa." />
               <Checkbox name="diagnostico" label="Rodei o teste completo com dados fictícios e conferi os resultados." />
+              <Checkbox name="plano" label="Conferi no painel da Cloudflare que a conta não tem Workers Paid (só o plano gratuito)." />
               <SubmitButton variant="secondary">Liberar a IA externa</SubmitButton>
             </ActionForm>
           )}

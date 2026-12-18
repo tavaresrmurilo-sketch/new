@@ -69,6 +69,11 @@ export function aiPaidTier(): boolean {
   return ["1", "true", "sim", "yes"].includes((read("AI_PAID_TIER") ?? "").toLowerCase());
 }
 
+/** Quem é o controlador dos dados (nome ou razão social e documento, opcional; exibido na Política de Privacidade). */
+export function privacyController(): string | undefined {
+  return read("PRIVACY_CONTROLLER");
+}
+
 /** Contato do responsável pelo tratamento de dados (opcional; exibido na Política de Privacidade). */
 export function privacyContact(): string | undefined {
   return read("PRIVACY_CONTACT");

@@ -128,6 +128,36 @@ async function connectionSteps(): Promise<AiDiagnosticStep[]> {
         : `Não foi possível listar os modelos: ${cfError(search)}. O teste de conversa confirma o acesso.`,
   });
 
+  // Plano da conta: com a permissão de leitura de cobrança no token, confere se há assinatura paga.
+  const subs = await cfGet(`/accounts/${creds.accountId}/subscriptions`, creds.token);
+  if (subs.status === 200 && Array.isArray(subs.body?.result)) {
+    const list = subs.body!.result as Array<{ price?: number; state?: string; rate_plan?: { id?: string; public_name?: string }; product?: { name?: string; public_name?: string } }>;
+    const name = (s: (typeof list)[number]) => s.rate_plan?.public_name || s.product?.public_name || s.product?.name || s.rate_plan?.id || "assinatura";
+    const paid = list.filter((s) => (s.price ?? 0) > 0 && !/cancel/i.test(s.state ?? ""));
+    const workersPaid = list.some((s) => /workers/i.test(`${s.rate_plan?.id ?? ""} ${name(s)}`) && (s.price ?? 0) > 0 && !/cancel/i.test(s.state ?? ""));
+    steps.push({
+      key: "plano",
+      label: "Conta só com planos gratuitos",
+      ok: paid.length === 0,
+      latencyMs: subs.ms,
+      detail:
+        paid.length === 0
+          ? "Nenhuma assinatura paga na conta da Cloudflare: passar da cota gratuita só gera erro, sem cobrança."
+          : `Assinaturas pagas na conta: ${paid.map(name).join(", ")}.${workersPaid ? " Com o Workers Paid, o uso acima de 10.000 neurônios por dia seria cobrado (os tetos do app evitam isso, mas não veem outros usos da conta)." : ""}`,
+    });
+  } else {
+    steps.push({
+      key: "plano",
+      label: "Conta só com planos gratuitos",
+      ok: false,
+      latencyMs: subs.ms,
+      detail:
+        subs.status === 401 || subs.status === 403
+          ? "Não confirmado: o token não tem permissão de leitura de cobrança (Account › Billing › Read). Confira no painel da Cloudflare (Manage Account › Billing › Subscriptions) que não há Workers Paid, ou inclua essa permissão no token e verifique de novo."
+          : `Não confirmado: ${cfError(subs)}.`,
+    });
+  }
+
   const price = NEURON_PRICES[setup.model];
   steps.push({
     key: "cota_gratuita",
@@ -372,7 +402,8 @@ async function fullSteps(): Promise<AiDiagnosticStep[]> {
 
 export async function runAiDiagnostic(kind: DiagnosticKind, source: "painel" | "api"): Promise<DiagnosticResult> {
   const steps = await connectionSteps();
-  const connected = steps.every((s) => s.ok || s.key === "modelo");
+  // O plano não confirmado não impede os testes (que ficam dentro dos tetos do app).
+  const connected = steps.every((s) => s.ok || s.key === "modelo" || s.key === "plano");
   if (kind !== "conexao" && connected) {
     steps.push(await quickStep());
     if (kind === "completo") {

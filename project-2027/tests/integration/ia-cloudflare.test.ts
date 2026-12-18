@@ -58,8 +58,10 @@ beforeAll(async () => {
 
 afterAll(async () => {
   vi.unstubAllGlobals();
-  // Outros arquivos de teste contam com o banco sem administrador (ativação inicial do painel).
+  // Outros arquivos de teste contam com o banco sem administrador (ativação inicial do painel) e
+  // com os contadores de consumo da IA zerados.
   await db.update(users).set({ role: "user" }).where(eq(users.id, admin.id));
+  await db.delete(apiUsage).where(eq(apiUsage.service, "ia"));
 });
 
 function configure(extra: Record<string, string> = {}) {
@@ -236,13 +238,15 @@ describe("diagnóstico e liberação pela administração", () => {
     script = [
       () => Response.json({ success: true, result: { id: "x", status: "active" } }),
       () => Response.json({ success: true, result: [{ name: "@cf/google/gemma-4-26b-a4b-it", properties: [{ property_id: "context_window", value: "256000" }, { property_id: "function_calling", value: "true" }, { property_id: "vision", value: "true" }] }] }),
+      // Assinaturas da conta: só o plano gratuito (nenhuma paga).
+      () => Response.json({ success: true, result: [{ price: 0, state: "Paid", rate_plan: { id: "free", public_name: "Free" } }] }),
     ];
     const res = await diagnosticGet(new NextRequest(url, { headers: { authorization: "Bearer segredo-dos-testes-0123456789abcdef" } }));
     expect(res.status).toBe(200);
     const body = (await res.json()) as Record<string, unknown> & { connection: { ok: boolean; steps: Array<{ key: string; ok: boolean }> } };
     expect(body).toMatchObject({ configured: true, provider: "cloudflare", publicEnabled: false, limits: { global: 7500, user: 750, free: 10000 } });
     expect(body.connection.ok).toBe(true);
-    expect(body.connection.steps.map((s) => s.key)).toEqual(["configuracao", "token", "modelo", "cota_gratuita"]);
+    expect(body.connection.steps.map((s) => s.key)).toEqual(["configuracao", "token", "modelo", "plano", "cota_gratuita"]);
     expect(JSON.stringify(body)).not.toContain("token-de-teste-cloudflare");
     expect(JSON.stringify(body)).not.toContain(ACCOUNT);
     // Sem tipo válido, nada roda.
@@ -254,11 +258,21 @@ describe("diagnóstico e liberação pela administração", () => {
     actAs(admin);
     expect(await toggleFlag("ia_externa", true)).toMatchObject({ ok: false });
     expect(await enableExternalAi(form({ termos: "on", licenca: "on" }))).toMatchObject({ ok: false, error: expect.stringMatching(/Confirme todos/) });
+    const all = { termos: "on", licenca: "on", privacidade: "on", menores: "on", diagnostico: "on", plano: "on" };
+    // Assinatura paga encontrada na conta: não libera.
     script = [
       () => Response.json({ success: true, result: { status: "active" } }),
       () => Response.json({ success: true, result: [{ name: "@cf/google/gemma-4-26b-a4b-it", properties: [] }] }),
+      () => Response.json({ success: true, result: [{ price: 5, state: "Paid", rate_plan: { id: "workers_paid", public_name: "Workers Paid" } }] }),
     ];
-    expect(await enableExternalAi(form({ termos: "on", licenca: "on", privacidade: "on", menores: "on", diagnostico: "on" }))).toMatchObject({ ok: true });
+    expect(await enableExternalAi(form(all))).toMatchObject({ ok: false, error: expect.stringMatching(/assinatura paga/) });
+    // Plano não confirmável pelo token (sem permissão de cobrança): vale a confirmação manual.
+    script = [
+      () => Response.json({ success: true, result: { status: "active" } }),
+      () => Response.json({ success: true, result: [{ name: "@cf/google/gemma-4-26b-a4b-it", properties: [] }] }),
+      () => Response.json({ success: false, errors: [{ code: 10000, message: "Authentication error" }] }, { status: 403 }),
+    ];
+    expect(await enableExternalAi(form(all))).toMatchObject({ ok: true });
     resetFlagCache();
     const [profile] = await db.select().from(profiles).where(eq(profiles.userId, adult.id));
     await consent(adult.id, "cloudflare");
