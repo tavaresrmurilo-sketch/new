@@ -49,9 +49,14 @@ O que a Apache 2.0 significa para o app:
 - **Transferência internacional (art. 33):** prevista na Política de Privacidade. As garantias vêm do DPA da Cloudflare, cuja aceitação deve ser conferida pelo titular da conta.
 - **Registro:** consumo por pessoa só em números, guardado por 90 dias. Diagnósticos usam apenas dados fictícios e também são guardados por 90 dias.
 
-## 4. Pendências antes de liberar ao público
+## 4. Pendências antes de liberar ao público (atualizado em 18/12/2026)
 
-1. Confirmar a aceitação do DPA da Cloudflare na conta (LGPD e transferência internacional).
-2. Confirmar que a conta da Cloudflare não tem Workers Paid. O diagnóstico do painel confere isso se o token tiver a permissão Account › Billing › Read.
-3. Definir na Vercel `PRIVACY_CONTROLLER` (quem é o controlador) e `PRIVACY_CONTACT` (canal do encarregado).
-4. Revisão jurídica recomendada (LGPD e ECA Digital), porque o app atende a partir de 13 anos.
+| Item | Situação |
+|---|---|
+| DPA da Cloudflare aceito na conta | **Revisão informada como concluída pelo proprietário** (18/12/2026) |
+| Conta só com o plano gratuito (sem Workers Paid) | **Confirmado pelo proprietário** no painel da Cloudflare (18/12/2026). O token ainda não tem Billing › Read, então o diagnóstico mostra "não confirmado" e a liberação pede a confirmação manual. |
+| `PRIVACY_CONTROLLER` e `PRIVACY_CONTACT` | Feito: publicados na Política de Privacidade |
+| Documentos de proteção de dados | Minutas em `docs/protecao-de-dados/` (RIPD, registro das operações, plano de incidentes), **aguardando revisão e aprovação** |
+| Decisão sobre licença e termos (este documento) | Pendente: é a confirmação "termos" e "licença" no cartão IA externa |
+| Revisão jurídica (LGPD e ECA Digital) | Pendente (recomendada) |
+| Teste completo com dados fictícios antes de liberar | O último aprovado foi em 18/12/2026, às 02:52 (13 de 13 etapas). Há um novo agendado para depois que o limite diário de testes liberar. |

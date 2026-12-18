@@ -1,0 +1,77 @@
+# Plano de resposta a incidentes de segurança com dados pessoais
+
+**Minuta para revisão do controlador e da assessoria jurídica.** Este documento não é parecer jurídico.
+
+Base legal: LGPD art. 48 e Resolução CD/ANPD nº 15/2024 (Regulamento de Comunicação de Incidente de Segurança).
+**Antes de aprovar, confira o texto vigente da resolução no site da ANPD**, porque prazos e formulário podem mudar.
+Inclui também a rotina de denúncias do ECA Digital (art. 28).
+
+## 1. Papéis
+
+| Papel | Quem [preencher] | Faz |
+|---|---|---|
+| Controlador | | Decide sobre a comunicação à ANPD e aos titulares |
+| Encarregado | | Coordena, registra e fala com a ANPD e com os titulares |
+| Responsável técnico | | Contém, investiga e corrige |
+| Assessoria jurídica | | Orienta avaliação, comunicação e autoridades |
+
+## 2. Como um incidente chega
+
+- **Pessoas:** central de suporte (inclusive a opção "Denúncia") e o contato do encarregado.
+- **Painel administrativo:** incidentes abertos automaticamente (por exemplo, falhas de e-mail em série), registro de erros (30 dias) e auditoria das ações (1 ano).
+- **Fornecedores:** alertas da Vercel, Neon, Brevo, Cloudflare e Google; alertas de segurança do repositório.
+
+## 3. Passo a passo
+
+1. **Registrar na hora.** Anote data e hora de conhecimento, quem relatou, o que se sabe e as primeiras ações. O prazo de comunicação conta a partir do conhecimento.
+2. **Conter.** Use o que couber:
+   - **Funções:** desligar no painel (Administração › Sistema) a IA externa, o cadastro, o link do profissional ou o Google Agenda.
+   - **Sessões:** revogar as de contas afetadas (painel › Usuários). Para encerrar as de todas, troque o `APP_SECRET`. Efeito colateral: os links de e-mail pendentes deixam de valer e as conexões do Google Agenda precisam ser refeitas, porque a chave que cifra os tokens vem dele.
+   - **Credenciais:** trocar as chaves expostas na Vercel (`CLOUDFLARE_API_TOKEN`, `BREVO_API_KEY`, `GOOGLE_CLIENT_SECRET`, senha do banco no Neon, `CRON_SECRET`, `E2E_OUTBOX_SECRET`) e publicar de novo.
+   - **Versão:** voltar para a versão anterior na Vercel ("Instant Rollback") se a causa for uma publicação.
+   - **Evidências:** preservar registros e cópias antes de apagar qualquer coisa.
+3. **Avaliar o risco.** Pela Resolução nº 15/2024, o incidente tende a ser de **risco ou dano relevante** quando pode afetar de forma significativa os direitos dos titulares e envolve ao menos um destes:
+   - dados sensíveis;
+   - dados de crianças, adolescentes ou idosos;
+   - dados financeiros ou de autenticação;
+   - dados protegidos por sigilo;
+   - tratamento em larga escala.
+
+   **No PROJECT 2027, quase todo incidente com dados pessoais deve ser tratado como relevante**, porque o app trata dados de saúde e de adolescentes.
+4. **Comunicar, se relevante:**
+   - **à ANPD**, pelo formulário oficial, em até **3 dias úteis** do conhecimento;
+   - **aos titulares**, no mesmo prazo, por e-mail e com aviso no app, em linguagem simples. Para adolescentes, avise também o responsável vinculado.
+
+   Conteúdo mínimo (LGPD art. 48, § 1º): natureza dos dados afetados; titulares envolvidos; medidas técnicas e de segurança usadas; riscos; motivo da demora, se houver; medidas tomadas para reverter ou mitigar.
+
+   **[revisar]** Se o controlador se enquadrar como agente de pequeno porte (Resolução CD/ANPD nº 2/2022), confira se há prazo diferenciado. Isso pode não valer para tratamento de alto risco, como dados de saúde de adolescentes.
+5. **Corrigir e recuperar.** Elimine a causa; se preciso, restaure dados pelas cópias do Neon (o período disponível depende do plano); confirme que o app voltou ao normal.
+6. **Guardar o registro por pelo menos 5 anos**, inclusive dos incidentes não comunicados, com a justificativa da avaliação.
+7. **Revisar.** Registre as lições aprendidas e atualize o RIPD e este plano.
+
+## 4. Modelo de registro
+
+| Campo | Preencher |
+|---|---|
+| Data e hora do incidente (estimada) e do conhecimento | |
+| Como foi descoberto | |
+| Dados e titulares afetados (quantidade aproximada; há adolescentes? dados de saúde?) | |
+| Causa provável | |
+| Medidas de contenção e correção (com horários) | |
+| Avaliação de risco relevante (sim/não e por quê) | |
+| Comunicação à ANPD (data e protocolo) | |
+| Comunicação aos titulares e responsáveis (data e meio) | |
+| Encerramento e lições aprendidas | |
+
+## 5. Denúncias de violação de direitos de crianças e adolescentes (ECA Digital, art. 28)
+
+1. As denúncias chegam pela central de suporte (opção "Denúncia") e aparecem primeiro na fila do painel. Responda em até 1 dia útil **[revisar prazo]**.
+2. Preserve o que foi relatado, sem compartilhar com quem não precisa. Em caso de risco imediato, oriente a procurar ajuda (SAMU 192, polícia 190, Disque 100).
+3. Se houver indício de crime ou de violação grave, comunique às autoridades competentes, como pede o parágrafo único do art. 28, conforme regulamento.
+   - Exemplos: Polícia Federal, Ministério Público, Conselho Tutelar.
+   - **[revisar]** Quem fará a comunicação e por qual canal.
+4. Se envolver um link de profissional, revogue o link na hora.
+5. Se envolver o painel da família (por exemplo, supervisão abusiva), avalie encerrar o vínculo pelo painel administrativo com a assessoria jurídica. Avise o adolescente de forma adequada à idade.
+6. Registre a denúncia e o encaminhamento.
+
+Ponto de atenção: o app **não tem conversa entre usuários nem conteúdo publicado por terceiros**, o que reduz os casos possíveis. Ainda assim, o canal precisa ser acompanhado.
