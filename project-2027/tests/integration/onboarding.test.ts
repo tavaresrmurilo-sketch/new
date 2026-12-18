@@ -70,7 +70,9 @@ describe("configuração inicial personalizada", () => {
   it("menor de idade: objetivos de perda de peso são descartados, mesmo enviados à força", async () => {
     const teen = await register({ birthDate: birthDateForAge(15), guardianConsent: "on" });
     actAs(teen);
-    expect(await completeOnboarding(onboardingForm({ goals: ["perder_peso"] }))).toEqual({ ok: false, error: "Escolha pelo menos um objetivo." });
+    // Objetivos são opcionais: o de perda de peso é descartado e a conta segue sem objetivo.
+    await expectRedirect(completeOnboarding(onboardingForm({ goals: ["perder_peso"] })), "/hoje");
+    expect((await profileOf(teen.id)).goals).toEqual([]);
     await expectRedirect(completeOnboarding(onboardingForm({ goals: ["perder_peso", "energia", "sono"] })), "/hoje");
     expect((await profileOf(teen.id)).goals).toEqual(["energia", "sono"]);
   });
@@ -99,12 +101,13 @@ describe("configuração inicial personalizada", () => {
     expect((await profileOf(user.id)).gymTime).toBe("07:00");
   });
 
-  it("valida a rotina (pelo menos um dia de treino, horários válidos) e exige login", async () => {
+  it("valida a rotina (horários válidos; dias de treino opcionais) e exige login", async () => {
     const user = await register();
     actAs(user);
-    expect(await completeOnboarding(onboardingForm({ gymDays: [] }))).toEqual({ ok: false, error: "Escolha pelo menos um dia de treino." });
     expect(await completeOnboarding(onboardingForm({ wakeTime: "25:00" }))).toMatchObject({ ok: false });
     expect((await db.select().from(profiles).where(eq(profiles.userId, user.id))).length).toBe(0);
+    await expectRedirect(completeOnboarding(onboardingForm({ gymDays: [] })), "/hoje");
+    expect((await profileOf(user.id)).gymDays).toEqual([]);
     signOut();
     await expectRedirect(completeOnboarding(onboardingForm()), "/entrar");
   });

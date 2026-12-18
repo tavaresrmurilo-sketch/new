@@ -10,6 +10,7 @@ import { getSession } from "@/lib/auth/session";
 import { appSecret } from "@/lib/env";
 import { normalizeReferralCode } from "@/lib/referral-rules";
 import { REFERRAL_COOKIE } from "@/lib/referrals";
+import { EmailCodeForm } from "../acesso-forms";
 import { GoogleButton, OrDivider, RegisterForm } from "../auth-forms";
 
 export const metadata: Metadata = { title: "Criar conta" };
@@ -28,7 +29,9 @@ export default async function RegisterPage({ searchParams }: PageProps<"/cadastr
       <p className="mt-3 text-base leading-relaxed text-muted">
         {state === "closed"
           ? "Novos cadastros estão temporariamente fechados. Tente novamente mais tarde."
-          : "Grátis. Alimentação, treinos, hidratação, sono e hábitos organizados no seu ritmo."}
+          : emailAvailable()
+            ? "Grátis e em menos de um minuto: só o seu e-mail e a data de nascimento. O resto você ajusta depois."
+            : "Grátis. Alimentação, treinos, hidratação, sono e hábitos organizados no seu ritmo."}
       </p>
       {state !== "closed" && (
         <div className="mt-8">
@@ -38,7 +41,11 @@ export default async function RegisterPage({ searchParams }: PageProps<"/cadastr
               <OrDivider />
             </>
           )}
-          <RegisterForm needsCode={state === "code"} formToken={issueFormToken(appSecret(), "signup")} emailMode={emailAvailable()} referralCode={referralCode} />
+          {emailAvailable() ? (
+            <EmailCodeForm intent="cadastro" formToken={issueFormToken(appSecret(), "signup")} referralCode={referralCode} />
+          ) : (
+            <RegisterForm needsCode={state === "code"} formToken={issueFormToken(appSecret(), "signup")} emailMode={false} referralCode={referralCode} />
+          )}
         </div>
       )}
       <p className="mt-8 text-center text-sm text-muted">

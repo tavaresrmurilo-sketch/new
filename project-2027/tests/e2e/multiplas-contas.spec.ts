@@ -1,7 +1,7 @@
 import { devices, type Browser, type Page } from "@playwright/test";
-import { birthDateForAge, E2E } from "./env";
+import { E2E } from "./env";
 import { expect, serverAction, test } from "./fixtures";
-import { linkFromInbox } from "./mail";
+import { signUpWithCode } from "./signup";
 
 /**
  * Várias contas usando o app ao mesmo tempo (aparelhos diferentes): cada uma vê só os próprios
@@ -31,26 +31,11 @@ test.describe("Várias contas ao mesmo tempo", () => {
 
   async function signUp(page: Page, n: number, close: () => Promise<void>): Promise<{ page: Page; close: () => Promise<void> }> {
     const email = `simultanea.${n}.${Date.now().toString(36)}@example.com`;
-    await page.goto("/cadastro");
-    const loaded = Date.now();
-    await page.fill("#name", `Pessoa ${n}`);
-    await page.fill("#email", email);
-    await page.fill("#password", `simultanea-${n}-2027`);
-    await page.fill("#birthDate", birthDateForAge(20 + n));
-    await page.check("#acceptTerms");
-    await page.check("#healthConsent");
-    await page.waitForTimeout(Math.max(0, 3_600 - (Date.now() - loaded)));
-    await page.locator("button[type=submit]").click();
-    await page.waitForURL(/\/(onboarding|confirme-seu-email)/);
-    if (page.url().includes("confirme-seu-email")) {
-      await page.goto(await linkFromInbox(page.request, email, "/verificar-email"));
-      await page.getByRole("button", { name: "Confirmar meu e-mail" }).click();
-      await page.waitForURL("**/onboarding");
-    }
-    await page.getByText("Saúde e bem-estar", { exact: true }).click();
-    for (let i = 0; i < 4; i++) await page.getByRole("button", { name: "Continuar" }).click();
-    await page.getByRole("button", { name: "Começar" }).click();
-    await page.waitForURL("**/hoje");
+    await signUpWithCode(page, { email, age: 20 + n });
+    // Nome de cada conta (o inicial vem do e-mail): ajuda a conferir que nada se mistura.
+    await page.goto("/ajustes#perfil");
+    await page.fill("#s-name", `Pessoa ${n}`);
+    await serverAction(page, () => page.getByRole("button", { name: "Salvar perfil" }).click());
     return { page, close };
   }
 

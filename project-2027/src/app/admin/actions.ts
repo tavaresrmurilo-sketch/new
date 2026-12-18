@@ -407,7 +407,7 @@ export async function runAiDiagnosticAction(kind: DiagnosticKind): Promise<Actio
  */
 export async function enableExternalAi(formData: FormData): Promise<ActionResult> {
   const admin = await requireAdmin();
-  const required = ["termos", "licenca", "privacidade", "menores", "diagnostico", "plano"] as const;
+  const required = ["termos", "licenca", "privacidade", "menores", "diagnostico", "plano", "protecao_dados"] as const;
   if (required.some((k) => formData.get(k) !== "on")) return fail("Confirme todos os requisitos para liberar a IA externa.");
   const last = await runAiDiagnostic("conexao", "painel");
   const plan = last.steps.find((s) => s.key === "plano");

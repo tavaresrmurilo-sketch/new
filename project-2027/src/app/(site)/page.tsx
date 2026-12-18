@@ -29,7 +29,7 @@ import { normalizeReferralCode } from "@/lib/referral-rules";
 import { findReferrer } from "@/lib/referrals";
 import { FeatureTour } from "./_components/feature-tour";
 import { InstallButton } from "./_components/install-button";
-import { DESCRIPTION, FAQ, SLOGAN, STEPS, structuredData, TOUR } from "./_components/landing-content";
+import { DESCRIPTION, FAQ, PRICING, SLOGAN, STEPS, structuredData, TOUR } from "./_components/landing-content";
 import { PhoneScreen } from "./_components/phone-screen";
 import { ShareButtons } from "./_components/share-buttons";
 
@@ -45,7 +45,7 @@ export const metadata: Metadata = {
 };
 
 const BENEFITS = [
-  { icon: UserRound, title: "Do seu jeito", text: "A configuração inicial considera objetivos, idade, rotina, local de treino e preferências alimentares." },
+  { icon: UserRound, title: "Do seu jeito", text: "Comece só com o e-mail. Depois, se quiser, conte seus objetivos, rotina, local de treino e preferências alimentares." },
   { icon: Sparkles, title: "Grátis e sem anúncios", text: "Crie a conta e use o app sem pagar nada e sem propaganda atrapalhando a sua rotina." },
   {
     icon: HeartPulse,
@@ -59,7 +59,7 @@ const BENEFITS = [
 
 const SECURITY = [
   { icon: Lock, title: "Conta isolada", text: "Cada pessoa só acessa os próprios registros. Treinos, refeições e sono não aparecem para mais ninguém." },
-  { icon: ShieldCheck, title: "Proteção no acesso", text: "Senhas guardadas de forma criptografada, sessões seguras e bloqueio de cadastros automáticos e tentativas abusivas." },
+  { icon: ShieldCheck, title: "Proteção no acesso", text: "Entrada por código de uso único no e-mail (sem senha para vazar), sessões seguras e bloqueio de cadastros automáticos e tentativas abusivas." },
   { icon: HeartPulse, title: "Dados de saúde com autorização", text: "Os dados de saúde só são usados para personalizar o app, com a sua autorização no cadastro." },
   { icon: Server, title: "Banco de dados no Brasil", text: "Os dados ficam em São Paulo. Sem anúncios e sem venda de dados para ninguém." },
   { icon: Download, title: "Leve seus dados", text: "Baixe uma cópia completa dos seus registros quando quiser, em Ajustes › Seus dados." },
@@ -150,7 +150,7 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
             </LinkButton>
           </div>
           <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted">
-            {["Grátis e sem anúncios", "iPhone, Android e computador", "Seus dados são seus"].map((item) => (
+            {["Grátis e sem anúncios", "Cadastro em 1 minuto, sem senha", "iPhone, Android e computador"].map((item) => (
               <li key={item} className="flex items-center gap-2">
                 <Check className="size-4 text-accent-bright" aria-hidden />
                 {item}
@@ -163,7 +163,7 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
       </section>
 
       <section className="reveal mx-auto max-w-6xl px-5 py-14 sm:px-8" aria-labelledby="como-funciona">
-        <SectionTitle id="como-funciona" eyebrow="Como funciona" title="Três passos e o seu plano está pronto" />
+        <SectionTitle id="como-funciona" eyebrow="Como funciona" title="Comece em menos de um minuto" />
         <ol className="mt-10 grid gap-4 md:grid-cols-3">
           {STEPS.map((step, i) => (
             <li key={step.title} className="card-sheen relative rounded-[var(--radius-card)] border border-line bg-surface p-6">
@@ -197,6 +197,49 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
             </li>
           ))}
         </ul>
+      </section>
+
+      <section id="planos" className="reveal mx-auto max-w-6xl scroll-mt-6 px-5 py-14 sm:px-8" aria-labelledby="planos-titulo">
+        <SectionTitle id="planos-titulo" eyebrow="Planos" title="Comece grátis" text="Tudo o que existe hoje no app é gratuito. O Premium está previsto e ainda não é cobrado." />
+        <div className="mt-10 grid gap-4 md:grid-cols-2">
+          <div className="card-sheen relative flex flex-col rounded-[var(--radius-card)] border border-accent-line bg-surface p-6">
+            <p className="label-caps text-accent-bright">{PRICING.free.name}</p>
+            <p className="mt-3 flex items-baseline gap-2">
+              <span className="num text-5xl font-extrabold text-fg">{PRICING.free.price}</span>
+              <span className="text-sm text-muted">{PRICING.free.period}</span>
+            </p>
+            <ul className="mt-5 flex-1 space-y-2.5 text-sm text-muted">
+              {PRICING.free.points.map((point) => (
+                <li key={point} className="flex gap-2.5">
+                  <Check className="mt-0.5 size-4 shrink-0 text-accent-bright" aria-hidden />
+                  {point}
+                </li>
+              ))}
+            </ul>
+            <LinkButton href={signupHref} className="mt-6 w-full" data-cta="planos">
+              Criar conta grátis
+            </LinkButton>
+          </div>
+          <div className="card-sheen relative flex flex-col rounded-[var(--radius-card)] border border-line bg-surface p-6">
+            <div className="flex items-center justify-between gap-3">
+              <p className="label-caps text-gold">{PRICING.premium.name}</p>
+              <span className="rounded-full bg-gold/15 px-2.5 py-0.5 text-[11px] font-semibold text-gold">{PRICING.premium.status}</span>
+            </div>
+            <p className="mt-3 flex items-baseline gap-2">
+              <span className="num text-5xl font-extrabold text-fg">{PRICING.premium.price}</span>
+              <span className="text-sm text-muted">{PRICING.premium.period}</span>
+            </p>
+            <ul className="mt-5 flex-1 space-y-2.5 text-sm text-muted">
+              {PRICING.premium.points.map((point) => (
+                <li key={point} className="flex gap-2.5">
+                  <Sparkles className="mt-0.5 size-4 shrink-0 text-gold" aria-hidden />
+                  {point}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-6 rounded-2xl border border-line bg-surface-2 px-4 py-3 text-xs leading-relaxed text-dim">{PRICING.premium.note}</p>
+          </div>
+        </div>
       </section>
 
       <section id="seguranca" className="reveal mx-auto max-w-6xl scroll-mt-6 px-5 py-14 sm:px-8" aria-labelledby="seguranca-titulo">

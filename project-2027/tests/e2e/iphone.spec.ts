@@ -188,18 +188,19 @@ test.describe("iPhone 13 Pro Max — sem login", () => {
   test("cadastro: teclados certos, sem zoom nos campos e sem rolagem lateral", async ({ page }) => {
     await page.goto("/cadastro");
     await expect(page.locator("#email")).toHaveAttribute("inputmode", "email");
-    await expect(page.locator("#birthDate")).toHaveAttribute("type", "date");
-    await expect(page.locator("#password")).toHaveAttribute("autocomplete", "new-password");
+    await expect(page.locator("#email")).toHaveAttribute("autocomplete", "email");
+    await expect(page.locator("#password")).toHaveCount(0);
     expect(await smallFields(page)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   });
 
-  test("entrar: teclado de e-mail, senha salva no iCloud e sem zoom nos campos", async ({ page }) => {
+  test("entrar: teclado de e-mail, código com preenchimento automático e senha opcional do iCloud", async ({ page }) => {
     await page.goto("/entrar");
     const email = page.locator("#email");
     await expect(email).toHaveAttribute("type", "email");
     await expect(email).toHaveAttribute("autocomplete", /^(email|username)$/);
-    await expect(page.locator("#password")).toHaveAttribute("autocomplete", "current-password");
+    await page.getByText("Prefere entrar com a sua senha?").click();
+    await expect(page.locator("#senha-password")).toHaveAttribute("autocomplete", "current-password");
     expect(await smallFields(page)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   });

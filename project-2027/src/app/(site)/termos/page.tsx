@@ -62,10 +62,10 @@ export default function TermsPage() {
         <ul>
           <li>Informe dados verdadeiros, em especial a data de nascimento: ela define as recomendações adequadas à sua idade.</li>
           <li>
-            Cada conta é pessoal e intransferível. Guarde sua senha com cuidado; se suspeitar de acesso indevido, troque a senha (ou peça uma nova em “Esqueci minha
-            senha”) e use “Sair de todos os aparelhos” em Ajustes › Segurança.
+            Cada conta é pessoal e intransferível. O acesso é feito com um código de uso único enviado ao seu e-mail (ou pelo Google): mantenha seu e-mail
+            protegido e nunca passe o código para outra pessoa. Se criar uma senha, guarde-a com cuidado. Se suspeitar de acesso indevido, use “Sair de todos os
+            aparelhos” em Ajustes › Segurança.
           </li>
-          <li>Quando o envio de e-mails está ativo, contas novas precisam confirmar o e-mail antes de entrar. Você também pode entrar com o Google, se disponível.</li>
           <li>Você pode exportar seus dados ou excluir a conta a qualquer momento, em Ajustes.</li>
         </ul>
       </LegalSection>

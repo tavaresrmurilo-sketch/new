@@ -252,6 +252,24 @@ export const emailLog = pgTable(
   (t) => [index("email_log_created_idx").on(t.createdAt), index("email_log_test_to_idx").on(t.testTo)],
 );
 
+/**
+ * Código de acesso enviado por e-mail (entrar ou criar conta sem senha): 6 dígitos, válido por
+ * 10 minutos, uso único e no máximo 5 tentativas. Guarda só HMACs (do e-mail e do código).
+ */
+export const loginCodes = pgTable(
+  "login_codes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    emailHash: text("email_hash").notNull(),
+    codeHash: text("code_hash").notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("login_codes_email_idx").on(t.emailHash, t.createdAt)],
+);
+
 export const authAttempts = pgTable(
   "auth_attempts",
   {
@@ -304,6 +322,9 @@ export const profiles = pgTable("profiles", {
   equipment: text("equipment").array().notNull().default(sql`'{}'::text[]`),
   /** Limitações ou cuidados informados pela pessoa (texto livre, opcional). */
   limitations: text("limitations"),
+  /** Peso (kg) e altura (cm), opcionais. Para menores, nunca usados em metas ou comparações. */
+  weightKg: real("weight_kg"),
+  heightCm: smallint("height_cm"),
   /** Preferências de interface: cartões da tela Hoje e avisos dispensados. */
   uiPrefs: jsonb("ui_prefs").$type<UiPrefs>().notNull().default(sql`'{}'::jsonb`),
   aiEnabled: boolean("ai_enabled").notNull().default(true),

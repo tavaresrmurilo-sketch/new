@@ -23,6 +23,7 @@ export function firstName(name: string | null | undefined): string {
 
 type Block =
   | { kind: "p"; text: string }
+  | { kind: "code"; code: string }
   | { kind: "button"; label: string; url: string }
   | { kind: "link"; before: string; label: string; url: string }
   | { kind: "small"; text: string }
@@ -52,6 +53,9 @@ function baseUrl(): string {
 }
 
 function blockHtml(b: Block): string {
+  if (b.kind === "code") {
+    return `<p style="margin:22px 0 20px;padding:18px 0;border-radius:14px;background:${COLORS.note};text-align:center;font-family:'SF Mono',Menlo,Consolas,monospace;font-size:34px;font-weight:800;letter-spacing:10px;color:${COLORS.heading}">${escapeHtml(b.code)}</p>`;
+  }
   if (b.kind === "button") {
     const url = escapeHtml(b.url);
     return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0 20px"><tr><td style="border-radius:12px;background-color:${COLORS.button};background-image:linear-gradient(135deg,${COLORS.buttonFrom},${COLORS.button})"><a href="${url}" target="_blank" style="display:inline-block;padding:14px 26px;font-family:${FONT};font-size:16px;font-weight:700;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:12px">${escapeHtml(b.label)}</a></td></tr></table>
@@ -96,7 +100,7 @@ ${blocks.map(blockHtml).join("\n")}
   const text = [
     heading,
     "",
-    ...blocks.map((b) => (b.kind === "button" ? `${b.label}: ${b.url}` : b.kind === "link" ? `${b.before} ${b.label}: ${b.url}` : b.text)),
+    ...blocks.map((b) => (b.kind === "code" ? `Código: ${b.code}` : b.kind === "button" ? `${b.label}: ${b.url}` : b.kind === "link" ? `${b.before} ${b.label}: ${b.url}` : b.text)),
     "",
     "—",
     footer,
@@ -106,6 +110,22 @@ ${blocks.map(blockHtml).join("\n")}
 }
 
 const FOOTER = "PROJECT 2027 — saúde, alimentação, treinos e hábitos. Este é um e-mail automático; não é preciso responder.";
+
+/** Código de acesso (entrar ou criar conta). O código vai no assunto para aparecer na notificação. */
+export function loginCodeEmail(code: string): RenderedEmail {
+  return render(
+    `${code} é o seu código do PROJECT 2027`,
+    "Use este código para entrar ou criar sua conta. Ele vale por 10 minutos.",
+    "Seu código de acesso",
+    [
+      { kind: "p", text: "Digite este código na tela do PROJECT 2027 para continuar:" },
+      { kind: "code", code },
+      { kind: "small", text: "Ele vale por 10 minutos e só pode ser usado uma vez. Nunca peça nem passe este código para outra pessoa: a equipe do PROJECT 2027 nunca vai pedir." },
+      { kind: "note", text: "Se não foi você que pediu, ignore este e-mail. Ninguém entra na sua conta sem o código." },
+    ],
+    FOOTER,
+  );
+}
 
 export function verificationEmail(name: string, url: string): RenderedEmail {
   return render(

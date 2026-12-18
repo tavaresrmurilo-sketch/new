@@ -62,15 +62,52 @@ export const TOUR: TourItem[] = [
 ];
 
 export const STEPS = [
-  { title: "Crie sua conta grátis", text: "Só nome, e-mail, senha e data de nascimento. Leva menos de um minuto." },
-  { title: "Conte como é a sua rotina", text: "Objetivos, nível, onde você treina, horários e preferências alimentares, em poucas telas." },
-  { title: "Receba o seu plano", text: "Treinos, refeições, hábitos e lembretes montados para você, prontos para ajustar quando quiser." },
+  { title: "Crie sua conta em 1 minuto", text: "Só e-mail e data de nascimento. Você entra com um código enviado ao e-mail, sem senha para lembrar." },
+  { title: "Comece pelo que importa", text: "Registre água, treinos, refeições e sono desde o primeiro dia. Objetivos, rotina e preferências você conta quando quiser." },
+  { title: "Veja a evolução", text: "Lembretes na hora certa, relatórios da semana e conquistas mostram o quanto você já avançou." },
 ];
+
+/** Planos. O Premium ainda não está à venda: nenhuma cobrança é feita (ver `lib/plans`). */
+export const PRICING = {
+  free: {
+    name: "Free",
+    price: "R$ 0",
+    period: "para sempre",
+    points: [
+      "Treinos e fichas do seu instrutor, com importação por foto ou PDF",
+      "Plano alimentar da semana, 200+ receitas e lista de compras",
+      "Hidratação, sono, hábitos e lembretes no celular",
+      "Evolução, relatórios da semana e do mês e conquistas",
+      "Assistente no modo básico, com os seus dados do app",
+    ],
+  },
+  premium: {
+    name: "Premium",
+    price: "R$ 19,90",
+    period: "por mês",
+    status: "Em breve · ainda sem cobrança",
+    points: [
+      "Tudo do Free",
+      "Assistente com inteligência artificial, dentro de um limite diário de uso (só para maiores de 18 anos, depois de liberado)",
+      "Personalização e relatórios avançados",
+      "Integrações avançadas",
+    ],
+    note: "O Premium ainda não está à venda. Quando estiver, avisaremos antes, e nada do que é gratuito hoje deixa de ser.",
+  },
+} as const;
 
 export type Faq = { q: string; a: string };
 
 export const FAQ: Faq[] = [
   { q: "O PROJECT 2027 é gratuito?", a: "Sim. Criar a conta e usar o app é gratuito e sem anúncios." },
+  {
+    q: "Vai existir um plano pago?",
+    a: "Está previsto o Premium, por R$ 19,90 por mês, com recursos extras. Ele ainda não está à venda e nenhuma cobrança é feita. Quando for lançado, avisaremos antes, e tudo o que é gratuito hoje continua gratuito.",
+  },
+  {
+    q: "Como eu entro no app?",
+    a: "Com o seu e-mail: enviamos um código de 6 dígitos, válido por 10 minutos e de uso único. Não há senha para lembrar. Também dá para entrar com o Google.",
+  },
   {
     q: "Preciso baixar na App Store ou no Google Play?",
     a: "Não. O PROJECT 2027 funciona direto no navegador e pode ser instalado na tela inicial do celular, como um aplicativo. Instalado, ele abre em tela cheia e pode enviar lembretes.",
@@ -89,11 +126,11 @@ export const FAQ: Faq[] = [
   },
   {
     q: "Quem pode usar?",
-    a: "Pessoas a partir de 13 anos. De 13 a 17 anos, o cadastro pede a ciência e a concordância do responsável legal, e o app segue regras próprias para a idade: nada de dietas restritivas, contagem de calorias ou metas de emagrecimento.",
+    a: "Pessoas a partir de 13 anos. De 13 a 17 anos, o cadastro pede a autorização do responsável legal, que pode acompanhar a conta pelo painel da família, e o app segue regras próprias para a idade: nada de dietas restritivas, contagem de calorias ou metas de emagrecimento.",
   },
   {
     q: "Como os meus dados de saúde são protegidos?",
-    a: "Cada conta é isolada e só você acessa os seus registros. A senha é guardada de forma criptografada, o banco de dados fica no Brasil (São Paulo) e não há anúncios nem venda de dados. Em Ajustes › Seus dados, você baixa uma cópia de tudo ou exclui a conta quando quiser.",
+    a: "Cada conta é isolada e só você acessa os seus registros. O acesso é por código de uso único enviado ao seu e-mail, o banco de dados fica no Brasil (São Paulo) e não há anúncios nem venda de dados. Em Ajustes › Seus dados, você baixa uma cópia de tudo ou exclui a conta quando quiser.",
   },
   {
     q: "O app substitui médico, nutricionista ou profissional de educação física?",

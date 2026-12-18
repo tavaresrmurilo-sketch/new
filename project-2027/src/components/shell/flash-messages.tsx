@@ -7,6 +7,7 @@ import { toast } from "sonner";
 const MESSAGES: Record<string, Record<string, string>> = {
   email: { confirmado: "E-mail confirmado. Obrigado!" },
   senha: { alterada: "Senha alterada. Os outros aparelhos foram desconectados." },
+  bemvindo: { "1": "Conta pronta! Ajuste objetivos, rotina e alimentação quando quiser, em Ajustes." },
 };
 
 /** Mostra uma vez as confirmações que chegam pela URL (ex.: ?email=confirmado) e limpa o endereço. */

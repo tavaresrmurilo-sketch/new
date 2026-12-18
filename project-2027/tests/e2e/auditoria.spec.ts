@@ -43,6 +43,8 @@ const ROUTES = [
   "/ajuda",
   "/ajuda/contato",
   "/ajuda/solicitacoes",
+  "/personalizar",
+  "/familia",
 ];
 
 // Termos das primeiras versões (esportes de um usuário específico) que não podem aparecer para ninguém.
@@ -126,5 +128,27 @@ test.describe("Auditoria de telas", () => {
 
     if (process.env.E2E_SCREENSHOTS) writeFileSync(`${process.env.E2E_SCREENSHOTS}/auditoria-${info.project.name}.txt`, [...problems, "--- observações ---", ...notes].join("\n"));
     expect(problems).toEqual([]);
+  });
+
+  test("nenhum link interno quebrado em todas as telas", async ({ page }, info) => {
+    test.skip(info.project.name !== "android", "Uma vez só (os links são os mesmos em todos os aparelhos).");
+    test.setTimeout(600_000);
+    const links = new Map<string, string>();
+    for (const route of ROUTES) {
+      await page.goto(route);
+      for (const href of await page.locator('a[href^="/"]').evaluateAll((els) => els.map((a) => a.getAttribute("href") ?? ""))) {
+        const path = href.split("#")[0]!;
+        // Downloads e páginas que mudam algo ao abrir ficam de fora.
+        if (!path || path.startsWith("/api/") || path.startsWith("/notificacoes/abrir/") || links.has(path)) continue;
+        links.set(path, route);
+      }
+    }
+    const broken: string[] = [];
+    for (const [path, from] of links) {
+      const res = await page.request.get(path, { maxRedirects: 5 });
+      if (res.status() >= 400) broken.push(`${path} (em ${from}): HTTP ${res.status()}`);
+    }
+    expect(links.size).toBeGreaterThan(30);
+    expect(broken).toEqual([]);
   });
 });

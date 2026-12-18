@@ -3,7 +3,7 @@
 **Minuta para revisão do controlador e da assessoria jurídica.** Este documento não é parecer jurídico e não declara
 conformidade. Base: LGPD art. 5º, XVII, e art. 38 (inclusive dados sensíveis); ECA Digital (Lei nº 15.211/2025),
 art. 16, parágrafo único (mapa de riscos e relatório de impacto para dados de crianças e adolescentes).
-Situação descrita: versão `36d04d2`, 18/12/2026.
+Situação descrita: versão 1.0, 18/12/2026.
 
 | Campo | Valor |
 |---|---|
@@ -57,6 +57,9 @@ Escala: probabilidade (P) e impacto (I) baixo, médio ou alto. O risco residual 
 | R11 | Guardar dados além do necessário | Baixa | Médio | Prazos definidos e tarefa diária de limpeza | Baixo |
 | R12 | Incidente sem resposta rápida nem comunicação | Média | Alto | Registro de erros, incidentes de e-mail e auditoria; [plano de incidentes](plano-de-incidentes.md) (minuta) | Médio até o plano ser aprovado e treinado |
 | R13 | Transferência internacional sem instrumento adequado | Média | Médio | Prevista na Política; contratos e DPAs dos fornecedores | **A definir** na revisão (art. 33) |
+| R14 | Acesso sem senha: quem controla o e-mail controla a conta; tentativa de adivinhar o código | Média | Alto | Código de 6 dígitos, 10 minutos, uso único, 5 tentativas por código; limites por e-mail (hora e dia) e por rede; códigos guardados só como HMAC; aviso no e-mail para nunca repassar o código; senha opcional e aparelhos conectados em Ajustes | Médio (depende da segurança do e-mail da pessoa) |
+| R15 | Peso e altura de adolescentes sem necessidade | Média | Médio | Campos opcionais e recolhidos para menores; nunca usados em metas, comparações ou na IA; apagáveis em Ajustes | Baixo (a revisão deve decidir se o campo deve existir para menores) |
+| R16 | Envio de códigos indisponível (limite diário da Brevo ou falha) impede o acesso | Média | Médio | Limite diário configurado, mensagem clara, acesso pelo Google e pela senha opcional | Médio (ver capacidade de e-mails no relatório de lançamento) |
 
 ## 5. Plano de ação
 

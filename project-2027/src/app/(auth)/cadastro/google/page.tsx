@@ -5,14 +5,16 @@ import { redirect } from "next/navigation";
 import { GOOGLE_SIGNUP_COOKIE, openPendingSignup } from "@/lib/auth/google-login";
 import { registrationState } from "@/lib/auth/registration";
 import { getSession } from "@/lib/auth/session";
-import { emailAvailable } from "@/lib/email/send";
-import { GoogleSignupForm } from "../../auth-forms";
+import { REFERRAL_COOKIE } from "@/lib/referrals";
+import { normalizeReferralCode } from "@/lib/referral-rules";
+import { CompleteSignupForm } from "../../acesso-forms";
 
 export const metadata: Metadata = { title: "Concluir cadastro", robots: { index: false } };
 
 export default async function GoogleSignupPage() {
   if (await getSession()) redirect("/hoje");
-  const identity = openPendingSignup((await cookies()).get(GOOGLE_SIGNUP_COOKIE)?.value);
+  const jar = await cookies();
+  const identity = openPendingSignup(jar.get(GOOGLE_SIGNUP_COOKIE)?.value);
   const state = registrationState();
   return (
     <div>
@@ -30,9 +32,9 @@ export default async function GoogleSignupPage() {
         <p className="mt-6 rounded-2xl border border-line bg-surface px-4 py-3 text-sm text-muted">Novos cadastros estão temporariamente fechados.</p>
       ) : (
         <>
-          <p className="mt-3 text-base leading-relaxed text-muted">Falta pouco para criar sua conta com o Google. Precisamos da sua data de nascimento e dos aceites.</p>
+          <p className="mt-3 text-base leading-relaxed text-muted">Falta pouco para criar sua conta com o Google: só a sua data de nascimento e os aceites.</p>
           <div className="mt-8">
-            <GoogleSignupForm name={identity.name ?? ""} email={identity.email} needsCode={state === "code"} emailMode={emailAvailable()} />
+            <CompleteSignupForm via="google" email={identity.email} needsCode={state === "code"} referralCode={normalizeReferralCode(jar.get(REFERRAL_COOKIE)?.value)} />
           </div>
         </>
       )}

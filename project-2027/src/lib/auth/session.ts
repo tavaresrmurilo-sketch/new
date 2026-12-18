@@ -30,7 +30,7 @@ export type SessionUser = {
   deletionScheduledFor: Date | null;
 };
 
-export type SessionMethod = "senha" | "google" | "link";
+export type SessionMethod = "senha" | "google" | "link" | "codigo";
 
 export async function createSession(userId: string, method: SessionMethod = "senha"): Promise<void> {
   const token = randomToken(32);

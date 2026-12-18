@@ -41,7 +41,7 @@ export const PLANS: Record<PlanKey, { label: string; description: string; entitl
   },
   premium: {
     label: "Premium",
-    description: "Recursos avançados (cobrança ainda não ativada).",
+    description: "Recursos avançados por R$ 19,90/mês (em breve; cobrança ainda não ativada).",
     entitlements: [
       "treinos_basicos",
       "hidratacao",
@@ -57,6 +57,9 @@ export const PLANS: Record<PlanKey, { label: string; description: string; entitl
     ],
   },
 };
+
+/** Preço previsto do Premium, só para exibição: não há meio de pagamento integrado. */
+export const PREMIUM_PRICE_LABEL = "R$ 19,90/mês";
 
 /** Enquanto não houver cobrança, nada é restringido. */
 export const PREMIUM_ENFORCED = false;

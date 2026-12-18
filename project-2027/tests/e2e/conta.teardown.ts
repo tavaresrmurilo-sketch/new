@@ -10,9 +10,15 @@ teardown("exclui a conta e todos os dados pelo app", async ({ page }) => {
   await page.goto("/ajustes#dados");
   await page.locator("summary", { hasText: "Excluir conta" }).click();
 
-  // Sem a confirmação por escrito, nada acontece.
+  // Sem a confirmação por escrito, nada acontece. (Conta criada por código, sem senha: confirma
+  // com o e-mail; se tiver senha, com a senha.)
+  const withPassword = (await page.locator("#del-password").count()) > 0;
+  const confirm = async () => {
+    if (withPassword) await page.fill("#del-password", E2E.person.password);
+    else await page.fill("#del-email", E2E.person.email);
+  };
   await page.fill("#del-confirm", "apagar");
-  await page.fill("#del-password", E2E.person.password);
+  await confirm();
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Excluir minha conta" }).click();
   await expect(page.locator("[data-sonner-toast]").getByText("Digite EXCLUIR para confirmar.")).toBeVisible();
@@ -28,10 +34,4 @@ teardown("exclui a conta e todos os dados pelo app", async ({ page }) => {
   await page.goto("/hoje");
   await expect(page).toHaveURL(/\/(entrar|cadastro)/);
   expect((await page.request.get("/api/export")).status()).toBe(401);
-  if (page.url().includes("/entrar")) {
-    await page.fill("#email", E2E.person.email);
-    await page.fill("#password", E2E.person.password);
-    await page.locator("button[type=submit]").click();
-    await expect(page.getByText(/E-mail ou senha incorretos|incorret/i).first()).toBeVisible();
-  }
 });

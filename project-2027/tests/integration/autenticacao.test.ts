@@ -273,8 +273,8 @@ describe("login com Google", () => {
     expect(sealed).toBeTruthy();
     request.cookies.set(GOOGLE_SIGNUP_COOKIE, sealed!);
     await expectRedirect(
-      completeGoogleSignup(form({ name: "Gabi Google", birthDate: birthDateForAge(25), acceptTerms: "on", healthConsent: "on", timezone: "America/Sao_Paulo" })),
-      "/onboarding",
+      completeGoogleSignup(form({ birthDate: birthDateForAge(25), acceptTerms: "on", healthConsent: "on", timezone: "America/Sao_Paulo" })),
+      "/hoje?bemvindo=1",
     );
     const [user] = await db.select().from(users).where(eq(users.email, email));
     expect(user).toMatchObject({ passwordSet: false });
@@ -286,7 +286,7 @@ describe("login com Google", () => {
 
     signOut();
     const again = await callback();
-    expect(again.headers.get("location")).toContain("/onboarding"); // ainda não concluiu a configuração
+    expect(again.headers.get("location")).toContain("/nutricao"); // o cadastro curto já deixou a conta pronta: segue para a tela pedida
     expect(request.cookies.has(SESSION_COOKIE)).toBe(true);
     const live = await db.select().from(sessions).where(and(eq(sessions.userId, user!.id), eq(sessions.method, "google")));
     expect(live.length).toBeGreaterThanOrEqual(2);

@@ -68,7 +68,7 @@ As tabelas são criadas automaticamente a cada deploy: o `vercel.json` manda a V
 
 1. Abra o endereço do projeto (em produção: `https://project-2027-app.vercel.app`): aparece a página de apresentação. Toque em **Criar conta**.
 2. A configuração inicial pergunta objetivos, idade, nível, local e dias de treino, rotina, alimentação e alergias, e já cria um plano de treino adequado e hábitos iniciais.
-3. O cadastro é aberto ao público, com proteções contra abuso (veja [Cadastro e proteção contra abuso](#cadastro-e-proteção-contra-abuso)).
+3. O cadastro é aberto ao público, com proteções contra abuso (veja [Cadastro, acesso por código e proteção contra abuso](#cadastro-acesso-por-código-e-proteção-contra-abuso)).
 
 ### 4. Instalar no celular
 
@@ -179,8 +179,8 @@ Com `?verificar=agenda`, ela também confere as três conexões mais recentes: r
 
 Sem um serviço de e-mail, o app funciona, mas não confirma e-mails, não oferece "Esqueci minha senha" (a tela explica isso) e não pede a autorização do responsável por e-mail. Com ele, liga sozinho:
 
-- **confirmação de e-mail** no cadastro (contas novas só entram depois de confirmar; contas antigas continuam entrando e veem um aviso);
-- **cadastro que não revela e-mails cadastrados**: a resposta é sempre "confira seu e-mail"; se o endereço já tem conta, o dono recebe um aviso com o caminho para entrar ou criar nova senha;
+- **código de acesso** de 6 dígitos para entrar e criar conta (veja [Cadastro, acesso por código e proteção contra abuso](#cadastro-acesso-por-código-e-proteção-contra-abuso));
+- **confirmação de e-mail** por link (fluxo antigo, mantido para links já enviados e para o cadastro com senha quando não há e-mail configurado);
 - **"Esqueci minha senha"** com link de uso único (1 hora), que desconecta todos os aparelhos e avisa por e-mail;
 - **autorização do responsável** (13 a 17 anos): o responsável recebe um link para autorizar; se recusar, a conta e os dados são excluídos; se autorizar, pode criar o acesso próprio ao **painel da família**;
 - **convite para o painel da família**, enviado pelo adolescente em Ajustes › Família ao e-mail do responsável (link de 7 dias, uso único);
@@ -306,18 +306,23 @@ O PROJECT 2027 é um app web instalável (PWA). Estas integrações **não exist
 
 O caminho para essas integrações é um app nativo (por exemplo, com Capacitor ou React Native) reaproveitando este backend — o que exige contas de desenvolvedor da Apple (US$ 99/ano) e do Google Play (US$ 25, taxa única). A tela **Ajustes → Integrações** mostra esse mesmo status.
 
-### Cadastro e proteção contra abuso
+### Cadastro, acesso por código e proteção contra abuso
 
-O cadastro é aberto a qualquer pessoa a partir de 13 anos, sem código de convite. Cada conta tem dados totalmente separados (todas as consultas filtram pela conta conectada). Proteções:
+**Versão 1.0:** com o envio de e-mails ativo (Brevo), entrar e criar conta usam o mesmo caminho: o e-mail recebe um **código de 6 dígitos**. Quem já tem conta entra direto; quem é novo informa só a **data de nascimento** (peso e altura são opcionais) e os aceites. Para 13 a 17 anos, o mesmo formulário pede o e-mail e a ciência do responsável, que recebe o pedido de autorização e depois pode criar o acesso ao painel da família. Objetivos, dieta, treinos e atividades não são obrigatórios: ficam para Ajustes ou para o passo a passo opcional em `/personalizar`. O login com Google continua, e contas antigas com senha podem usar a senha em "Prefere entrar com a sua senha?".
 
-- campo invisível contra robôs e token assinado no formulário (envios em menos de 3 segundos ou com mais de 2 horas são recusados);
-- limite por IP de tentativas com erro (10 por hora) e de contas criadas (8 por dia), com o IP guardado só como HMAC;
-- limite global de contas novas por hora (`SIGNUP_HOURLY_LIMIT`, padrão 200) e bloqueio de e-mails descartáveis;
-- login com mensagem genérica (não indica se o erro foi no e-mail ou na senha) e limite de tentativas por IP e por e-mail.
+Proteções do código:
 
-Em caso de ataque, `SIGNUP_MODE=convite` (exige `SIGNUP_CODE`) ou `SIGNUP_MODE=fechado` interrompem novos cadastros sem afetar quem já usa o app.
+- 6 dígitos com gerador criptográfico, válido por **10 minutos**, **uso único** e no máximo **5 tentativas** por código (a contagem é atômica no banco);
+- pedir um novo código invalida o anterior; intervalo mínimo de 45 s, até 6 códigos por hora e 15 por dia para o mesmo e-mail, 20 pedidos por hora por rede;
+- erros somados por e-mail (10 por hora e 25 por dia) e por rede (30 a cada 15 minutos) travam o acesso por código por um tempo;
+- o banco guarda só HMACs do e-mail e do código; a resposta ao pedir o código é igual exista ou não a conta;
+- cadastro: campo invisível contra robôs, token assinado na página, limite por IP de erros (10 por hora) e de contas (8 por dia), limite global por hora (`SIGNUP_HOURLY_LIMIT`, padrão 200) e bloqueio de e-mails descartáveis.
 
-**Contas criadas antes do cadastro público** passam uma vez pela configuração inicial, já preenchida com a rotina e as preferências salvas, para informar a data de nascimento e os objetivos e aceitar os Termos, a Política de Privacidade e o uso dos dados de saúde. O histórico, os planos e o início da jornada continuam os mesmos.
+Em caso de ataque, `SIGNUP_MODE=convite` (exige `SIGNUP_CODE`) ou `SIGNUP_MODE=fechado` interrompem novos cadastros sem afetar quem já usa o app (que continua entrando pelo código).
+
+**Capacidade de e-mails:** cada código é um e-mail. No plano gratuito da Brevo (300 por dia; o app limita a 250 com `EMAIL_DAILY_LIMIT`), o limite pode ser atingido num dia de muitos acessos. Nesse caso a tela avisa e sugere entrar com o Google ou com a senha. Acompanhe em Administração › Sistema › E-mails.
+
+**Contas sem os dados mínimos** (antigas ou criadas por link) passam uma vez por uma tela curta com data de nascimento, aceites e, se quiserem, peso e altura. O histórico, os planos e o início da jornada continuam os mesmos.
 
 ## Todas as variáveis
 
@@ -421,7 +426,7 @@ Tecnologias: Next.js 16 (App Router, Server Actions), React 19, TypeScript, Tail
 
 ## Segurança e privacidade
 
-- Senhas com scrypt; sessões guardadas no banco, com cookie `httpOnly`, `secure` e `SameSite=Lax`; limite de tentativas de login e de cadastro e as proteções descritas em [Cadastro e proteção contra abuso](#cadastro-e-proteção-contra-abuso).
+- Acesso por código de uso único no e-mail (senha opcional, com scrypt); sessões guardadas no banco, com cookie `httpOnly`, `secure` e `SameSite=Lax`; limites de tentativas e as proteções descritas em [Cadastro, acesso por código e proteção contra abuso](#cadastro-acesso-por-código-e-proteção-contra-abuso).
 - Dados de saúde tratados com consentimento específico (LGPD art. 11); regras próprias para menores de 18 anos; Termos de Uso em `/termos` e Política de Privacidade em `/privacidade`.
 - Em **Ajustes → Segurança**: troca de senha e lista de aparelhos conectados, com opção de desconectar cada um.
 - Todo dado enviado é validado no servidor e sempre filtrado pelo usuário logado.

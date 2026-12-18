@@ -1,7 +1,7 @@
 # Registro das operações de tratamento de dados pessoais (LGPD art. 37)
 
 **Minuta para revisão do controlador e da assessoria jurídica.** Este documento não é parecer jurídico.
-Ele foi montado a partir do que o código do PROJECT 2027 faz em 18/12/2026, versão `36d04d2`. Os pontos
+Ele foi montado a partir do que o código do PROJECT 2027 faz em 18/12/2026, versão 1.0. Os pontos
 marcados com **[revisar]** dependem de decisão do controlador.
 
 | Campo | Valor |
@@ -16,9 +16,9 @@ marcados com **[revisar]** dependem de decisão do controlador.
 
 | # | Operação | Titulares | Dados | Finalidade | Base legal (sugestão) [revisar] | Retenção |
 |---|---|---|---|---|---|---|
-| 1 | Cadastro e acesso | Usuários; responsáveis | Nome, e-mail, data de nascimento, senha (só hash scrypt), aceites e datas; login Google (identificador e e-mail) | Criar e proteger a conta, adequar o app à idade | Execução de contrato (art. 7º, V); para menores, art. 14 com autorização do responsável | Enquanto a conta existir; cadastros não confirmados, 7 dias |
+| 1 | Cadastro e acesso | Usuários; responsáveis | E-mail, data de nascimento, nome (inicial vem do e-mail; editável), aceites e datas; código de acesso por e-mail (só HMAC, 10 minutos, uso único); senha opcional (só hash scrypt); login Google (identificador e e-mail) | Criar e proteger a conta, adequar o app à idade | Execução de contrato (art. 7º, V); para menores, art. 14 com autorização do responsável | Enquanto a conta existir; códigos, apagados 1 dia depois; cadastros não confirmados, 7 dias |
 | 2 | Segurança e antiabuso | Usuários e visitantes | IP e e-mail transformados em códigos irreversíveis (HMAC), aparelho e navegador das sessões | Limitar tentativas, evitar contas em massa, mostrar aparelhos conectados | Legítimo interesse e prevenção à fraude (art. 7º, IX; art. 11, II, "g") | Tentativas, 2 dias; sessões, até expirar |
-| 3 | Perfil e rotina | Usuários | Objetivos, nível, local e dias de treino, horários, preferências e restrições alimentares, **alergias e limitações físicas** | Personalizar treinos, refeições, lembretes e assistente | Consentimento específico para dados de saúde (art. 11, I), colhido no cadastro | Enquanto a conta existir |
+| 3 | Perfil e rotina | Usuários | **Peso e altura (opcionais)**; objetivos, nível, local e dias de treino, horários, preferências e restrições alimentares, **alergias e limitações físicas** (todos opcionais, informados quando a pessoa quiser) | Personalizar treinos, refeições, lembretes e assistente; peso de adultos sugere a meta de água (menores: nunca usado em metas) | Consentimento específico para dados de saúde (art. 11, I), colhido no cadastro | Enquanto a conta existir (apagáveis em Ajustes) |
 | 4 | Registros de saúde e bem-estar | Usuários | Treinos, séries, cargas, refeições, diário alimentar, sono, hidratação, check-ins (energia, dor, humor, estresse), hábitos, metas e diário | Funções principais do app, relatórios e conquistas | Consentimento específico (art. 11, I) | Enquanto a conta existir |
 | 5 | Assistente (modo básico) | Usuários | Mensagens, memórias confirmadas pela pessoa | Responder com os dados do próprio app | Consentimento específico (art. 11, I) | Conversas enquanto a conta existir (a pessoa pode apagar); memórias até 30 frases, apagáveis |
 | 6 | Assistente com IA externa (**desligada ao público**) | Adultos que consentirem | Mensagens e dados do app ligados ao pedido, faixa etária; sem nome, e-mail nem data de nascimento; contatos e documentos trocados por marcadores; fotos sem metadados | Respostas, receitas, leitura de ficha e de foto | Consentimento específico do adulto, por provedor (art. 11, I) | Na Cloudflare: segundo ela, sem retenção após a resposta. No app: consumo só em números por 90 dias; diagnósticos com dados fictícios por 90 dias |

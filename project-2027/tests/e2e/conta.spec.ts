@@ -1,56 +1,58 @@
-import { birthDateForAge, E2E } from "./env";
 import { expect, test } from "./fixtures";
-import { linkFromInbox } from "./mail";
+import { codeFromInbox, linkFromInbox } from "./mail";
+import { logInWithCode, signUpWithCode } from "./signup";
 
 // Conta separada da principal, sem sessão salva.
 test.use({ storageState: { cookies: [], origins: [] } });
 
-test.describe("Conta: confirmação de e-mail, nova senha e sessões", () => {
-  test("esqueci a senha → link por e-mail → nova senha → sair de todos os aparelhos → excluir conta", async ({ page }) => {
-    await page.goto("/recuperar-senha");
-    const emailOn = (await page.getByText("A recuperação por e-mail ainda não está ativa").count()) === 0;
-    test.skip(!emailOn || !E2E.outboxSecret, "Servidor sem envio de e-mails (ou sem acesso à caixa de saída de testes).");
+test.describe("Conta: código de acesso, senha opcional e sessões", () => {
+  test("cadastro por código → senha opcional → entra por código e por senha → nova senha → sair de todos → excluir", async ({ page }) => {
+    test.setTimeout(150_000);
+    await page.goto("/entrar");
+    test.skip((await page.getByRole("button", { name: "Receber código de acesso" }).count()) === 0, "Servidor sem envio de e-mails.");
 
     const email = `recuperacao.${Date.now().toString(36)}@example.com`;
-    const first = "conta-2027-abc";
-    const second = "nova-2027-xyz";
+    const startedAt = Date.now();
+    await signUpWithCode(page, { email, age: 28 });
+    const firstCode = await codeFromInbox(page.request, email);
 
-    // Cadastro com confirmação por e-mail.
-    await page.goto("/cadastro");
-    const loadedAt = Date.now();
-    await page.fill("#name", "Rê Teste");
-    await page.fill("#email", email);
-    await page.fill("#password", first);
-    await page.fill("#birthDate", birthDateForAge(28));
-    await page.check("#acceptTerms");
-    await page.check("#healthConsent");
-    await page.waitForTimeout(Math.max(0, 3_500 - (Date.now() - loadedAt)));
-    await page.locator("button[type=submit]").click();
-    await page.waitForURL("**/confirme-seu-email");
-    await page.goto(await linkFromInbox(page.request, email, "/verificar-email"));
-    await page.getByRole("button", { name: "Confirmar meu e-mail" }).click();
-    await page.waitForURL("**/onboarding");
+    // Senha é opcional: dá para criar uma em Ajustes › Segurança.
+    await page.goto("/ajustes#seguranca");
+    await page.fill("#pw-next", "conta-2027-abc");
+    await page.fill("#pw-confirm", "conta-2027-abc");
+    await page.getByRole("button", { name: "Criar senha" }).click();
+    await expect(page.locator("[data-sonner-toast]").getByText(/Senha (criada|definida|alterada|salva)/i)).toBeVisible();
 
-    // Configuração inicial mínima.
-    await page.getByText("Saúde e bem-estar", { exact: true }).click();
-    for (let i = 0; i < 4; i++) await page.getByRole("button", { name: "Continuar" }).click();
-    await page.getByRole("button", { name: "Começar" }).click();
-    await page.waitForURL("**/hoje");
+    // Sai e volta só com e-mail e código (o próximo código pode ser pedido 45 s depois do anterior).
+    await page.getByRole("button", { name: "Sair deste aparelho" }).click();
+    await page.waitForURL(/\/entrar/);
+    await page.waitForTimeout(Math.max(0, 47_000 - (Date.now() - startedAt)));
+    await logInWithCode(page, email, firstCode);
 
-    // Sai e pede uma nova senha.
+    // Também entra pela senha, em "Prefere entrar com a sua senha?".
     await page.goto("/ajustes#seguranca");
     await page.getByRole("button", { name: "Sair deste aparelho" }).click();
     await page.waitForURL(/\/entrar/);
-    await page.getByRole("link", { name: "Esqueci minha senha" }).click();
-    await page.waitForURL("**/recuperar-senha");
-    await expect(page.getByRole("heading", { name: "Esqueci minha senha" })).toBeVisible();
+    await page.getByText("Prefere entrar com a sua senha?").click();
+    await page.fill("#senha-email", email);
+    await page.fill("#senha-password", "senha-errada-1");
+    await page.getByRole("button", { name: "Entrar", exact: true }).click();
+    await expect(page.getByText("E-mail ou senha incorretos.")).toBeVisible();
+    await page.fill("#senha-password", "conta-2027-abc");
+    await page.getByRole("button", { name: "Entrar", exact: true }).click();
+    await page.waitForURL(/\/hoje/);
+
+    // Esqueci a senha: link por e-mail → nova senha.
+    await page.goto("/ajustes#seguranca");
+    await page.getByRole("button", { name: "Sair deste aparelho" }).click();
+    await page.waitForURL(/\/entrar/);
+    await page.goto("/recuperar-senha");
     await page.fill("#email", email);
     await page.getByRole("button", { name: "Enviar link" }).click();
     await expect(page.getByRole("status").getByText(/Se houver uma conta com este e-mail/)).toBeVisible();
-
     await page.goto(await linkFromInbox(page.request, email, "/redefinir-senha"));
-    await page.fill("#password", second);
-    await page.fill("#confirm", second);
+    await page.fill("#password", "nova-2027-xyz");
+    await page.fill("#confirm", "nova-2027-xyz");
     await page.getByRole("button", { name: "Salvar nova senha" }).click();
     await page.waitForURL(/\/hoje/);
     await expect(page.locator("[data-sonner-toast]").getByText(/Senha alterada/)).toBeVisible();
@@ -62,20 +64,16 @@ test.describe("Conta: confirmação de e-mail, nova senha e sessões", () => {
     await page.goto("/hoje");
     await expect(page).toHaveURL(/\/entrar/);
 
-    // Senha antiga recusada, nova aceita.
-    await page.fill("#email", email);
-    await page.fill("#password", first);
-    await page.locator("button[type=submit]").click();
-    await expect(page.getByText("E-mail ou senha incorretos.")).toBeVisible();
-    await page.fill("#password", second);
-    await page.locator("button[type=submit]").click();
+    // Exclusão definitiva (com senha criada, ela é pedida).
+    await page.getByText("Prefere entrar com a sua senha?").click();
+    await page.fill("#senha-email", email);
+    await page.fill("#senha-password", "nova-2027-xyz");
+    await page.getByRole("button", { name: "Entrar", exact: true }).click();
     await page.waitForURL(/\/hoje/);
-
-    // Exclusão definitiva.
     await page.goto("/ajustes#dados");
     await page.locator("summary", { hasText: "Excluir conta" }).click();
     await page.fill("#del-confirm", "EXCLUIR");
-    await page.fill("#del-password", second);
+    await page.fill("#del-password", "nova-2027-xyz");
     page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "Excluir minha conta" }).click();
     await expect(page).toHaveURL(/conta=excluida/);

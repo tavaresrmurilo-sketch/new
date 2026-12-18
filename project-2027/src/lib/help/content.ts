@@ -286,16 +286,16 @@ export const HELP_ARTICLES: HelpArticle[] = [
   {
     slug: "senha-e-aparelhos",
     category: "conta",
-    title: "Senha e aparelhos conectados",
-    summary: "Troque a senha e encerre o acesso em aparelhos que você não usa mais.",
+    title: "Acesso, senha e aparelhos conectados",
+    summary: "Entre com o código enviado ao e-mail, crie uma senha se quiser e encerre o acesso em aparelhos que você não usa mais.",
     steps: [
-      "Abra Ajustes › Segurança.",
-      "Para trocar a senha, informe a atual e a nova.",
+      "Para entrar, digite seu e-mail em Entrar e use o código de 6 dígitos que chega na hora (vale 10 minutos).",
+      "Quer uma senha também? Abra Ajustes › Segurança e crie ou troque a senha.",
       "Na lista de aparelhos, desconecte o que não reconhecer, ou saia de todos de uma vez.",
     ],
-    tips: ["Esqueceu a senha? Na tela Entrar, toque em “Esqueci minha senha”."],
+    tips: ["O código não chegou? Confira o spam e toque em “Reenviar código” depois de alguns segundos.", "Tem senha e esqueceu? Em Entrar, abra “Prefere entrar com a sua senha?” e toque em “Esqueci minha senha”."],
     action: { href: "/ajustes#seguranca", label: "Abrir Segurança" },
-    keywords: "senha trocar esqueci aparelhos sessoes sair",
+    keywords: "senha trocar esqueci aparelhos sessoes sair codigo acesso entrar email",
   },
   {
     slug: "privacidade",
@@ -347,7 +347,8 @@ export const HELP_FAQ: HelpFaq[] = [
   },
   { q: "Mudei a carga durante o treino. A ficha muda?", a: "Não. A ficha só muda se, ao concluir o treino, você marcar “Atualizar a ficha com as cargas de hoje”." },
   { q: "A foto da minha ficha vai para algum servidor?", a: "Não. A leitura da foto é feita no próprio celular. Só o texto que você revisar e salvar fica na sua conta." },
-  { q: "Esqueci a senha.", a: "Na tela Entrar, toque em “Esqueci minha senha”. Se você entra com o Google, use “Continuar com Google”." },
+  { q: "Como entro no app?", a: "Digite seu e-mail em Entrar e use o código de 6 dígitos que enviamos. Sem senha. Também dá para entrar com o Google." },
+  { q: "Esqueci a senha.", a: "Você não precisa dela: entre com o código enviado ao e-mail. Para criar uma nova senha, use “Esqueci minha senha” em Entrar › “Prefere entrar com a sua senha?”." },
   { q: "Como apago minha conta?", a: "Em Ajustes › Seus dados › Excluir conta. Todos os seus dados são apagados." },
   { q: "Posso usar no computador?", a: "Sim, pelo navegador. No computador, o menu fica na lateral." },
 ];

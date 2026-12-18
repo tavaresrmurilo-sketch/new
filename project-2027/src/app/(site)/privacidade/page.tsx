@@ -26,7 +26,9 @@ export default function PrivacyPage() {
       <LegalSection title="1. Dados que coletamos">
         <ul>
           <li>
-            <strong>Cadastro:</strong> nome, e-mail, data de nascimento e senha (guardada apenas como hash scrypt — ninguém consegue lê-la). Se você entrar com o
+            <strong>Cadastro e acesso:</strong> e-mail, data de nascimento e, se você quiser informar, peso e altura (opcionais; para menores de 18 anos, nunca
+            usados em metas ou comparações). O nome inicial vem do e-mail e pode ser trocado. O acesso é por um código de 6 dígitos enviado ao e-mail, válido por
+            10 minutos e de uso único (guardamos só um código irreversível dele). Senha é opcional e, se criada, fica apenas como hash scrypt. Se você entrar com o
             Google, recebemos do Google apenas seu nome, e-mail e um identificador da conta. Para menores de 18 anos, também o e-mail do responsável legal, usado
             só para pedir a autorização dele e para o convite ao painel da família.
           </li>
@@ -90,7 +92,7 @@ export default function PrivacyPage() {
             <strong>Execução do contrato</strong> (art. 7º, V): dados de cadastro e de uso necessários para prestar o serviço.
           </li>
           <li>
-            <strong>Consentimento específico e destacado</strong> (art. 11, I): dados de saúde e bem-estar, autorizados por você na configuração inicial. Você pode
+            <strong>Consentimento específico e destacado</strong> (art. 11, I): dados de saúde e bem-estar, autorizados por você no cadastro. Você pode
             revogar a qualquer momento apagando a conta.
           </li>
           <li>
@@ -222,7 +224,7 @@ export default function PrivacyPage() {
         <ul>
           <li>Dados da conta: enquanto ela existir. Ao apagar a conta, todos os dados são excluídos na hora.</li>
           <li>Registros de tentativas de acesso: até 2 dias. Registro de notificações enviadas: até 7 dias. Central de notificações (histórico dos avisos que o app mostrou a você): até 90 dias. Solicitações de suporte: enquanto estiverem abertas e até 1 ano depois de resolvidas (ou até a exclusão da conta). Relatórios em PDF: montados na hora, a seu pedido, e não ficam guardados. Histórico do plano (testes gratuitos, cupons e benefícios, sem nenhum dado de pagamento): enquanto a conta existir. Sessões: até expirarem.</li>
-          <li>Links enviados por e-mail: apagados 1 dia depois de usados ou vencidos. Registro de e-mails enviados (sem o endereço em texto): até 90 dias.</li>
+          <li>Links e códigos de acesso enviados por e-mail: apagados 1 dia depois de usados ou vencidos. Registro de e-mails enviados (sem o endereço em texto): até 90 dias.</li>
           <li>Cadastros que exigem confirmação de e-mail e não são confirmados em 7 dias são apagados.</li>
           <li>Painel da família: minutos de uso por dia até 90 dias; histórico da supervisão até 1 ano; vínculos e permissões enquanto as contas existirem. A exclusão pedida pelo responsável acontece 7 dias depois do pedido.</li>
           <li>Métricas de uso (dias de uso e funcionalidades usadas): até 400 dias. Registro de erros do servidor: 30 dias. Registro de ações administrativas: 1 ano.</li>
