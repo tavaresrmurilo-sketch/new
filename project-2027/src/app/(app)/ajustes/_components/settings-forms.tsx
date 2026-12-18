@@ -316,6 +316,14 @@ export function AssistantForm({
       </p>
     );
   }
+  if (!configured) {
+    // Sem IA disponível (sem provedor ou ainda não liberada): nada para ativar nem consentir agora.
+    return (
+      <p className="rounded-2xl border border-line bg-surface-2 p-4 text-sm leading-relaxed text-muted">
+        Quando a IA externa estiver disponível, você poderá ativá-la aqui, se quiser, depois de ler o que é enviado ao provedor. Até lá, nada sai do app.
+      </p>
+    );
+  }
   return (
     <ActionForm action={updateAssistant} className="space-y-4">
       <div className="rounded-2xl border border-line bg-surface-2 px-4">
@@ -323,11 +331,7 @@ export function AssistantForm({
           name="aiEnabled"
           defaultChecked={aiEnabled && consented}
           label="Usar IA nas respostas"
-          description={
-            configured
-              ? "Quando ativo, suas mensagens e os dados necessários para responder (faixa etária, objetivos, limitações informadas, agenda, treinos, refeições, hidratação, sono, hábitos e preferências alimentares) são enviados ao provedor de IA. Seu nome e seu e-mail não são enviados. Desativado, o assistente usa só o modo básico, sem enviar nada."
-              : "Só tem efeito quando houver uma chave de IA configurada no servidor."
-          }
+          description="Quando ativo, suas mensagens e os dados necessários para responder (faixa etária, objetivos, limitações informadas, agenda, treinos, refeições, hidratação, sono, hábitos e preferências alimentares) são enviados ao provedor de IA. Seu nome, seu e-mail e sua data de nascimento não são enviados. Desativado, o assistente usa só o modo básico, sem enviar nada."
         />
       </div>
       {providerNote && <p className="text-xs leading-relaxed text-dim">{providerNote}</p>}

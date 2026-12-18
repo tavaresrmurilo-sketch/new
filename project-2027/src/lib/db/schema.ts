@@ -304,6 +304,8 @@ export const profiles = pgTable("profiles", {
   aiEnabled: boolean("ai_enabled").notNull().default(true),
   /** Consentimento para enviar dados ao provedor de IA (só maiores de 18). */
   aiConsentAt: timestamp("ai_consent_at", { withTimezone: true }),
+  /** Provedor ao qual a pessoa consentiu (trocar de provedor pede um novo consentimento). */
+  aiConsentProvider: text("ai_consent_provider"),
   onboardedAt: timestamp("onboarded_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
@@ -1463,6 +1465,46 @@ export const featureFlags = pgTable("feature_flags", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
 });
+
+/**
+ * Consumo da IA externa por pessoa e por dia (dia UTC, como a cota da Cloudflare). Guarda só
+ * números: nada do conteúdo das conversas. Serve para o teto diário por pessoa.
+ */
+export const aiUsage = pgTable(
+  "ai_usage",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    date: date("date", { mode: "string" }).notNull(),
+    neurons: integer("neurons").notNull().default(0),
+    requests: integer("requests").notNull().default(0),
+    inputTokens: integer("input_tokens").notNull().default(0),
+    outputTokens: integer("output_tokens").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.date] }), index("ai_usage_date_idx").on(t.date)],
+);
+
+/** Uma etapa do diagnóstico da IA externa (conexão, conversa, ferramentas, visão...). */
+export type AiDiagnosticStep = { key: string; label: string; ok: boolean; detail: string; latencyMs?: number; neurons?: number };
+
+/**
+ * Diagnósticos da IA externa feitos pela administração (painel ou rota protegida), sempre com
+ * dados fictícios: guardam o resultado de cada etapa e o consumo, para conferência no painel.
+ */
+export const aiDiagnostics = pgTable(
+  "ai_diagnostics",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    kind: text("kind").notNull(),
+    source: text("source").notNull(),
+    ok: boolean("ok").notNull(),
+    neurons: integer("neurons").notNull().default(0),
+    steps: jsonb("steps").$type<AiDiagnosticStep[]>().notNull().default(sql`'[]'::jsonb`),
+  },
+  (t) => [index("ai_diagnostics_created_idx").on(t.createdAt)],
+);
 
 /** Consumo de serviços externos por dia (IA, e-mail, notificações, APIs). */
 export const apiUsage = pgTable(

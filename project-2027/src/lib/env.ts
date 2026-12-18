@@ -1,4 +1,5 @@
 import "server-only";
+import { PAID_ONLY_MODELS } from "@/lib/ai/quota-math";
 
 /**
  * Leitura centralizada das variáveis de ambiente do servidor.
@@ -148,7 +149,7 @@ export function e2eOutboxSecret(): string | undefined {
   return value && value.length >= 24 ? value : undefined;
 }
 
-export type AiProviderName = "anthropic" | "openai";
+export type AiProviderName = "anthropic" | "openai" | "cloudflare";
 
 export type AiConfig = {
   provider: AiProviderName;
@@ -162,9 +163,79 @@ export type AiConfig = {
   reasoningEffort?: string;
 };
 
-/** Configuração da IA ou null quando nenhuma chave foi definida (o app usa o motor local). */
+/** Modelo padrão na Cloudflare Workers AI: cabe na cota gratuita diária (ver lib/ai/quota.ts). */
+export const CLOUDFLARE_DEFAULT_MODEL = "@cf/google/gemma-4-26b-a4b-it";
+
+const CLOUDFLARE_ACCOUNT = /^[0-9a-f]{32}$/i;
+const PAID_ONLY_CLOUDFLARE = (model: string) => PAID_ONLY_MODELS.has(model);
+const CLOUDFLARE_MODEL = /^@cf\/[\w.-]+\/[\w.-]+$/;
+
+/**
+ * Situação das variáveis da Cloudflare, sem os valores (para o painel administrativo): o token e
+ * o ID da conta ficam só no servidor e nunca são exibidos nem enviados ao navegador.
+ */
+export function cloudflareSetup(): { tokenSet: boolean; accountSet: boolean; accountValid: boolean; model: string; modelValid: boolean } {
+  const account = read("CLOUDFLARE_ACCOUNT_ID");
+  const model = read("CLOUDFLARE_AI_MODEL") ?? CLOUDFLARE_DEFAULT_MODEL;
+  return {
+    tokenSet: Boolean(read("CLOUDFLARE_API_TOKEN")),
+    accountSet: Boolean(account),
+    accountValid: Boolean(account && CLOUDFLARE_ACCOUNT.test(unquote(account))),
+    model,
+    // Modelos que exigem cobrança ficam de fora: a IA precisa caber na cota gratuita.
+    modelValid: CLOUDFLARE_MODEL.test(model) && !PAID_ONLY_CLOUDFLARE(model),
+  };
+}
+
+/** Token e conta da Cloudflare, só para chamadas feitas no servidor (nunca exibir nem devolver). */
+export function cloudflareCredentials(): { token: string; accountId: string } | null {
+  const token = read("CLOUDFLARE_API_TOKEN");
+  const account = read("CLOUDFLARE_ACCOUNT_ID");
+  if (!token || !account || !CLOUDFLARE_ACCOUNT.test(unquote(account))) return null;
+  return { token: unquote(token), accountId: unquote(account).toLowerCase() };
+}
+
+/** Cloudflare Workers AI pelo endpoint compatível com "chat/completions" (CLOUDFLARE_API_TOKEN e CLOUDFLARE_ACCOUNT_ID). */
+function cloudflareAiConfig(): AiConfig | null {
+  const token = read("CLOUDFLARE_API_TOKEN");
+  const account = read("CLOUDFLARE_ACCOUNT_ID");
+  const setup = cloudflareSetup();
+  if (!token || !account || !setup.accountValid || !setup.modelValid) return null;
+  return {
+    provider: "cloudflare",
+    apiKey: unquote(token),
+    model: setup.model,
+    baseUrl: `https://api.cloudflare.com/client/v4/accounts/${unquote(account).toLowerCase()}/ai/v1`,
+    effort: "low",
+  };
+}
+
+/** Teto diário de neurônios da Cloudflare para o app inteiro: padrão 7.500, nunca acima de 9.500 (a cota gratuita é 10.000). */
+export const AI_GLOBAL_NEURON_CEILING = 9_500;
+export function aiDailyNeuronLimit(): number {
+  const n = Number(read("AI_DAILY_NEURONS"));
+  return Number.isInteger(n) && n > 0 ? Math.min(n, AI_GLOBAL_NEURON_CEILING) : 7_500;
+}
+
+/** Teto diário de neurônios por pessoa (padrão 750; nunca acima do teto do app). */
+export function aiUserDailyNeuronLimit(): number {
+  const n = Number(read("AI_DAILY_NEURONS_PER_USER"));
+  return Math.min(Number.isInteger(n) && n > 0 ? n : 750, aiDailyNeuronLimit());
+}
+
+/**
+ * Configuração da IA ou null quando nenhuma chave foi definida (o app usa o motor local).
+ * AI_PROVIDER=cloudflare usa a Cloudflare Workers AI; sem chave para o provedor indicado em
+ * AI_PROVIDER, vale a Cloudflare quando CLOUDFLARE_API_TOKEN e CLOUDFLARE_ACCOUNT_ID existem.
+ * Estar configurada não libera a IA para o público: isso depende da chave "ia_externa" do painel.
+ */
 export function aiConfig(): AiConfig | null {
   const provider = (read("AI_PROVIDER") ?? "anthropic").toLowerCase();
+  if (provider === "cloudflare") return cloudflareAiConfig();
+  return keyedAiConfig(provider) ?? cloudflareAiConfig();
+}
+
+function keyedAiConfig(provider: string): AiConfig | null {
   if (provider === "openai") {
     const apiKey = read("AI_API_KEY") ?? read("OPENAI_API_KEY");
     const model = read("AI_MODEL");

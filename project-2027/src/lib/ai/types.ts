@@ -26,6 +26,6 @@ export type StreamCallbacks = {
   onAction?: (action: AssistantActionView) => void;
 };
 
-export type Engine = "anthropic" | "openai" | "local";
+export type Engine = "anthropic" | "openai" | "cloudflare" | "local";
 
 export type TurnResult = { text: string; actions: AssistantActionView[]; engine: Engine; notice?: string };

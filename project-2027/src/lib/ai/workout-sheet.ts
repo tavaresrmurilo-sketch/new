@@ -7,7 +7,8 @@ import type { ParsedSheet } from "@/lib/training/sheet-parser";
 import { cleanLoad, cleanReps, MAX_SETS } from "@/lib/training/set-scheme";
 import { recordApiUsage } from "@/lib/usage";
 import { parseImageDataUrl } from "./food-photo";
-import { requestChat } from "./openai";
+import { imageDataUrl, stripImageMetadata } from "./image-metadata";
+import { requestJson } from "./openai";
 
 /**
  * Leitura de uma ficha de treino em imagem com o provedor de IA configurado, só quando a pessoa
@@ -84,42 +85,39 @@ async function viaAnthropic(config: AiConfig, image: { mediaType: "image/jpeg" |
   return message.parsed_output;
 }
 
-async function viaOpenAi(config: AiConfig, dataUrl: string): Promise<unknown> {
+async function viaOpenAi(config: AiConfig, dataUrl: string, userId: string | null): Promise<unknown> {
   const schema = z.toJSONSchema(SheetOutput) as Record<string, unknown>;
   delete schema.$schema;
-  const res = await requestChat(
-    config,
-    { model: config.model },
-    {
-      max_tokens: 8000,
-      messages: [
-        { role: "system", content: SYSTEM },
-        {
-          role: "user",
-          content: [
-            { type: "text", text: "Transcreva esta ficha de treino." },
-            { type: "image_url", image_url: { url: dataUrl } },
-          ],
-        },
-      ],
-      response_format: { type: "json_schema", json_schema: { name: "ficha", strict: true, schema } },
-    },
-    { allowSwitch: true, timeoutMs: 90_000 },
-  );
-  if (!res.ok) throw new Error(res.status === 429 ? "Limite de uso da IA atingido. Tente mais tarde." : `A IA respondeu com erro ${res.status}.`);
-  const body = (await res.json()) as { choices?: Array<{ message?: { content?: string | null } }> };
-  const text = body.choices?.[0]?.message?.content ?? "";
-  return JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+  return requestJson(config, {
+    userId,
+    feature: "ficha",
+    maxTokens: config.provider === "cloudflare" ? 3000 : 8000,
+    timeoutMs: 90_000,
+    schemaName: "ficha",
+    schema,
+    messages: [
+      { role: "system", content: SYSTEM },
+      {
+        role: "user",
+        content: [
+          { type: "text", text: "Transcreva esta ficha de treino." },
+          { type: "image_url", image_url: { url: dataUrl } },
+        ],
+      },
+    ],
+  });
 }
 
-export async function readSheetImage(dataUrl: string): Promise<{ sheets: ParsedSheet[]; note: string }> {
+export async function readSheetImage(dataUrl: string, userId: string | null): Promise<{ sheets: ParsedSheet[]; note: string }> {
   const image = parseImageDataUrl(dataUrl);
   if (!image) throw new Error("Imagem inválida. Use JPG, PNG ou WebP.");
+  // Sem metadados (localização do GPS, aparelho, data) no que vai para o provedor.
+  const clean = imageDataUrl(image.mediaType, stripImageMetadata(image.mediaType, image.data));
   const config = aiConfig();
   if (!config) throw new Error("A IA não está configurada.");
   await recordApiUsage("ia", "fichas");
   try {
-    const raw = config.provider === "openai" ? await viaOpenAi(config, dataUrl) : await viaAnthropic(config, image);
+    const raw = config.provider === "anthropic" ? await viaAnthropic(config, { ...image, data: clean.split(",")[1]! }) : await viaOpenAi(config, clean, userId);
     const parsed = SheetOutput.safeParse(raw);
     if (!parsed.success) throw new Error("A IA não devolveu a ficha no formato esperado.");
     return { sheets: toParsed(parsed.data), note: parsed.data.note.slice(0, 200) };

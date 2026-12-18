@@ -109,8 +109,16 @@ export default function PrivacyPage() {
       <LegalSection title="5. Assistente de inteligência artificial">
         <p>
           O assistente funciona em modo básico, dentro do próprio app, sem enviar dados a terceiros. O modo com provedor externo de IA é opcional, só para maiores de
-          18 anos e depende do seu consentimento em Ajustes. Nesse modo, enviamos ao provedor apenas o necessário para responder: faixa etária (não a data de
-          nascimento), objetivos, limitações informadas e os dados do app relacionados ao pedido. <strong>Seu nome e seu e-mail nunca são enviados.</strong>
+          18 anos, depende de ser liberado pela administração do app e do seu consentimento em Ajustes. Nesse modo, enviamos ao provedor apenas o necessário para
+          responder: faixa etária (não a data de nascimento), objetivos, limitações informadas e os dados do app relacionados ao pedido.{" "}
+          <strong>Seu nome, seu e-mail e sua data de nascimento nunca são enviados.</strong> Telefones, e-mails e números de documentos ou de cartão escritos no chat
+          são trocados por marcadores antes do envio, e as fotos vão sem os metadados (como a localização). Menores de 18 anos usam sempre o modo básico.
+        </p>
+        <p>
+          Quando o provedor é a <strong>Cloudflare Workers AI</strong> (modelo Gemma 4, do Google, executado na infraestrutura da Cloudflare), segundo a
+          Cloudflare o conteúdo é processado só pelo tempo necessário para gerar a resposta, não é guardado depois e não é usado para treinar modelos. O
+          processamento pode acontecer fora do Brasil, em servidores da Cloudflare. Há um limite diário de uso por pessoa e para o app; quando ele acaba, o modo
+          básico continua funcionando.
         </p>
         <p>
           Quando o provedor é o Google Gemini no plano gratuito, o Google pode usar o conteúdo enviado para melhorar os próprios serviços, inclusive com revisão humana.
@@ -143,6 +151,10 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Google</strong> — somente se você entrar com o Google, conectar o Google Agenda ou ativar o assistente com o Gemini.
+          </li>
+          <li>
+            <strong>Cloudflare</strong> — somente se a IA externa estiver liberada e você a ativar em Ajustes (maiores de 18 anos): o pedido ao assistente, com os
+            dados necessários para responder, ou a foto que você escolher enviar.
           </li>
           <li>
             <strong>Serviço de envio de e-mails</strong> (Brevo ou Resend, conforme a configuração) — apenas seu e-mail e o conteúdo das mensagens de conta

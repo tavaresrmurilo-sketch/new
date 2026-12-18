@@ -4,7 +4,8 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { aiConfig, type AiConfig } from "@/lib/env";
 import { recordApiUsage } from "@/lib/usage";
-import { requestChat } from "./openai";
+import { imageDataUrl, stripImageMetadata } from "./image-metadata";
+import { requestJson } from "./openai";
 
 /**
  * Estimativa dos alimentos de uma foto de refeição com o provedor de IA configurado. Só nomes e
@@ -69,11 +70,16 @@ async function viaAnthropic(config: AiConfig, image: { mediaType: "image/jpeg" |
   return message.parsed_output;
 }
 
-async function viaOpenAi(config: AiConfig, dataUrl: string): Promise<unknown> {
+async function viaOpenAi(config: AiConfig, dataUrl: string, userId: string | null): Promise<unknown> {
   const schema = z.toJSONSchema(PhotoOutput) as Record<string, unknown>;
   delete schema.$schema;
-  const base = {
-    max_tokens: 2000,
+  return requestJson(config, {
+    userId,
+    feature: "foto",
+    maxTokens: config.provider === "cloudflare" ? 800 : 2000,
+    timeoutMs: 60_000,
+    schemaName: "alimentos",
+    schema,
     messages: [
       { role: "system", content: `${SYSTEM}\n\nResponda somente com JSON no formato {"foods":[{"name":"","grams":0,"confidence":"media"}],"note":""}.` },
       {
@@ -84,41 +90,20 @@ async function viaOpenAi(config: AiConfig, dataUrl: string): Promise<unknown> {
         ],
       },
     ],
-  };
-  const state = { model: config.model };
-  let res = await requestChat(
-    config,
-    state,
-    { ...base, response_format: { type: "json_schema", json_schema: { name: "alimentos", strict: true, schema } } },
-    { allowSwitch: true, timeoutMs: 60_000 },
-  );
-  if (res.status === 400) {
-    await res.body?.cancel().catch(() => undefined);
-    res = await requestChat(config, state, { ...base, response_format: { type: "json_object" } }, { allowSwitch: false, timeoutMs: 60_000 });
-  }
-  if (!res.ok) {
-    if (res.status === 401 || res.status === 403) throw new Error("A chave da API foi recusada.");
-    if (res.status === 429) throw new Error("Limite de uso da IA atingido. Tente mais tarde.");
-    throw new Error(`A IA respondeu com erro ${res.status}.`);
-  }
-  const body = (await res.json()) as { choices?: Array<{ message?: { content?: string | null } }> };
-  const text = body.choices?.[0]?.message?.content ?? "";
-  try {
-    return JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
-  } catch {
-    throw new Error("A IA não devolveu a lista no formato esperado.");
-  }
+  });
 }
 
 /** Alimentos estimados na foto (lista vazia quando não há comida reconhecível). */
-export async function identifyFoodsInPhoto(dataUrl: string): Promise<{ foods: PhotoFood[]; note: string }> {
+export async function identifyFoodsInPhoto(dataUrl: string, userId: string | null): Promise<{ foods: PhotoFood[]; note: string }> {
   const image = parseImageDataUrl(dataUrl);
   if (!image) throw new Error("Imagem inválida. Use uma foto JPG, PNG ou WebP.");
+  // Sem metadados (localização do GPS, aparelho, data) no que vai para o provedor.
+  const clean = imageDataUrl(image.mediaType, stripImageMetadata(image.mediaType, image.data));
   const config = aiConfig();
   if (!config) throw new Error("A IA não está configurada.");
   await recordApiUsage("ia", "fotos");
   try {
-    const raw = config.provider === "openai" ? await viaOpenAi(config, dataUrl) : await viaAnthropic(config, image);
+    const raw = config.provider === "anthropic" ? await viaAnthropic(config, { ...image, data: clean.split(",")[1]! }) : await viaOpenAi(config, clean, userId);
     const note = (raw as { note?: unknown } | null)?.note;
     return { foods: sanitizePhotoFoods(raw), note: typeof note === "string" ? note.slice(0, 200) : "" };
   } catch (err) {

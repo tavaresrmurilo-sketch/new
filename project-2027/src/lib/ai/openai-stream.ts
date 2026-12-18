@@ -68,3 +68,10 @@ export async function* sseData(body: ReadableStream<Uint8Array>): AsyncGenerator
 export function isRetryableStatus(status: number): boolean {
   return status === 429 || status === 500 || status === 502 || status === 503 || status === 504;
 }
+
+/** Últimas `max` mensagens do histórico, começando por uma mensagem da pessoa (como as APIs exigem). */
+export function trimHistory<T extends { role: "user" | "assistant" }>(history: T[], max: number): T[] {
+  const recent = history.slice(-Math.max(0, max));
+  while (recent.length > 0 && recent[0]!.role !== "user") recent.shift();
+  return recent;
+}

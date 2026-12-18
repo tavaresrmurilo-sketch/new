@@ -40,11 +40,11 @@ export async function extractPdfText(formData: FormData): Promise<ActionResult<{
 
 /** Leitura da imagem com IA: só com o provedor configurado e com a permissão da pessoa (Ajustes › Assistente). */
 export async function readSheetWithAI(dataUrl: string): Promise<ActionResult<{ sheets: ParsedSheet[]; note: string }>> {
-  const { profile, age } = await getContext();
-  const mode = assistantMode(profile, age);
+  const { user, profile, age } = await getContext();
+  const mode = await assistantMode(profile, age);
   if (mode.mode !== "ia") return fail("A leitura com IA não está disponível para esta conta. Use a leitura no aparelho, que não precisa de IA.");
   try {
-    const result = await readSheetImage(dataUrl);
+    const result = await readSheetImage(dataUrl, user.id);
     if (result.sheets.length === 0) return fail(result.note || "Nenhum exercício reconhecido nesta imagem.");
     return done(undefined, result);
   } catch (error) {
