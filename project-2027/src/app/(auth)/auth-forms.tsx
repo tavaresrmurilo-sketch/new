@@ -7,7 +7,6 @@ import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Checkbox, Field, Input } from "@/components/ui/field";
 import { ADULT_AGE, ageOn, MIN_AGE } from "@/lib/profile-options";
 import {
-  completeGoogleSignup,
   confirmEmailAction,
   guardianDecisionAction,
   loginAction,
@@ -41,15 +40,15 @@ function PasswordInput({ autoComplete, id, name = "password" }: { autoComplete: 
   );
 }
 
-export function LoginForm({ next }: { next?: string }) {
+export function LoginForm({ next, idPrefix = "" }: { next?: string; idPrefix?: string }) {
   return (
     <ActionForm action={loginAction} className="space-y-4">
       {next && <input type="hidden" name="next" value={next} />}
-      <Field label="E-mail" htmlFor="email">
-        <Input id="email" name="email" type="email" autoComplete="email" inputMode="email" required />
+      <Field label="E-mail" htmlFor={`${idPrefix}email`}>
+        <Input id={`${idPrefix}email`} name="email" type="email" autoComplete="email" inputMode="email" required />
       </Field>
-      <Field label="Senha" htmlFor="password">
-        <PasswordInput id="password" autoComplete="current-password" />
+      <Field label="Senha" htmlFor={`${idPrefix}password`}>
+        <PasswordInput id={`${idPrefix}password`} autoComplete="current-password" />
       </Field>
       <p className="-mt-1 text-right text-sm">
         <Link href="/recuperar-senha" className={linkClass}>
@@ -286,30 +285,6 @@ function AgeAndConsents({ emailMode }: { emailMode: boolean }) {
         )}
       </div>
     </>
-  );
-}
-
-export function GoogleSignupForm({ name, email, needsCode, emailMode }: { name: string; email: string; needsCode: boolean; emailMode: boolean }) {
-  const timezone = useSyncExternalStore(noSubscribe, deviceTimezone, () => "");
-  return (
-    <ActionForm action={completeGoogleSignup} className="space-y-4">
-      <input type="hidden" name="timezone" value={timezone} />
-      <Field label="E-mail (confirmado pelo Google)" htmlFor="google-email">
-        <Input id="google-email" value={email} readOnly disabled />
-      </Field>
-      <Field label="Seu nome" htmlFor="name">
-        <Input id="name" name="name" defaultValue={name} autoComplete="given-name" required minLength={2} maxLength={60} />
-      </Field>
-      {needsCode && (
-        <Field label="Código de convite" htmlFor="code" hint="O cadastro está protegido por convite no momento.">
-          <Input id="code" name="code" required autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
-        </Field>
-      )}
-      <AgeAndConsents emailMode={emailMode} />
-      <SubmitButton size="lg" className="mt-2 w-full">
-        Criar conta
-      </SubmitButton>
-    </ActionForm>
   );
 }
 

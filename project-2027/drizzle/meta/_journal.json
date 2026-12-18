@@ -162,6 +162,13 @@
       "when": 1797601409570,
       "tag": "0022_supervisao_familia",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797618867696,
+      "tag": "0023_v1_codigo_de_acesso",
+      "breakpoints": true
     }
   ]
 }

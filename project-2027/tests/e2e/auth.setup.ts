@@ -1,62 +1,73 @@
 import { asAutomatedTest, expect, test as setup } from "./fixtures";
 import { birthDateForAge, E2E } from "./env";
-import { linkFromInbox } from "./mail";
+import { codeFromInbox } from "./mail";
 
 const { person } = E2E;
+/** Capturas opcionais das telas do cadastro (E2E_SCREENSHOTS_DIR), para conferir o visual. */
+const shot = async (page: import("@playwright/test").Page, name: string) => {
+  if (process.env.E2E_SCREENSHOTS_DIR) await page.screenshot({ path: `${process.env.E2E_SCREENSHOTS_DIR}/${name}.png`, fullPage: true });
+};
 
 setup("cria a conta, conclui a configuração inicial e chega ao painel", async ({ page }) => {
+  setup.setTimeout(150_000);
   // Quem não está logado vê a apresentação pública; as telas internas pedem login.
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Sua melhor versão começa hoje.");
   await page.goto("/hoje");
   await expect(page).toHaveURL(/\/entrar/);
 
+  // Cadastro rápido: e-mail → código → data de nascimento (peso e altura opcionais) e aceites.
   await page.goto("/cadastro");
-  const loadedAt = Date.now();
   await expect(page.getByRole("heading", { name: "Criar conta" })).toBeVisible();
-  // Cadastro aberto: ninguém precisa de código de convite (a não ser que o servidor esteja em modo convite).
+  await expect(page.locator("#password")).toHaveCount(0);
+  await expect(page.locator("#name")).toHaveCount(0);
+  await page.fill("#email", person.email);
+  await shot(page, "cadastro-1-email");
+  await asAutomatedTest(page, async () => {
+    await page.getByRole("button", { name: "Criar conta com e-mail" }).click();
+    await expect(page.getByRole("heading", { name: "Digite o código" })).toBeVisible();
+  });
+  await expect(page.getByText(/pe•••@example\.com|e2•••@example\.com/)).toBeVisible();
+  await shot(page, "cadastro-2-codigo");
+  // Código errado não entra; o certo (lido da caixa de saída de testes) entra sozinho ao completar.
+  const code = await codeFromInbox(page.request, person.email);
+  await page.fill("#code", code === "000000" ? "111111" : "000000");
+  await expect(page.locator("[data-sonner-toast]").getByText(/Código incorreto/)).toBeVisible();
+  await page.fill("#code", code);
+  await page.waitForURL("**/cadastro/concluir");
+
+  // Idade: menores de 13 não podem; de 13 a 17, aparece o responsável; adulto, peso e altura.
+  await expect(page.getByRole("heading", { name: "Quase lá" })).toBeVisible();
   if (!E2E.remote || !E2E.signupCode) await expect(page.locator("#code")).toHaveCount(0);
   else await page.fill("#code", E2E.signupCode);
-
-  await page.fill("#name", person.name);
-  await page.fill("#email", person.email);
-  await page.fill("#password", "123");
-
-  // Idade: menores de 13 não podem; de 13 a 17, aparece a ciência do responsável.
   await page.fill("#birthDate", birthDateForAge(11));
   await expect(page.getByText("O PROJECT 2027 é para pessoas a partir de 13 anos.")).toBeVisible();
   await page.fill("#birthDate", birthDateForAge(15));
+  await expect(page.locator("#guardianEmail")).toBeVisible();
   await expect(page.locator("#guardianConsent")).toBeVisible();
+  await expect(page.locator("#weightKg")).toHaveCount(0);
   await page.fill("#birthDate", birthDateForAge(32));
-  await expect(page.locator("#guardianConsent")).toHaveCount(0);
+  await expect(page.locator("#guardianEmail")).toHaveCount(0);
+  await page.fill("#weightKg", "72,5");
+  await page.fill("#heightCm", "178");
+  await shot(page, "cadastro-3-concluir");
   await page.check("#acceptTerms");
   await page.check("#healthConsent");
-
-  // O formulário só é aceito depois de alguns segundos aberto (barreira contra robôs).
-  await page.waitForTimeout(Math.max(0, 3_500 - (Date.now() - loadedAt)));
-  // Conta de teste identificada (cabeçalho com o segredo dos testes): não conta no limite por rede.
   await asAutomatedTest(page, async () => {
-    await page.locator("button[type=submit]").click();
-    await expect(page.getByText("A senha precisa ter pelo menos 8 caracteres.")).toBeVisible();
-
-    await page.fill("#password", person.password);
-    await page.locator("button[type=submit]").click();
-    await page.waitForURL(/\/(onboarding|confirme-seu-email)/);
+    await page.getByRole("button", { name: "Criar minha conta" }).click();
+    await page.waitForURL(/\/hoje/);
   });
+  await expect(page.locator("[data-sonner-toast]").getByText(/Conta pronta/)).toBeVisible();
 
-  // Com o envio de e-mails ativo, a conta só é liberada depois de confirmar o endereço.
-  if (page.url().includes("/confirme-seu-email")) {
-    await expect(page.getByRole("heading", { name: "Confira seu e-mail" })).toBeVisible();
-    await expect(page.getByText(/pe•••@example\.com|e2•••@example\.com/)).toBeVisible();
-    const link = await linkFromInbox(page.request, person.email, "/verificar-email");
-    await page.goto(link);
-    await page.getByRole("button", { name: "Confirmar meu e-mail" }).click();
-    await page.waitForURL("**/onboarding");
-  }
+  // O passo a passo é opcional: a conta de testes responde para os outros testes usarem.
+  await page.goto("/ajustes");
+  await page.getByRole("link", { name: /Personalizar em 1 minuto/ }).click();
+  await page.waitForURL("**/personalizar");
+  await expect(page.getByRole("link", { name: "Agora não" })).toBeVisible();
 
   // Etapa 1: objetivos e experiência (para adultos, inclusive perda de peso).
   await expect(page.getByRole("heading", { name: "Sobre você" })).toBeVisible();
-  await expect(page.locator("#name")).toHaveValue(person.name);
+  await page.fill("#name", person.name);
   await expect(page.getByText("Perder peso com saúde", { exact: true })).toBeVisible();
   await page.getByText("Força e massa muscular", { exact: true }).click();
   await page.getByText("Mais energia no dia a dia", { exact: true }).click();
@@ -66,6 +77,8 @@ setup("cria a conta, conclui a configuração inicial e chega ao painel", async 
   // Etapa 2: atividade física (academia; dias padrão seg, qua e sex).
   await expect(page.getByRole("heading", { name: "Atividade física" })).toBeVisible();
   await expect(page.locator("#gymTime")).toBeVisible();
+  // Dias de treino são opcionais; a conta de testes escolhe seg, qua e sex.
+  for (const day of ["Seg", "Qua", "Sex"]) await page.getByText(day, { exact: true }).click();
   await page.getByRole("button", { name: "Continuar" }).click();
 
   // Etapa 3: rotina.

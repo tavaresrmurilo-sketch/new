@@ -153,8 +153,8 @@ export function AiCard({ status, daily }: { status: AiAdminStatus; daily: Array<
             <ActionForm action={enableExternalAi} className="space-y-2">
               <p className="text-sm font-semibold text-fg">Liberar para o público (só depois de resolver as pendências)</p>
               <p className="text-xs leading-relaxed text-muted">
-                Menores de 18 anos continuam sempre no modo básico. Pendências antes de liberar: confirmar os termos vigentes da Cloudflare (contrato, termos específicos do Workers AI e política de
-                privacidade) para um app usado também por adolescentes, a licença do Gemma 4 e o aviso de privacidade do app (LGPD, inclusive transferência internacional).
+                Só para adultos que consentirem; menores de 18 anos continuam sempre no modo básico. Antes de liberar: termos vigentes da Cloudflare, licença do Gemma 4, aviso de privacidade do
+                app (LGPD, inclusive transferência internacional) e a aprovação dos documentos de proteção de dados.
               </p>
               <Checkbox name="termos" label="Revisei os termos vigentes da Cloudflare e eles permitem este uso." />
               <Checkbox name="licenca" label="Revisei a licença e a política de uso do modelo (Gemma 4)." />
@@ -162,6 +162,7 @@ export function AiCard({ status, daily }: { status: AiAdminStatus; daily: Array<
               <Checkbox name="menores" label="Entendo que menores de 18 anos não usam a IA externa." />
               <Checkbox name="diagnostico" label="Rodei o teste completo com dados fictícios e conferi os resultados." />
               <Checkbox name="plano" label="Conferi no painel da Cloudflare que a conta não tem Workers Paid (só o plano gratuito)." />
+              <Checkbox name="protecao_dados" label="Aprovei o RIPD, o registro das operações e o plano de incidentes (docs/protecao-de-dados), com a revisão jurídica." />
               <SubmitButton variant="secondary">Liberar a IA externa</SubmitButton>
             </ActionForm>
           )}

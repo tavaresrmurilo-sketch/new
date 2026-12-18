@@ -112,11 +112,7 @@ export function OnboardingWizard({ account, defaults }: { account: OnboardingAcc
       }
       if (step === 0) {
         const chosen = container.querySelectorAll('input[name="goals"]:checked').length;
-        if (chosen === 0) return window.alert("Escolha pelo menos um objetivo.");
         if (chosen > MAX_GOALS) return window.alert(`Escolha no máximo ${MAX_GOALS} objetivos para começar com foco.`);
-      }
-      if (step === 1 && !container.querySelector('input[name="gymDays"]:checked')) {
-        return window.alert("Escolha pelo menos um dia de treino.");
       }
     }
     setStep((s) => Math.min(s + 1, STEPS.length - 1));
@@ -141,12 +137,8 @@ export function OnboardingWizard({ account, defaults }: { account: OnboardingAcc
         <Step
           index={0}
           step={step}
-          title={defaults ? "Atualize seu perfil" : "Sobre você"}
-          subtitle={
-            defaults
-              ? "O PROJECT 2027 agora é aberto a todos e personaliza tudo pelos seus objetivos. Confirme seus dados — sua rotina e seu histórico continuam salvos."
-              : "Seus objetivos personalizam o painel, os treinos, as receitas e os lembretes."
-          }
+          title="Sobre você"
+          subtitle="Opcional: seus objetivos personalizam o painel, os treinos, as receitas e os lembretes. Dá para mudar tudo depois em Ajustes."
         >
           <Field label="Nome" htmlFor="name">
             <Input id="name" name="name" defaultValue={account.name} required minLength={2} maxLength={60} autoComplete="given-name" />
@@ -190,7 +182,7 @@ export function OnboardingWizard({ account, defaults }: { account: OnboardingAcc
           <Field label="Atividades de que você gosta (opcional)">
             <ChipGroup name="activities" size="sm" options={ACTIVITIES} defaultValue={defaults?.activities} />
           </Field>
-          <Field label="Dias de treino" hint="Os outros dias ficam para descanso e recuperação.">
+          <Field label="Dias de treino (opcional)" hint="Sem dias marcados, o app não lembra de treinar. Os outros dias ficam para descanso.">
             <ChipGroup name="gymDays" options={WEEKDAYS} defaultValue={defaults?.gymDays ?? ["1", "3", "5"]} />
           </Field>
           <div className="grid grid-cols-2 gap-4">

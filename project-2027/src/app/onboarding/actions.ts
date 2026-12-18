@@ -6,6 +6,7 @@ import { z } from "zod";
 import { waterGoalRange } from "@/lib/hydration";
 import { fail, type ActionResult } from "@/lib/actions";
 import { requireUser } from "@/lib/auth/session";
+import { createStarterProfile, parseBody } from "@/lib/auth/signup";
 import { minutesToTime, timeToMinutes, zonedNow } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { habits, profiles, users, workoutPlans } from "@/lib/db/schema";
@@ -81,11 +82,10 @@ export async function completeOnboarding(formData: FormData): Promise<ActionResu
     userUpdate.healthConsentAt = account.healthConsentAt ?? new Date();
   }
 
+  // Tudo é opcional: sem objetivos ou sem dias de treino, o app só não sugere nem lembra disso.
   const goals = sanitizeGoals(data.goals, age);
-  if (goals.length === 0) return fail("Escolha pelo menos um objetivo.");
   const waterRange = waterGoalRange(age);
   if (data.hydrationGoalMl > waterRange.max) return fail(`Para a sua idade, a meta de água vai até ${waterRange.max} ml por dia.`);
-  if (data.gymDays.length === 0) return fail("Escolha pelo menos um dia de treino.");
 
   const values = {
     timezone,
@@ -135,4 +135,48 @@ export async function completeOnboarding(formData: FormData): Promise<ActionResu
   }
 
   redirect("/hoje");
+}
+
+/**
+ * Configuração rápida (contas sem os dados mínimos): data de nascimento, aceites e, se quiser,
+ * peso e altura. Nada de objetivos, dietas ou treinos obrigatórios.
+ */
+export async function completeQuickSetup(formData: FormData): Promise<ActionResult> {
+  const session = await requireUser();
+  if (session.kind === "responsavel") redirect("/familia");
+  const rawTz = formData.get("timezone");
+  const timezone = typeof rawTz === "string" && isValidTimezone(rawTz) ? rawTz : "America/Sao_Paulo";
+  const today = zonedNow(timezone).date;
+  const [account] = await db
+    .select({ birthDate: users.birthDate, termsAcceptedAt: users.termsAcceptedAt, healthConsentAt: users.healthConsentAt, guardianConsentAt: users.guardianConsentAt })
+    .from(users)
+    .where(eq(users.id, session.id))
+    .limit(1);
+  if (!account) return fail("Conta não encontrada.");
+  const userUpdate: Partial<typeof users.$inferInsert> = {};
+  let birthDate = account.birthDate;
+  if (!birthDate) {
+    const raw = String(formData.get("birthDate") ?? "").trim().slice(0, 10);
+    const problem = birthDateProblem(raw, today);
+    if (problem) return fail(problem);
+    birthDate = raw;
+    userUpdate.birthDate = raw;
+  }
+  const age = ageOn(birthDate, today);
+  if (age !== null && age < ADULT_AGE && !account.guardianConsentAt) {
+    if (!checkbox(formData, "guardianConsent")) return fail("Menores de 18 anos precisam confirmar a ciência do responsável legal.");
+    userUpdate.guardianConsentAt = new Date();
+  }
+  if (!account.termsAcceptedAt || !account.healthConsentAt) {
+    if (!checkbox(formData, "acceptTerms") || !checkbox(formData, "healthConsent")) {
+      return fail("Aceite os Termos, a Política de Privacidade e o uso dos dados de saúde para continuar.");
+    }
+    userUpdate.termsAcceptedAt = account.termsAcceptedAt ?? new Date();
+    userUpdate.healthConsentAt = account.healthConsentAt ?? new Date();
+  }
+  const body = parseBody(formData.get("weightKg"), formData.get("heightCm"));
+  if ("error" in body) return fail(body.error);
+  if (Object.keys(userUpdate).length > 0) await db.update(users).set(userUpdate).where(eq(users.id, session.id));
+  await createStarterProfile(session.id, { birthDate, timezone, body });
+  redirect("/hoje?bemvindo=1");
 }

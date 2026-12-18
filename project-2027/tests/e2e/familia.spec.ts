@@ -1,7 +1,8 @@
 import { devices, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { birthDateForAge, E2E } from "./env";
-import { asAutomatedTest, expect, serverAction, test } from "./fixtures";
+import { expect, serverAction, test } from "./fixtures";
 import { linkFromInbox } from "./mail";
+import { signUpWithCode } from "./signup";
 
 /**
  * Painel da família, de ponta a ponta, em dois aparelhos (adolescente e responsável): cadastro do
@@ -55,7 +56,6 @@ test.describe("Painel da família", () => {
     const id = Date.now().toString(36);
     const teenEmail = `e2e.${id}t@example.com`;
     const guardianEmail = `e2e.${id}r@example.com`;
-    const teenPassword = "familia-2027-adolescente";
     const guardianPassword = "familia-2027-responsavel";
     const teenDevice = await device(browser);
     const guardianDevice = await device(browser);
@@ -65,33 +65,14 @@ test.describe("Painel da família", () => {
     let guardianCreated = false;
 
     try {
-      // 1) Cadastro do adolescente (15 anos), com o e-mail do responsável.
-      await teen.goto("/cadastro");
-      const loadedAt = Date.now();
-      await teen.fill("#name", E2E.person.name);
-      await teen.fill("#email", teenEmail);
-      await teen.fill("#password", teenPassword);
-      await teen.fill("#birthDate", birthDateForAge(15));
-      await teen.fill("#guardianEmail", guardianEmail);
-      await teen.check("#guardianConsent");
-      await teen.check("#acceptTerms");
-      await teen.check("#healthConsent");
-      await teen.waitForTimeout(Math.max(0, 3_600 - (Date.now() - loadedAt)));
-      await asAutomatedTest(teen, async () => {
-        await teen.locator("button[type=submit]").click();
-        await teen.waitForURL(/\/(onboarding|confirme-seu-email)/);
-      });
+      // 1) Cadastro do adolescente (15 anos) pelo código, com o e-mail do responsável; o nome
+      // fica o de teste (Ajustes › Perfil), como as outras contas de teste.
       teenCreated = true;
-      if (teen.url().includes("confirme-seu-email")) {
-        await teen.goto(await linkFromInbox(teen.request, teenEmail, "/verificar-email"));
-        await teen.getByRole("button", { name: "Confirmar meu e-mail" }).click();
-        await teen.waitForURL("**/onboarding");
-      }
+      await signUpWithCode(teen, { email: teenEmail, age: 15, guardianEmail });
+      await teen.goto("/ajustes#perfil");
+      await teen.fill("#s-name", E2E.person.name);
+      await serverAction(teen, () => teen.getByRole("button", { name: "Salvar perfil" }).click());
       await expect(teen.getByText("Perder peso com saúde", { exact: true })).toHaveCount(0);
-      await teen.getByText("Saúde e bem-estar", { exact: true }).click();
-      for (let i = 0; i < 4; i++) await teen.getByRole("button", { name: "Continuar" }).click();
-      await teen.getByRole("button", { name: "Começar" }).click();
-      await teen.waitForURL("**/hoje");
 
       // 2) Antes do responsável: tudo o que compartilha dados ou envolve dinheiro fica desligado.
       await teen.goto("/ajustes#familia");
@@ -201,7 +182,7 @@ test.describe("Painel da família", () => {
           await teen.goto("/ajustes#dados");
           await teen.locator("summary", { hasText: "Excluir conta" }).click();
           await teen.fill("#del-confirm", "EXCLUIR");
-          await teen.fill("#del-password", teenPassword);
+          await teen.fill("#del-email", teenEmail);
           teen.once("dialog", (dialog) => dialog.accept());
           await teen.getByRole("button", { name: "Excluir minha conta" }).click();
           await teen.waitForURL(/conta=excluida/, { timeout: 20_000 });

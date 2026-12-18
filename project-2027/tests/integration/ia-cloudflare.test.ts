@@ -258,7 +258,11 @@ describe("diagnóstico e liberação pela administração", () => {
     actAs(admin);
     expect(await toggleFlag("ia_externa", true)).toMatchObject({ ok: false });
     expect(await enableExternalAi(form({ termos: "on", licenca: "on" }))).toMatchObject({ ok: false, error: expect.stringMatching(/Confirme todos/) });
-    const all = { termos: "on", licenca: "on", privacidade: "on", menores: "on", diagnostico: "on", plano: "on" };
+    // Sem a aprovação dos documentos de proteção de dados, ainda não libera.
+    expect(
+      await enableExternalAi(form({ termos: "on", licenca: "on", privacidade: "on", menores: "on", diagnostico: "on", plano: "on" })),
+    ).toMatchObject({ ok: false, error: expect.stringMatching(/Confirme todos/) });
+    const all = { termos: "on", licenca: "on", privacidade: "on", menores: "on", diagnostico: "on", plano: "on", protecao_dados: "on" };
     // Assinatura paga encontrada na conta: não libera.
     script = [
       () => Response.json({ success: true, result: { status: "active" } }),

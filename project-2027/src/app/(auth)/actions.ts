@@ -1,7 +1,6 @@
 "use server";
 
 import { and, eq, isNull } from "drizzle-orm";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { done, fail, type ActionResult } from "@/lib/actions";
@@ -14,28 +13,21 @@ import {
   sendPasswordChangedNotice,
   sendVerification,
 } from "@/lib/auth/account-email";
-import { isDisposableEmail } from "@/lib/auth/disposable-domains";
 import { consumeEmailToken, issueEmailToken } from "@/lib/auth/email-tokens";
 import { checkFormToken } from "@/lib/auth/form-token";
-import { GOOGLE_SIGNUP_COOKIE, openPendingSignup } from "@/lib/auth/google-login";
 import { forgetPendingEmail, readPendingEmail, rememberPendingEmail } from "@/lib/auth/pending-email";
 import { DUMMY_HASH, hashPassword, passwordProblem, verifyPassword } from "@/lib/auth/password";
 import { anonymize, clientIp, isRateLimited, recordAttempt } from "@/lib/auth/rate-limit";
-import { registrationState, signupCapReached } from "@/lib/auth/registration";
-import { isAutomatedTestSignup, isTestAccountEmail } from "@/lib/auth/test-accounts";
-import { normalizeSource, SOURCE_COOKIE } from "@/lib/landing/source";
-import { attachReferral, findReferrer, REFERRAL_COOKIE } from "@/lib/referrals";
+import { forgetSignupSource, referralCodeFor, signupGates, signupSource } from "@/lib/auth/signup";
+import { isTestAccountEmail } from "@/lib/auth/test-accounts";
+import { attachReferral, findReferrer } from "@/lib/referrals";
+import { completeSignupAction } from "./acesso-actions";
 import { createSession, destroySession, getProfile } from "@/lib/auth/session";
-import { randomToken, safeEqual } from "@/lib/crypto";
-import { DEFAULT_TZ, zonedNow } from "@/lib/dates";
 import { db } from "@/lib/db";
-import { oauthAccounts, sessions, users } from "@/lib/db/schema";
+import { sessions, users } from "@/lib/db/schema";
 import { emailAvailable } from "@/lib/email/send";
-import { isEnabled } from "@/lib/flags";
-import { appSecret, signupCode } from "@/lib/env";
-import { isValidTimezone } from "@/lib/profile-defaults";
-import { ADULT_AGE, ageOn, birthDateProblem } from "@/lib/profile-options";
-import { checkbox, zEmail } from "@/lib/validation";
+import { appSecret } from "@/lib/env";
+import { zEmail } from "@/lib/validation";
 
 function safeNext(next: unknown): string {
   if (typeof next !== "string" || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return "/hoje";
@@ -98,88 +90,7 @@ const registerSchema = z.object({
   guardianEmail: z.string().trim().max(200).optional(),
 });
 
-/** Limites do cadastro aberto (por IP e por hora em todo o app). */
-const SIGNUP_LIMITS = { failuresPerHour: 10, accountsPerDay: 8 } as const;
-
 const GENERIC_BLOCK = "Não foi possível criar a conta agora. Recarregue a página e tente novamente.";
-
-type SignupGate =
-  | { ok: false; error: string }
-  | { ok: true; birthDate: string; minor: boolean; guardianEmail: string | null; automatedTest: boolean };
-
-/**
- * Regras comuns ao cadastro com senha e pelo Google: aceites, limites por IP e geral, convite
- * (se ativo), idade mínima, ciência do responsável e e-mails temporários.
- */
-async function signupGates(formData: FormData, input: { email: string; birthDate: string; code?: string; timezone?: string; guardianEmail?: string }, ip: string): Promise<SignupGate> {
-  if (!checkbox(formData, "acceptTerms")) return { ok: false, error: "Para criar a conta, aceite os Termos de Uso e a Política de Privacidade." };
-  if (!checkbox(formData, "healthConsent")) {
-    return { ok: false, error: "Para personalizar alimentação, treinos e hábitos, autorize o uso dos seus dados de saúde." };
-  }
-  // Testes automáticos autenticados (ver test-accounts) não esbarram no limite por rede.
-  const automatedTest = await isAutomatedTestSignup(input.email);
-  if (!automatedTest && (await isRateLimited(`signup-ip:${ip}`, SIGNUP_LIMITS.failuresPerHour, 60))) return { ok: false, error: "Muitas tentativas. Tente novamente mais tarde." };
-  if (!automatedTest && (await isRateLimited(`signup-ok-ip:${ip}`, SIGNUP_LIMITS.accountsPerDay, 24 * 60, { success: true }))) {
-    return { ok: false, error: "Muitas contas foram criadas a partir desta rede hoje. Tente novamente amanhã." };
-  }
-  const state = registrationState();
-  if (state === "closed" || !(await isEnabled("cadastro"))) return { ok: false, error: "Novos cadastros estão temporariamente fechados." };
-  if (state === "code") {
-    const expected = signupCode() ?? "";
-    // Sem diferenciar maiúsculas: o teclado do celular costuma pôr a primeira letra maiúscula.
-    if (!input.code || !safeEqual(input.code.trim().toLowerCase(), expected.trim().toLowerCase())) {
-      await recordAttempt(`signup-ip:${ip}`, false);
-      return { ok: false, error: "Código de convite inválido." };
-    }
-  }
-  if (await signupCapReached()) return { ok: false, error: "Muitos cadastros neste momento. Tente novamente em alguns minutos." };
-
-  // Idade: mínimo de 13 anos; de 13 a 17, com ciência do responsável legal.
-  const tz = input.timezone && isValidTimezone(input.timezone) ? input.timezone : DEFAULT_TZ;
-  const today = zonedNow(tz).date;
-  const ageProblem = birthDateProblem(input.birthDate, today);
-  if (ageProblem) return { ok: false, error: ageProblem };
-  const minor = ageOn(input.birthDate, today)! < ADULT_AGE;
-  if (minor && !checkbox(formData, "guardianConsent")) {
-    return { ok: false, error: "Menores de 18 anos precisam confirmar que o responsável legal está ciente e de acordo." };
-  }
-  let guardianEmail: string | null = null;
-  if (minor && emailAvailable()) {
-    // Com o envio de e-mails ativo, o responsável confirma a autorização pelo link enviado a ele.
-    const parsed = zEmail.safeParse(input.guardianEmail ?? "");
-    if (!parsed.success) return { ok: false, error: "Informe o e-mail do seu pai, mãe ou responsável legal." };
-    if (parsed.data === input.email) return { ok: false, error: "O e-mail do responsável precisa ser diferente do seu." };
-    if (isDisposableEmail(parsed.data)) return { ok: false, error: "Use um e-mail válido do responsável. E-mails temporários não são aceitos." };
-    guardianEmail = parsed.data;
-  }
-
-  if (isDisposableEmail(input.email)) {
-    await recordAttempt(`signup-ip:${ip}`, false);
-    return { ok: false, error: "Use um e-mail pessoal válido. E-mails temporários não são aceitos." };
-  }
-  return { ok: true, birthDate: input.birthDate, minor, guardianEmail, automatedTest };
-}
-
-/**
- * Origem do cadastro (só a categoria: google, instagram, indicação...), guardada pela página
- * inicial num cookie do próprio app. Depois do cadastro o cookie é apagado.
- */
-async function signupSource(): Promise<string | null> {
-  return normalizeSource((await cookies()).get(SOURCE_COOKIE)?.value);
-}
-
-async function forgetSignupSource(): Promise<void> {
-  const jar = await cookies();
-  jar.delete(SOURCE_COOKIE);
-  jar.delete(REFERRAL_COOKIE);
-}
-
-/** Código de indicação: o digitado no formulário ou o do link de convite aberto neste navegador. */
-async function referralCodeFor(formData: FormData): Promise<string | null> {
-  const typed = formData.get("referralCode");
-  if (typeof typed === "string" && typed.trim()) return typed;
-  return (await cookies()).get(REFERRAL_COOKIE)?.value ?? null;
-}
 
 export async function registerAction(formData: FormData): Promise<ActionResult> {
   const ip = await clientIp();
@@ -341,62 +252,10 @@ export async function resetPasswordAction(formData: FormData): Promise<ActionRes
 
 /* ---------------------------- Cadastro pelo Google --------------------------- */
 
-const googleSignupSchema = z.object({
-  name: z.string().trim().min(2, { error: "Informe seu nome." }).max(60, { error: "Nome muito longo." }),
-  birthDate: z.string({ error: "Informe sua data de nascimento." }).trim().max(10),
-  code: z.string().trim().max(200).optional(),
-  timezone: z.string().max(60).optional(),
-  guardianEmail: z.string().trim().max(200).optional(),
-});
-
+/** Conclusão do cadastro pelo Google: o mesmo formulário curto do cadastro por código. */
 export async function completeGoogleSignup(formData: FormData): Promise<ActionResult> {
-  const jar = await cookies();
-  const identity = openPendingSignup(jar.get(GOOGLE_SIGNUP_COOKIE)?.value);
-  if (!identity) return fail("O tempo para concluir o cadastro acabou. Clique em “Continuar com Google” de novo.");
-  const parsed = googleSignupSchema.safeParse({
-    name: formData.get("name"),
-    birthDate: formData.get("birthDate") ?? "",
-    code: formData.get("code") ?? undefined,
-    timezone: formData.get("timezone") ?? undefined,
-    guardianEmail: formData.get("guardianEmail") ?? undefined,
-  });
-  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Dados inválidos.");
-  const ip = await clientIp();
-  const gate = await signupGates(formData, { ...parsed.data, email: identity.email }, ip);
-  if (!gate.ok) return fail(gate.error);
-
-  const now = new Date();
-  const referralCode = await referralCodeFor(formData);
-  const referrer = await findReferrer(referralCode);
-  // Conta pelo Google: e-mail já verificado pelo Google; a senha própria pode ser criada depois.
-  const [user] = await db
-    .insert(users)
-    .values({
-      name: parsed.data.name,
-      email: identity.email,
-      passwordHash: await hashPassword(randomToken(32)),
-      passwordSet: false,
-      emailVerifiedAt: now,
-      isTest: isTestAccountEmail(identity.email),
-      signupSource: referrer ? "indicacao" : await signupSource(),
-      birthDate: gate.birthDate,
-      termsAcceptedAt: now,
-      healthConsentAt: now,
-      guardianConsentAt: gate.minor ? now : null,
-      guardianEmail: gate.guardianEmail,
-    })
-    .onConflictDoNothing({ target: users.email })
-    .returning({ id: users.id });
-  if (!user) return fail("Este e-mail já tem uma conta. Entre com Google ou com a sua senha.");
-  await db.insert(oauthAccounts).values({ userId: user.id, provider: "google", subject: identity.sub, email: identity.email, lastLoginAt: now }).onConflictDoNothing();
-  if (!gate.automatedTest) await recordAttempt(`signup-ok-ip:${ip}`, true);
-  if (gate.guardianEmail) await sendGuardianRequest({ id: user.id, name: parsed.data.name }, gate.guardianEmail);
-  if (referrer) await attachReferral({ referredId: user.id, referredEmail: identity.email, code: referralCode, ipHash: ip, isTest: isTestAccountEmail(identity.email) });
-  jar.delete(GOOGLE_SIGNUP_COOKIE);
-  jar.delete(SOURCE_COOKIE);
-  jar.delete(REFERRAL_COOKIE);
-  await createSession(user.id, "google");
-  redirect("/onboarding");
+  formData.set("via", "google");
+  return completeSignupAction(formData);
 }
 
 /* --------------------------- Autorização do responsável --------------------------- */

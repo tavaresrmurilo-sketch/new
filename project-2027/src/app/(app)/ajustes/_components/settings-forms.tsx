@@ -58,7 +58,13 @@ const BR_TIMEZONES = [
 /** Rótulo curto do padrão alimentar para caber no controle segmentado. */
 const dietShort = (label: string) => label.split(" (")[0];
 
-export function BasicsForm({ defaults }: { defaults: { name: string; email: string; birthDate: string | null; timezone: string } }) {
+export function BasicsForm({
+  defaults,
+  minor = false,
+}: {
+  defaults: { name: string; email: string; birthDate: string | null; timezone: string; weightKg?: number | null; heightCm?: number | null };
+  minor?: boolean;
+}) {
   const zones = BR_TIMEZONES.some((z) => z.value === defaults.timezone) ? BR_TIMEZONES : [{ value: defaults.timezone, label: defaults.timezone }, ...BR_TIMEZONES];
   return (
     <ActionForm action={updateBasics} className="space-y-4">
@@ -75,6 +81,17 @@ export function BasicsForm({ defaults }: { defaults: { name: string; email: stri
           Data de nascimento: {defaults.birthDate.split("-").reverse().join("/")}. Para corrigir, fale com o suporte pelo contato da Política de Privacidade.
         </p>
       )}
+      <div className="grid grid-cols-2 gap-4">
+        <Field label="Peso (kg) · opcional" htmlFor="s-weight">
+          <Input id="s-weight" name="weightKg" inputMode="decimal" autoComplete="off" maxLength={6} defaultValue={defaults.weightKg != null ? String(defaults.weightKg).replace(".", ",") : ""} placeholder="—" />
+        </Field>
+        <Field label="Altura (cm) · opcional" htmlFor="s-height">
+          <Input id="s-height" name="heightCm" inputMode="numeric" autoComplete="off" maxLength={3} defaultValue={defaults.heightCm ?? ""} placeholder="—" />
+        </Field>
+      </div>
+      <p className="-mt-2 text-xs leading-relaxed text-dim">
+        {minor ? "Ficam só para você. Para menores de 18 anos, o app não usa peso em metas nem comparações." : "Deixe em branco para apagar. Nada aqui é obrigatório."}
+      </p>
       <Field label="Fuso horário" htmlFor="s-tz" hint="Lembretes, agenda e “hoje” seguem este fuso.">
         <Select id="s-tz" name="timezone" defaultValue={defaults.timezone}>
           {zones.map((z) => (

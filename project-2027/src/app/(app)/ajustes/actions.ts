@@ -20,6 +20,7 @@ import { pingAnthropic } from "@/lib/ai/anthropic";
 import { assistantMode } from "@/lib/ai/engine";
 import { pingOpenAi } from "@/lib/ai/openai";
 import { familyGate, inviteGuardian } from "@/lib/family/service";
+import { parseBody } from "@/lib/auth/signup";
 import { getContext } from "@/lib/context";
 import { db } from "@/lib/db";
 import { googleAccounts, notifications, oauthAccounts, profiles, sessions, shareLinks, users, type MealTimes, type NotificationPrefs } from "@/lib/db/schema";
@@ -57,8 +58,10 @@ export async function updateBasics(formData: FormData): Promise<ActionResult> {
   const parsed = parse(basicsSchema, formToObject(formData));
   if (!parsed.ok) return fail(parsed.error);
   if (!isValidTimezone(parsed.data.timezone)) return fail("Fuso horário inválido.");
+  const body = parseBody(formData.get("weightKg"), formData.get("heightCm"));
+  if ("error" in body) return fail(body.error);
   await db.update(users).set({ name: parsed.data.name }).where(eq(users.id, user.id));
-  await saveProfile(user.id, { timezone: parsed.data.timezone });
+  await saveProfile(user.id, { timezone: parsed.data.timezone, weightKg: body.weightKg, heightCm: body.heightCm });
   return done("Perfil atualizado.");
 }
 

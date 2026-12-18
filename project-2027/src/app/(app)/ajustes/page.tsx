@@ -22,7 +22,7 @@ import { quotaResetLabel, quotaToday } from "@/lib/ai/quota";
 import { aiConfig, aiPaidTier, appVersion, cronSecret } from "@/lib/env";
 import { isEnabled } from "@/lib/flags";
 import { planMatrix, planStatus, TRIAL_DAYS } from "@/lib/monetization";
-import { ENTITLEMENT_LABEL } from "@/lib/plans";
+import { ENTITLEMENT_LABEL, PREMIUM_PRICE_LABEL } from "@/lib/plans";
 import { clearAssistantHistory, clearAssistantMemories, deleteAssistantMemory } from "../assistente/actions";
 import { getMemories, MAX_MEMORIES } from "@/lib/ai/memory";
 import { disconnectGoogleAction, inviteGuardianToPanel, logoutEverywhere, resendVerificationEmail, revokeOtherSessions, revokeSession, revokeShareLink, startPremiumTrial, testAiConnection, unlinkGoogleLogin } from "./actions";
@@ -199,6 +199,17 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
   return (
     <div className="max-w-3xl">
       <PageHeader eyebrow="Configurações" title="Ajustes" subtitle="Seu perfil, objetivos, rotina, preferências e segurança da conta." />
+      <Link
+        href="/personalizar"
+        className="mb-5 flex items-center gap-3 rounded-2xl border border-accent-line bg-accent-soft/40 px-4 py-3 text-sm transition-colors hover:border-accent"
+      >
+        <Sparkles className="size-4 shrink-0 text-accent-bright" aria-hidden />
+        <span className="min-w-0 flex-1 text-fg">
+          <strong className="font-semibold">Personalizar em 1 minuto</strong>
+          <span className="block text-xs text-muted">Objetivos, atividade, rotina e alimentação num passo a passo. Opcional.</span>
+        </span>
+        <ChevronRight className="size-4 shrink-0 text-dim" aria-hidden />
+      </Link>
 
       {googleLoginStatus && (
         <p className="mb-5 rounded-2xl border border-line bg-surface px-4 py-3 text-sm" role="status">
@@ -215,7 +226,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
 
       <div className="space-y-4">
         <Section id="perfil" title="Perfil">
-          <BasicsForm defaults={{ name: user.name, email: user.email, birthDate: user.birthDate, timezone: profile.timezone }} />
+          <BasicsForm defaults={{ name: user.name, email: user.email, birthDate: user.birthDate, timezone: profile.timezone, weightKg: profile.weightKg, heightCm: profile.heightCm }} minor={minor} />
           {(mailOn || account?.emailVerifiedAt) && (
             <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-line pt-5">
               {account?.emailVerifiedAt ? (
@@ -683,7 +694,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
                     <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-fg">
                       {deviceName(d.userAgent)}
                       {d.id === current?.sessionId && <Badge tone="ok">Este aparelho</Badge>}
-                      {d.method !== "senha" && <Badge>{d.method === "google" ? "Google" : "Link do e-mail"}</Badge>}
+                      {d.method !== "senha" && <Badge>{d.method === "google" ? "Google" : d.method === "codigo" ? "Código por e-mail" : "Link do e-mail"}</Badge>}
                     </p>
                     <p className="text-xs text-dim">
                       Último acesso {when.format(d.lastSeenAt)} · entrou em {when.format(d.createdAt)}
@@ -713,7 +724,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
         </Section>
 
         {planInfo && (
-          <Section id="plano" title="Seu plano" description="Sem cobrança. Tudo o que é gratuito hoje continua gratuito.">
+          <Section id="plano" title="Seu plano" description={`Sem cobrança. O Premium está previsto por ${PREMIUM_PRICE_LABEL} e ainda não é vendido. Tudo o que é gratuito hoje continua gratuito.`}>
             <p className="text-sm text-fg">
               Plano atual: <strong>{planInfo.status.plan === "premium" ? "Premium" : "Free"}</strong>
               {planInfo.status.plan === "premium" && planInfo.status.premiumUntil ? ` até ${planInfo.status.premiumUntil.toLocaleDateString("pt-BR", { timeZone: profile.timezone })}` : ""}

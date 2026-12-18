@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import { adminAuditLog, aiDiagnostics, aiUsage, authAttempts, cronRuns, dailyActivity, emailLog, errorLog, familyEvents, featureUsage, foodProducts, mobilityLogs, notificationLog, profiles, pushSubscriptions, sessions, snoozedReminders, type MealSlot, type Profile, usageMinutes, users, workoutSessions } from "@/lib/db/schema";
 import { endLinksAtAdulthood, purgeScheduledDeletions } from "@/lib/family/service";
 import { purgeEmailTokens } from "@/lib/auth/email-tokens";
+import { purgeLoginCodes } from "@/lib/auth/login-code";
 import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
 import { ageGroupOf, ageOn, sleepRange } from "@/lib/profile-options";
 import { notify, purgeOldNotifications } from "@/lib/notifications";
@@ -216,6 +217,7 @@ export async function dailyCleanup(now = new Date()): Promise<void> {
     db.delete(sessions).where(lt(sessions.expiresAt, now)),
     db.delete(authAttempts).where(and(lt(authAttempts.createdAt, twoDaysAgo))),
     purgeEmailTokens(now),
+    purgeLoginCodes(now),
     // Caixa de saída de testes some em 1 dia; o registro de envios, em 90 dias.
     db.delete(emailLog).where(and(eq(emailLog.provider, "teste"), lt(emailLog.createdAt, dayAgo))),
     db.delete(emailLog).where(lt(emailLog.createdAt, quarterAgo)),
