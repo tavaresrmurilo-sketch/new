@@ -1,4 +1,5 @@
 import "server-only";
+import { isMinorAccount } from "@/lib/family/service";
 import { randomBytes } from "node:crypto";
 import { and, count, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
@@ -48,7 +49,9 @@ export async function findReferrer(code: unknown): Promise<{ id: string; email: 
     .from(users)
     .where(eq(users.referralCode, normalized))
     .limit(1);
-  return row && !row.suspendedAt ? { id: row.id, email: row.email } : null;
+  // Menores não participam do programa de convites (proteção contra exploração comercial).
+  if (!row || row.suspendedAt || (await isMinorAccount(row.id))) return null;
+  return { id: row.id, email: row.email };
 }
 
 /**
@@ -65,6 +68,8 @@ export async function attachReferral(input: { referredId: string; referredEmail:
     const now = input.now ?? new Date();
     let reason: string | null = null;
     if (input.isTest) reason = "conta_teste";
+    // Cadastro de menor de 18 não gera benefício para quem convidou.
+    else if (await isMinorAccount(input.referredId)) reason = "menor_de_idade";
     else if (emailIdentity(referrer.email) === emailIdentity(input.referredEmail)) reason = "propria_conta";
     else {
       const [[sameNetwork], [lastDay]] = await Promise.all([

@@ -28,7 +28,12 @@ export default function PrivacyPage() {
           <li>
             <strong>Cadastro:</strong> nome, e-mail, data de nascimento e senha (guardada apenas como hash scrypt — ninguém consegue lê-la). Se você entrar com o
             Google, recebemos do Google apenas seu nome, e-mail e um identificador da conta. Para menores de 18 anos, também o e-mail do responsável legal, usado
-            só para pedir a autorização dele.
+            só para pedir a autorização dele e para o convite ao painel da família.
+          </li>
+          <li>
+            <strong>Painel da família:</strong> para a conta do responsável, nome, e-mail, data de nascimento (para confirmar a maioridade) e senha (só como hash). Para
+            a conta do adolescente, o vínculo com o responsável, as permissões definidas por ele, o total de minutos de uso por dia (sem registrar telas, horários ou o
+            que foi feito) e o histórico das ações da supervisão.
           </li>
           <li>
             <strong>Perfil e rotina:</strong> objetivos, nível de experiência, local e dias de treino, equipamentos disponíveis, atividades preferidas, horários de sono, refeições e treino,
@@ -112,6 +117,17 @@ export default function PrivacyPage() {
           exemplo, um personal trainer), que mostra e permite editar só as fichas de treino e pode ser revogado em Ajustes. Para pedir a exclusão da conta, tirar
           dúvidas ou fazer uma denúncia sobre algo que fira os direitos de uma criança ou de um adolescente, use a central de suporte (opção “Denúncia”) ou o
           contato da seção 11.
+        </p>
+        <p>
+          <strong>Painel da família:</strong> o adolescente pode convidar o responsável (pelo e-mail informado no cadastro) para uma conta própria de acompanhamento.
+          O vínculo só acontece com quem abre o link enviado a esse e-mail e declara ter 18 anos ou mais; cada conta aceita até dois responsáveis (o segundo é convidado, pelo painel, por quem já acompanha). No painel, o
+          responsável vê o primeiro nome e a idade do adolescente, as permissões, as integrações, os links de profissionais ativos, o total de minutos de uso por dia
+          e o histórico da supervisão. <strong>Ele não vê</strong> conversas com o assistente, diário, refeições, treinos, sono, peso, anotações nem lembretes. Por
+          padrão, compartilhar com profissionais, conectar o Google Agenda e ativar testes ou cupons ficam desligados para menores até o responsável permitir, e
+          desligar vale na hora (links revogados e Google desconectado). O responsável também pode definir um aviso de tempo de uso (que não bloqueia o app), pedir a
+          exclusão da conta e dos dados do adolescente — que acontece 7 dias depois, com aviso ao adolescente para baixar os dados, e pode ser cancelada nesse
+          prazo — e deixar de acompanhar a qualquer momento. O adolescente é avisado de cada mudança e vê, em Ajustes › Família, quem acompanha, as permissões
+          aplicadas e o mesmo histórico. A supervisão termina automaticamente quando o adolescente completa 18 anos.
         </p>
       </LegalSection>
 
@@ -208,6 +224,7 @@ export default function PrivacyPage() {
           <li>Registros de tentativas de acesso: até 2 dias. Registro de notificações enviadas: até 7 dias. Central de notificações (histórico dos avisos que o app mostrou a você): até 90 dias. Solicitações de suporte: enquanto estiverem abertas e até 1 ano depois de resolvidas (ou até a exclusão da conta). Relatórios em PDF: montados na hora, a seu pedido, e não ficam guardados. Histórico do plano (testes gratuitos, cupons e benefícios, sem nenhum dado de pagamento): enquanto a conta existir. Sessões: até expirarem.</li>
           <li>Links enviados por e-mail: apagados 1 dia depois de usados ou vencidos. Registro de e-mails enviados (sem o endereço em texto): até 90 dias.</li>
           <li>Cadastros que exigem confirmação de e-mail e não são confirmados em 7 dias são apagados.</li>
+          <li>Painel da família: minutos de uso por dia até 90 dias; histórico da supervisão até 1 ano; vínculos e permissões enquanto as contas existirem. A exclusão pedida pelo responsável acontece 7 dias depois do pedido.</li>
           <li>Métricas de uso (dias de uso e funcionalidades usadas): até 400 dias. Registro de erros do servidor: 30 dias. Registro de ações administrativas: 1 ano.</li>
           <li>Cópias de segurança do provedor de banco de dados são sobrescritas automaticamente em curto prazo.</li>
         </ul>
@@ -226,7 +243,7 @@ export default function PrivacyPage() {
             <strong>Revogar consentimentos:</strong> assistente com IA externa, Google Agenda e notificações podem ser desligados em Ajustes.
           </li>
           <li>
-            <strong>Excluir:</strong> Ajustes › Seus dados › Excluir conta.
+            <strong>Excluir:</strong> Ajustes › Seus dados › Excluir conta. O responsável por um adolescente também pode pedir a exclusão pelo painel da família.
           </li>
         </ul>
       </LegalSection>

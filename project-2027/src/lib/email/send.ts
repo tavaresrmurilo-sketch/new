@@ -8,7 +8,7 @@ import { classifyBrevoError, classifyNetworkError, classifyResendError, failureL
 import { emailConfig, emailDailyLimit, type EmailConfig } from "@/lib/env";
 import { recordApiUsage } from "@/lib/usage";
 
-export type EmailKind = "verificacao" | "conta_existente" | "nova_senha" | "senha_alterada" | "responsavel" | "comunicado" | "teste";
+export type EmailKind = "verificacao" | "conta_existente" | "nova_senha" | "senha_alterada" | "responsavel" | "familia" | "comunicado" | "teste";
 
 export type EmailMessage = {
   kind: EmailKind;

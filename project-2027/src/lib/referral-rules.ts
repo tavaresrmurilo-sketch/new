@@ -26,6 +26,7 @@ export const INVITE_MILESTONES = [
 ] as const;
 
 export const REASON_LABELS: Record<string, string> = {
+  menor_de_idade: "Cadastro de menor de 18 anos: o programa de convites não vale para menores.",
   sem_uso: "A conta não foi usada em 2 dias diferentes nas duas primeiras semanas.",
   mesma_rede: "Muitos cadastros da mesma rede com o mesmo convite.",
   limite_diario: "Mais de 5 cadastros no mesmo dia com o mesmo convite.",

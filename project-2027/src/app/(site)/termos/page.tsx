@@ -11,7 +11,7 @@ export default function TermsPage() {
   return (
     <LegalPage
       title="Termos de Uso"
-      updated="17 de dezembro de 2026"
+      updated="18 de dezembro de 2026"
       intro={
         <p>
           Ao criar uma conta no PROJECT 2027, você concorda com estes termos. Eles existem para que a plataforma seja segura, útil e justa para todas as pessoas que a
@@ -50,6 +50,11 @@ export default function TermsPage() {
             responsável confirma a autorização por um link; se não autorizar, a conta é excluída.
           </li>
           <li>Para menores, o app aplica regras próprias: sem dietas restritivas, contagem de calorias ou metas de emagrecimento, e sem assistente com IA externa.</li>
+          <li>
+            O responsável pode acompanhar a conta pelo painel da família, com uma conta própria criada a partir do convite enviado ao e-mail dele. Para contas de
+            menores, compartilhar com profissionais, conectar o Google Agenda e ativar testes ou cupons dependem da permissão do responsável, e o programa de
+            convites não vale. O painel não mostra conversas, diário, refeições, treinos nem sono, e o adolescente é avisado de cada mudança feita nele.
+          </li>
         </ul>
       </LegalSection>
 

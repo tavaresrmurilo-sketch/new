@@ -5,7 +5,8 @@ import { getHabitsWithLogs } from "@/lib/data/habits";
 import { getHydrationTotal, getReadiness } from "@/lib/data/recovery";
 import { addDays, zonedNow } from "@/lib/dates";
 import { db } from "@/lib/db";
-import { adminAuditLog, aiDiagnostics, aiUsage, authAttempts, cronRuns, dailyActivity, emailLog, errorLog, featureUsage, foodProducts, mobilityLogs, notificationLog, profiles, pushSubscriptions, sessions, snoozedReminders, type MealSlot, type Profile, users, workoutSessions } from "@/lib/db/schema";
+import { adminAuditLog, aiDiagnostics, aiUsage, authAttempts, cronRuns, dailyActivity, emailLog, errorLog, familyEvents, featureUsage, foodProducts, mobilityLogs, notificationLog, profiles, pushSubscriptions, sessions, snoozedReminders, type MealSlot, type Profile, usageMinutes, users, workoutSessions } from "@/lib/db/schema";
+import { endLinksAtAdulthood, purgeScheduledDeletions } from "@/lib/family/service";
 import { purgeEmailTokens } from "@/lib/auth/email-tokens";
 import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
 import { ageGroupOf, ageOn, sleepRange } from "@/lib/profile-options";
@@ -230,6 +231,12 @@ export async function dailyCleanup(now = new Date()): Promise<void> {
     // Cache público do código de barras: "não encontrado" por 7 dias; produtos por 120 dias.
     db.delete(foodProducts).where(and(eq(foodProducts.found, false), lt(foodProducts.fetchedAt, weekAgo))),
     db.delete(foodProducts).where(lt(foodProducts.fetchedAt, new Date(now.getTime() - 120 * 86_400_000))),
+    // Painel da família: exclusões pedidas pelo responsável que venceram (7 dias), vínculos de quem
+    // fez 18 anos, tempo de uso por 90 dias e histórico da supervisão por 1 ano.
+    purgeScheduledDeletions(now),
+    endLinksAtAdulthood(now),
+    db.delete(usageMinutes).where(lt(usageMinutes.date, quarterAgo.toISOString().slice(0, 10))),
+    db.delete(familyEvents).where(lt(familyEvents.createdAt, new Date(now.getTime() - 365 * 86_400_000))),
     // Cadastros que exigiam confirmação e não foram confirmados em 7 dias liberam o e-mail.
     db.delete(users).where(and(eq(users.verificationRequired, true), isNull(users.emailVerifiedAt), lt(users.createdAt, weekAgo))),
     // Contas dos testes automáticos contra produção (marcadas como teste, e-mail

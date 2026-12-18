@@ -9,7 +9,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { requireAdmin } from "@/lib/admin/auth";
 import { activityDays } from "@/lib/admin/metrics";
 import { db } from "@/lib/db";
-import { adminAuditLog, oauthAccounts, pushSubscriptions, sessions, subscriptionEvents, users } from "@/lib/db/schema";
+import { adminAuditLog, guardianLinks, oauthAccounts, pushSubscriptions, sessions, subscriptionEvents, users } from "@/lib/db/schema";
 import { emailAvailable } from "@/lib/email/send";
 import { ageOn } from "@/lib/profile-options";
 import { isUuid } from "@/lib/validation";
@@ -41,6 +41,11 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/usuari
     db.select().from(adminAuditLog).where(eq(adminAuditLog.targetUserId, u.id)).orderBy(desc(adminAuditLog.createdAt)).limit(10),
   ]);
   const planHistory = await db.select().from(subscriptionEvents).where(eq(subscriptionEvents.userId, u.id)).orderBy(desc(subscriptionEvents.createdAt)).limit(20);
+  // Painel da família: só contagens de vínculos ativos (quem acompanha e quem é acompanhado).
+  const [[asTeen], [asGuardian]] = await Promise.all([
+    db.select({ n: count() }).from(guardianLinks).where(and(eq(guardianLinks.teenId, u.id), eq(guardianLinks.status, "ativo"))),
+    db.select({ n: count() }).from(guardianLinks).where(and(eq(guardianLinks.guardianId, u.id), eq(guardianLinks.status, "ativo"))),
+  ]);
   const fmt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
   const age = ageOn(u.birthDate, new Date().toISOString().slice(0, 10));
   const self = u.id === admin.id;
@@ -58,6 +63,8 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/usuari
         <Badge tone={u.plan === "premium" ? "gold" : "neutral"}>{u.plan === "premium" ? "Premium" : "Free"}</Badge>
         {u.emailVerifiedAt ? <Badge tone="ok">E-mail confirmado</Badge> : <Badge tone="warn">E-mail não confirmado</Badge>}
         {age !== null && age < 18 && <Badge tone="warn">Menor de 18 anos</Badge>}
+        {u.kind === "responsavel" && <Badge tone="accent">Conta de responsável</Badge>}
+        {u.deletionScheduledFor && <Badge tone="danger">Exclusão pedida pelo responsável: {fmt.format(u.deletionScheduledFor)}</Badge>}
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
@@ -71,6 +78,10 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/usuari
               <dd className="text-fg">{age === null ? "Não informada" : age < 18 ? "13 a 17 anos" : age >= 65 ? "65 anos ou mais" : "18 a 64 anos"}</dd>
               <dt className="text-dim">Responsável</dt>
               <dd className="text-fg">{age !== null && age < 18 ? (u.guardianConfirmedAt ? "Autorização confirmada" : u.guardianConsentAt ? "Ciência declarada" : "Pendente") : "Não se aplica"}</dd>
+              <dt className="text-dim">Painel da família</dt>
+              <dd className="text-fg">
+                {[(asTeen?.n ?? 0) > 0 ? `${asTeen!.n} ${asTeen!.n === 1 ? "responsável vinculado" : "responsáveis vinculados"}` : null, (asGuardian?.n ?? 0) > 0 ? `acompanha ${asGuardian!.n} ${asGuardian!.n === 1 ? "conta" : "contas"}` : null].filter(Boolean).join(" · ") || "Sem vínculos"}
+              </dd>
               <dt className="text-dim">Entrar com</dt>
               <dd className="text-fg">{[u.passwordSet ? "Senha" : null, ...logins.map((l) => (l.provider === "google" ? "Google" : l.provider))].filter(Boolean).join(" · ")}</dd>
               <dt className="text-dim">Sessões ativas</dt>

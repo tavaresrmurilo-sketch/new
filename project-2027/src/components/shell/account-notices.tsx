@@ -1,18 +1,30 @@
-import { MailWarning, ShieldAlert } from "lucide-react";
+import { MailWarning, ShieldAlert, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { resendVerificationEmail } from "@/app/(app)/ajustes/actions";
 import { ActionButton } from "@/components/ui/confirm-button";
 import type { SessionUser } from "@/lib/auth/session";
 import { emailAvailable } from "@/lib/email/send";
 
-/** Avisos da conta no topo do app: e-mail a confirmar e autorização do responsável pendente. */
+const deletionDate = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+
+/** Avisos da conta no topo do app: exclusão pedida pelo responsável, e-mail a confirmar e autorização pendente. */
 export function AccountNotices({ user }: { user: SessionUser }) {
-  if (!emailAvailable()) return null;
-  const showEmail = !user.emailVerified;
-  const showGuardian = user.guardianPending;
-  if (!showEmail && !showGuardian) return null;
+  const mail = emailAvailable();
+  const showEmail = mail && !user.emailVerified;
+  const showGuardian = mail && user.guardianPending;
+  const deletion = user.deletionScheduledFor;
+  if (!showEmail && !showGuardian && !deletion) return null;
   return (
     <div className="mb-5 space-y-2" role="region" aria-label="Avisos da conta">
+      {deletion && (
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-danger/30 bg-danger/10 px-4 py-3">
+          <TriangleAlert className="size-4 shrink-0 text-danger" aria-hidden />
+          <p className="min-w-0 flex-1 text-sm text-fg">Seu responsável pediu a exclusão da conta: ela e os dados serão apagados em {deletionDate.format(deletion)}. Baixe seus dados antes, se quiser.</p>
+          <Link href="/ajustes#familia" className="text-sm font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
+            Ver detalhes
+          </Link>
+        </div>
+      )}
       {showEmail && (
         <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-warn/30 bg-warn/10 px-4 py-3">
           <MailWarning className="size-4 shrink-0 text-warn" aria-hidden />

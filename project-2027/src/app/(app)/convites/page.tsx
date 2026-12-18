@@ -2,9 +2,11 @@ import { Gift, Lock, ShieldCheck, Trophy, UserCheck } from "lucide-react";
 import type { Metadata } from "next";
 import { StatTile } from "@/components/charts/stat-tile";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/lib/cn";
 import { getContext } from "@/lib/context";
+import { isMinorOrUnknown } from "@/lib/profile-options";
 import { appUrl } from "@/lib/env";
 import { REFERRAL_RULES } from "@/lib/referral-rules";
 import { evaluateReferrals, getOrCreateReferralCode, referralStats } from "@/lib/referrals";
@@ -13,7 +15,22 @@ import { InviteShare } from "./invite-share";
 export const metadata: Metadata = { title: "Convidar amigos" };
 
 export default async function InvitesPage() {
-  const { user } = await getContext();
+  const { user, age } = await getContext();
+  // Menores de 18 anos não participam do programa de convites (nem geram código).
+  if (isMinorOrUnknown(age)) {
+    return (
+      <div className="mx-auto max-w-3xl space-y-5">
+        <PageHeader eyebrow="Convites" title="Convidar amigos" />
+        <Card>
+          <EmptyState
+            icon={<ShieldCheck />}
+            title="Indisponível para menores de 18 anos"
+            description="O programa de convites e as recompensas por indicação ficam desligados para contas de menores. Se quiser mostrar o app a alguém, basta indicar o endereço do site."
+          />
+        </Card>
+      </div>
+    );
+  }
   // Atualiza os convites pendentes desta pessoa antes de mostrar (a tarefa diária faz o mesmo para todos).
   await evaluateReferrals(new Date(), user.id);
   const [code, stats] = await Promise.all([getOrCreateReferralCode(user.id), referralStats(user.id)]);

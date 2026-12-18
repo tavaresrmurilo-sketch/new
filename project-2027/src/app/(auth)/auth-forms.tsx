@@ -157,9 +157,28 @@ export function ResendPendingForm() {
 
 export function GuardianDecisionForm({ token }: { token: string }) {
   const [result, setResult] = useState<"autorizado" | "recusado" | null>(null);
+  const [panelUrl, setPanelUrl] = useState<string | null>(null);
   const [refusing, setRefusing] = useState(false);
   if (result === "autorizado") {
-    return <p className="rounded-2xl border border-accent-line bg-accent-soft px-4 py-3 text-sm text-fg" role="status">Autorização registrada. Obrigado! Você pode fechar esta página.</p>;
+    return (
+      <div className="space-y-3">
+        <p className="rounded-2xl border border-accent-line bg-accent-soft px-4 py-3 text-sm text-fg" role="status">
+          Autorização registrada. Obrigado!
+        </p>
+        {panelUrl && (
+          <div className="rounded-2xl border border-line bg-surface px-4 py-4 text-sm leading-relaxed text-muted">
+            <p className="font-semibold text-fg">Painel da família (opcional)</p>
+            <p className="mt-1">
+              Defina as permissões da conta, revogue acessos de profissionais, veja o tempo de uso por dia e, se precisar, peça a exclusão da conta. Conversas, diário, refeições, treinos e sono
+              continuam privados do adolescente.
+            </p>
+            <a href={panelUrl} className="mt-3 inline-flex h-11 items-center rounded-2xl bg-accent px-4 text-sm font-semibold text-white hover:brightness-110">
+              Criar meu acesso ao painel
+            </a>
+          </div>
+        )}
+      </div>
+    );
   }
   if (result === "recusado") {
     return <p className="rounded-2xl border border-line bg-surface px-4 py-3 text-sm text-fg" role="status">A conta e todos os dados foram excluídos.</p>;
@@ -169,7 +188,8 @@ export function GuardianDecisionForm({ token }: { token: string }) {
       action={guardianDecisionAction}
       className="space-y-3"
       onSuccess={(r) => {
-        const data = (r as { data?: { decision?: "autorizado" | "recusado" } }).data;
+        const data = (r as { data?: { decision?: "autorizado" | "recusado"; panelUrl?: string } }).data;
+        if (data?.panelUrl) setPanelUrl(data.panelUrl);
         if (data?.decision) setResult(data.decision);
       }}
     >

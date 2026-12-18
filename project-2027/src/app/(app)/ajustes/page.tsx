@@ -1,11 +1,11 @@
-import { Brain, CalendarClock, CalendarDays, ChevronRight, Download, LifeBuoy, Link2, LogOut, MonitorSmartphone, ShieldCheck, Sparkles, Trash2, TriangleAlert } from "lucide-react";
+import { Brain, CalendarClock, CalendarDays, ChevronRight, Download, EyeOff, HeartHandshake, LifeBuoy, Link2, LogOut, MonitorSmartphone, ShieldCheck, Sparkles, Trash2, TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import { logoutAction } from "@/app/(auth)/actions";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonClasses } from "@/components/ui/button";
+import { Button, buttonClasses, LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ActionButton, ConfirmButton } from "@/components/ui/confirm-button";
 import { PageHeader } from "@/components/ui/page-header";
@@ -25,7 +25,7 @@ import { planMatrix, planStatus, TRIAL_DAYS } from "@/lib/monetization";
 import { ENTITLEMENT_LABEL } from "@/lib/plans";
 import { clearAssistantHistory, clearAssistantMemories, deleteAssistantMemory } from "../assistente/actions";
 import { getMemories, MAX_MEMORIES } from "@/lib/ai/memory";
-import { disconnectGoogleAction, logoutEverywhere, resendVerificationEmail, revokeOtherSessions, revokeSession, revokeShareLink, startPremiumTrial, testAiConnection, unlinkGoogleLogin } from "./actions";
+import { disconnectGoogleAction, inviteGuardianToPanel, logoutEverywhere, resendVerificationEmail, revokeOtherSessions, revokeSession, revokeShareLink, startPremiumTrial, testAiConnection, unlinkGoogleLogin } from "./actions";
 import { ShareLinkCreator } from "./_components/share-link-creator";
 import { PushControl } from "./_components/push-control";
 import {
@@ -48,6 +48,8 @@ import { emailAvailable } from "@/lib/email/send";
 import { ADULT_AGE } from "@/lib/profile-options";
 import { getGoogleAccount, googleAvailable } from "@/lib/google";
 import { listActiveShareLinks, MAX_ACTIVE_LINKS } from "@/lib/share-links";
+import { formatMinutes, maskGuardianEmail, MAX_GUARDIANS } from "@/lib/family/rules";
+import { FAMILY_EVENT_LABEL, familyEventDetail, guardianLinkCount, teenFamilyView } from "@/lib/family/service";
 
 export const metadata: Metadata = { title: "Ajustes" };
 
@@ -141,6 +143,7 @@ const GOOGLE_STATUS: Record<string, { tone: "ok" | "warn"; text: string }> = {
   configuracao: { tone: "warn", text: "A integração com o Google está com a configuração incorreta no servidor. Avise o responsável pelo app." },
   erro: { tone: "warn", text: "Não foi possível conectar ao Google. Tente novamente." },
   indisponivel: { tone: "warn", text: "A integração com o Google ainda não foi configurada no servidor." },
+  responsavel: { tone: "warn", text: "Conectar o Google Agenda precisa da autorização do seu responsável, no painel da família." },
 };
 
 export default async function SettingsPage({ searchParams }: PageProps<"/ajustes">) {
@@ -185,6 +188,11 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
   const googleLink = linkedLogins.find((l) => l.provider === "google");
   const minor = age !== null && age < ADULT_AGE;
   const dateOnly = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: profile.timezone });
+  // Família: o adolescente vê quem acompanha e tudo o que o responsável vê e muda; adultos que
+  // acompanham alguém ganham um atalho para o painel.
+  const family = minor ? await teenFamilyView(user.id) : null;
+  const followed = minor ? 0 : await guardianLinkCount(user.id);
+  const nav: ReadonlyArray<readonly [string, string]> = family || followed > 0 ? [NAV[0], ["familia", "Família"], ...NAV.slice(1)] : NAV;
   const publicKey = vapidPublicKey();
   const schedulerReady = Boolean(cronSecret());
 
@@ -198,7 +206,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
         </p>
       )}
       <nav aria-label="Seções dos ajustes" className="no-scrollbar -mx-4 mb-5 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
-        {NAV.map(([id, label]) => (
+        {nav.map(([id, label]) => (
           <a key={id} href={`#${id}`} className="shrink-0 rounded-full border border-line bg-surface px-3.5 py-1.5 text-[13px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg">
             {label}
           </a>
@@ -244,6 +252,124 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
             </div>
           )}
         </Section>
+
+        {family && (
+          <Section id="familia" title="Família" description="Pelo painel da família, seu responsável acompanha a segurança da sua conta. Aqui você vê tudo o que ele pode ver e mudar.">
+            {user.deletionScheduledFor && (
+              <div className="mb-5 flex gap-3 rounded-2xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-fg" role="status">
+                <TriangleAlert className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden />
+                <p>
+                  Seu responsável pediu a exclusão da conta. Ela e todos os dados serão apagados em <strong>{when.format(user.deletionScheduledFor)}</strong>. Até lá, você pode baixar seus dados em{" "}
+                  <a href="#dados" className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2">
+                    Seus dados
+                  </a>
+                  . Se achar que é um engano, converse com ele: o pedido pode ser cancelado no painel.
+                </p>
+              </div>
+            )}
+            <h3 className="text-[15px] font-semibold text-fg">Quem acompanha</h3>
+            {family.guardians.length === 0 ? (
+              <p className="mt-2 text-sm leading-relaxed text-muted">Ninguém ainda. Com o convite, seu responsável cria um acesso próprio ao painel (sem ver o que é seu).</p>
+            ) : (
+              <ul className="mt-2 space-y-1.5">
+                {family.guardians.map((g) => (
+                  <li key={g.linkId} className="flex flex-wrap items-center gap-2 text-sm">
+                    <HeartHandshake className="size-4 shrink-0 text-accent-bright" aria-hidden />
+                    <span className="font-medium text-fg">{g.name}</span>
+                    <span className="text-xs text-dim">
+                      {g.email} · desde {dateOnly.format(g.since)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {family.guardians.length > 0 && family.guardians.length < MAX_GUARDIANS && (
+              <p className="mt-2 text-xs leading-relaxed text-dim">Para incluir outro responsável, quem já acompanha pode convidar pelo painel da família.</p>
+            )}
+            {family.guardians.length === 0 &&
+              (account?.guardianEmail && mailOn ? (
+                <div className="mt-3 flex flex-wrap items-center gap-3">
+                  <ActionButton action={inviteGuardianToPanel} variant="secondary" size="sm">
+                    Convidar responsável para o painel
+                  </ActionButton>
+                  <span className="text-xs text-dim">O convite vai para {maskGuardianEmail(account.guardianEmail)}.</span>
+                </div>
+              ) : (
+                <p className="mt-2 text-xs leading-relaxed text-dim">Para convidar, é preciso ter o e-mail do responsável na conta (Perfil › Autorização do responsável) e o envio de e-mails ativo.</p>
+              ))}
+
+            <div className="mt-6 border-t border-line pt-5">
+              <h3 className="text-[15px] font-semibold text-fg">Permissões aplicadas agora</h3>
+              <ul className="mt-3 space-y-2 text-sm">
+                {(
+                  [
+                    ["Compartilhar fichas com profissionais", family.controls.allowProfessionals],
+                    ["Conectar o Google Agenda", family.controls.allowGoogleCalendar],
+                    ["Teste do Premium e cupons", family.controls.allowPurchases],
+                  ] as const
+                ).map(([label, on]) => (
+                  <li key={label} className="flex items-center justify-between gap-3">
+                    <span className="text-fg">{label}</span>
+                    <Badge tone={on ? "ok" : "neutral"}>{on ? "Liberado" : "Precisa de autorização"}</Badge>
+                  </li>
+                ))}
+                <li className="flex items-center justify-between gap-3">
+                  <span className="text-fg">Aviso de tempo de uso</span>
+                  <Badge>{family.controls.dailyLimitMin ? `${formatMinutes(family.controls.dailyLimitMin)} por dia` : "Sem aviso"}</Badge>
+                </li>
+              </ul>
+              <p className="mt-3 text-xs leading-relaxed text-dim">
+                Sempre ligadas para menores de 18 anos: assistente no modo básico (sem IA externa), nada de metas de emagrecimento ou dietas restritivas, programa de convites desligado e nenhum anúncio.
+              </p>
+            </div>
+
+            <div className="mt-6 border-t border-line pt-5">
+              <h3 className="flex items-center gap-2 text-[15px] font-semibold text-fg">
+                <EyeOff className="size-4 text-accent-bright" aria-hidden /> O que o responsável vê
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-muted">
+                As permissões acima, as integrações, os links de profissionais, o tempo total de uso por dia (hoje: {formatMinutes(family.todayMinutes)}) e o histórico abaixo.{" "}
+                <strong className="text-fg">Não vê</strong> conversas com o assistente, diário, refeições, treinos, sono, peso, anotações nem lembretes.
+              </p>
+            </div>
+
+            {family.events.length > 0 && (
+              <div className="mt-6 border-t border-line pt-5">
+                <h3 className="text-[15px] font-semibold text-fg">Histórico recente</h3>
+                <ul className="mt-2 divide-y divide-line">
+                  {family.events.map((e) => {
+                    const detail = familyEventDetail(e.action, e.details);
+                    return (
+                      <li key={e.id} className="py-2 text-sm">
+                        <p className="text-fg">
+                          {FAMILY_EVENT_LABEL[e.action] ?? e.action}
+                          {detail && <span className="text-muted"> · {detail}</span>}
+                        </p>
+                        <p className="text-xs text-dim">
+                          {e.actor} · {when.format(e.createdAt)}
+                        </p>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+            <p className="mt-5 text-xs leading-relaxed text-dim">
+              Se algo no acompanhamento te deixar desconfortável ou inseguro, fale com a gente em{" "}
+              <Link href="/ajuda/contato" className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2">
+                Ajuda › Falar com a equipe
+              </Link>{" "}
+              (há a opção Denúncia).
+            </p>
+          </Section>
+        )}
+        {!family && followed > 0 && (
+          <Section id="familia" title="Painel da família" description={`Você acompanha ${followed === 1 ? "a conta de 1 adolescente" : `as contas de ${followed} adolescentes`}.`}>
+            <LinkButton href="/familia" variant="secondary" size="sm">
+              <HeartHandshake className="size-4" aria-hidden /> Abrir o painel da família
+            </LinkButton>
+          </Section>
+        )}
 
         <Section id="aparencia" title="Aparência" description="Tema escuro (padrão), claro ou automático, conforme o aparelho.">
           <ThemeForm current={parseTheme((await cookies()).get(THEME_COOKIE)?.value)} />
@@ -339,6 +465,10 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
                 </ConfirmButton>
               </div>
             </div>
+          ) : googleAvailable() && family && !family.controls.allowGoogleCalendar ? (
+            <p className="rounded-2xl border border-line bg-surface-2 px-4 py-3 text-sm leading-relaxed text-muted">
+              Conectar o Google Agenda precisa da autorização do seu responsável, no painel da família (Ajustes › Família mostra como convidar).
+            </p>
           ) : googleAvailable() ? (
             <div className="space-y-3">
               <a href="/api/google/connect" className={buttonClasses("secondary")}>
@@ -396,7 +526,13 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
               ))}
             </ul>
           )}
-          <ShareLinkCreator disabled={links.length >= MAX_ACTIVE_LINKS} />
+          {family && !family.controls.allowProfessionals ? (
+            <p className="rounded-2xl border border-line bg-surface-2 px-4 py-3 text-sm leading-relaxed text-muted">
+              Criar links para profissionais precisa da autorização do seu responsável, no painel da família. Os links que já existem continuam valendo até serem revogados.
+            </p>
+          ) : (
+            <ShareLinkCreator disabled={links.length >= MAX_ACTIVE_LINKS} />
+          )}
           {links.length >= MAX_ACTIVE_LINKS && <p className="mt-2 text-xs text-warn">Limite de {MAX_ACTIVE_LINKS} links ativos. Revogue um para criar outro.</p>}
         </Section>
 
@@ -586,14 +722,20 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
             <p className="mt-1 text-xs leading-relaxed text-dim">
               O Premium reúne recursos avançados: {[...planInfo.premiumOnly].map((e) => ENTITLEMENT_LABEL[e].toLowerCase()).join(", ") || "em preparação"}. Enquanto não houver cobrança, ninguém perde acesso a nada.
             </p>
-            <div className="mt-4 space-y-3">
-              {planInfo.status.plan === "free" && !planInfo.status.trialUsed && (
-                <ActionButton action={startPremiumTrial} variant="secondary" size="sm">
-                  Testar o Premium por {TRIAL_DAYS} dias (sem cobrança)
-                </ActionButton>
-              )}
-              <CouponRedeemForm />
-            </div>
+            {family && !family.controls.allowPurchases ? (
+              <p className="mt-4 rounded-2xl border border-line bg-surface-2 px-4 py-3 text-sm leading-relaxed text-muted">
+                O teste do Premium e os cupons precisam da autorização do seu responsável, no painel da família.
+              </p>
+            ) : (
+              <div className="mt-4 space-y-3">
+                {planInfo.status.plan === "free" && !planInfo.status.trialUsed && (
+                  <ActionButton action={startPremiumTrial} variant="secondary" size="sm">
+                    Testar o Premium por {TRIAL_DAYS} dias (sem cobrança)
+                  </ActionButton>
+                )}
+                <CouponRedeemForm />
+              </div>
+            )}
           </Section>
         )}
 

@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSession } from "@/lib/auth/session";
+import { familyGate } from "@/lib/family/service";
 import { connectGoogleAccount } from "@/lib/google";
 
 export const dynamic = "force-dynamic";
@@ -29,6 +30,8 @@ export async function GET(request: NextRequest) {
   const state = params.get("state");
   const cookie = request.cookies.get(STATE_COOKIE)?.value ?? "";
   if (!code || !state || !cookie || !sameValue(cookie, `${state}.${session.user.id}`)) return back("erro");
+  // Menores: a permissão do responsável é conferida de novo (pode ter sido desligada no meio do caminho).
+  if (!(await familyGate(session.user.id, "google_agenda")).ok) return back("responsavel");
 
   try {
     await connectGoogleAccount(session.user.id, code);
