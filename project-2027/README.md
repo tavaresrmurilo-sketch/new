@@ -100,6 +100,8 @@ O assistente, as receitas, a foto de refeição e a leitura de ficha em imagem u
 
 Proteções: o token e a conta ficam só no servidor (nunca no navegador nem nas respostas do diagnóstico); nome, e-mail e data de nascimento não são enviados; telefones, e-mails, documentos, cartões e CEP escritos no chat viram marcadores antes do envio (e voltam só dentro do app); fotos vão sem metadados (EXIF/GPS); pedidos de risco (crise, compensações, dietas extremas, substâncias e, para menores, qualquer meta de peso) recebem uma resposta fixa e segura, sem IA. Segundo a Cloudflare, as inferências comuns não ficam guardadas e não são usadas para treinar modelos.
 
+Licença do modelo e revisão dos termos: [docs/ia-licenca-e-termos.md](docs/ia-licenca-e-termos.md) (Gemma 4 sob Apache 2.0). Alternativa local para menores: [docs/avaliacao-ia-local-menores.md](docs/avaliacao-ia-local-menores.md).
+
 Outros provedores continuam possíveis:
 
 **Google Gemini (gratuito, com limites diários):**
@@ -327,6 +329,7 @@ Modelo comentado: [`.env.example`](./.env.example).
 | `SIGNUP_MODE` | não | `aberto` (padrão: qualquer pessoa cria conta), `convite` (exige `SIGNUP_CODE`) ou `fechado`. |
 | `SIGNUP_CODE` | só com `convite` | Código exigido no cadastro quando `SIGNUP_MODE=convite`. |
 | `SIGNUP_HOURLY_LIMIT` | não | Máximo de contas novas por hora em todo o app (padrão 200). |
+| `PRIVACY_CONTROLLER` | recomendada | Quem é o controlador dos dados (nome ou razão social e CPF/CNPJ), exibido na Política de Privacidade. |
 | `PRIVACY_CONTACT` | recomendada | Contato do encarregado de dados (e-mail ou página), exibido na Política de Privacidade. |
 | `AI_PAID_TIER` | não | `true` quando a chave de IA é de plano pago (ajusta o aviso de privacidade do assistente). |
 | `APP_URL` | para Google com domínio próprio | Endereço público, sem barra no final. Na Vercel, o domínio de produção é usado se ela faltar. |

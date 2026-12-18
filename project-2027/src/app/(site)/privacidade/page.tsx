@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { privacyContact } from "@/lib/env";
+import { privacyContact, privacyController } from "@/lib/env";
 import { LegalPage, LegalSection } from "../_components/legal";
 
 export const metadata: Metadata = {
@@ -10,10 +10,11 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   const contact = privacyContact();
+  const controller = privacyController();
   return (
     <LegalPage
       title="Política de Privacidade"
-      updated="17 de dezembro de 2026"
+      updated="18 de dezembro de 2026"
       intro={
         <p>
           Esta política explica quais dados o PROJECT 2027 coleta, para que eles servem, com quem são compartilhados e como você controla tudo isso, em linha com a Lei
@@ -102,7 +103,15 @@ export default function PrivacyPage() {
           acordo; quando o envio de e-mails está ativo, o próprio responsável recebe um link para autorizar — e, se não autorizar, a conta e todos os dados são
           excluídos na hora. O app aplica regras de proteção: nada de dietas restritivas, contagem de calorias, metas de emagrecimento ou comentários sobre peso e forma do
           corpo; sono e treinos seguem referências da faixa etária; e o assistente com provedor externo de IA fica indisponível. O tratamento sempre considera o melhor
-          interesse do adolescente (art. 14 da LGPD).
+          interesse do adolescente (art. 14 da LGPD) e o Estatuto Digital da Criança e do Adolescente (Lei nº 15.211/2025).
+        </p>
+        <p>
+          <strong>Para pais e responsáveis:</strong> o app não tem anúncios, não cria perfis para publicidade, não tem conversa entre usuários e não vende dados.
+          Pedidos de risco ao assistente (como dietas muito restritivas, jejum, remédios para emagrecer ou sinais de sofrimento) recebem uma orientação segura e
+          o encaminhamento a profissionais, ao CVV (188) e ao SAMU (192). O único compartilhamento possível por escolha do adolescente é o link do profissional (por
+          exemplo, um personal trainer), que mostra e permite editar só as fichas de treino e pode ser revogado em Ajustes. Para pedir a exclusão da conta, tirar
+          dúvidas ou fazer uma denúncia sobre algo que fira os direitos de uma criança ou de um adolescente, use a central de suporte (opção “Denúncia”) ou o
+          contato da seção 11.
         </p>
       </LegalSection>
 
@@ -115,7 +124,7 @@ export default function PrivacyPage() {
           são trocados por marcadores antes do envio, e as fotos vão sem os metadados (como a localização). Menores de 18 anos usam sempre o modo básico.
         </p>
         <p>
-          Quando o provedor é a <strong>Cloudflare Workers AI</strong> (modelo Gemma 4, do Google, executado na infraestrutura da Cloudflare), segundo a
+          Quando o provedor é a <strong>Cloudflare Workers AI</strong> (modelo Gemma 4, do Google, distribuído sob a licença Apache 2.0 e executado na infraestrutura da Cloudflare), segundo a
           Cloudflare o conteúdo é processado só pelo tempo necessário para gerar a resposta, não é guardado depois e não é usado para treinar modelos. O
           processamento pode acontecer fora do Brasil, em servidores da Cloudflare. Há um limite diário de uso por pessoa e para o app; quando ele acaba, o modo
           básico continua funcionando.
@@ -239,6 +248,11 @@ export default function PrivacyPage() {
       </LegalSection>
 
       <LegalSection id="contato" title="11. Contato">
+        {controller && (
+          <p>
+            Controlador dos dados: <strong>{controller}</strong>.
+          </p>
+        )}
         {contact ? (
           <p>
             Encarregado pelo tratamento de dados: <strong>{contact}</strong>. Responderemos às solicitações nos prazos da LGPD. Você também pode recorrer à Autoridade

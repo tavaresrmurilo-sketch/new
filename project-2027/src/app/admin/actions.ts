@@ -407,10 +407,12 @@ export async function runAiDiagnosticAction(kind: DiagnosticKind): Promise<Actio
  */
 export async function enableExternalAi(formData: FormData): Promise<ActionResult> {
   const admin = await requireAdmin();
-  const required = ["termos", "licenca", "privacidade", "menores", "diagnostico"] as const;
+  const required = ["termos", "licenca", "privacidade", "menores", "diagnostico", "plano"] as const;
   if (required.some((k) => formData.get(k) !== "on")) return fail("Confirme todos os requisitos para liberar a IA externa.");
   const last = await runAiDiagnostic("conexao", "painel");
-  if (!last.ok) return fail("A conexão com a Cloudflare não passou no diagnóstico. Corrija antes de liberar.");
+  const plan = last.steps.find((s) => s.key === "plano");
+  if (plan && !plan.ok && /Assinaturas pagas/.test(plan.detail)) return fail("Há assinatura paga na conta da Cloudflare: a IA externa só pode usar o plano gratuito.");
+  if (!last.steps.filter((s) => s.key !== "plano").every((s) => s.ok)) return fail("A conexão com a Cloudflare não passou no diagnóstico. Corrija antes de liberar.");
   await setFlag("ia_externa", true, admin.id);
   await logAdminAction(admin, "liberou_ia_externa", null, { confirmacoes: [...required] });
   refresh();

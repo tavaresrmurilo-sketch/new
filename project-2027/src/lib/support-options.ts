@@ -5,6 +5,7 @@ export const SUPPORT_KINDS = {
   problema: { label: "Problema", hint: "Algo não funciona como deveria." },
   sugestao: { label: "Sugestão", hint: "Uma ideia de função ou melhoria." },
   elogio: { label: "Elogio", hint: "Algo de que você gostou." },
+  denuncia: { label: "Denúncia", hint: "Algo que fere os direitos de uma criança ou de um adolescente, ou outro uso indevido do app." },
 } as const;
 
 export type SupportKind = keyof typeof SUPPORT_KINDS;
