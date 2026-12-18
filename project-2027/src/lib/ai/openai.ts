@@ -272,7 +272,9 @@ export async function requestJson(
   o: { userId: string | null; feature: AiFeature; maxTokens: number; timeoutMs: number; messages: unknown[]; schemaName: string; schema: Record<string, unknown> },
 ): Promise<unknown> {
   const meter = config.provider === "cloudflare" ? new UsageMeter(o.userId, o.feature, config.model) : undefined;
-  const base = { max_tokens: o.maxTokens, messages: o.messages };
+  // Extração em JSON: temperatura baixa na Cloudflare (o padrão do modelo é 1, que favorece
+  // respostas longas e repetitivas que estouram o limite e chegam cortadas).
+  const base = { max_tokens: o.maxTokens, messages: o.messages, ...(config.provider === "cloudflare" ? { temperature: 0.2 } : {}) };
   const state = { model: config.model };
   let res = await requestChat(
     config,
@@ -290,7 +292,7 @@ export async function requestJson(
     if (res.status === 429) throw new Error("Limite de uso da IA atingido. Tente mais tarde.");
     throw new Error(`A IA respondeu com erro ${res.status}.`);
   }
-  let body: { choices?: Array<{ message?: { content?: string | null } }>; usage?: UsageNumbers };
+  let body: { choices?: Array<{ message?: { content?: string | null }; finish_reason?: string | null }>; usage?: UsageNumbers };
   try {
     body = (await res.json()) as typeof body;
   } catch {
@@ -300,6 +302,7 @@ export async function requestJson(
   }
   await meter?.settle(body.usage);
   const text = body.choices?.[0]?.message?.content ?? "";
+  if (body.choices?.[0]?.finish_reason === "length") throw new Error("A resposta da IA passou do limite de tamanho e veio cortada.");
   try {
     return JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
   } catch {
