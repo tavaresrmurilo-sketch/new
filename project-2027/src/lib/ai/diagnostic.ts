@@ -38,7 +38,8 @@ export const FULL_DIAGNOSTIC_MIN_FREE = 1_500;
 
 const API = "https://api.cloudflare.com/client/v4";
 const short = (text: string, n = 220) => (text.length > n ? `${text.slice(0, n - 1).trimEnd()}…` : text);
-const PORTUGUESE = /\b(você|voce|seu|sua|amanhã|compromisso|às|para|com|não|está|olá|teste|funcionou|hoje)\b/gi;
+// Limites de palavra com acentos (\b não reconhece "você" nem "às").
+const PORTUGUESE = /(?<!\p{L})(você|voce|seu|sua|amanhã|compromissos?|às|para|com|não|está|olá|teste|funcionou|hoje|tem)(?!\p{L})/giu;
 const looksPortuguese = (text: string) => (text.match(PORTUGUESE) ?? []).length >= 2;
 
 type CfBody = { success?: boolean; result?: unknown; errors?: Array<{ code?: number; message?: string }> } | null;
