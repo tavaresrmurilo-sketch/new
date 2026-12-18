@@ -11,6 +11,7 @@ export const metadata: Metadata = { title: "Configuração inicial" };
 
 export default async function OnboardingPage() {
   const user = await requireUser();
+  if (user.kind === "responsavel") redirect("/familia");
   const profile = await getProfile(user.id);
   if (!needsOnboarding(user, profile)) redirect("/hoje");
   const [account] = await db

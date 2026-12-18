@@ -4,13 +4,16 @@ import { hashToken, randomToken } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { emailTokens } from "@/lib/db/schema";
 
-/** Para que serve o link: confirmar o e-mail, criar nova senha ou autorização do responsável. */
-export type TokenPurpose = "verificar" | "senha" | "responsavel";
+/** Para que serve o link: confirmar o e-mail, nova senha, autorização ou painel do responsável. */
+export type TokenPurpose = "verificar" | "senha" | "responsavel" | "familia" | "familia_co";
 
 export const TOKEN_TTL_MS: Record<TokenPurpose, number> = {
   verificar: 24 * 3_600_000,
   senha: 3_600_000,
   responsavel: 7 * 24 * 3_600_000,
+  familia: 7 * 24 * 3_600_000,
+  /** Convite de um responsável já vinculado para o outro responsável (o segundo). */
+  familia_co: 7 * 24 * 3_600_000,
 };
 
 /**

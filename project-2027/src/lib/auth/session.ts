@@ -24,6 +24,10 @@ export type SessionUser = {
   passwordSet: boolean;
   /** Menor de idade aguardando a confirmação do responsável pelo e-mail enviado. */
   guardianPending: boolean;
+  /** "pessoa" (usa o app) ou "responsavel" (conta só para o painel da família). */
+  kind: "pessoa" | "responsavel";
+  /** Exclusão da conta pedida pelo responsável (data em que acontece), se houver. */
+  deletionScheduledFor: Date | null;
 };
 
 export type SessionMethod = "senha" | "google" | "link";
@@ -68,6 +72,8 @@ export const getSession = cache(async (): Promise<{ sessionId: string; user: Ses
       passwordSet: users.passwordSet,
       guardianEmail: users.guardianEmail,
       guardianConfirmedAt: users.guardianConfirmedAt,
+      kind: users.kind,
+      deletionScheduledFor: users.deletionScheduledFor,
     })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
@@ -92,6 +98,8 @@ export const getSession = cache(async (): Promise<{ sessionId: string; user: Ses
       emailVerified: Boolean(row.emailVerifiedAt),
       passwordSet: row.passwordSet,
       guardianPending: Boolean(row.guardianEmail && !row.guardianConfirmedAt),
+      kind: row.kind === "responsavel" ? "responsavel" : "pessoa",
+      deletionScheduledFor: row.deletionScheduledFor,
     },
   };
 });
@@ -118,6 +126,8 @@ export function needsOnboarding(user: SessionUser, profile: Profile | null): boo
  */
 export async function requireProfile(): Promise<{ user: SessionUser; profile: Profile }> {
   const user = await requireUser();
+  // Conta de responsável (só para o painel da família): não tem perfil de saúde.
+  if (user.kind === "responsavel") redirect("/familia");
   const profile = await getProfile(user.id);
   if (!profile || needsOnboarding(user, profile)) redirect("/onboarding");
   return { user, profile };

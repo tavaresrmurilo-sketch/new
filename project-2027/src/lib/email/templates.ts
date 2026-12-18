@@ -186,6 +186,32 @@ export function guardianEmail(teenName: string, url: string): RenderedEmail {
   );
 }
 
+/** Convite para o painel da família (supervisão parental), enviado ao e-mail do responsável. */
+export function familyInviteEmail(teenName: string, url: string, invitedBy?: string): RenderedEmail {
+  const teen = firstName(teenName);
+  const who = invitedBy
+    ? `${firstName(invitedBy)}, que já acompanha a conta de ${teen}, convidou você como responsável.`
+    : `${teen} indicou este e-mail como o do pai, mãe ou responsável legal.`;
+  return render(
+    `Acompanhe a conta de ${teen} no PROJECT 2027`,
+    `Crie seu acesso ao painel da família para acompanhar a conta de ${teen}. O link vale por 7 dias.`,
+    `Painel da família: acompanhe ${teen}`,
+    [
+      {
+        kind: "p",
+        text: `${who} No painel da família você define as permissões da conta (compartilhar com profissionais, Google Agenda e compras), vê o tempo de uso por dia, revoga acessos e pode pedir a exclusão da conta e dos dados.`,
+      },
+      {
+        kind: "p",
+        text: `Para respeitar a privacidade de ${teen}, o painel não mostra conversas, diário, refeições, treinos nem sono.`,
+      },
+      { kind: "button", label: "Abrir o painel da família", url },
+      { kind: "note", text: "O link vale por 7 dias e só funciona com uma conta deste mesmo e-mail. Se você não conhece quem fez o pedido, ignore esta mensagem." },
+    ],
+    FOOTER,
+  );
+}
+
 export function testEmail(name: string, panelUrl: string): RenderedEmail {
   return render(
     "Teste de envio do PROJECT 2027",

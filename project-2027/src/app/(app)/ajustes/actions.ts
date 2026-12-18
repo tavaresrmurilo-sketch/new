@@ -19,6 +19,7 @@ import { isEnabled } from "@/lib/flags";
 import { pingAnthropic } from "@/lib/ai/anthropic";
 import { assistantMode } from "@/lib/ai/engine";
 import { pingOpenAi } from "@/lib/ai/openai";
+import { familyGate, inviteGuardian } from "@/lib/family/service";
 import { getContext } from "@/lib/context";
 import { db } from "@/lib/db";
 import { googleAccounts, notifications, oauthAccounts, profiles, sessions, shareLinks, users, type MealTimes, type NotificationPrefs } from "@/lib/db/schema";
@@ -274,6 +275,17 @@ export async function resendGuardianEmail(formData: FormData): Promise<ActionRes
   return done("Pedido enviado ao responsável.");
 }
 
+/** O adolescente convida o responsável (e-mail informado no cadastro) para o painel da família. */
+export async function inviteGuardianToPanel(): Promise<ActionResult> {
+  const session = await getSession();
+  if (!session) redirect("/entrar");
+  if (!emailAvailable()) return fail("O envio de e-mails não está disponível no momento.");
+  const result = await inviteGuardian({ id: session.user.id, name: session.user.name });
+  if (!result.ok) return fail(result.error);
+  revalidatePath("/ajustes");
+  return done(`Convite enviado para ${result.data.to}. O link vale por 7 dias.`);
+}
+
 export async function revokeOtherSessions(): Promise<ActionResult> {
   const session = await getSession();
   if (!session) redirect("/entrar");
@@ -451,6 +463,9 @@ const shareSchema = z.object({
 export async function createShareLink(formData: FormData): Promise<ActionResult<{ token: string }>> {
   const { user } = await getContext();
   if (!(await isEnabled("link_profissional"))) return fail("O link do profissional está temporariamente desativado.");
+  // Menores: compartilhar com profissionais depende da permissão do responsável (painel da família).
+  const allowed = await familyGate(user.id, "profissionais");
+  if (!allowed.ok) return fail(allowed.error);
   const parsed = parse(shareSchema, formToObject(formData));
   if (!parsed.ok) return fail(parsed.error);
   if ((await listActiveShareLinks(user.id)).length >= MAX_ACTIVE_LINKS) return fail(`Você já tem ${MAX_ACTIVE_LINKS} links ativos. Revogue um antes de criar outro.`);

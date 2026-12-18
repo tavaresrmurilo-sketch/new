@@ -13,6 +13,7 @@ const KIND_LABEL: Record<string, string> = {
   nova_senha: "Nova senha",
   senha_alterada: "Senha alterada",
   responsavel: "Autorização do responsável",
+  familia: "Convite do painel da família",
   comunicado: "Comunicado",
   teste: "Teste do painel",
 };

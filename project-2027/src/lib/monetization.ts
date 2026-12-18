@@ -1,4 +1,5 @@
 import "server-only";
+import { familyGate } from "@/lib/family/service";
 import { and, count, desc, eq, gte, isNotNull, lt, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { couponRedemptions, coupons, planEntitlements, subscriptionEvents, users } from "@/lib/db/schema";
@@ -45,6 +46,9 @@ export async function revokePremium(userId: string, actorId: string | null, now 
 /** Teste gratuito do Premium: uma vez por conta, só com a funcionalidade "monetizacao" ligada. */
 export async function startTrial(userId: string, now = new Date()): Promise<Result<{ until: Date }>> {
   if (!(await isEnabled("monetizacao"))) return fail("O teste gratuito ainda não está disponível.");
+  // Menores: compras e benefícios pagos só com a autorização do responsável.
+  const allowed = await familyGate(userId, "compras");
+  if (!allowed.ok) return fail(allowed.error);
   const [used] = await db.select({ n: count() }).from(subscriptionEvents).where(and(eq(subscriptionEvents.userId, userId), eq(subscriptionEvents.event, "teste_iniciado")));
   if ((used?.n ?? 0) > 0) return fail("O teste gratuito já foi usado nesta conta.");
   const until = await grantPremium(userId, { days: TRIAL_DAYS, source: "teste", event: "teste_iniciado" }, now);
@@ -54,6 +58,8 @@ export async function startTrial(userId: string, now = new Date()): Promise<Resu
 /** Resgate de cupom (dias de Premium): validade, limite de usos e um uso por conta. */
 export async function redeemCoupon(userId: string, rawCode: unknown, now = new Date()): Promise<Result<{ until: Date | null; days: number }>> {
   if (!(await isEnabled("monetizacao"))) return fail("Cupons ainda não estão disponíveis.");
+  const allowed = await familyGate(userId, "compras");
+  if (!allowed.ok) return fail(allowed.error);
   const code = normalizeCouponCode(rawCode);
   if (!code) return fail("Cupom inválido.");
   const [coupon] = await db.select().from(coupons).where(eq(coupons.code, code)).limit(1);

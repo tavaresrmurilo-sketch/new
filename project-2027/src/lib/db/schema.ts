@@ -160,6 +160,11 @@ export const users = pgTable("users", {
   /** Conta suspensa por um administrador: não entra e as sessões são encerradas. */
   suspendedAt: timestamp("suspended_at", { withTimezone: true }),
   suspendedReason: text("suspended_reason"),
+  /** "pessoa" (usa o app) ou "responsavel" (conta só para acompanhar adolescentes, sem perfil de saúde). */
+  kind: text("kind").notNull().default("pessoa"),
+  /** Exclusão pedida pelo responsável: a conta e os dados são apagados nesta data (dá para cancelar antes). */
+  deletionScheduledFor: timestamp("deletion_scheduled_for", { withTimezone: true }),
+  deletionRequestedBy: uuid("deletion_requested_by"),
 });
 
 export const sessions = pgTable(
@@ -1483,6 +1488,81 @@ export const aiUsage = pgTable(
     outputTokens: integer("output_tokens").notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.userId, t.date] }), index("ai_usage_date_idx").on(t.date)],
+);
+
+/* -------------------------------------------------------------------------- */
+/* Família: supervisão parental (ECA Digital)                                  */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Vínculo entre um responsável e um adolescente. Só nasce pelo link enviado ao e-mail que o
+ * adolescente informou como do responsável, aceito por uma conta com esse mesmo e-mail.
+ */
+export const guardianLinks = pgTable(
+  "guardian_links",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    teenId: uuid("teen_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    guardianId: uuid("guardian_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** "ativo" ou "encerrado". */
+    status: text("status").notNull().default("ativo"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    /** Quem encerrou: "responsavel" ou "admin". */
+    endedBy: text("ended_by"),
+  },
+  (t) => [uniqueIndex("guardian_links_pair_idx").on(t.teenId, t.guardianId), index("guardian_links_guardian_idx").on(t.guardianId)],
+);
+
+/**
+ * Permissões definidas pelo responsável para a conta do adolescente. Sem linha = padrões
+ * protetivos (tudo desligado): compartilhar com profissionais, conectar o Google Agenda e compras.
+ */
+export const teenControls = pgTable("teen_controls", {
+  teenId: uuid("teen_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  allowProfessionals: boolean("allow_professionals").notNull().default(false),
+  allowGoogleCalendar: boolean("allow_google_calendar").notNull().default(false),
+  allowPurchases: boolean("allow_purchases").notNull().default(false),
+  /** Aviso de tempo de uso por dia (minutos); vazio = sem aviso. Não bloqueia o app. */
+  dailyLimitMin: integer("daily_limit_min"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedBy: uuid("updated_by"),
+});
+
+/** Histórico do que foi feito na supervisão (visível ao responsável e ao adolescente). */
+export const familyEvents = pgTable(
+  "family_events",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    teenId: uuid("teen_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    actorId: uuid("actor_id"),
+    action: text("action").notNull(),
+    details: jsonb("details").$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("family_events_teen_idx").on(t.teenId, t.createdAt)],
+);
+
+/** Minutos de uso por dia (só de menores de 18, para o total que o responsável vê). */
+export const usageMinutes = pgTable(
+  "usage_minutes",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    date: date("date", { mode: "string" }).notNull(),
+    minutes: integer("minutes").notNull().default(0),
+    lastPingAt: timestamp("last_ping_at", { withTimezone: true }),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.date] })],
 );
 
 /** Uma etapa do diagnóstico da IA externa (conexão, conversa, ferramentas, visão...). */

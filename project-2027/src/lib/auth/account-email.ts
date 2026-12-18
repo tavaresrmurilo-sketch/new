@@ -5,7 +5,7 @@ import { discardEmailToken, issueEmailToken, retireOtherTokens, type TokenPurpos
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { sendEmail, type EmailKind, type SendResult } from "@/lib/email/send";
-import { existingAccountEmail, guardianEmail, passwordChangedEmail, passwordResetEmail, testEmail, verificationEmail, type RenderedEmail } from "@/lib/email/templates";
+import { existingAccountEmail, familyInviteEmail, guardianEmail, passwordChangedEmail, passwordResetEmail, testEmail, type RenderedEmail, verificationEmail } from "@/lib/email/templates";
 import { appUrl } from "@/lib/env";
 
 export type AccountSendResult = SendResult | { ok: false; reason: "rate_limited" };
@@ -94,6 +94,32 @@ export async function sendGuardianRequest(user: { id: string; name: string }, gu
     to: guardian,
     retireOthers: true,
     build: (token) => guardianEmail(user.name, publicUrl(`/responsavel?token=${token}`)),
+  });
+}
+
+/** Convite para o painel da família, para o e-mail de responsável que o adolescente informou. */
+export async function sendFamilyInvite(teen: { id: string; name: string }, guardian: string): Promise<AccountSendResult> {
+  if (!(await allowSendTo(guardian))) return { ok: false, reason: "rate_limited" };
+  return sendWithLink({
+    userId: teen.id,
+    purpose: "familia",
+    kind: "familia",
+    to: guardian,
+    retireOthers: true,
+    build: (token) => familyInviteEmail(teen.name, publicUrl(`/responsavel/vincular?token=${token}`)),
+  });
+}
+
+/** Convite de um responsável já vinculado para o segundo responsável do mesmo adolescente. */
+export async function sendCoGuardianInvite(teen: { id: string; name: string }, inviterName: string, to: string): Promise<AccountSendResult> {
+  if (!(await allowSendTo(to))) return { ok: false, reason: "rate_limited" };
+  return sendWithLink({
+    userId: teen.id,
+    purpose: "familia_co",
+    kind: "familia",
+    to,
+    retireOthers: true,
+    build: (token) => familyInviteEmail(teen.name, publicUrl(`/responsavel/vincular?token=${token}`), inviterName),
   });
 }
 

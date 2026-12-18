@@ -62,4 +62,15 @@ describe("contas de teste", () => {
     // Segredo certo e e-mail de teste: a conta é criada (e segue para a configuração inicial).
     await expectRedirect(attempt(testEmail(), ip), /onboarding/);
   });
+
+  it("a conta do teste automático não gasta a cota de cadastros da rede", async () => {
+    const ip = freshIp();
+    process.env.E2E_OUTBOX_SECRET = SECRET;
+    request.headers.set("x-e2e-key", SECRET);
+    await expectRedirect(attempt(`e2e.${Math.random().toString(36).slice(2, 10)}@example.com`, ip), /onboarding/);
+    request.headers.delete("x-e2e-key");
+    // Depois dela, a rede ainda tem os 8 cadastros do dia; o 9º é bloqueado.
+    for (let i = 0; i < 8; i++) await register({}, ip);
+    expect(await attempt(`gente.${Date.now().toString(36)}@gmail.com`, ip)).toMatchObject({ ok: false, error: expect.stringMatching(/Muitas contas/) });
+  });
 });

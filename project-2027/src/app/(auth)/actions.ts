@@ -15,7 +15,7 @@ import {
   sendVerification,
 } from "@/lib/auth/account-email";
 import { isDisposableEmail } from "@/lib/auth/disposable-domains";
-import { consumeEmailToken } from "@/lib/auth/email-tokens";
+import { consumeEmailToken, issueEmailToken } from "@/lib/auth/email-tokens";
 import { checkFormToken } from "@/lib/auth/form-token";
 import { GOOGLE_SIGNUP_COOKIE, openPendingSignup } from "@/lib/auth/google-login";
 import { forgetPendingEmail, readPendingEmail, rememberPendingEmail } from "@/lib/auth/pending-email";
@@ -105,7 +105,7 @@ const GENERIC_BLOCK = "Não foi possível criar a conta agora. Recarregue a pág
 
 type SignupGate =
   | { ok: false; error: string }
-  | { ok: true; birthDate: string; minor: boolean; guardianEmail: string | null };
+  | { ok: true; birthDate: string; minor: boolean; guardianEmail: string | null; automatedTest: boolean };
 
 /**
  * Regras comuns ao cadastro com senha e pelo Google: aceites, limites por IP e geral, convite
@@ -157,7 +157,7 @@ async function signupGates(formData: FormData, input: { email: string; birthDate
     await recordAttempt(`signup-ip:${ip}`, false);
     return { ok: false, error: "Use um e-mail pessoal válido. E-mails temporários não são aceitos." };
   }
-  return { ok: true, birthDate: input.birthDate, minor, guardianEmail };
+  return { ok: true, birthDate: input.birthDate, minor, guardianEmail, automatedTest };
 }
 
 /**
@@ -246,7 +246,8 @@ export async function registerAction(formData: FormData): Promise<ActionResult> 
     // mostrada sem revelar nada.
     let sent: AccountSendResult;
     if (user) {
-      await recordAttempt(`signup-ok-ip:${ip}`, true);
+      // Contas dos testes automáticos autenticados não entram no limite por rede (nem gastam a cota de quem usa a mesma rede).
+      if (!gate.automatedTest) await recordAttempt(`signup-ok-ip:${ip}`, true);
       sent = await sendVerification({ id: user.id, email, name });
       // Se o pedido ao responsável não sair agora, o app mostra "Ver ou reenviar" depois da confirmação.
       if (gate.guardianEmail) await sendGuardianRequest({ id: user.id, name }, gate.guardianEmail);
@@ -262,7 +263,7 @@ export async function registerAction(formData: FormData): Promise<ActionResult> 
     await recordAttempt(`signup-ip:${ip}`, false);
     return fail("Já existe uma conta com este e-mail.");
   }
-  await recordAttempt(`signup-ok-ip:${ip}`, true);
+  if (!gate.automatedTest) await recordAttempt(`signup-ok-ip:${ip}`, true);
   await createSession(user.id, "senha");
   redirect("/onboarding");
 }
@@ -388,7 +389,7 @@ export async function completeGoogleSignup(formData: FormData): Promise<ActionRe
     .returning({ id: users.id });
   if (!user) return fail("Este e-mail já tem uma conta. Entre com Google ou com a sua senha.");
   await db.insert(oauthAccounts).values({ userId: user.id, provider: "google", subject: identity.sub, email: identity.email, lastLoginAt: now }).onConflictDoNothing();
-  await recordAttempt(`signup-ok-ip:${ip}`, true);
+  if (!gate.automatedTest) await recordAttempt(`signup-ok-ip:${ip}`, true);
   if (gate.guardianEmail) await sendGuardianRequest({ id: user.id, name: parsed.data.name }, gate.guardianEmail);
   if (referrer) await attachReferral({ referredId: user.id, referredEmail: identity.email, code: referralCode, ipHash: ip, isTest: isTestAccountEmail(identity.email) });
   jar.delete(GOOGLE_SIGNUP_COOKIE);
@@ -400,7 +401,7 @@ export async function completeGoogleSignup(formData: FormData): Promise<ActionRe
 
 /* --------------------------- Autorização do responsável --------------------------- */
 
-export async function guardianDecisionAction(formData: FormData): Promise<ActionResult<{ decision: "autorizado" | "recusado" }>> {
+export async function guardianDecisionAction(formData: FormData): Promise<ActionResult<{ decision: "autorizado" | "recusado"; panelUrl?: string }>> {
   const decision = formData.get("decision");
   if (decision !== "autorizo" && decision !== "nao_autorizo") return fail("Escolha uma opção.");
   const used = await consumeEmailToken(formData.get("token"), "responsavel");
@@ -409,7 +410,9 @@ export async function guardianDecisionAction(formData: FormData): Promise<Action
   if (!user || user.guardianEmail !== used.email) return fail("Este link não vale mais para esta conta.");
   if (decision === "autorizo") {
     await db.update(users).set({ guardianConfirmedAt: new Date() }).where(and(eq(users.id, user.id), isNull(users.guardianConfirmedAt)));
-    return done("Autorização registrada. Obrigado!", { decision: "autorizado" });
+    // Quem usou o link enviado ao e-mail do responsável já pode criar o acesso ao painel da família.
+    const { token } = await issueEmailToken(user.id, "familia", used.email);
+    return done("Autorização registrada. Obrigado!", { decision: "autorizado", panelUrl: `/responsavel/vincular?token=${token}` });
   }
   // Sem autorização do responsável, a conta e todos os dados são excluídos (ON DELETE CASCADE).
   await db.delete(users).where(eq(users.id, user.id));
