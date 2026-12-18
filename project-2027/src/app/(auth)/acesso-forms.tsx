@@ -17,6 +17,10 @@ const deviceToday = () => {
 };
 const linkClass = "font-semibold text-accent-bright underline-offset-2 hover:underline";
 const RESEND_SECONDS = 45;
+/** A cada nova tentativa, tira da tela os avisos da anterior (ex.: "Código incorreto" depois de acertar). */
+const clearNotices = () => {
+  toast.dismiss();
+};
 
 /** Campo-isca: invisível para pessoas; robôs costumam preenchê-lo. */
 function Honeypot() {
@@ -55,7 +59,7 @@ export function EmailCodeForm({ intent, formToken, next, referralCode }: { inten
 
   if (step === "email") {
     return (
-      <ActionForm action={requestCodeAction} onSuccess={onSent} keepOpen className="space-y-4">
+      <ActionForm action={requestCodeAction} onSuccess={onSent} onSubmitStart={clearNotices} keepOpen className="space-y-4">
         <input type="hidden" name="formToken" value={formToken} />
         <Honeypot />
         <Field label="E-mail" htmlFor="email">
@@ -80,7 +84,7 @@ export function EmailCodeForm({ intent, formToken, next, referralCode }: { inten
           Enviamos um código para <strong className="text-fg">{masked}</strong>. Ele vale por 10 minutos. Confira também o spam.
         </p>
       </div>
-      <ActionForm action={verifyCodeAction} keepOpen className="space-y-4" id="form-codigo">
+      <ActionForm action={verifyCodeAction} onSubmitStart={clearNotices} keepOpen className="space-y-4" id="form-codigo">
         <input type="hidden" name="email" value={email} />
         {next && <input type="hidden" name="next" value={next} />}
         {referralCode && <input type="hidden" name="referralCode" value={referralCode} />}
@@ -122,6 +126,7 @@ export function EmailCodeForm({ intent, formToken, next, referralCode }: { inten
             onSent(r);
             toast.success("Enviamos um novo código.");
           }}
+          onSubmitStart={clearNotices}
           keepOpen
         >
           <input type="hidden" name="formToken" value={formToken} />
@@ -160,7 +165,7 @@ export function CompleteSignupForm({
   const tooYoung = age !== null && age < MIN_AGE;
 
   return (
-    <ActionForm action={completeSignupAction} className="space-y-5">
+    <ActionForm action={completeSignupAction} onSubmitStart={clearNotices} className="space-y-5">
       <input type="hidden" name="via" value={via} />
       <input type="hidden" name="timezone" value={timezone} />
       <p className="rounded-2xl border border-line bg-surface px-4 py-3 text-sm text-muted">

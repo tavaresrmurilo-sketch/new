@@ -25,6 +25,7 @@ export function ActionForm({
   confirmMessage,
   id,
   keepOpen = false,
+  onSubmitStart,
 }: {
   action: (formData: FormData) => Promise<FormResult | void>;
   children: ReactNode;
@@ -35,6 +36,8 @@ export function ActionForm({
   id?: string;
   /** Dentro de um painel, fecha ao concluir com sucesso (padrão: sim). */
   keepOpen?: boolean;
+  /** Chamado a cada envio, antes da ação (ex.: tirar da tela avisos da tentativa anterior). */
+  onSubmitStart?: () => void;
 }) {
   const sheet = useSheet();
   const formRef = useRef<HTMLFormElement>(null);
@@ -83,6 +86,7 @@ export function ActionForm({
           const formData = new FormData(event.currentTarget);
           const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
           if (submitter?.name) formData.set(submitter.name, submitter.value);
+          onSubmitStart?.();
           startTransition(() => dispatch(formData));
         }}
       >

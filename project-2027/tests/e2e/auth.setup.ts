@@ -38,6 +38,8 @@ setup("cria a conta, conclui a configuração inicial e chega ao painel", async 
 
   // Idade: menores de 13 não podem; de 13 a 17, aparece o responsável; adulto, peso e altura.
   await expect(page.getByRole("heading", { name: "Quase lá" })).toBeVisible();
+  // O aviso do código errado some ao enviar o certo: não acompanha a pessoa para a tela seguinte.
+  await expect(page.locator("[data-sonner-toast]").getByText(/Código incorreto/)).toHaveCount(0, { timeout: 1_500 });
   if (!E2E.remote || !E2E.signupCode) await expect(page.locator("#code")).toHaveCount(0);
   else await page.fill("#code", E2E.signupCode);
   await page.fill("#birthDate", birthDateForAge(11));

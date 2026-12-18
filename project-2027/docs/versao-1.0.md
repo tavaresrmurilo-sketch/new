@@ -12,6 +12,7 @@ peso/altura opcionais no perfil).
   ("Personalizar em 1 minuto", em `/personalizar`).
 - **Entrar com código.** Quem já tem conta digita o e-mail e o código de 6 dígitos que chega na
   hora. Login com Google continua. Contas antigas com senha podem usar "Prefere entrar com a sua senha?".
+  Avisos de uma tentativa (como "Código incorreto") somem assim que a pessoa tenta de novo.
 - **Adolescentes (13 a 17 anos).** Depois de identificar a idade, o cadastro pede o e-mail e a
   ciência do responsável, que recebe o pedido de autorização e pode criar o acesso ao painel da família.
 - **Planos.** Página inicial com os planos Free (tudo o que existe hoje) e Premium (R$ 19,90/mês,
