@@ -8,7 +8,7 @@ import { UsageMeter, quotaToday } from "@/lib/ai/quota";
 import { utcDay } from "@/lib/activity";
 import { addDays, zonedNow } from "@/lib/dates";
 import { db } from "@/lib/db";
-import { aiPendingActions, aiUsage, apiUsage, profiles, users } from "@/lib/db/schema";
+import { aiConversations, aiPendingActions, aiUsage, apiUsage, events, profiles, users } from "@/lib/db/schema";
 import { resetFlagCache, setFlag } from "@/lib/flags";
 import { actAs, birthDateForAge, createUser, form, type TestUser } from "./helpers";
 import { NextRequest } from "next/server";
@@ -30,8 +30,8 @@ function sse(chunks: unknown[]): Response {
   return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
 }
 
-async function ask(message: string): Promise<string> {
-  const res = await assistantPost(new Request("http://localhost/api/assistant", { method: "POST", body: JSON.stringify({ message }), headers: { "content-type": "application/json" } }));
+async function ask(message: string, conversationId?: string): Promise<string> {
+  const res = await assistantPost(new Request("http://localhost/api/assistant", { method: "POST", body: JSON.stringify({ message, conversationId }), headers: { "content-type": "application/json" } }));
   return res.text();
 }
 
@@ -284,5 +284,92 @@ describe("diagnóstico e liberação pela administração", () => {
     // Pessoa comum não aciona nada disso.
     actAs(adult);
     await expect(enableExternalAi(form({}))).rejects.toThrow();
+  });
+});
+
+describe("memória local entre conversas", () => {
+  it("recupera somente as ações da conta autenticada, sem chamar a Cloudflare ou repetir a ação", async () => {
+    configure();
+    await consent(adult.id, "cloudflare");
+    await setFlag("ia_externa", true, admin.id);
+    resetFlagCache();
+    const conversations = await db.insert(aiConversations).values([
+      { userId: adult.id, title: "Histórico de teste adulto" },
+      { userId: teen.id, title: "Histórico de teste adolescente" },
+    ]).returning({ id: aiConversations.id });
+    const ids = conversations.map((c) => c.id);
+    try {
+      await db.insert(aiPendingActions).values([
+        { userId: adult.id, conversationId: ids[0], type: "compromisso", payload: {}, summary: "Treino de perna ALFA", status: "confirmada" },
+        { userId: teen.id, conversationId: ids[1], type: "compromisso", payload: {}, summary: "Treino de perna BETA", status: "pendente" },
+      ]);
+      actAs(adult);
+      const adultReply = await ask("Lembra do treino de perna que você agendou?");
+      expect(adultReply).toContain("ALFA");
+      expect(adultReply).toContain("confirmada na época");
+      expect(adultReply).not.toContain("BETA");
+      expect(adultReply).not.toContain("event: action");
+      expect(adultReply).toContain('"engine":"local"');
+
+      actAs(teen);
+      const teenReply = await ask("Lembra do treino de perna?");
+      expect(teenReply).toContain("BETA");
+      expect(teenReply).toContain("aguardando confirmação");
+      expect(teenReply).not.toContain("ALFA");
+      expect(teenReply).not.toContain("event: action");
+      expect(calls).toHaveLength(0);
+      const [pending] = await db.select().from(aiPendingActions).where(and(eq(aiPendingActions.userId, teen.id), eq(aiPendingActions.conversationId, ids[1])));
+      expect(pending?.status).toBe("pendente");
+    } finally {
+      for (const id of ids) await db.delete(aiConversations).where(eq(aiConversations.id, id));
+    }
+  });
+});
+
+describe("assistente local ampliado para adolescentes", () => {
+  it("esclarece data e propõe compromisso sem permitir envio externo ou gravar a agenda", async () => {
+    configure();
+    await setFlag("ia_externa", true, admin.id);
+    await consent(teen.id, "cloudflare"); // Mesmo com consentimento simulado, a idade é a barreira.
+    resetFlagCache();
+    actAs(teen);
+    const first = await ask("Agendar treino de perna");
+    expect(first).toContain("Para qual dia?");
+    expect(first).not.toContain("event: action");
+    const data = /event: conversation\ndata: ([^\n]+)/.exec(first);
+    expect(data).not.toBeNull();
+    const conversationId = JSON.parse(data![1]).id as string;
+    try {
+      const second = await ask("Amanhã às 15h", conversationId);
+      expect(second).toContain("event: action");
+      expect(second).toContain("Confirmar");
+      expect(second).toContain('"engine":"local"');
+      expect(calls).toHaveLength(0);
+      const [proposal] = await db.select().from(aiPendingActions)
+        .where(and(eq(aiPendingActions.userId, teen.id), eq(aiPendingActions.conversationId, conversationId)));
+      expect(proposal?.status).toBe("pendente");
+      expect(proposal?.type).toBe("compromisso");
+      expect(proposal?.payload.startTime).toBe("15:00");
+      const created = await db.select().from(events)
+        .where(and(eq(events.userId, teen.id), eq(events.title, String(proposal?.payload.title))));
+      expect(created).toHaveLength(0);
+    } finally {
+      await db.delete(aiConversations).where(eq(aiConversations.id, conversationId));
+    }
+  });
+
+  it("responde saudação e consulta conjunta no modo local, sem liberar o modelo externo", async () => {
+    configure();
+    await setFlag("ia_externa", true, admin.id);
+    resetFlagCache();
+    actAs(teen);
+    const greeting = await ask("Boa noite!");
+    expect(greeting).toContain("Boa noite!");
+    expect(greeting).toContain('"engine":"local"');
+    const combined = await ask("Me mostra meu treino e minha agenda amanhã");
+    expect(combined).toContain("Seu treino");
+    expect(combined).toContain("Sua agenda");
+    expect(combined).not.toContain("event: action");
+    expect(calls).toHaveLength(0);
   });
 });

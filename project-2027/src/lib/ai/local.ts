@@ -6,6 +6,7 @@ import { templateSetFor } from "@/lib/training/templates";
 import { runTool } from "./tools";
 import { findDate, findTime, normalizeMessage, parseWeekdays, type Span } from "./text-parse";
 import type { ToolContext } from "./types";
+import { combinedRoutineQuery, localSocialReply } from "./recall";
 
 export { findDate, findTime, normalizeMessage };
 
@@ -294,10 +295,10 @@ async function workout(ctx: ToolContext, n: string): Promise<string> {
   if (!w) return r.error ?? "Não consegui consultar o treino agora.";
   const label = relativeDayLabel(date, ctx.today).toLowerCase();
   if (w.descansoMarcado) {
-    return `${capitalizeFirst(label)} está marcado como **descanso ${w.descansoMarcado.tipo}**${w.descansoMarcado.notas ? ` (${w.descansoMarcado.notas})` : ""}. Aproveite para dormir bem, se hidratar e, se quiser, fazer uma [rotina de mobilidade](/recuperacao/mobilidade).${w.proximoDiaDeTreino ? `\n\nPróximo treino: **${when(w.proximoDiaDeTreino, ctx.today)}**.` : ""}`;
+    return `${capitalizeFirst(label)} está marcado como **descanso ${w.descansoMarcado.tipo}**${w.descansoMarcado.notas ? ` (${w.descansoMarcado.notas})` : ""}.${w.proximoDiaDeTreino ? `\n\nPróximo treino: **${when(w.proximoDiaDeTreino, ctx.today)}**.` : ""}`;
   }
   if (!w.diaDeTreino) {
-    return `${capitalizeFirst(label)} não é dia de treino.${w.proximoDiaDeTreino ? ` O próximo é **${when(w.proximoDiaDeTreino, ctx.today)}**, às ${ctx.profile.gymTime}.` : ""}\n\nDias de descanso fazem parte do treino: é neles que o corpo se adapta. Uma [rotina de mobilidade](/recuperacao/mobilidade) leve ajuda na recuperação.`;
+    return `${capitalizeFirst(label)} não é dia de treino.${w.proximoDiaDeTreino ? ` O próximo é **${when(w.proximoDiaDeTreino, ctx.today)}**, às ${ctx.profile.gymTime}.` : ""}`;
   }
   if (w.jaTreinou) return `Treino de ${label} **já registrado**. Boa! Veja os detalhes no [histórico](/treino/historico). Agora é hora de recuperar: refeição pós-treino, água e sono.`;
   if (!w.ficha) {
@@ -689,6 +690,13 @@ export async function runLocalTurn(ctx: ToolContext, message: string): Promise<{
   const original = message.normalize("NFC").trim();
   const n = normalizeMessage(original);
 
+  const social = localSocialReply(original);
+  if (social) return { text: social, actions: [] };
+  if (combinedRoutineQuery(original)) {
+    const [training, schedule] = await Promise.all([workout(ctx, n), agenda(ctx, n)]);
+    return { text: ["**Seu treino**", training, "**Sua agenda**", schedule].join("\n\n"), actions: [] };
+  }
+
   // Lembrança sem data nem horário ("lembre que eu prefiro treinar de manhã"); com data, vira tarefa.
   const memory = MEMORY_PREFIX.exec(n);
   if (memory && !findDate(n, ctx.today) && !findTime(n)) return remember(ctx, original, memory[0].length);
@@ -697,6 +705,12 @@ export async function runLocalTurn(ctx: ToolContext, message: string): Promise<{
     const out = await proposeReminders(ctx, n);
     if (out) return out;
   }
+  // Agendamento avulso de treino cria apenas um compromisso na agenda, nunca muda a ficha.
+  if (/^(?:(?:quero|pode|voce pode|preciso)\s+)?(?:agendar|agende|marcar|marque)\s+(?:um |o )?treino(?:\s+de\s+\w+)?(?:\s|$)/.test(n) && !/\b(conclui\w*|feito|finaliz\w*)\b/.test(n)) {
+    if (parseWeekdays(n).length > 1) return { text: "Para agendar um treino avulso, informe um dia por vez. Assim não altero sua rotina semanal por engano.", actions: [] };
+    return createEvent(ctx, original, n);
+  }
+
   if (ROUTINE_REQUEST.test(n) && !/\b(ficha|fichas)\b/.test(n)) {
     const out = await proposeRoutine(ctx, n);
     if (out) return out;

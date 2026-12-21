@@ -33,7 +33,11 @@ describe("treino ao vivo: sessões, pausas e duração", () => {
   it("dois toques em 'Iniciar' ao mesmo tempo criam um único treino", async () => {
     actAs(A);
     const planId = await firstPlanId(A.id);
-    const targets = await Promise.all([redirectOf(treino.startSession(planId)), redirectOf(treino.startSession(planId)), redirectOf(treino.startSession(null))]);
+    // A abertura livre pode vencer a corrida e criar uma sessão sem séries. Os testes
+    // seguintes precisam da ficha: primeiro disputamos duas aberturas da mesma ficha.
+    const targets = await Promise.all([redirectOf(treino.startSession(planId)), redirectOf(treino.startSession(planId))]);
+    // Um toque em treino livre enquanto existe uma sessão deve reaproveitá-la.
+    targets.push(await redirectOf(treino.startSession(null)));
     const open = await openSessions(A.id);
     expect(open).toHaveLength(1);
     expect(new Set(targets)).toEqual(new Set([`/treino/sessao/${open[0]!.id}`]));

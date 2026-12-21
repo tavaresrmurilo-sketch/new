@@ -48,16 +48,20 @@ test.describe("Diário alimentar e hidratação", () => {
 
     await dialog.getByRole("textbox", { name: "Código de barras" }).fill("3017624010701");
     await dialog.getByRole("button", { name: "Consultar" }).click();
-    if (E2E.remote) {
-      // Em produção o servidor alcança o Open Food Facts: produto encontrado e registrado.
-      await expect(dialog.getByText(/Open Food Facts/)).toBeVisible({ timeout: 15_000 });
+    const produto = dialog.getByText(/Open Food Facts/);
+    const indisponivel = toast.getByText(/Não foi possível consultar o produto agora/);
+    // A consulta real pode funcionar também no ambiente local quando há rede.
+    // Em produção, o sucesso da consulta continua obrigatório.
+    if (!E2E.remote) await expect(produto.or(indisponivel).first()).toBeVisible({ timeout: 15_000 });
+    if (E2E.remote || await produto.isVisible()) {
+      await expect(produto).toBeVisible({ timeout: 15_000 });
       await dialog.locator("#product-grams").fill("15");
       await snap(page, "diario-codigo-de-barras");
       await serverAction(page, () => dialog.getByRole("button", { name: "Adicionar ao diário" }).click());
       await expect(toast.getByText(/ registrado\.$/)).toBeVisible();
     } else {
-      // No ambiente de testes não há acesso à internet: o app avisa, sem inventar dados.
-      await expect(toast.getByText(/Não foi possível consultar o produto agora/)).toBeVisible({ timeout: 15_000 });
+      // Sem acesso ao serviço externo, o app avisa, sem inventar dados.
+      await expect(indisponivel).toBeVisible();
     }
   });
 
