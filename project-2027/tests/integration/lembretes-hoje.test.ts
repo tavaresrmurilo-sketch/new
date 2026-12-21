@@ -38,7 +38,8 @@ beforeAll(async () => {
   }
 });
 
-afterAll(() => {
+afterAll(async () => {
+  for (const user of [person, other]) if (user) await db.delete(pushSubscriptions).where(eq(pushSubscriptions.userId, user.id));
   process.env.VAPID_PUBLIC_KEY = "";
   process.env.VAPID_PRIVATE_KEY = "";
 });
