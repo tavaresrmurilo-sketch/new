@@ -255,7 +255,13 @@ describe("isolamento entre contas", () => {
     expect(text).not.toContain(B.email);
     expect(text).not.toContain(B.id);
     for (const [key, id] of Object.entries(b)) if (key !== "libExercise") expect(text, key).not.toContain(id);
-    expect(text).not.toMatch(/passwordHash|tokenHash|refreshToken|p256dh/);
+    expect(text).not.toMatch(/passwordHash|tokenHash|refreshToken|accessToken|p256dh|endpoint|secretEnc|codeHash/);
+    // Portabilidade completa: uso, aparelhos, plano e conexão com o Google também vão no arquivo.
+    const data = JSON.parse(text) as { usage: { features: unknown[] }; devices: { signedIn: unknown[] }; plan: { current: string }; googleCalendar: unknown };
+    expect(data.usage.features).toContainEqual(expect.objectContaining({ feature: "exportacao" }));
+    expect(data.devices.signedIn.length).toBeGreaterThan(0);
+    expect(data.plan.current).toBe("free");
+    expect(data.googleCalendar).toBeNull();
   });
 
   it("o link do profissional só alcança as fichas de quem o criou", async () => {
