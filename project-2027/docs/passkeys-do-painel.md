@@ -24,9 +24,11 @@ Outros aparelhos: abra **Administração › Dispositivos** no aparelho novo (a 
 
 ## O que cada aparelho precisa
 
+O nome na tela muda com o fabricante: **chave-senha** no iPhone e no Mac, **chave de acesso** no Android e no Windows. É tudo passkey.
+
 | Aparelho | Requisito do fabricante | Observação |
 |---|---|---|
-| iPhone e iPad | Chaves do iCloud e autenticação de dois fatores da Conta Apple ativadas ([Apple](https://support.apple.com/guide/iphone/use-passkeys-to-sign-in-to-websites-and-apps-iphf538ea8d0/ios)) | Face ID, Touch ID ou código. Sincroniza com os outros aparelhos da mesma Conta Apple |
+| iPhone e iPad | Chaves do iCloud e autenticação de dois fatores da Conta Apple ativadas ([Apple](https://support.apple.com/guide/iphone/use-passkeys-to-sign-in-to-websites-and-apps-iphf538ea8d0/ios)). Para conferir: Ajustes › seu nome › iCloud › Ver tudo › Senhas › **Sincronizar este iPhone** ([Apple](https://support.apple.com/en-us/109016)) | Face ID, Touch ID ou código. Sincroniza com os outros aparelhos da mesma Conta Apple |
 | Mac | O mesmo do iPhone | Touch ID ou senha do Mac |
 | Samsung | One UI 6 ou mais nova para salvar no Samsung Pass ([Samsung](https://www.samsung.com/latin_en/support/apps-services/how-to-create-and-use-a-passkey-in-samsung-pass/)) | Use o Samsung Internet para o Samsung Pass. Em versões anteriores, vale a regra do Android |
 | Android | Android 9 ou mais novo, com bloqueio de tela ([Google](https://developers.google.com/identity/passkeys/supported-environments)) | Digital, rosto, PIN ou padrão; fica no Gerenciador de senhas do Google |
