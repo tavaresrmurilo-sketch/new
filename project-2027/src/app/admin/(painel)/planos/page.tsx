@@ -12,6 +12,7 @@ import { isLockedFree, listCoupons, monetizationMetrics, planMatrix, TRIAL_DAYS 
 import { ENTITLEMENT_LABEL, PLANS, PREMIUM_ENFORCED, type Entitlement, type PlanKey } from "@/lib/plans";
 import { adminSetEntitlement, adminToggleCoupon } from "../../actions";
 import { CouponForm } from "../../_components/forms";
+import { requireAdmin } from "@/lib/admin/auth";
 
 export const metadata: Metadata = { title: "Planos" };
 export const dynamic = "force-dynamic";
@@ -19,6 +20,8 @@ export const dynamic = "force-dynamic";
 const SOURCE_LABEL: Record<string, string> = { equipe: "Benefício da equipe", teste: "Teste gratuito", cupom: "Cupom" };
 
 export default async function AdminPlansPage() {
+  // A checagem fica na própria página (o layout pode não rodar de novo numa navegação).
+  await requireAdmin();
   const [counts, matrix, coupons, metrics, peopleSeePlans] = await Promise.all([planCounts(), planMatrix(), listCoupons(), monetizationMetrics(), isEnabled("monetizacao")]);
   const keys = Object.keys(PLANS) as PlanKey[];
   const entitlements = Object.keys(ENTITLEMENT_LABEL) as Entitlement[];

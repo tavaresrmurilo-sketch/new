@@ -13,6 +13,7 @@ import {
   REFERRAL_RULES,
   referralCodeFrom,
 } from "@/lib/referral-rules";
+import { safeErrorMessage } from "@/lib/safe-log";
 
 /** Cookie com o código do convite (aberto por /convite/CODIGO), lido no cadastro e apagado depois. */
 export const REFERRAL_COOKIE = "p27_convite";
@@ -99,7 +100,7 @@ export async function attachReferral(input: { referredId: string; referredEmail:
       })
       .onConflictDoNothing();
   } catch (error) {
-    console.error("[indicacoes] falha ao registrar o convite", error instanceof Error ? error.message : error);
+    console.error("[indicacoes] falha ao registrar o convite", safeErrorMessage(error));
   }
 }
 
@@ -131,7 +132,7 @@ export async function evaluateReferrals(now = new Date(), referrerId?: string): 
     if (decision.status === "valida") {
       validated++;
       // Avisa quem convidou (sem dizer quem entrou); falha no aviso não desfaz a validação.
-      if (changed.length > 0) await notifyReferralValidated(row.referrer_id, row.id, now).catch((err) => console.error("[convites] aviso", err));
+      if (changed.length > 0) await notifyReferralValidated(row.referrer_id, row.id, now).catch((err) => console.error("[convites] aviso", safeErrorMessage(err)));
     } else expired++;
   }
   return { validated, expired };

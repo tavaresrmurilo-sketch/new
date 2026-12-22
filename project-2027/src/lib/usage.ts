@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { utcDay } from "@/lib/activity";
 import { db } from "@/lib/db";
 import { apiUsage } from "@/lib/db/schema";
+import { safeErrorMessage } from "@/lib/safe-log";
 
 export type UsageService = "ia" | "email" | "push" | "google" | "openfoodfacts";
 
@@ -15,6 +16,6 @@ export async function recordApiUsage(service: UsageService, metric: string, valu
       .values({ date: utcDay(now), service, metric, value: Math.round(value) })
       .onConflictDoUpdate({ target: [apiUsage.date, apiUsage.service, apiUsage.metric], set: { value: sql`${apiUsage.value} + ${Math.round(value)}` } });
   } catch (error) {
-    console.error("[consumo] falha ao registrar", error instanceof Error ? error.message : error);
+    console.error("[consumo] falha ao registrar", safeErrorMessage(error));
   }
 }

@@ -19,6 +19,7 @@ import { validateAiRecipe } from "./recipe-validation";
 import { screenMessage } from "./safety";
 import type { ToolContext, ToolOutcome } from "./types";
 import { readSheetImage } from "./workout-sheet";
+import { safeErrorMessage } from "@/lib/safe-log";
 
 /**
  * Diagnóstico da IA externa (Cloudflare Workers AI) para a administração, sempre com dados
@@ -419,7 +420,7 @@ export async function runAiDiagnostic(kind: DiagnosticKind, source: "painel" | "
   }
   const neurons = steps.reduce((sum, s) => sum + (s.neurons ?? 0), 0);
   const result: DiagnosticResult = { kind, ok: steps.length > 0 && steps.every((s) => s.ok), neurons, steps, at: new Date().toISOString() };
-  await db.insert(aiDiagnostics).values({ kind, source, ok: result.ok, neurons, steps }).catch((e) => console.error("[ia] falha ao guardar o diagnóstico", e));
+  await db.insert(aiDiagnostics).values({ kind, source, ok: result.ok, neurons, steps }).catch((e) => console.error("[ia] falha ao guardar o diagnóstico", safeErrorMessage(e)));
   return result;
 }
 

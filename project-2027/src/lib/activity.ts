@@ -2,6 +2,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { dailyActivity, featureUsage } from "@/lib/db/schema";
+import { safeErrorMessage } from "@/lib/safe-log";
 
 /** Dia em UTC (as métricas do painel são por dia UTC). */
 export function utcDay(d = new Date()): string {
@@ -21,7 +22,7 @@ export async function recordActivity(userId: string, now = new Date()): Promise<
     if (seen.size > 50_000) seen.clear();
     seen.add(key);
   } catch (error) {
-    console.error("[atividade] falha ao registrar", error instanceof Error ? error.message : error);
+    console.error("[atividade] falha ao registrar", safeErrorMessage(error));
   }
 }
 
@@ -69,6 +70,6 @@ export async function trackFeature(userId: string, feature: FeatureKey, now = ne
       .values({ date: utcDay(now), feature, userId, count: 1 })
       .onConflictDoUpdate({ target: [featureUsage.date, featureUsage.feature, featureUsage.userId], set: { count: sql`${featureUsage.count} + 1` } });
   } catch (error) {
-    console.error("[uso] falha ao registrar", error instanceof Error ? error.message : error);
+    console.error("[uso] falha ao registrar", safeErrorMessage(error));
   }
 }

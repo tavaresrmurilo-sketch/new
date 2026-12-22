@@ -10,7 +10,7 @@ import { announcements, dailyActivity, notifications, profiles, pushSubscription
 import { countUnread, listNotifications, notify, purgeOldNotifications } from "@/lib/notifications";
 import { evaluateReferrals, getOrCreateReferralCode } from "@/lib/referrals";
 import { runMorningDigest, runReminders } from "@/lib/reminders-runner";
-import { actAs, createUser, form, signOut, today, type TestUser } from "./helpers";
+import { actAs, createUser, form, signOut, today, type TestUser, makeAdmin } from "./helpers";
 
 const push = vi.hoisted(() => ({ sent: [] as Array<{ endpoint: string; title: string; body: string; url: string; tag?: string }> }));
 vi.mock("web-push", () => ({
@@ -200,7 +200,7 @@ describe("central de notificações", () => {
 
   it("comunicado fica na central de todo o público; no celular, só de quem não desligou", async () => {
     const admin = await createUser();
-    await db.update(users).set({ role: "admin" }).where(eq(users.id, admin.id));
+    await makeAdmin(admin);
     await prefs(bia, { announcements: false });
     // Libera o limite de um comunicado por notificação a cada 24 h (outros testes podem ter enviado).
     await db.update(announcements).set({ pushSentAt: null });

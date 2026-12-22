@@ -7,7 +7,7 @@ import { markRunningRelease, publicNews } from "@/lib/admin/releases";
 import { db } from "@/lib/db";
 import { appReleases, coupons, errorLog, featureFlags, incidents, notifications, planEntitlements, subscriptionEvents, users } from "@/lib/db/schema";
 import { expirePremium, monetizationMetrics, planMatrix, planStatus } from "@/lib/monetization";
-import { actAs, createUser, form, type TestUser } from "./helpers";
+import { actAs, createUser, form, type TestUser, makeAdmin } from "./helpers";
 
 vi.mock("web-push", () => ({ setVapidDetails: () => {}, sendNotification: async () => ({ statusCode: 201 }) }));
 
@@ -24,7 +24,7 @@ beforeAll(async () => {
   admin = await createUser();
   ana = await createUser();
   bia = await createUser();
-  await db.update(users).set({ role: "admin" }).where(eq(users.id, admin.id));
+  await makeAdmin(admin);
 });
 
 afterAll(async () => {

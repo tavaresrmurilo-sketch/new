@@ -16,7 +16,10 @@ import {
 } from "@/app/admin/actions";
 import { POST as assistantPost } from "@/app/api/assistant/route";
 import { recordActivity, trackFeature } from "@/lib/activity";
+import { confirmMfaSetupAction } from "@/app/admin/mfa-actions";
 import { requireAdmin } from "@/lib/admin/auth";
+import { pendingSecret } from "@/lib/admin/mfa";
+import { totpAt, totpStep } from "@/lib/auth/totp";
 import { activeByDay, overview, retentionCohorts, signupsByDay, topFeatures } from "@/lib/admin/metrics";
 import { apiUsageSummary, costEstimate, dbStats, servicesStatus } from "@/lib/admin/system";
 import { activeAnnouncementsFor } from "@/lib/announcements";
@@ -71,6 +74,11 @@ describe("permissões administrativas", () => {
     actAs(admin);
     expect(await claimFirstAdmin(form({ token: "errado" }))).toMatchObject({ ok: false, error: "Token incorreto." });
     await expectRedirect(claimFirstAdmin(form({ token: TOKEN })), "/admin");
+    // O painel exige a verificação em duas etapas: primeiro a configuração com o app autenticador.
+    await expectRedirect(requireAdmin(), "/admin/seguranca");
+    const secret = (await pendingSecret(admin.id))!;
+    const setup = await confirmMfaSetupAction(form({ code: totpAt(secret, totpStep(Date.now())) }));
+    expect(setup).toMatchObject({ ok: true, data: { recoveryCodes: expect.any(Array) } });
     expect((await requireAdmin()).id).toBe(admin.id);
     actAs(person);
     expect(await claimFirstAdmin(form({ token: TOKEN }))).toMatchObject({ ok: false, error: expect.stringMatching(/Já existe um administrador/) });

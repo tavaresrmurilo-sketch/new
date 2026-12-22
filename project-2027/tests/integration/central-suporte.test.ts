@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { appRatings, hydrationLogs, notifications, profiles, pushSubscriptions, supportMessages, supportTickets, users } from "@/lib/db/schema";
 import { HELP_ARTICLES } from "@/lib/help/content";
 import { adminListTickets, firstSteps, getTicket, listTickets, purgeOldTickets, ratingSummary, supportOverview } from "@/lib/support";
-import { actAs, createUser, expectRedirect, form, signOut, type TestUser } from "./helpers";
+import { actAs, createUser, expectRedirect, form, signOut, type TestUser, makeAdmin } from "./helpers";
 import { request } from "./request";
 
 const push = vi.hoisted(() => ({ sent: [] as Array<{ endpoint: string; title: string; body: string; url: string }> }));
@@ -45,7 +45,7 @@ beforeAll(async () => {
   ana = await createUser();
   bia = await createUser();
   admin = await createUser();
-  await db.update(users).set({ role: "admin" }).where(eq(users.id, admin.id));
+  await makeAdmin(admin);
   for (const u of [ana, bia]) {
     devices.push(u.id);
     await db.insert(pushSubscriptions).values({ userId: u.id, endpoint: `https://push.example/${u.id}`, p256dh: "p", auth: "a" });

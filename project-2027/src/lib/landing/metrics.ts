@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { utcDay } from "@/lib/activity";
 import { db } from "@/lib/db";
 import { landingDaily } from "@/lib/db/schema";
+import { safeErrorMessage } from "@/lib/safe-log";
 
 export type LandingEvent = "visita" | "cta";
 
@@ -17,6 +18,6 @@ export async function recordLandingEvent(event: LandingEvent, source: string, no
         set: { views: sql`${landingDaily.views} + excluded.views`, ctaClicks: sql`${landingDaily.ctaClicks} + excluded.cta_clicks` },
       });
   } catch (error) {
-    console.error("[landing] falha ao registrar", error instanceof Error ? error.message : error);
+    console.error("[landing] falha ao registrar", safeErrorMessage(error));
   }
 }

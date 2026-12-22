@@ -11,6 +11,7 @@ import { zonedNow } from "@/lib/dates";
 import { ageOn } from "@/lib/profile-options";
 import { db } from "@/lib/db";
 import { aiConversations, aiMessages } from "@/lib/db/schema";
+import { safeErrorMessage } from "@/lib/safe-log";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -97,7 +98,7 @@ export async function POST(request: Request) {
         await db.update(aiConversations).set({ updatedAt: new Date() }).where(eq(aiConversations.id, convId));
         send("done", { messageId: saved.id, engine: result.engine });
       } catch (err) {
-        console.error("[assistente] erro ao responder", err);
+        console.error("[assistente] erro ao responder", safeErrorMessage(err));
         send("error", { message: "Não foi possível responder agora. Tente novamente em instantes." });
       } finally {
         if (open) {
