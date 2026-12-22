@@ -8,7 +8,7 @@ import { signUpWithCode } from "./signup";
  * de sessão). SÓ no servidor local de testes, com banco descartável: nunca contra o app publicado.
  * As verificações passivas (cabeçalhos e cookie) estão no fim e rodam também em produção.
  */
-const ADMIN_PAGES = ["/admin/usuarios?testes=1", "/admin/auditoria", "/admin/suporte", "/admin/sistema", "/admin/planos", "/admin/indicacoes", "/admin/comunicados", "/admin/versoes", "/admin"];
+const ADMIN_PAGES = ["/admin/usuarios?testes=1", "/admin/auditoria", "/admin/suporte", "/admin/sistema", "/admin/planos", "/admin/indicacoes", "/admin/comunicados", "/admin/versoes", "/admin/dispositivos", "/admin"];
 
 /** Aparelho novo, sem login: sem o storageState vazio, o contexto herdaria a sessão da conta de testes. */
 const LOGGED_OUT = { baseURL: E2E.baseURL, locale: "pt-BR", timezoneId: E2E.timezone, storageState: { cookies: [], origins: [] } };

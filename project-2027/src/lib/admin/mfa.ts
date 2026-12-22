@@ -1,20 +1,40 @@
 import "server-only";
-import { and, count, eq, gt, isNull, lt, or } from "drizzle-orm";
+import { and, count, eq, gt, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { isRateLimited, recordAttempt } from "@/lib/auth/rate-limit";
 import { matchTotp, newRecoveryCode, newTotpSecret, normalizeRecoveryCode, normalizeTotp, RECOVERY_CODE_COUNT } from "@/lib/auth/totp";
-import { decrypt, encrypt, hashToken } from "@/lib/crypto";
+import { decrypt, encrypt, hashToken, safeEqual } from "@/lib/crypto";
 import { db } from "@/lib/db";
-import { mfaFactors, mfaRecoveryCodes, sessions } from "@/lib/db/schema";
+import { adminPasskeys, mfaFactors, mfaRecoveryCodes, sessions } from "@/lib/db/schema";
+import { relyingParty } from "./webauthn-config";
+
+/**
+ * Verificação em duas etapas do painel administrativo. Formas de se verificar, da mais prática à de
+ * último recurso: passkey (ver passkeys.ts), aplicativo autenticador, código de recuperação e o
+ * token do servidor (ADMIN_SETUP_TOKEN, que só quem controla a Vercel conhece).
+ *
+ * Regra central: cadastrar uma forma nova de verificação exige já ter passado por uma dessas. O
+ * login no app (código por e-mail, Google ou senha) nunca basta, nem na primeira configuração.
+ */
 
 /** Por quanto tempo uma sessão verificada vale para o painel administrativo. */
 export const MFA_SESSION_HOURS = 12;
+/** Mudar aparelhos, chaves e códigos exige verificação feita há poucos minutos (aparelho aberto não basta). */
+export const MFA_RECENT_MINUTES = 10;
 /** Códigos errados por conta antes de bloquear por 15 minutos. */
 export const MFA_MAX_FAILURES = 5;
 const MFA_WINDOW_MINUTES = 15;
 /** Teto por dia: sem ele, quem controlasse o e-mail do administrador poderia tentar códigos por meses. */
 export const MFA_MAX_FAILURES_PER_DAY = 20;
+/** Chave nova do autenticador mostrada na tela e ainda não confirmada: depois disso, vira outra. */
+export const TOTP_PENDING_MINUTES = 10;
+/** Validade do código de ativação entregue a um administrador novo. */
+export const ACTIVATION_CODE_DAYS = 7;
+/** Tamanho mínimo do ADMIN_SETUP_TOKEN. */
+export const SERVER_TOKEN_MIN = 24;
 
 export type MfaGate = "ok" | "configurar" | "verificar";
+export type MfaMethod = "passkey" | "autenticador" | "codigo_de_recuperacao" | "token_do_servidor";
+export type TotpState = "ativo" | "invalidado" | "nenhum";
 
 const recoveryHash = (userId: string, code: string) => hashToken(`mfa-recovery:${userId}:${code}`);
 const failureKey = (userId: string) => `mfa:${userId}`;
@@ -24,8 +44,11 @@ export async function mfaFactor(userId: string) {
   return row ?? null;
 }
 
+type Factor = NonNullable<Awaited<ReturnType<typeof mfaFactor>>>;
+
 /** Segredo do aplicativo, ou null se não der mais para ler (ex.: APP_SECRET trocado num incidente). */
-function readSecret(secretEnc: string): string | null {
+function readSecret(secretEnc: string | null): string | null {
+  if (!secretEnc) return null;
   try {
     return decrypt(secretEnc);
   } catch {
@@ -33,44 +56,77 @@ function readSecret(secretEnc: string): string | null {
   }
 }
 
-/**
- * Situação da verificação em duas etapas para esta sessão de administrador. Com o APP_SECRET
- * trocado, nem o aplicativo nem os códigos de recuperação antigos valem mais: volta para a
- * configuração, em vez de trancar o administrador para sempre (a troca já encerra todas as sessões).
- */
-export async function adminMfaGate(userId: string, sessionId: string, now = new Date()): Promise<MfaGate> {
-  const factor = await mfaFactor(userId);
-  if (!factor?.confirmedAt || readSecret(factor.secretEnc) === null) return "configurar";
-  const [row] = await db.select({ at: sessions.mfaVerifiedAt }).from(sessions).where(and(eq(sessions.id, sessionId), eq(sessions.userId, userId))).limit(1);
-  const fresh = row?.at && now.getTime() - row.at.getTime() < MFA_SESSION_HOURS * 3_600_000;
-  return fresh ? "ok" : "verificar";
+function totpStateOf(factor: Pick<Factor, "secretEnc" | "confirmedAt" | "revokedAt"> | null): TotpState {
+  if (!factor?.confirmedAt) return "nenhum";
+  return factor.revokedAt || readSecret(factor.secretEnc) === null ? "invalidado" : "ativo";
 }
 
-export async function recoveryCodesLeft(userId: string): Promise<number> {
-  const [row] = await db.select({ n: count() }).from(mfaRecoveryCodes).where(and(eq(mfaRecoveryCodes.userId, userId), isNull(mfaRecoveryCodes.usedAt)));
+const usableCode = (userId: string, now: Date) =>
+  and(eq(mfaRecoveryCodes.userId, userId), isNull(mfaRecoveryCodes.usedAt), or(isNull(mfaRecoveryCodes.expiresAt), gt(mfaRecoveryCodes.expiresAt, now)));
+
+export type AdminSecurity = {
+  gate: MfaGate;
+  /** Verificada há no máximo MFA_RECENT_MINUTES: pode mudar aparelhos, chaves e códigos. */
+  recent: boolean;
+  verified: boolean;
+  totp: TotpState;
+  totpSince: Date | null;
+  passkeys: number;
+};
+
+/**
+ * Situação da verificação nesta sessão de administrador:
+ * - "verificar": ainda não provou a identidade (ou a prova venceu);
+ * - "configurar": provou (código de recuperação, de ativação ou token do servidor), mas não tem
+ *   nenhuma forma ativa: precisa cadastrar uma antes de usar o painel;
+ * - "ok": painel liberado.
+ */
+export async function adminSecurity(userId: string, sessionId: string, now = new Date()): Promise<AdminSecurity> {
+  const [row] = await db
+    .select({
+      at: sessions.mfaVerifiedAt,
+      secretEnc: mfaFactors.secretEnc,
+      confirmedAt: mfaFactors.confirmedAt,
+      revokedAt: mfaFactors.revokedAt,
+      passkeys: sql<number>`(select count(*)::int from ${adminPasskeys} where ${adminPasskeys.userId} = ${sessions.userId} and ${adminPasskeys.revokedAt} is null and ${adminPasskeys.rpId} = ${relyingParty().id})`,
+    })
+    .from(sessions)
+    .leftJoin(mfaFactors, eq(mfaFactors.userId, sessions.userId))
+    .where(and(eq(sessions.id, sessionId), eq(sessions.userId, userId)))
+    .limit(1);
+  const age = row?.at ? now.getTime() - row.at.getTime() : Infinity;
+  const verified = age < MFA_SESSION_HOURS * 3_600_000;
+  const totp = totpStateOf(row?.secretEnc ? { secretEnc: row.secretEnc, confirmedAt: row.confirmedAt, revokedAt: row.revokedAt } : null);
+  const passkeys = row?.passkeys ?? 0;
+  return {
+    gate: !verified ? "verificar" : totp === "ativo" || passkeys > 0 ? "ok" : "configurar",
+    recent: age < MFA_RECENT_MINUTES * 60_000,
+    verified,
+    totp,
+    totpSince: totp === "ativo" ? (row?.confirmedAt ?? null) : null,
+    passkeys,
+  };
+}
+
+export async function adminMfaGate(userId: string, sessionId: string, now = new Date()): Promise<MfaGate> {
+  return (await adminSecurity(userId, sessionId, now)).gate;
+}
+
+export async function recoveryCodesLeft(userId: string, now = new Date()): Promise<number> {
+  const [row] = await db.select({ n: count() }).from(mfaRecoveryCodes).where(usableCode(userId, now));
   return row?.n ?? 0;
 }
 
-/**
- * Segredo da configuração em curso (o mesmo enquanto ela não for confirmada, para o QR code não
- * mudar a cada visita). Devolve null se a verificação já está ativa.
- */
-export async function pendingSecret(userId: string): Promise<string | null> {
-  const factor = await mfaFactor(userId);
-  const current = factor ? readSecret(factor.secretEnc) : null;
-  if (factor?.confirmedAt && current) return null;
-  if (current) return current;
-  // Sem configuração em curso, ou com o segredo ilegível: começa uma nova.
-  const secret = newTotpSecret();
-  await db
-    .insert(mfaFactors)
-    .values({ userId, secretEnc: encrypt(secret) })
-    .onConflictDoUpdate({ target: mfaFactors.userId, set: { secretEnc: encrypt(secret), confirmedAt: null, lastStep: null, createdAt: new Date() } });
-  return secret;
+export async function markSessionVerified(userId: string, sessionId: string, now = new Date()): Promise<void> {
+  await db.update(sessions).set({ mfaVerifiedAt: now }).where(and(eq(sessions.id, sessionId), eq(sessions.userId, userId)));
 }
 
-async function markSessionVerified(userId: string, sessionId: string, now: Date) {
-  await db.update(sessions).set({ mfaVerifiedAt: now }).where(and(eq(sessions.id, sessionId), eq(sessions.userId, userId)));
+/** Tira a liberação do painel das outras sessões da conta (elas continuam no app, mas precisam se verificar de novo). */
+export async function unverifyOtherSessions(userId: string, sessionId: string): Promise<void> {
+  await db
+    .update(sessions)
+    .set({ mfaVerifiedAt: null })
+    .where(and(eq(sessions.userId, userId), sql`${sessions.id} <> ${sessionId}`, isNotNull(sessions.mfaVerifiedAt)));
 }
 
 /** Troca os códigos de recuperação (os antigos deixam de valer) e devolve os novos, uma única vez. */
@@ -83,61 +139,93 @@ export async function replaceRecoveryCodes(userId: string): Promise<string[]> {
   return codes;
 }
 
-type MfaResult<T> = ({ ok: true } & T) | { ok: false; error: string };
+/**
+ * Código de ativação para um administrador novo: quem o nomeou entrega em mãos (ou por um canal
+ * seguro). Sem ele, quem só tivesse acesso ao e-mail da pessoa poderia cadastrar o próprio aparelho.
+ */
+export async function createActivationCode(userId: string, now = new Date()): Promise<string> {
+  const code = newRecoveryCode();
+  await db.transaction(async (tx) => {
+    await tx.delete(mfaRecoveryCodes).where(eq(mfaRecoveryCodes.userId, userId));
+    await tx.insert(mfaRecoveryCodes).values({ userId, codeHash: recoveryHash(userId, code.replace("-", "")), expiresAt: new Date(now.getTime() + ACTIVATION_CODE_DAYS * 86_400_000) });
+  });
+  return code;
+}
 
-async function blocked(userId: string): Promise<boolean> {
+/** `blocked`: tentativa nem conferida (limite atingido); não gera mais registros na auditoria. */
+type MfaResult<T> = ({ ok: true } & T) | { ok: false; error: string; blocked?: true };
+
+export async function mfaBlocked(userId: string): Promise<boolean> {
   const key = failureKey(userId);
   return (await isRateLimited(key, MFA_MAX_FAILURES, MFA_WINDOW_MINUTES)) || (await isRateLimited(key, MFA_MAX_FAILURES_PER_DAY, 24 * 60));
 }
 
 const BLOCKED = "Muitos códigos errados. Aguarde 15 minutos e tente de novo (depois de 20 erros no dia, até 24 horas).";
 
-/** Confirma a configuração com o primeiro código do aplicativo e gera os códigos de recuperação. */
-export async function confirmMfaSetup(userId: string, sessionId: string, raw: unknown, now = new Date()): Promise<MfaResult<{ recoveryCodes: string[] }>> {
-  if (await blocked(userId)) return { ok: false, error: BLOCKED };
+/**
+ * Começa a configuração (ou a renovação) do aplicativo autenticador e devolve a chave a mostrar no
+ * QR code. A chave atual, se houver, continua valendo até a nova ser confirmada. A nova vence em
+ * TOTP_PENDING_MINUTES: uma foto antiga da tela não serve para nada.
+ */
+export async function startTotpSetup(userId: string, now = new Date()): Promise<string> {
   const factor = await mfaFactor(userId);
-  if (!factor || factor.confirmedAt) return { ok: false, error: "Abra a tela de configuração de novo para ver o QR code." };
-  const secret = readSecret(factor.secretEnc);
-  if (!secret) return { ok: false, error: "Abra a tela de configuração de novo para ver o QR code." };
+  const fresh = factor?.pendingCreatedAt && now.getTime() - factor.pendingCreatedAt.getTime() < TOTP_PENDING_MINUTES * 60_000;
+  const current = fresh ? readSecret(factor.pendingSecretEnc) : null;
+  if (current) return current;
+  const secret = newTotpSecret();
+  const pending = { pendingSecretEnc: encrypt(secret), pendingCreatedAt: now };
+  // secret_enc é obrigatório: numa conta sem autenticador, fica um marcador que não abre nada.
+  await db.insert(mfaFactors).values({ userId, secretEnc: "pendente", ...pending }).onConflictDoUpdate({ target: mfaFactors.userId, set: pending });
+  return secret;
+}
+
+/** Confirma a chave nova com o primeiro código do aplicativo: só agora ela passa a valer (e a anterior deixa de valer). */
+export async function confirmTotp(userId: string, raw: unknown, now = new Date()): Promise<MfaResult<{ renewed: boolean }>> {
+  if (await mfaBlocked(userId)) return { ok: false, error: BLOCKED, blocked: true };
+  const factor = await mfaFactor(userId);
+  const fresh = factor?.pendingCreatedAt && now.getTime() - factor.pendingCreatedAt.getTime() < TOTP_PENDING_MINUTES * 60_000;
+  const secret = fresh ? readSecret(factor.pendingSecretEnc) : null;
+  if (!factor || !secret) return { ok: false, error: "Esta chave venceu. Recarregue a página para ver um QR code novo." };
   const step = normalizeTotp(raw) ? matchTotp(secret, raw, now.getTime(), null) : null;
   if (step === null) {
     await recordAttempt(failureKey(userId), false);
     return { ok: false, error: "Código incorreto. Confira o horário do celular e digite o código que aparece agora no aplicativo." };
   }
+  // A comparação com a chave pendente lida acima evita confirmar uma chave trocada no meio do caminho.
   const [confirmed] = await db
     .update(mfaFactors)
-    .set({ confirmedAt: now, lastStep: step })
-    .where(and(eq(mfaFactors.userId, userId), isNull(mfaFactors.confirmedAt)))
+    .set({ secretEnc: factor.pendingSecretEnc!, confirmedAt: now, lastStep: step, revokedAt: null, revokedReason: null, pendingSecretEnc: null, pendingCreatedAt: null })
+    .where(and(eq(mfaFactors.userId, userId), eq(mfaFactors.pendingSecretEnc, factor.pendingSecretEnc!)))
     .returning({ userId: mfaFactors.userId });
-  if (!confirmed) return { ok: false, error: "A verificação em duas etapas já estava ativa." };
-  const recoveryCodes = await replaceRecoveryCodes(userId);
-  await markSessionVerified(userId, sessionId, now);
-  return { ok: true, recoveryCodes };
+  if (!confirmed) return { ok: false, error: "Esta chave venceu. Recarregue a página para ver um QR code novo." };
+  return { ok: true, renewed: Boolean(factor.confirmedAt) };
 }
 
 /**
- * Verifica o código do aplicativo (ou um código de recuperação) e libera esta sessão por
- * MFA_SESSION_HOURS. O código do aplicativo é gravado como usado de forma atômica (sem reuso,
- * mesmo com dois pedidos ao mesmo tempo); o de recuperação vale uma única vez.
+ * Verifica o código do aplicativo (ou um código de recuperação/ativação) e libera esta sessão. O
+ * código do aplicativo é gravado como usado de forma atômica (sem reuso, mesmo com dois pedidos ao
+ * mesmo tempo); os outros valem uma única vez. Uma chave invalidada nunca é aceita.
  */
-export async function verifyMfa(userId: string, sessionId: string, raw: unknown, now = new Date()): Promise<MfaResult<{ usedRecovery: boolean }>> {
-  if (await blocked(userId)) return { ok: false, error: BLOCKED };
-  const factor = await mfaFactor(userId);
-  if (!factor?.confirmedAt) return { ok: false, error: "A verificação em duas etapas ainda não foi configurada." };
+export async function verifyMfa(userId: string, sessionId: string, raw: unknown, now = new Date()): Promise<MfaResult<{ method: MfaMethod }>> {
+  if (await mfaBlocked(userId)) return { ok: false, error: BLOCKED, blocked: true };
+  let error = "Código incorreto ou já usado.";
 
   if (normalizeTotp(raw)) {
-    const secret = readSecret(factor.secretEnc);
-    const step = secret ? matchTotp(secret, raw, now.getTime(), factor.lastStep ?? null) : null;
+    const factor = await mfaFactor(userId);
+    const state = totpStateOf(factor);
+    if (state === "invalidado") error = "A chave deste aplicativo autenticador foi invalidada por segurança. Use uma passkey ou um código de recuperação e, depois, configure o aplicativo de novo.";
+    const secret = state === "ativo" ? readSecret(factor!.secretEnc) : null;
+    const step = secret ? matchTotp(secret, raw, now.getTime(), factor!.lastStep ?? null) : null;
     if (step !== null) {
       const [used] = await db
         .update(mfaFactors)
         .set({ lastStep: step })
-        .where(and(eq(mfaFactors.userId, userId), or(isNull(mfaFactors.lastStep), lt(mfaFactors.lastStep, step))))
+        .where(and(eq(mfaFactors.userId, userId), isNull(mfaFactors.revokedAt), or(isNull(mfaFactors.lastStep), lt(mfaFactors.lastStep, step))))
         .returning({ userId: mfaFactors.userId });
       if (used) {
         await recordAttempt(failureKey(userId), true);
         await markSessionVerified(userId, sessionId, now);
-        return { ok: true, usedRecovery: false };
+        return { ok: true, method: "autenticador" };
       }
     }
   } else {
@@ -146,24 +234,52 @@ export async function verifyMfa(userId: string, sessionId: string, raw: unknown,
       const [used] = await db
         .update(mfaRecoveryCodes)
         .set({ usedAt: now })
-        .where(and(eq(mfaRecoveryCodes.userId, userId), eq(mfaRecoveryCodes.codeHash, recoveryHash(userId, code)), isNull(mfaRecoveryCodes.usedAt)))
+        .where(and(usableCode(userId, now), eq(mfaRecoveryCodes.codeHash, recoveryHash(userId, code))))
         .returning({ id: mfaRecoveryCodes.id });
       if (used) {
         await recordAttempt(failureKey(userId), true);
         await markSessionVerified(userId, sessionId, now);
-        return { ok: true, usedRecovery: true };
+        return { ok: true, method: "codigo_de_recuperacao" };
       }
     }
   }
   await recordAttempt(failureKey(userId), false);
-  return { ok: false, error: "Código incorreto ou já usado." };
+  return { ok: false, error };
 }
 
-/** Desativa a verificação (para configurar outro aparelho) e tira a liberação das sessões. */
-export async function resetMfa(userId: string): Promise<void> {
+/** O token do servidor está configurado? (A tela só oferece esse caminho quando ele existe.) */
+export function serverTokenConfigured(): boolean {
+  return (process.env.ADMIN_SETUP_TOKEN?.trim().length ?? 0) >= SERVER_TOKEN_MIN;
+}
+
+export function serverTokenMatches(raw: unknown): boolean {
+  const expected = process.env.ADMIN_SETUP_TOKEN?.trim() ?? "";
+  const given = String(raw ?? "").trim();
+  return expected.length >= SERVER_TOKEN_MIN && given.length > 0 && safeEqual(given, expected);
+}
+
+/**
+ * Último recurso (primeira configuração ou perda de todos os aparelhos e códigos): prova de que a
+ * pessoa controla o servidor, com o ADMIN_SETUP_TOKEN guardado na Vercel.
+ */
+export async function verifyServerToken(userId: string, sessionId: string, raw: unknown, now = new Date()): Promise<MfaResult<{ method: MfaMethod }>> {
+  if (await mfaBlocked(userId)) return { ok: false, error: BLOCKED, blocked: true };
+  if (!serverTokenConfigured()) return { ok: false, error: "O token do servidor não está configurado na Vercel (ADMIN_SETUP_TOKEN)." };
+  if (!serverTokenMatches(raw)) {
+    await recordAttempt(failureKey(userId), false);
+    return { ok: false, error: "Token incorreto." };
+  }
+  await recordAttempt(failureKey(userId), true);
+  await markSessionVerified(userId, sessionId, now);
+  return { ok: true, method: "token_do_servidor" };
+}
+
+/** Ao retirar o papel de administrador: nenhuma forma de verificação da conta continua valendo. */
+export async function revokeAllVerification(userId: string, now = new Date()): Promise<void> {
   await db.transaction(async (tx) => {
+    await tx.update(adminPasskeys).set({ revokedAt: now }).where(and(eq(adminPasskeys.userId, userId), isNull(adminPasskeys.revokedAt)));
+    await tx.update(mfaFactors).set({ revokedAt: now, revokedReason: "papel_retirado", pendingSecretEnc: null, pendingCreatedAt: null }).where(eq(mfaFactors.userId, userId));
     await tx.delete(mfaRecoveryCodes).where(eq(mfaRecoveryCodes.userId, userId));
-    await tx.delete(mfaFactors).where(eq(mfaFactors.userId, userId));
-    await tx.update(sessions).set({ mfaVerifiedAt: null }).where(and(eq(sessions.userId, userId), gt(sessions.expiresAt, new Date(0))));
+    await tx.update(sessions).set({ mfaVerifiedAt: null }).where(eq(sessions.userId, userId));
   });
 }

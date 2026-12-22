@@ -1,58 +1,150 @@
 "use server";
 
+import type { PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/server";
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { done, fail, type ActionResult } from "@/lib/actions";
-import { logAdminAction } from "@/lib/admin/audit";
-import { requireAdmin } from "@/lib/admin/auth";
-import { confirmMfaSetup, replaceRecoveryCodes, resetMfa, verifyMfa } from "@/lib/admin/mfa";
-
-/** Só caminhos do próprio painel (nunca um endereço externo nem a tela de verificação de novo). */
-function safeAdminNext(raw: unknown): string {
-  const next = String(raw ?? "");
-  return /^\/admin(\/[\w-]+)*$/.test(next) && !next.startsWith("/admin/verificar") ? next : "/admin";
-}
+import { logSecurityEvent } from "@/lib/admin/audit";
+import { requireAdmin, type AdminSession } from "@/lib/admin/auth";
+import { confirmTotp, replaceRecoveryCodes, unverifyOtherSessions, verifyMfa, verifyServerToken, type MfaMethod } from "@/lib/admin/mfa";
+import { passkeyAuthenticationOptions, passkeyRegistrationOptions, registerPasskey, renamePasskey, revokePasskey, verifyPasskey } from "@/lib/admin/passkeys";
+import { safeAdminPath } from "@/lib/admin/paths";
+import { describeDevice } from "@/lib/support-options";
+import { isUuid } from "@/lib/validation";
 
 /** O aparelho guarda por 30 s que o painel levava à verificação: sem isto, ela apareceria de novo. */
 function refreshPanel() {
   revalidatePath("/admin", "layout");
 }
 
-/** Primeiro código do aplicativo: ativa a verificação e mostra os códigos de recuperação (uma vez). */
-export async function confirmMfaSetupAction(formData: FormData): Promise<ActionResult<{ recoveryCodes: string[] }>> {
-  const admin = await requireAdmin({ mfa: "pendente" });
-  const result = await confirmMfaSetup(admin.id, admin.sessionId, formData.get("code"));
-  if (!result.ok) return fail(result.error);
-  await logAdminAction(admin, "ativou_2fa", admin.id);
-  return done("Verificação em duas etapas ativada.", { recoveryCodes: result.recoveryCodes });
+/** "iPhone (iOS 26.1) · Safari": o suficiente para reconhecer o aparelho na auditoria. */
+async function browserLabel(): Promise<string> {
+  return describeDevice((await headers()).get("user-agent")) ?? "navegador desconhecido";
 }
 
-/** Código do aplicativo (ou de recuperação) para liberar esta sessão no painel. */
+async function logVerified(admin: AdminSession, metodo: MfaMethod, extra: Record<string, unknown> = {}) {
+  const navegador = await browserLabel();
+  if (metodo === "codigo_de_recuperacao") return logSecurityEvent(admin, "usou_codigo_de_recuperacao_2fa", { navegador });
+  if (metodo === "token_do_servidor") return logSecurityEvent(admin, "usou_token_do_servidor", { navegador });
+  return logSecurityEvent(admin, "verificou_identidade", { metodo, navegador, ...extra });
+}
+
+async function logRefused(admin: AdminSession, metodo: "passkey" | "codigo" | "token_do_servidor", motivo?: string) {
+  await logSecurityEvent(admin, "falhou_verificacao", { metodo, ...(motivo ? { motivo } : {}), navegador: await browserLabel() });
+}
+
+/** Primeira forma de verificação da conta: entrega códigos de recuperação novos (os antigos deixam de valer). */
+async function codesForFirstFactor(admin: AdminSession): Promise<string[]> {
+  return admin.security.gate === "configurar" ? replaceRecoveryCodes(admin.id) : [];
+}
+
+/* ------------------------------- Verificação ------------------------------ */
+
+/** Desafio para o botão "Verificar identidade" (um por sessão, uso único, 5 minutos). */
+export async function passkeyLoginOptionsAction(): Promise<ActionResult<{ options: PublicKeyCredentialRequestOptionsJSON }>> {
+  const admin = await requireAdmin({ mfa: "pendente" });
+  const result = await passkeyAuthenticationOptions(admin.id, admin.sessionId);
+  return result.ok ? done(undefined, { options: result.options }) : fail(result.error);
+}
+
+/** Resposta assinada pelo aparelho: confere tudo no servidor e libera esta sessão. */
+export async function passkeyLoginAction(response: unknown): Promise<ActionResult> {
+  const admin = await requireAdmin({ mfa: "pendente" });
+  const result = await verifyPasskey(admin.id, admin.sessionId, response);
+  if (!result.ok) {
+    if (result.reason !== "bloqueado") await logRefused(admin, "passkey", result.reason);
+    return fail(result.error);
+  }
+  await logVerified(admin, "passkey", { aparelho: result.label });
+  refreshPanel();
+  return done();
+}
+
+/** Código do aplicativo, de recuperação ou de ativação para liberar esta sessão no painel. */
 export async function verifyMfaAction(formData: FormData): Promise<ActionResult> {
   const admin = await requireAdmin({ mfa: "pendente" });
   const result = await verifyMfa(admin.id, admin.sessionId, formData.get("code"));
-  if (!result.ok) return fail(result.error);
-  if (result.usedRecovery) await logAdminAction(admin, "usou_codigo_de_recuperacao_2fa", admin.id);
+  if (!result.ok) {
+    if (!result.blocked) await logRefused(admin, "codigo");
+    return fail(result.error);
+  }
+  await logVerified(admin, result.method);
   refreshPanel();
-  redirect(safeAdminNext(formData.get("next")));
+  redirect(safeAdminPath(formData.get("next")));
 }
 
-/** Novos códigos de recuperação (os anteriores deixam de valer). Exige a sessão já verificada. */
-export async function regenerateRecoveryCodesAction(): Promise<ActionResult<{ recoveryCodes: string[] }>> {
+/** Último recurso: prova de controle do servidor com o ADMIN_SETUP_TOKEN. */
+export async function verifyServerTokenAction(formData: FormData): Promise<ActionResult> {
+  const admin = await requireAdmin({ mfa: "pendente" });
+  const result = await verifyServerToken(admin.id, admin.sessionId, formData.get("token"));
+  if (!result.ok) {
+    if (!result.blocked) await logRefused(admin, "token_do_servidor");
+    return fail(result.error);
+  }
+  await logVerified(admin, result.method);
+  refreshPanel();
+  redirect(safeAdminPath(formData.get("next")));
+}
+
+/* --------------------------------- Passkeys -------------------------------- */
+
+/** Desafio para cadastrar um aparelho. Exige verificação recente: o login por e-mail nunca basta. */
+export async function passkeyRegisterOptionsAction(): Promise<ActionResult<{ options: PublicKeyCredentialCreationOptionsJSON }>> {
+  const admin = await requireAdmin({ mfa: "verificada", recente: true, voltar: "/admin/dispositivos" });
+  const result = await passkeyRegistrationOptions(admin, admin.sessionId);
+  return result.ok ? done(undefined, { options: result.options }) : fail(result.error);
+}
+
+export async function passkeyRegisterAction(response: unknown, label: string): Promise<ActionResult<{ recoveryCodes: string[] }>> {
+  const admin = await requireAdmin({ mfa: "verificada", recente: true, voltar: "/admin/dispositivos" });
+  const result = await registerPasskey(admin.id, admin.sessionId, response, label);
+  if (!result.ok) {
+    if (result.reason !== "bloqueado") await logSecurityEvent(admin, "falhou_verificacao", { metodo: "cadastro_de_passkey", motivo: result.reason, navegador: await browserLabel() });
+    return fail(result.error);
+  }
+  await logSecurityEvent(admin, "cadastrou_passkey", { aparelho: result.label, sincronizada: result.synced, navegador: await browserLabel() });
+  // Sem revalidar aqui: a tela seria refeita e os códigos de recuperação sumiriam antes de serem lidos.
+  return done("Aparelho autorizado.", { recoveryCodes: await codesForFirstFactor(admin) });
+}
+
+export async function renamePasskeyAction(formData: FormData): Promise<ActionResult> {
   const admin = await requireAdmin();
+  const id = String(formData.get("id") ?? "");
+  const renamed = isUuid(id) ? await renamePasskey(admin.id, id, formData.get("label")) : null;
+  if (!renamed) return fail("Aparelho não encontrado.");
+  if (renamed.from !== renamed.to) await logSecurityEvent(admin, "renomeou_passkey", { de: renamed.from, para: renamed.to });
+  refreshPanel();
+  return done("Nome atualizado.");
+}
+
+/** Revoga um aparelho: a passkey deixa de valer na hora e as outras sessões precisam se verificar de novo. */
+export async function revokePasskeyAction(id: string): Promise<ActionResult<{ credentialId: string }>> {
+  const admin = await requireAdmin({ recente: true, voltar: "/admin/dispositivos" });
+  const revoked = isUuid(id) ? await revokePasskey(admin.id, admin.sessionId, id) : null;
+  if (!revoked) return fail("Aparelho não encontrado.");
+  await logSecurityEvent(admin, "revogou_passkey", { aparelho: revoked.label, navegador: await browserLabel() });
+  refreshPanel();
+  return done("Aparelho revogado. Apague também a passkey nas senhas do aparelho.", { credentialId: revoked.credentialId });
+}
+
+/* ------------------------ Autenticador e recuperação ----------------------- */
+
+/** Primeiro código do aplicativo: só agora a chave nova passa a valer (e a anterior deixa de valer). */
+export async function confirmMfaSetupAction(formData: FormData): Promise<ActionResult<{ recoveryCodes: string[] }>> {
+  const admin = await requireAdmin({ mfa: "verificada", recente: true, voltar: "/admin/seguranca/autenticador" });
+  const result = await confirmTotp(admin.id, formData.get("code"));
+  if (!result.ok) return fail(result.error);
+  if (result.renewed) await unverifyOtherSessions(admin.id, admin.sessionId);
+  await logSecurityEvent(admin, result.renewed ? "renovou_autenticador" : "ativou_2fa", { navegador: await browserLabel() });
+  return done(result.renewed ? "Chave renovada. A anterior não vale mais." : "Aplicativo autenticador ativado.", { recoveryCodes: await codesForFirstFactor(admin) });
+}
+
+/** Novos códigos de recuperação (os anteriores deixam de valer). */
+export async function regenerateRecoveryCodesAction(): Promise<ActionResult<{ recoveryCodes: string[] }>> {
+  const admin = await requireAdmin({ recente: true, voltar: "/admin/seguranca" });
   const recoveryCodes = await replaceRecoveryCodes(admin.id);
-  await logAdminAction(admin, "gerou_novos_codigos_2fa", admin.id);
+  await logSecurityEvent(admin, "gerou_novos_codigos_2fa", { navegador: await browserLabel() });
   refreshPanel();
   return done("Novos códigos gerados. Os anteriores deixaram de valer.", { recoveryCodes });
-}
-
-/** Trocar de aparelho: confirma com um código atual e começa uma configuração nova. */
-export async function resetMfaAction(formData: FormData): Promise<ActionResult> {
-  const admin = await requireAdmin();
-  const check = await verifyMfa(admin.id, admin.sessionId, formData.get("code"));
-  if (!check.ok) return fail(check.error);
-  await resetMfa(admin.id);
-  await logAdminAction(admin, "reconfigurou_2fa", admin.id);
-  refreshPanel();
-  redirect("/admin/seguranca");
 }

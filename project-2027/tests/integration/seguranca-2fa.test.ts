@@ -2,10 +2,10 @@ import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loginAction } from "@/app/(auth)/actions";
 import { setUserPlan, toggleFlag } from "@/app/admin/actions";
-import { confirmMfaSetupAction, regenerateRecoveryCodesAction, resetMfaAction, verifyMfaAction } from "@/app/admin/mfa-actions";
+import { confirmMfaSetupAction, regenerateRecoveryCodesAction, verifyMfaAction, verifyServerTokenAction } from "@/app/admin/mfa-actions";
 import { GET as exportData } from "@/app/api/export/route";
 import { requireAdmin } from "@/lib/admin/auth";
-import { MFA_SESSION_HOURS, adminMfaGate, pendingSecret, recoveryCodesLeft } from "@/lib/admin/mfa";
+import { MFA_SESSION_HOURS, adminMfaGate, recoveryCodesLeft, startTotpSetup } from "@/lib/admin/mfa";
 import { totpAt, totpStep } from "@/lib/auth/totp";
 import { SESSION_COOKIE } from "@/lib/auth/session";
 import { hashToken } from "@/lib/crypto";
@@ -48,7 +48,10 @@ async function freshCode(secret: string): Promise<string> {
   return totpAt(secret, totpStep(Date.now()));
 }
 
+const TOKEN = "token-do-servidor-para-testes-0123456789";
+
 beforeAll(async () => {
+  process.env.ADMIN_SETUP_TOKEN = TOKEN;
   admin = await createUser();
   person = await createUser();
   await db.update(users).set({ role: "admin" }).where(eq(users.id, admin.id));
@@ -57,28 +60,34 @@ beforeAll(async () => {
 // Os arquivos de teste dividem o banco: devolve o papel comum para não interferir na ativação do
 // primeiro administrador testada em admin.test.ts.
 afterAll(async () => {
+  delete process.env.ADMIN_SETUP_TOKEN;
   await db.update(users).set({ role: "user" }).where(eq(users.id, admin.id));
 });
 
 describe("verificação em duas etapas dos administradores", () => {
-  it("sem 2FA configurado, nenhuma tela ou ação do painel abre: vai para a configuração", async () => {
+  it("sem 2FA configurado, o painel não abre e o login não basta nem para configurar", async () => {
     actAs(admin);
-    await expectRedirect(requireAdmin(), "/admin/seguranca");
-    await expectRedirect(toggleFlag("assistente", false), "/admin/seguranca");
-    await expectRedirect(setUserPlan(person.id, "premium"), "/admin/seguranca");
-    // A própria configuração é permitida (modo "pendente").
+    await expectRedirect(requireAdmin(), "/admin/verificar");
+    await expectRedirect(toggleFlag("assistente", false), "/admin/verificar");
+    await expectRedirect(setUserPlan(person.id, "premium"), "/admin/verificar");
+    await expectRedirect(confirmMfaSetupAction(form({ code: "123456" })), /^\/admin\/verificar/);
+    // Só a própria tela de verificação aceita a sessão ainda não verificada.
     expect((await requireAdmin({ mfa: "pendente" })).id).toBe(admin.id);
+    // Com o token do servidor, a sessão pode cadastrar a primeira forma (e nada mais).
+    await expectRedirect(verifyServerTokenAction(form({ token: TOKEN })), "/admin");
+    await expectRedirect(requireAdmin(), "/admin/seguranca");
+    await expectRedirect(setUserPlan(person.id, "premium"), "/admin/seguranca");
   });
 
   it("configuração: segredo cifrado no banco, código errado recusado, certo ativa e gera 10 códigos de recuperação", async () => {
     actAs(admin);
-    const secret = (await pendingSecret(admin.id))!;
+    const secret = await startTotpSetup(admin.id);
     expect(secret).toMatch(/^[A-Z2-7]{32}$/);
-    // Recarregar a tela não troca o QR code enquanto a configuração não termina.
-    expect(await pendingSecret(admin.id)).toBe(secret);
+    // Recarregar a tela não troca o QR code enquanto a configuração não termina (nem passa do prazo).
+    expect(await startTotpSetup(admin.id)).toBe(secret);
     const [row] = await db.select().from(mfaFactors).where(eq(mfaFactors.userId, admin.id));
-    expect(row!.secretEnc).not.toContain(secret);
-    expect(row!.secretEnc.startsWith("v1.")).toBe(true);
+    expect(row!.pendingSecretEnc).not.toContain(secret);
+    expect(row!.pendingSecretEnc!.startsWith("v1.")).toBe(true);
 
     expect(await confirmMfaSetupAction(form({ code: "000000" === totpAt(secret, totpStep(Date.now())) ? "111111" : "000000" }))).toMatchObject({ ok: false });
     const setup = await confirmMfaSetupAction(form({ code: totpAt(secret, totpStep(Date.now())) }));
@@ -154,10 +163,15 @@ describe("verificação em duas etapas dos administradores", () => {
     await newSession(admin);
     expect(await verifyMfaAction(form({ code: codes[1]!, next: "/admin" }))).toMatchObject({ ok: false });
     await expectRedirect(verifyMfaAction(form({ code: fresh[0]!, next: "/admin" })), "/admin");
-    expect(await resetMfaAction(form({ code: "000000" }))).toMatchObject({ ok: false });
-    await expectRedirect(resetMfaAction(form({ code: fresh[1]! })), "/admin/seguranca");
-    await expectRedirect(requireAdmin(), "/admin/seguranca");
-    expect(await db.select().from(mfaRecoveryCodes).where(eq(mfaRecoveryCodes.userId, admin.id))).toHaveLength(0);
+    // Trocar de aparelho: a chave nova substitui a antiga só quando é confirmada.
+    const renewed = await startTotpSetup(admin.id);
+    expect(renewed).not.toBe(secret);
+    expect(await confirmMfaSetupAction(form({ code: "000000" === totpAt(renewed, totpStep(Date.now())) ? "111111" : "000000" }))).toMatchObject({ ok: false });
+    expect((await requireAdmin()).security.totp).toBe("ativo");
+    expect(await confirmMfaSetupAction(form({ code: totpAt(renewed, totpStep(Date.now())) }))).toMatchObject({ ok: true });
+    await newSession(admin);
+    expect(await verifyMfaAction(form({ code: await freshCode(secret) }))).toMatchObject({ ok: false });
+    await expectRedirect(verifyMfaAction(form({ code: await freshCode(renewed) })), "/admin");
   });
 
   it("conta comum não usa as ações do 2FA (404) e o segredo não aparece na exportação", async () => {
@@ -166,7 +180,7 @@ describe("verificação em duas etapas dos administradores", () => {
     await expectNotFound(confirmMfaSetupAction(form({ code: "123456" })));
     await expectNotFound(regenerateRecoveryCodesAction());
     actAs(admin);
-    await pendingSecret(admin.id);
+    await startTotpSetup(admin.id);
     const res = await exportData();
     const text = await res.text();
     expect(text).not.toMatch(/secret_?enc|secretEnc|code_?hash|codeHash|mfa/i);
@@ -175,7 +189,7 @@ describe("verificação em duas etapas dos administradores", () => {
   it("excluir a conta apaga o 2FA junto", async () => {
     const other = await createUser();
     await db.update(users).set({ role: "admin" }).where(eq(users.id, other.id));
-    await pendingSecret(other.id);
+    await startTotpSetup(other.id);
     await db.delete(users).where(eq(users.id, other.id));
     expect(await db.select().from(mfaFactors).where(eq(mfaFactors.userId, other.id))).toHaveLength(0);
   });

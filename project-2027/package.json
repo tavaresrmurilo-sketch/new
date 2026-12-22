@@ -27,6 +27,8 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.17.0",
+    "@simplewebauthn/browser": "14.2.0",
+    "@simplewebauthn/server": "14.2.1",
     "@tesseract.js-data/por": "1.0.0",
     "@vercel/functions": "^3.12.2",
     "@zxing/browser": "^0.2.1",

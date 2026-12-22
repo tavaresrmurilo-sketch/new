@@ -24,17 +24,23 @@ test.describe("Painel administrativo", () => {
     await page.fill("#adm-token", E2E.adminToken);
     await page.getByRole("button", { name: "Ativar administração" }).click();
 
-    // Verificação em duas etapas obrigatória: QR code + chave, código errado recusado, certo ativa.
+    // Verificação em duas etapas obrigatória. Aqui, pela alternativa do aplicativo autenticador: QR code +
+    // chave (escondida até a pessoa pedir), código errado recusado, certo ativa. Passkeys: painel-passkeys.spec.ts.
     await page.waitForURL(/\/admin\/seguranca$/);
-    await expect(page.getByRole("heading", { name: "Ative a verificação em duas etapas" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Proteja o painel" })).toBeVisible();
+    await page.getByRole("link", { name: "Prefiro usar um aplicativo autenticador" }).click();
+    await expect(page.getByRole("heading", { name: "Configurar o autenticador" })).toBeVisible();
     await expect(page.getByRole("img", { name: "QR code para o aplicativo autenticador" })).toBeVisible();
+    await expect(page.getByText("Não fotografe nem compartilhe esta tela.")).toBeVisible();
+    await expect(page.locator("#mfa-secret")).toBeHidden();
+    await page.getByText("Não consigo ler: mostrar a chave").click();
     const secret = (await page.locator("#mfa-secret").innerText()).replace(/\s/g, "");
     const code = totpAt(secret, totpStep(Date.now()));
     await page.fill("#mfa-code", code === "000000" ? "111111" : "000000");
-    await page.getByRole("button", { name: "Ativar verificação em duas etapas" }).click();
+    await page.getByRole("button", { name: "Ativar esta chave" }).click();
     await expect(page.locator("[data-sonner-toast]").getByText(/Código incorreto/)).toBeVisible();
     await page.fill("#mfa-code", totpAt(secret, totpStep(Date.now())));
-    await page.getByRole("button", { name: "Ativar verificação em duas etapas" }).click();
+    await page.getByRole("button", { name: "Ativar esta chave" }).click();
     await expect(page.getByRole("list", { name: "Códigos de recuperação" }).getByRole("listitem")).toHaveCount(10);
     const recovery = (await page.getByRole("list", { name: "Códigos de recuperação" }).getByRole("listitem").allInnerTexts()).map((c) => c.trim());
     await page.getByRole("button", { name: "Guardei os códigos: ir para o painel" }).click();
@@ -154,14 +160,14 @@ test.describe("Painel administrativo", () => {
     await second.waitForURL(/\/admin\/verificar/);
     await expect(second.getByText("Lista de contas")).toHaveCount(0);
     await second.fill("#mfa-code", "000000");
-    await second.getByRole("button", { name: "Verificar", exact: true }).click();
+    await second.getByRole("button", { name: "Verificar código" }).click();
     await expect(second.locator("[data-sonner-toast]").getByText(/Código incorreto ou já usado/)).toBeVisible();
     await second.fill("#mfa-code", recovery[0]!);
-    await second.getByRole("button", { name: "Verificar", exact: true }).click();
+    await second.getByRole("button", { name: "Verificar código" }).click();
     await second.waitForURL(/\/admin$/);
     await expect(second.getByText("Ativos agora", { exact: true }).first()).toBeVisible();
     await second.getByRole("link", { name: "Segurança", exact: true }).click();
-    await expect(second.getByText(/Ativa desde/)).toBeVisible();
+    await expect(second.getByText(/Ativo desde/)).toBeVisible();
     await expect(second.getByText(/Restam 9 códigos de recuperação/)).toBeVisible();
     await other.close();
   });

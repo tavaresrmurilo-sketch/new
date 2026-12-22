@@ -4,11 +4,11 @@ import { createShareLink } from "@/app/(app)/ajustes/actions";
 import { createSupportTicket, replySupportTicket, resolveSupportTicket } from "@/app/(app)/ajuda/actions";
 import { setNotificationRead } from "@/app/(app)/notificacoes/actions";
 import { deleteUserAccount } from "@/app/admin/actions";
-import { confirmMfaSetupAction, verifyMfaAction } from "@/app/admin/mfa-actions";
+import { confirmMfaSetupAction, verifyMfaAction, verifyServerTokenAction } from "@/app/admin/mfa-actions";
 import { DELETE as deletePush } from "@/app/api/push/subscription/route";
 import { POST as assistantPost } from "@/app/api/assistant/route";
 import { requireAdmin } from "@/lib/admin/auth";
-import { MFA_MAX_FAILURES_PER_DAY, pendingSecret } from "@/lib/admin/mfa";
+import { MFA_MAX_FAILURES_PER_DAY, startTotpSetup } from "@/lib/admin/mfa";
 import { totpAt, totpStep } from "@/lib/auth/totp";
 import { encrypt } from "@/lib/crypto";
 import { db } from "@/lib/db";
@@ -121,15 +121,19 @@ describe("exclusão revoga o acesso no Google", () => {
 });
 
 describe("verificação em duas etapas: casos-limite", () => {
-  it("com o APP_SECRET trocado, o administrador configura de novo em vez de ficar trancado", async () => {
-    // makeAdmin deixou a verificação ativa; um segredo cifrado com outra chave é ilegível.
+  it("com o APP_SECRET trocado, o administrador recupera o acesso pelo token do servidor em vez de ficar trancado", async () => {
+    // Um segredo cifrado com outra chave é ilegível, e a troca derruba as verificações das sessões.
+    process.env.ADMIN_SETUP_TOKEN = "token-do-servidor-para-testes-0123456789";
+    await db.update(t.sessions).set({ mfaVerifiedAt: null }).where(eq(t.sessions.userId, admin.id));
     await db.update(t.mfaFactors).set({ secretEnc: "v1.AAAAAAAAAAAAAAAA.AAAAAAAAAAAAAAAAAAAAAA.AAAA" }).where(eq(t.mfaFactors.userId, admin.id));
     actAs(admin);
+    await expectRedirect(requireAdmin(), "/admin/verificar");
+    await expectRedirect(verifyServerTokenAction(form({ token: process.env.ADMIN_SETUP_TOKEN })), "/admin");
     await expectRedirect(requireAdmin(), "/admin/seguranca");
-    const secret = (await pendingSecret(admin.id))!;
-    expect(secret).toMatch(/^[A-Z2-7]{32}$/);
+    const secret = await startTotpSetup(admin.id);
     expect(await confirmMfaSetupAction(form({ code: totpAt(secret, totpStep(Date.now())) }))).toMatchObject({ ok: true });
     expect((await requireAdmin()).id).toBe(admin.id);
+    delete process.env.ADMIN_SETUP_TOKEN;
   });
 
   it("20 erros em um dia bloqueiam mesmo respeitando os intervalos de 15 minutos", async () => {

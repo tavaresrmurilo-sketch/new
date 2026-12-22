@@ -6,13 +6,13 @@ import { z } from "zod";
 import { done, fail, parse, type ActionResult } from "@/lib/actions";
 import { logAdminAction } from "@/lib/admin/audit";
 import { adminCount, requireAdmin } from "@/lib/admin/auth";
+import { createActivationCode, markSessionVerified, revokeAllVerification, serverTokenConfigured, serverTokenMatches } from "@/lib/admin/mfa";
 import { sendFailureMessage, sendTestEmail, sendVerification } from "@/lib/auth/account-email";
 import { EMAIL_FAILURE_HELP } from "@/lib/email/errors";
 import { checkEmailProvider, providerCheckProblems } from "@/lib/email/provider-status";
 import { maskEmail } from "@/lib/auth/pending-email";
 import { isRateLimited, recordAttempt } from "@/lib/auth/rate-limit";
 import { getSession } from "@/lib/auth/session";
-import { safeEqual } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { announcements, profiles, pushSubscriptions, sessions, users } from "@/lib/db/schema";
 import { emailAvailable } from "@/lib/email/send";
@@ -46,16 +46,16 @@ export async function claimFirstAdmin(formData: FormData): Promise<ActionResult>
   if (!session) redirect("/entrar?next=/admin/ativar");
   const key = `admin-claim:${session.user.id}`;
   if (await isRateLimited(key, 5, 15)) return fail("Muitas tentativas. Aguarde 15 minutos.");
-  const expected = process.env.ADMIN_SETUP_TOKEN?.trim() ?? "";
-  const given = String(formData.get("token") ?? "").trim();
-  if (expected.length < 24) return fail("A ativação não está configurada no servidor.");
+  if (!serverTokenConfigured()) return fail("A ativação não está configurada no servidor.");
   if ((await adminCount()) > 0) return fail("Já existe um administrador. Peça a ele para conceder o acesso.");
-  if (!given || !safeEqual(given, expected)) {
+  if (!serverTokenMatches(formData.get("token"))) {
     await recordAttempt(key, false);
     return fail("Token incorreto.");
   }
   await db.update(users).set({ role: "admin" }).where(eq(users.id, session.user.id));
   await logAdminAction({ id: session.user.id, email: session.user.email }, "ativou_primeiro_admin", session.user.id);
+  // O token do servidor acabou de provar a identidade: segue para cadastrar a passkey ou o autenticador.
+  await markSessionVerified(session.user.id, session.sessionId);
   redirect("/admin");
 }
 
@@ -121,17 +121,23 @@ export async function grantPremiumDays(formData: FormData): Promise<ActionResult
   return done(until ? `Premium até ${until.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })} (sem cobrança).` : "Premium sem prazo mantido.");
 }
 
-export async function setUserRole(id: string, role: "admin" | "user"): Promise<ActionResult> {
+export async function setUserRole(id: string, role: "admin" | "user"): Promise<ActionResult<{ activationCode?: string }>> {
   const admin = await requireAdmin();
   const target = await targetUser(id);
   if (!target) return fail("Conta não encontrada.");
   if (role !== "admin" && role !== "user") return fail("Papel inválido.");
   if (target.id === admin.id) return fail("Você não pode alterar o próprio papel. Peça a outro administrador.");
+  if (target.role === role) return fail(role === "admin" ? "Esta conta já é administradora." : "Esta conta não é administradora.");
   if (role === "admin" && target.suspendedAt) return fail("Reative a conta antes de torná-la administradora.");
   await db.update(users).set({ role }).where(eq(users.id, target.id));
+  // Sem o papel, nenhuma passkey, chave ou código da conta continua valendo para o painel.
+  if (role === "user") await revokeAllVerification(target.id);
+  // Com o papel, a pessoa só cadastra o primeiro aparelho com este código, entregue por quem a nomeou:
+  // o acesso ao e-mail dela não basta.
+  const activationCode = role === "admin" ? await createActivationCode(target.id) : undefined;
   await logAdminAction(admin, role === "admin" ? "concedeu_admin" : "retirou_admin", target.id);
   refresh();
-  return done(role === "admin" ? "Agora esta conta é administradora." : "Papel de administrador retirado.");
+  return done(role === "admin" ? "Agora esta conta é administradora. Entregue o código de ativação à pessoa." : "Papel de administrador retirado.", activationCode ? { activationCode } : undefined);
 }
 
 export async function resendUserVerification(id: string): Promise<ActionResult> {

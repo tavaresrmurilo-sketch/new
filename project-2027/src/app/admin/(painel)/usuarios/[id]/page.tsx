@@ -13,8 +13,9 @@ import { adminAuditLog, guardianLinks, oauthAccounts, pushSubscriptions, session
 import { emailAvailable } from "@/lib/email/send";
 import { ageOn } from "@/lib/profile-options";
 import { isUuid } from "@/lib/validation";
-import { resendUserVerification, revokeUserSessions, setUserPlan, setUserRole, setUserSuspended } from "../../../actions";
+import { resendUserVerification, revokeUserSessions, setUserPlan, setUserSuspended } from "../../../actions";
 import { DeleteUserForm, GrantPremiumForm } from "../../../_components/forms";
+import { AdminRoleControl } from "../../../_components/mfa-forms";
 
 const PLAN_EVENT_LABEL: Record<string, string> = {
   teste_iniciado: "Teste gratuito iniciado",
@@ -147,16 +148,7 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/usuari
             </div>
             {!self && (
               <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
-                <span className="text-sm text-muted">Papel:</span>
-                {u.role === "admin" ? (
-                  <ConfirmButton action={setUserRole.bind(null, u.id, "user")} size="sm" confirmLabel="Retirar admin?">
-                    Retirar administrador
-                  </ConfirmButton>
-                ) : (
-                  <ConfirmButton action={setUserRole.bind(null, u.id, "admin")} size="sm" confirmLabel="Tornar admin?">
-                    Tornar administrador
-                  </ConfirmButton>
-                )}
+                <AdminRoleControl id={u.id} isAdmin={u.role === "admin"} />
               </div>
             )}
             {!self && u.role !== "admin" && (
