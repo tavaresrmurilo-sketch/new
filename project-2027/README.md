@@ -90,7 +90,7 @@ Tudo abaixo é opcional. Sem a configuração, o app continua funcionando e most
 
 ### Assistente com IA
 
-O assistente, as receitas, a foto de refeição e a leitura de ficha em imagem usam o provedor de IA configurado. A produção usa a **Cloudflare Workers AI** (cota gratuita), ainda **desligada para o público**.
+O assistente, as receitas, a foto de refeição e a leitura de ficha em imagem usam o provedor de IA configurado. A produção usa a **Cloudflare Workers AI** (cota gratuita), liberada pela administração em 18/12/2026 só para maiores de 18 anos que ativarem e consentirem (dá para desligar em Administração → Sistema).
 
 **Cloudflare Workers AI (cota gratuita de 10.000 neurônios por dia):**
 1. Na Cloudflare, crie um token de API com a permissão **Workers AI → Read** (e nada mais) e anote o ID da conta (32 caracteres).
@@ -230,7 +230,16 @@ Usa o mesmo cliente OAuth do Google Agenda. No Google Cloud Console, no cliente 
 2. Na Vercel, abra **Settings → Environment Variables** e copie o valor de `ADMIN_SETUP_TOKEN`.
 3. Acesse `https://SEU-ENDERECO/admin/ativar` e cole o token.
 
-A ativação só funciona enquanto não existe nenhum administrador. Depois disso, outros administradores são nomeados no próprio painel (**Usuários → conta → Tornar administrador**), e tudo fica registrado em **Auditoria**.
+A ativação só funciona enquanto não existe nenhum administrador. Depois disso, outros administradores são nomeados no próprio painel (**Usuários → conta → Tornar administrador**), e tudo fica registrado em **Auditoria**. Com o painel ativado, apague `ADMIN_SETUP_TOKEN` da Vercel.
+
+**Verificação em duas etapas (obrigatória no painel, gratuita):**
+
+1. No primeiro acesso a `/admin`, leia o QR code com um aplicativo autenticador (Google Authenticator, Microsoft Authenticator, Authy, 1Password…) e digite o código de 6 dígitos.
+2. Guarde os 10 códigos de recuperação: cada um vale uma vez e eles não aparecem de novo.
+3. O código é pedido a cada 12 horas e em cada aparelho novo. São 5 erros a cada 15 minutos e 20 por dia.
+4. Em **Administração → Segurança** dá para gerar novos códigos de recuperação e trocar de celular.
+
+**Perdeu o celular e os códigos de recuperação?** No Neon, abra o **SQL Editor** e rode `delete from mfa_factors where user_id = (select id from users where email = 'SEU-E-MAIL');`. No próximo acesso, o painel pede a configuração de novo. Faça isso na hora: até lá, quem entrar com o seu e-mail pode configurar a verificação no seu lugar.
 
 O que o painel mostra (só números agregados e dados de cadastro, nunca dados de saúde, refeições, anotações ou conversas):
 
@@ -434,10 +443,13 @@ Tecnologias: Next.js 16 (App Router, Server Actions), React 19, TypeScript, Tail
 - Cabeçalhos de segurança: Content-Security-Policy com nonce, HSTS, `X-Frame-Options: DENY`, `Referrer-Policy`.
 - **Ajustes → Seus dados:** exportação completa em JSON e exclusão definitiva da conta.
 - Segredos só em variáveis de ambiente; `.env*` fica fora do Git.
+- Registros de erro (Vercel e painel) passam por `src/lib/safe-log.ts`: sem valores das consultas ao banco, e-mails nem tokens.
+- Ataques simulados em `tests/e2e/seguranca-ataques.spec.ts` (painel, CSRF, XSS, SQL injection, força bruta, roubo de sessão): rodam só no servidor local, nunca contra o app publicado.
+- Banco no Neon: conexão TLS com certificado verificado e criptografia em repouso do provedor. A recuperação cobre as últimas 6 horas (plano gratuito); veja `docs/reversao.md`.
 - Dependências de produção sem vulnerabilidades conhecidas (`npm audit --omit=dev`, dezembro de 2026).
 - Isolamento entre contas testado em todas as áreas novas (notificações, suporte, relatórios, refeições, planos): uma conta nunca lê, altera nem abre o que é de outra.
 - Painel da família: toda ação confere no servidor se o vínculo é daquele responsável e está ativo (e se o adolescente ainda é menor); o responsável de uma família não lê nem muda nada de outra, e o próprio adolescente não usa as ações do painel. O tempo de uso guarda só o total de minutos por dia (90 dias), sem telas, horários ou conteúdo.
-- Ações administrativas conferem o papel no servidor e entram na auditoria (inclusive respostas de suporte, cupons, benefícios, recursos dos planos e novidades).
+- Cada página e ação administrativa confere o papel no servidor e exige a verificação em duas etapas; as ações entram na auditoria (inclusive respostas de suporte, cupons, benefícios, recursos dos planos e novidades).
 - Limites contra abuso também no suporte (5 solicitações por dia) e nos cupons (10 tentativas por hora).
 - Contas de teste (domínios reservados como example.com) ficam marcadas e fora de todas as métricas e avaliações.
 - Nenhum dado de saúde vai para provedores externos sem consentimento: IA só com consentimento em Ajustes › Assistente; notificações no celular levam só o texto do lembrete (a resposta do suporte nem isso).

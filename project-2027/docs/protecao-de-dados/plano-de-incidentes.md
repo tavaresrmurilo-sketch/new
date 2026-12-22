@@ -26,7 +26,7 @@ Inclui também a rotina de denúncias do ECA Digital (art. 28).
 1. **Registrar na hora.** Anote data e hora de conhecimento, quem relatou, o que se sabe e as primeiras ações. O prazo de comunicação conta a partir do conhecimento.
 2. **Conter.** Use o que couber:
    - **Funções:** desligar no painel (Administração › Sistema) a IA externa, o cadastro, o link do profissional ou o Google Agenda.
-   - **Sessões:** revogar as de contas afetadas (painel › Usuários). Para encerrar as de todas, troque o `APP_SECRET`. Efeito colateral: os links de e-mail pendentes deixam de valer e as conexões do Google Agenda precisam ser refeitas, porque a chave que cifra os tokens vem dele.
+   - **Sessões:** revogar as de contas afetadas (painel › Usuários). Para encerrar as de todas, troque o `APP_SECRET`. Efeito colateral: os links de e-mail pendentes deixam de valer e as conexões do Google Agenda precisam ser refeitas, porque a chave que cifra os tokens vem dele. A verificação em duas etapas do painel também volta para a configuração: cada administrador deve refazê-la logo em seguida.
    - **Credenciais:** trocar as chaves expostas na Vercel (`CLOUDFLARE_API_TOKEN`, `BREVO_API_KEY`, `GOOGLE_CLIENT_SECRET`, senha do banco no Neon, `CRON_SECRET`, `E2E_OUTBOX_SECRET`) e publicar de novo.
    - **Versão:** voltar para a versão anterior na Vercel ("Instant Rollback") se a causa for uma publicação.
    - **Evidências:** preservar registros e cópias antes de apagar qualquer coisa.

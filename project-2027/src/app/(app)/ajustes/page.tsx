@@ -518,7 +518,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
           </div>
         </Section>
 
-        <Section id="profissional" title="Acesso do profissional" description="Gere um link para o seu personal trainer ou professor ver e ajustar suas fichas de treino, sem precisar de conta. Ele vê apenas fichas e histórico de treinos — nada de alimentação, agenda, sono ou conversas.">
+        <Section id="profissional" title="Acesso do profissional" description="Gere um link para o seu personal trainer ou professor ver e ajustar suas fichas de treino, sem precisar de conta. Ele vê apenas o seu nome, as fichas e o histórico de treinos — nada de alimentação, agenda, sono ou conversas. As observações que você escreve ao concluir um treino também aparecem para ele; as de menores de 18 anos, não.">
           {links.length > 0 && (
             <ul className="mb-5 divide-y divide-line rounded-2xl border border-line">
               {links.map((l) => (

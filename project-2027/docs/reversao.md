@@ -35,7 +35,12 @@ Observação: no plano gratuito (Hobby), a Vercel pode limitar a volta à public
 ## 4. Dados
 
 - Nunca apague tabelas ou colunas para "voltar": a versão anterior não precisa disso.
-- Se algum dado foi alterado por engano, use a restauração do Neon (Branches › Restore / point-in-time). O período disponível depende do plano. Teste antes num branch do Neon.
+- Se algum dado foi alterado por engano, use a restauração do Neon. **No plano gratuito, só dá para voltar até 6 horas**: aja no mesmo dia.
+  1. No Neon, crie uma branch a partir de um horário anterior ao problema (**Branches › New branch › Past data**). A produção não é tocada.
+  2. Confira os dados nessa branch e só então decida entre copiar o que falta ou restaurar a principal.
+  3. Apague a branch de conferência: ela guarda dados pessoais.
+- Esse caminho foi testado em 22/12/2026: branch separada do dia 18/12, com esquema idêntico, as 24 migrações da época, nenhuma linha órfã e uma conta de teste já excluída de volta. A branch foi apagada em seguida.
+- Antes de uma migração arriscada, crie uma branch manual: ela não vence em 6 horas (apague depois de validar).
 - Registre o ocorrido. Se houve risco a dados pessoais, siga `docs/protecao-de-dados/plano-de-incidentes.md`.
 
 ## 5. Depois da reversão

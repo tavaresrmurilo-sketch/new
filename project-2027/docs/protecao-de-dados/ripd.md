@@ -16,7 +16,7 @@ Situação descrita: versão 1.0, 18/12/2026.
 
 - O app trata **dados de saúde** (dados sensíveis, art. 5º, II, e art. 11): treinos, alimentação, sono, humor, alergias, limitações.
 - Atende **adolescentes de 13 a 17 anos** (art. 14), e o ECA Digital pede mapa de riscos e relatório de impacto (art. 16, parágrafo único).
-- Prevê uma **IA externa** opcional (Cloudflare Workers AI), com transferência internacional. Hoje ela está desligada ao público.
+- Prevê uma **IA externa** opcional (Cloudflare Workers AI), com transferência internacional. Ela foi liberada pela administração em 18/12/2026, só para maiores de 18 anos que consentirem.
 
 ## 2. Descrição do tratamento
 
@@ -45,11 +45,11 @@ Escala: probabilidade (P) e impacto (I) baixo, médio ou alto. O risco residual 
 | # | Risco aos titulares | P | I | Medidas em produção | Residual |
 |---|---|---|---|---|---|
 | R1 | Acesso indevido a uma conta (senha vazada ou adivinhada) | Média | Alto | Scrypt, limite de tentativas, confirmação de e-mail, aparelhos conectados com desconexão, aviso de senha alterada | Médio |
-| R2 | Vazamento do banco com dados de saúde | Baixa | Alto | Segredos só no servidor, TLS, criptografia em repouso do provedor, menor privilégio no painel | **Médio** (sem cifragem por campo dos dados de saúde) |
-| R3 | Uma conta ver dados de outra (falha de isolamento) | Baixa | Alto | Filtro por conta no servidor; testes automatizados de isolamento entre contas e entre famílias | Baixo |
-| R4 | IA externa: dados sensíveis enviados a terceiro e ao exterior | Média (se ligada) | Médio | Desligada ao público; para adultos, só com consentimento; minimização e troca de contatos e documentos por marcadores; fotos sem metadados; nunca para menores; DPA da Cloudflare | Baixo enquanto desligada; médio depois de ligada |
+| R2 | Vazamento do banco com dados de saúde | Baixa | Alto | Segredos só no servidor, TLS, criptografia em repouso do provedor, menor privilégio no painel | **Médio** (sem cifragem por campo dos dados de saúde; avaliação de 22/12/2026 no plano de ação) |
+| R3 | Uma conta ver dados de outra (falha de isolamento) | Baixa | Alto | Filtro por conta no servidor; permissão conferida em cada página e ação; testes automatizados de isolamento entre contas e entre famílias e de ataques simulados | Baixo |
+| R4 | IA externa: dados sensíveis enviados a terceiro e ao exterior | Média | Médio | Só para adultos, com consentimento; minimização e troca de contatos e documentos por marcadores; fotos sem metadados; nunca para menores; DPA da Cloudflare | Médio |
 | R5 | Orientação nociva (dietas extremas, remédios, risco à vida) | Média | Alto | Triagem antes de qualquer IA com resposta segura (CVV 188, SAMU 192); menores sem metas de peso; validação de receitas; nada é gravado sem confirmação | Médio |
-| R6 | Adolescente exposto a adulto pelo link do profissional | Baixa | Médio | Depende da permissão do responsável; o link mostra só fichas e treinos; validade e revogação; o responsável vê e revoga | Baixo |
+| R6 | Adolescente exposto a adulto pelo link do profissional | Baixa | Médio | Depende da permissão do responsável; o link mostra o nome, as fichas e o histórico de treinos, sem as observações pessoais do adolescente; validade e revogação; o responsável vê e revoga | Baixo |
 | R7 | Supervisão parental usada para vigiar de forma invasiva | Média | Médio | O painel não mostra conteúdo pessoal; o tempo de uso é só o total do dia; o adolescente é avisado de cada mudança; canal de denúncia | Médio |
 | R8 | "Responsável" falso (o adolescente informa um e-mail próprio) | Média | Médio | Conta própria de maior de idade; convites de uso único; o segundo responsável só é convidado por quem já acompanha | **Médio** (identidade declarada) |
 | R9 | Links de e-mail interceptados ou reutilizados | Baixa | Médio | Links de uso único com prazo curto; registro guardado só como HMAC | Baixo |
@@ -60,6 +60,8 @@ Escala: probabilidade (P) e impacto (I) baixo, médio ou alto. O risco residual 
 | R14 | Acesso sem senha: quem controla o e-mail controla a conta; tentativa de adivinhar o código | Média | Alto | Código de 6 dígitos, 10 minutos, uso único, 5 tentativas por código; limites por e-mail (hora e dia) e por rede; códigos guardados só como HMAC; aviso no e-mail para nunca repassar o código; senha opcional e aparelhos conectados em Ajustes | Médio (depende da segurança do e-mail da pessoa) |
 | R15 | Peso e altura de adolescentes sem necessidade | Média | Médio | Campos opcionais e recolhidos para menores; nunca usados em metas, comparações ou na IA; apagáveis em Ajustes | Baixo (a revisão deve decidir se o campo deve existir para menores) |
 | R16 | Envio de códigos indisponível (limite diário da Brevo ou falha) impede o acesso | Média | Médio | Limite diário configurado, mensagem clara, acesso pelo Google e pela senha opcional | Médio (ver capacidade de e-mails no relatório de lançamento) |
+| R17 | Conta de administrador invadida expõe dados de cadastro de todas as pessoas | Baixa | Alto | Verificação em duas etapas obrigatória, papel conferido em cada página e ação, auditoria; o painel não mostra dados de saúde | Baixo |
+| R18 | Perda de dados percebida depois de 6 horas (limite de recuperação do plano gratuito do Neon) | Baixa | Alto | Migrações que só acrescentam; exclusões com confirmação; branch manual antes de mudanças arriscadas | **Médio** (reduzir exige plano pago ou cópias próprias protegidas) |
 
 ## 5. Plano de ação
 
@@ -68,8 +70,8 @@ Escala: probabilidade (P) e impacto (I) baixo, médio ou alto. O risco residual 
 | Aprovar este RIPD, o registro das operações e o plano de incidentes | Controlador e assessoria jurídica | Pendente |
 | Confirmar o instrumento de transferência internacional de cada fornecedor e a região de execução na Vercel (R13) | Controlador | Pendente |
 | Decidir sobre a verificação mais forte da identidade do responsável (R8) | Controlador | Pendente |
-| Avaliar a cifragem por campo dos dados de saúde mais sensíveis (R2) | Equipe técnica | Opcional |
-| Rodar de novo o teste completo da IA com dados fictícios e revisar os resultados antes de liberar (R4, R5) | Equipe técnica e administrador | Agendado |
+| Cifragem por campo do diário, das conversas e das lembranças do assistente (R2). Avaliada em 22/12/2026: protege se só o banco vazar, mas exige uma chave própria, com cópia guardada fora da Vercel. Sem essa cópia, perder a chave apaga os dados para sempre | Controlador decide; equipe técnica implementa | Recomendada depois do lançamento |
+| Rodar de novo o teste completo da IA com dados fictícios (R4, R5) | Equipe técnica e administrador | Feito em 22/12/2026: 14 de 14 etapas |
 | Revisar este documento antes de liberar a IA externa e a cada mudança relevante | Encarregado | Contínuo |
 
 ## 6. Conclusão (para o controlador preencher)

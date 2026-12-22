@@ -116,7 +116,8 @@ export default function PrivacyPage() {
           <strong>Para pais e responsáveis:</strong> o app não tem anúncios, não cria perfis para publicidade, não tem conversa entre usuários e não vende dados.
           Pedidos de risco ao assistente (como dietas muito restritivas, jejum, remédios para emagrecer ou sinais de sofrimento) recebem uma orientação segura e
           o encaminhamento a profissionais, ao CVV (188) e ao SAMU (192). O único compartilhamento possível por escolha do adolescente é o link do profissional (por
-          exemplo, um personal trainer), que mostra e permite editar só as fichas de treino e pode ser revogado em Ajustes. Para pedir a exclusão da conta, tirar
+          exemplo, um personal trainer), que depende da permissão do responsável no painel da família: mostra o nome, as fichas e o histórico de treinos (sem as
+          observações pessoais do adolescente), permite editar só as fichas e pode ser revogado em Ajustes. Para pedir a exclusão da conta, tirar
           dúvidas ou fazer uma denúncia sobre algo que fira os direitos de uma criança ou de um adolescente, use a central de suporte (opção “Denúncia”) ou o
           contato da seção 11.
         </p>
@@ -205,7 +206,7 @@ export default function PrivacyPage() {
       <LegalSection title="7. Segurança e isolamento">
         <ul>
           <li>Conexões sempre criptografadas (HTTPS) e cabeçalhos de segurança rígidos.</li>
-          <li>Senhas com hash scrypt; credenciais do Google Agenda criptografadas com AES-256-GCM.</li>
+          <li>Senhas com hash scrypt; credenciais do Google Agenda criptografadas com AES-256-GCM. O banco de dados também é criptografado em repouso pelo provedor.</li>
           <li>Cada registro pertence a uma única conta e todas as consultas são filtradas pela conta conectada: uma pessoa não acessa os dados de outra.</li>
           <li>Limites de tentativas, proteção contra robôs e bloqueio de e-mails descartáveis no cadastro.</li>
           <li>
@@ -215,7 +216,7 @@ export default function PrivacyPage() {
           <li>Em Ajustes › Segurança você vê os aparelhos conectados e pode desconectar cada um ou todos de uma vez.</li>
           <li>
             A equipe de administração acessa apenas dados de cadastro (nome, e-mail, datas, plano e situação da conta), para suporte e segurança, com permissão
-            conferida no servidor e todas as ações registradas. O painel não mostra treinos, refeições, sono, hidratação, anotações nem conversas. Quando você abre uma solicitação na central de ajuda, a equipe vê o que você escreveu nela (e, se você permitir, o tipo de aparelho e de navegador), para poder responder.
+            conferida no servidor, verificação em duas etapas e todas as ações registradas. O painel não mostra treinos, refeições, sono, hidratação, anotações nem conversas. Quando você abre uma solicitação na central de ajuda, a equipe vê o que você escreveu nela (e, se você permitir, o tipo de aparelho e de navegador), para poder responder.
           </li>
         </ul>
       </LegalSection>
@@ -228,7 +229,9 @@ export default function PrivacyPage() {
           <li>Cadastros que exigem confirmação de e-mail e não são confirmados em 7 dias são apagados.</li>
           <li>Painel da família: minutos de uso por dia até 90 dias; histórico da supervisão até 1 ano; vínculos e permissões enquanto as contas existirem. A exclusão pedida pelo responsável acontece 7 dias depois do pedido.</li>
           <li>Métricas de uso (dias de uso e funcionalidades usadas): até 400 dias. Registro de erros do servidor: 30 dias. Registro de ações administrativas: 1 ano.</li>
-          <li>Cópias de segurança do provedor de banco de dados são sobrescritas automaticamente em curto prazo.</li>
+          <li>
+            Histórico de recuperação do provedor de banco de dados: no plano atual, guarda as últimas 6 horas. O que você apaga some dele nesse prazo.
+          </li>
         </ul>
       </LegalSection>
 
