@@ -126,3 +126,6 @@ Para abrir as cópias mesmo que este app não exista mais.
 ## Ensaios
 
 Repita o ensaio a cada seis meses e sempre que o formato das cópias mudar: `npm run test:integracao -- tests/integration/copias.test.ts` faz a perda total e a recuperação em um banco separado, comparando todas as linhas.
+
+- **22/12/2026, banco de teste com um ano de histórico:** as migrations novas não mudaram nenhuma linha que já existia. Conversão, volta ao original e nova conversão terminaram sem falhas. A cópia cifrada foi restaurada em um banco vazio e ficou idêntica, tabela por tabela. Com a chave errada ou um byte alterado, a cópia é recusada. Um banco que já tem contas não é sobrescrito.
+- **22/12/2026, volta de versão:** a versão anterior (`025947b`) rodou no banco já migrado, com a criptografia desligada, e passou nos testes de uso dela: entrar, painel, agenda, diário, treino, evolução e notificações.

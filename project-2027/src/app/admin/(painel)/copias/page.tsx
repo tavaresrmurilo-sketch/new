@@ -116,8 +116,8 @@ export default async function AdminBackupsPage() {
             {encryption.kid && ` · chave ${encryption.kid}${status.dataKeyVerified ? " (cópia conferida)" : " (sem cópia conferida)"}`}
           </p>
           <p className="text-[13px] leading-relaxed text-muted">
-            Diário, conversas com o assistente, anotações de saúde, alergias, suporte, tarefas e compromissos são gravados cifrados: quem só tiver acesso ao banco não lê nada disso. Para ligar, confira a cópia das chaves e defina
-            DATA_ENCRYPTION=ativa na Vercel. O que já existe é convertido na tarefa diária.
+            Diário, conversas com o assistente, anotações de saúde, alergias, suporte, tarefas e compromissos são gravados cifrados: quem só tiver acesso ao banco não lê nada disso.{" "}
+            {encryption.mode !== "ativa" && "Para ligar, confira a cópia das chaves e defina DATA_ENCRYPTION=ativa na Vercel. "}O que já existe é convertido na tarefa diária.
           </p>
         </CardBody>
       </Card>
