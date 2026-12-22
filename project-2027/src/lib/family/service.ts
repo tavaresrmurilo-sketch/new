@@ -357,6 +357,7 @@ export async function purgeScheduledDeletions(now = new Date()): Promise<{ delet
       await tellTeen(id, eventId, "O pedido de exclusão foi cancelado", "Você completou 18 anos: o pedido de exclusão feito pelo responsável deixou de valer. A conta continua normalmente.");
     }
   }
+  for (const id of minors) await disconnectGoogle(id).catch(() => {});
   const deleted = minors.length > 0 ? (await db.delete(users).where(inArray(users.id, minors)).returning({ id: users.id })).length : 0;
   return { deleted, cancelled: adults.length };
 }

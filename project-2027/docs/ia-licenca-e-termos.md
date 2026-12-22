@@ -59,4 +59,4 @@ O que a Apache 2.0 significa para o app:
 | Documentos de proteção de dados | Minutas em `docs/protecao-de-dados/` (RIPD, registro das operações, plano de incidentes), **aguardando revisão e aprovação** |
 | Decisão sobre licença e termos (este documento) | Pendente: é a confirmação "termos" e "licença" no cartão IA externa |
 | Revisão jurídica (LGPD e ECA Digital) | Pendente (recomendada) |
-| Teste completo com dados fictícios antes de liberar | O último aprovado foi em 18/12/2026, às 02:52 (13 de 13 etapas). Há um novo agendado para depois que o limite diário de testes liberar. |
+| Teste completo com dados fictícios antes de liberar | Aprovado de novo em 22/12/2026, às 03:43, em produção: 14 de 14 etapas, 425 neurônios, conta só com planos gratuitos confirmada pelo próprio token. A IA foi liberada pelo painel em 18/12/2026, antes deste teste; o anterior, de 18/12 às 02:52, tinha passado em 13 de 13. |

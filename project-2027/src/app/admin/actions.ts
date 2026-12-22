@@ -17,6 +17,7 @@ import { db } from "@/lib/db";
 import { announcements, profiles, pushSubscriptions, sessions, users } from "@/lib/db/schema";
 import { emailAvailable } from "@/lib/email/send";
 import { FLAGS, setFlag, type FlagKey } from "@/lib/flags";
+import { disconnectGoogle } from "@/lib/google";
 import { runAiDiagnostic, type DiagnosticKind } from "@/lib/ai/diagnostic";
 import { setReleaseNotes } from "@/lib/admin/releases";
 import { createCoupon, grantPremium, revokePremium, setCouponActive, setPlanEntitlement } from "@/lib/monetization";
@@ -186,6 +187,8 @@ export async function deleteUserAccount(formData: FormData): Promise<ActionResul
   if (target.id === admin.id) return fail("Para excluir a própria conta, use Ajustes › Seus dados.");
   if (target.role === "admin") return fail("Retire o papel de administrador antes de excluir esta conta.");
   if (parsed.data.confirm.toLowerCase() !== target.email) return fail("Digite o e-mail da conta para confirmar.");
+  // Revoga também no Google (as chaves guardadas aqui somem com a conta).
+  await disconnectGoogle(target.id).catch(() => {});
   await db.delete(users).where(eq(users.id, target.id));
   await logAdminAction(admin, "excluiu_conta", target.id, { email: maskEmail(target.email) });
   refresh();

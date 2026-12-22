@@ -11,6 +11,8 @@ export const MFA_SESSION_HOURS = 12;
 /** Códigos errados por conta antes de bloquear por 15 minutos. */
 export const MFA_MAX_FAILURES = 5;
 const MFA_WINDOW_MINUTES = 15;
+/** Teto por dia: sem ele, quem controlasse o e-mail do administrador poderia tentar códigos por meses. */
+export const MFA_MAX_FAILURES_PER_DAY = 20;
 
 export type MfaGate = "ok" | "configurar" | "verificar";
 
@@ -22,10 +24,23 @@ export async function mfaFactor(userId: string) {
   return row ?? null;
 }
 
-/** Situação da verificação em duas etapas para esta sessão de administrador. */
+/** Segredo do aplicativo, ou null se não der mais para ler (ex.: APP_SECRET trocado num incidente). */
+function readSecret(secretEnc: string): string | null {
+  try {
+    return decrypt(secretEnc);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Situação da verificação em duas etapas para esta sessão de administrador. Com o APP_SECRET
+ * trocado, nem o aplicativo nem os códigos de recuperação antigos valem mais: volta para a
+ * configuração, em vez de trancar o administrador para sempre (a troca já encerra todas as sessões).
+ */
 export async function adminMfaGate(userId: string, sessionId: string, now = new Date()): Promise<MfaGate> {
   const factor = await mfaFactor(userId);
-  if (!factor?.confirmedAt) return "configurar";
+  if (!factor?.confirmedAt || readSecret(factor.secretEnc) === null) return "configurar";
   const [row] = await db.select({ at: sessions.mfaVerifiedAt }).from(sessions).where(and(eq(sessions.id, sessionId), eq(sessions.userId, userId))).limit(1);
   const fresh = row?.at && now.getTime() - row.at.getTime() < MFA_SESSION_HOURS * 3_600_000;
   return fresh ? "ok" : "verificar";
@@ -42,14 +57,10 @@ export async function recoveryCodesLeft(userId: string): Promise<number> {
  */
 export async function pendingSecret(userId: string): Promise<string | null> {
   const factor = await mfaFactor(userId);
-  if (factor?.confirmedAt) return null;
-  if (factor) {
-    try {
-      return decrypt(factor.secretEnc);
-    } catch {
-      // Segredo ilegível (ex.: APP_SECRET trocado): começa uma configuração nova.
-    }
-  }
+  const current = factor ? readSecret(factor.secretEnc) : null;
+  if (factor?.confirmedAt && current) return null;
+  if (current) return current;
+  // Sem configuração em curso, ou com o segredo ilegível: começa uma nova.
   const secret = newTotpSecret();
   await db
     .insert(mfaFactors)
@@ -75,22 +86,19 @@ export async function replaceRecoveryCodes(userId: string): Promise<string[]> {
 type MfaResult<T> = ({ ok: true } & T) | { ok: false; error: string };
 
 async function blocked(userId: string): Promise<boolean> {
-  return isRateLimited(failureKey(userId), MFA_MAX_FAILURES, MFA_WINDOW_MINUTES);
+  const key = failureKey(userId);
+  return (await isRateLimited(key, MFA_MAX_FAILURES, MFA_WINDOW_MINUTES)) || (await isRateLimited(key, MFA_MAX_FAILURES_PER_DAY, 24 * 60));
 }
 
-const BLOCKED = "Muitos códigos errados. Aguarde 15 minutos e tente de novo.";
+const BLOCKED = "Muitos códigos errados. Aguarde 15 minutos e tente de novo (depois de 20 erros no dia, até 24 horas).";
 
 /** Confirma a configuração com o primeiro código do aplicativo e gera os códigos de recuperação. */
 export async function confirmMfaSetup(userId: string, sessionId: string, raw: unknown, now = new Date()): Promise<MfaResult<{ recoveryCodes: string[] }>> {
   if (await blocked(userId)) return { ok: false, error: BLOCKED };
   const factor = await mfaFactor(userId);
   if (!factor || factor.confirmedAt) return { ok: false, error: "Abra a tela de configuração de novo para ver o QR code." };
-  let secret: string;
-  try {
-    secret = decrypt(factor.secretEnc);
-  } catch {
-    return { ok: false, error: "Abra a tela de configuração de novo para ver o QR code." };
-  }
+  const secret = readSecret(factor.secretEnc);
+  if (!secret) return { ok: false, error: "Abra a tela de configuração de novo para ver o QR code." };
   const step = normalizeTotp(raw) ? matchTotp(secret, raw, now.getTime(), null) : null;
   if (step === null) {
     await recordAttempt(failureKey(userId), false);
@@ -118,12 +126,7 @@ export async function verifyMfa(userId: string, sessionId: string, raw: unknown,
   if (!factor?.confirmedAt) return { ok: false, error: "A verificação em duas etapas ainda não foi configurada." };
 
   if (normalizeTotp(raw)) {
-    let secret: string | null = null;
-    try {
-      secret = decrypt(factor.secretEnc);
-    } catch {
-      secret = null;
-    }
+    const secret = readSecret(factor.secretEnc);
     const step = secret ? matchTotp(secret, raw, now.getTime(), factor.lastStep ?? null) : null;
     if (step !== null) {
       const [used] = await db

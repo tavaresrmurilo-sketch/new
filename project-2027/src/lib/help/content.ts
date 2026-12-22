@@ -151,7 +151,10 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Envie o link ao seu personal ou professor.",
       "Para encerrar o acesso, revogue o link na mesma tela.",
     ],
-    tips: ["O profissional vê apenas fichas e histórico de treinos — nada de alimentação, agenda, sono ou conversas."],
+    tips: [
+      "O profissional vê apenas o seu nome, as fichas e o histórico de treinos — nada de alimentação, agenda, sono ou conversas.",
+      "As observações que você escreve ao concluir um treino aparecem para ele. As de menores de 18 anos, não.",
+    ],
     action: { href: "/ajustes#profissional", label: "Abrir o acesso do profissional" },
     keywords: "personal professor instrutor link compartilhar ficha",
   },

@@ -17,9 +17,10 @@ const dateFmt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZone: 
 export default async function AdminSecurityPage() {
   const admin = await requireAdmin({ mfa: "pendente" });
   const factor = await mfaFactor(admin.id);
+  const gate = await adminMfaGate(admin.id, admin.sessionId);
 
-  if (factor?.confirmedAt) {
-    if ((await adminMfaGate(admin.id, admin.sessionId)) !== "ok") redirect("/admin/verificar?next=/admin/seguranca");
+  if (factor?.confirmedAt && gate !== "configurar") {
+    if (gate !== "ok") redirect("/admin/verificar?next=/admin/seguranca");
     const left = await recoveryCodesLeft(admin.id);
     return (
       <Shell title="Verificação em duas etapas">

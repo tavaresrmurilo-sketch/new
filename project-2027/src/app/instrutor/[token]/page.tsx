@@ -236,7 +236,7 @@ export default async function InstructorPage({ params }: PageProps<"/instrutor/[
                         </li>
                       ))}
                     </ul>
-                    {s.notes && <p className="mt-3 whitespace-pre-line rounded-xl bg-surface-2 px-3 py-2 text-xs leading-relaxed text-muted">Observação de {firstName}: {s.notes}</p>}
+                    {link.showNotes && s.notes && <p className="mt-3 whitespace-pre-line rounded-xl bg-surface-2 px-3 py-2 text-xs leading-relaxed text-muted">Observação de {firstName}: {s.notes}</p>}
                   </div>
                 </details>
               </li>
