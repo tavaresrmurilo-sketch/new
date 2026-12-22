@@ -199,6 +199,12 @@ export const mfaFactors = pgTable("mfa_factors", {
   confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
   /** Último intervalo de 30 s aceito: o mesmo código não vale duas vezes. */
   lastStep: bigint("last_step", { mode: "number" }),
+  /** Chave invalidada (ex.: exposta): deixa de liberar o painel até ser renovada. */
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  revokedReason: text("revoked_reason"),
+  /** Chave nova aguardando confirmação (cifrada). Vence em minutos; a atual só sai quando a nova é confirmada. */
+  pendingSecretEnc: text("pending_secret_enc"),
+  pendingCreatedAt: timestamp("pending_created_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
@@ -212,9 +218,64 @@ export const mfaRecoveryCodes = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     codeHash: text("code_hash").notNull(),
     usedAt: timestamp("used_at", { withTimezone: true }),
+    /** Só no código de ativação entregue a um administrador novo; os de recuperação não vencem. */
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("mfa_recovery_user_idx").on(t.userId)],
+);
+
+/**
+ * Passkeys (WebAuthn/FIDO2) dos administradores: um registro por aparelho autorizado. Guarda só a
+ * chave PÚBLICA e dados do aparelho; a chave privada e a biometria nunca saem do aparelho da pessoa.
+ */
+export const adminPasskeys = pgTable(
+  "admin_passkeys",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Identificador da credencial (base64url), único entre todas as contas. */
+    credentialId: text("credential_id").notNull().unique(),
+    /** Chave pública COSE (base64url). */
+    publicKey: text("public_key").notNull(),
+    /** Contador de assinaturas do aparelho (0 nas passkeys sincronizadas): detecta clonagem. */
+    counter: bigint("counter", { mode: "number" }).notNull().default(0),
+    transports: text("transports").array().notNull().default(sql`'{}'::text[]`),
+    /** Site em que foi criada (RP ID): só vale nele. */
+    rpId: text("rp_id").notNull(),
+    /** Modelo do gerenciador de passkeys (ex.: Senhas da Apple, Samsung Pass, Windows Hello). */
+    aaguid: text("aaguid"),
+    /** Já copiada para a conta da pessoa (iCloud, Google...) ou presa a um aparelho, segundo ele mesmo informa. */
+    synced: boolean("synced").notNull().default(false),
+    label: text("label").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (t) => [index("admin_passkeys_user_idx").on(t.userId)],
+);
+
+/**
+ * Desafio WebAuthn em aberto: um por sessão e finalidade (pedir outro substitui o anterior). Só o
+ * HMAC fica no banco; é apagado no primeiro uso, então nunca vale duas vezes.
+ */
+export const webauthnChallenges = pgTable(
+  "webauthn_challenges",
+  {
+    sessionId: uuid("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    /** "cadastro" ou "verificacao". */
+    purpose: text("purpose").notNull(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    challengeHash: text("challenge_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.sessionId, t.purpose] }), index("webauthn_challenges_expires_idx").on(t.expiresAt)],
 );
 
 /** Links enviados por e-mail (confirmação, nova senha, autorização do responsável). Só o hash fica no banco. */

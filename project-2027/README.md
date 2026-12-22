@@ -230,16 +230,14 @@ Usa o mesmo cliente OAuth do Google Agenda. No Google Cloud Console, no cliente 
 2. Na Vercel, abra **Settings → Environment Variables** e copie o valor de `ADMIN_SETUP_TOKEN`.
 3. Acesse `https://SEU-ENDERECO/admin/ativar` e cole o token.
 
-A ativação só funciona enquanto não existe nenhum administrador. Depois disso, outros administradores são nomeados no próprio painel (**Usuários → conta → Tornar administrador**), e tudo fica registrado em **Auditoria**. Com o painel ativado, apague `ADMIN_SETUP_TOKEN` da Vercel.
+A ativação só funciona enquanto não existe nenhum administrador. Depois disso, outros administradores são nomeados no próprio painel (**Usuários → conta → Tornar administrador**), e tudo fica registrado em **Auditoria**. Ao nomear alguém, o painel mostra uma única vez o código de ativação que a pessoa vai precisar.
 
-**Verificação em duas etapas (obrigatória no painel, gratuita):**
+**Verificação em duas etapas (obrigatória no painel, gratuita):** a forma principal é a **passkey** (Face ID, Touch ID, digital, Samsung Pass, Windows Hello ou bloqueio de tela), sem instalar nada. O aplicativo autenticador e os códigos de recuperação são as alternativas. Passo a passo por aparelho e detalhes de segurança: [`docs/passkeys-do-painel.md`](docs/passkeys-do-painel.md).
 
-1. No primeiro acesso a `/admin`, leia o QR code com um aplicativo autenticador (Google Authenticator, Microsoft Authenticator, Authy, 1Password…) e digite o código de 6 dígitos.
-2. Guarde os 10 códigos de recuperação: cada um vale uma vez e eles não aparecem de novo.
-3. O código é pedido a cada 12 horas e em cada aparelho novo. São 5 erros a cada 15 minutos e 20 por dia.
-4. Em **Administração → Segurança** dá para gerar novos códigos de recuperação e trocar de celular.
-
-**Perdeu o celular e os códigos de recuperação?** No Neon, abra o **SQL Editor** e rode `delete from mfa_factors where user_id = (select id from users where email = 'SEU-E-MAIL');`. No próximo acesso, o painel pede a configuração de novo. Faça isso na hora: até lá, quem entrar com o seu e-mail pode configurar a verificação no seu lugar.
+- **Primeira configuração:** o login no app não basta. É preciso o código de ativação (entregue por quem nomeou o administrador), um código de recuperação ou o `ADMIN_SETUP_TOKEN` da Vercel.
+- **Dia a dia:** toque em **Verificar identidade** a cada 12 horas e em cada aparelho novo.
+- **Aparelhos:** em **Administração → Dispositivos** dá para cadastrar até 10, renomear e revogar. Mudar aparelhos, chaves e códigos pede uma verificação feita nos últimos 10 minutos.
+- **Perdeu os aparelhos e os códigos?** Em `/admin/verificar`, abra "Perdi os aparelhos e os códigos" e use o `ADMIN_SETUP_TOKEN`.
 
 O que o painel mostra (só números agregados e dados de cadastro, nunca dados de saúde, refeições, anotações ou conversas):
 
@@ -367,7 +365,7 @@ Modelo comentado: [`.env.example`](./.env.example).
 | `EMAIL_FROM` | com a chave acima | Remetente verificado no provedor, ex.: `PROJECT 2027 <contato@exemplo.com>`. O nome `EMAIL_FORM` também é aceito. |
 | `EMAIL_PROVIDER` | não | `brevo` ou `resend` (escolhido pela chave presente se faltar). |
 | `EMAIL_DAILY_LIMIT` | não | Teto de e-mails por dia (padrão 250; a Brevo gratuita permite 300). |
-| `ADMIN_SETUP_TOKEN` | para ativar o painel | Token (24+ caracteres) usado uma única vez em `/admin/ativar` para criar o primeiro administrador. |
+| `ADMIN_SETUP_TOKEN` | para o painel | Token (24+ caracteres) que prova o controle do servidor: ativa o primeiro administrador em `/admin/ativar` e recupera o acesso de quem perdeu os aparelhos e os códigos. Só funciona junto com o login de uma conta administradora. Guarde em segredo. |
 | `E2E_OUTBOX_SECRET` | só testes | Libera `/api/test/outbox`, que mostra só e-mails para domínios de teste (example.com). Sem ela, a rota não existe. |
 | `E2E_DATABASE_URL` | só testes | Banco descartável dos testes ponta a ponta (nome terminando em `_test`). |
 

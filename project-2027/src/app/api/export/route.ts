@@ -119,7 +119,7 @@ export async function GET() {
     db.select({ provider: t.oauthAccounts.provider, email: t.oauthAccounts.email, createdAt: t.oauthAccounts.createdAt }).from(t.oauthAccounts).where(eq(t.oauthAccounts.userId, userId)),
   ]);
   // Uso, aparelhos, plano e conexão com o Google: também são dados da pessoa (sem nenhuma chave ou token).
-  const [activeDays, featuresUsed, devices, pushDevices, [calendar], [plan], planHistory] = await Promise.all([
+  const [activeDays, featuresUsed, devices, pushDevices, [calendar], [plan], planHistory, passkeys] = await Promise.all([
     db.select({ date: t.dailyActivity.date }).from(t.dailyActivity).where(eq(t.dailyActivity.userId, userId)),
     db.select({ date: t.featureUsage.date, feature: t.featureUsage.feature, count: t.featureUsage.count }).from(t.featureUsage).where(eq(t.featureUsage.userId, userId)),
     db.select({ method: t.sessions.method, device: t.sessions.userAgent, createdAt: t.sessions.createdAt, lastSeenAt: t.sessions.lastSeenAt }).from(t.sessions).where(eq(t.sessions.userId, userId)),
@@ -127,6 +127,7 @@ export async function GET() {
     db.select({ email: t.googleAccounts.email, connectedAt: t.googleAccounts.connectedAt, showEvents: t.googleAccounts.showEvents }).from(t.googleAccounts).where(eq(t.googleAccounts.userId, userId)),
     db.select({ plan: t.users.plan }).from(t.users).where(eq(t.users.id, userId)),
     db.select({ event: t.subscriptionEvents.event, plan: t.subscriptionEvents.plan, premiumUntil: t.subscriptionEvents.premiumUntil, createdAt: t.subscriptionEvents.createdAt }).from(t.subscriptionEvents).where(eq(t.subscriptionEvents.userId, userId)),
+    db.select({ label: t.adminPasskeys.label, createdAt: t.adminPasskeys.createdAt, lastUsedAt: t.adminPasskeys.lastUsedAt, revokedAt: t.adminPasskeys.revokedAt }).from(t.adminPasskeys).where(eq(t.adminPasskeys.userId, userId)),
   ]);
   const tz = profile?.timezone ?? "America/Sao_Paulo";
   const today = zonedNow(tz).date;
@@ -164,7 +165,7 @@ export async function GET() {
     family: await familyExport(userId),
     // Dias de uso, funções usadas, aparelhos conectados, plano e conexão com o Google Agenda.
     usage: { activeDays: activeDays.map((d) => d.date), features: featuresUsed },
-    devices: { signedIn: devices, notifications: pushDevices },
+    devices: { signedIn: devices, notifications: pushDevices, passkeys },
     plan: { current: plan?.plan ?? "free", history: planHistory },
     googleCalendar: calendar ?? null,
   };

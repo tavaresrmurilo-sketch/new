@@ -40,6 +40,7 @@ Observação: no plano gratuito (Hobby), a Vercel pode limitar a volta à public
   2. Confira os dados nessa branch e só então decida entre copiar o que falta ou restaurar a principal.
   3. Apague a branch de conferência: ela guarda dados pessoais.
 - Esse caminho foi testado em 22/12/2026: branch separada do dia 18/12, com esquema idêntico, as 24 migrações da época, nenhuma linha órfã e uma conta de teste já excluída de volta. A branch foi apagada em seguida.
+- **Voltar para antes das passkeys (migração `0025`):** pode reverter sem mexer no banco. A versão anterior ignora as tabelas novas; o painel volta a pedir o aplicativo autenticador. As chaves antigas continuam recusadas (de propósito) e os códigos de recuperação continuam valendo.
 - Antes de uma migração arriscada, crie uma branch manual: ela não vence em 6 horas (apague depois de validar).
 - Registre o ocorrido. Se houve risco a dados pessoais, siga `docs/protecao-de-dados/plano-de-incidentes.md`.
 

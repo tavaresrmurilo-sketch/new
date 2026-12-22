@@ -14,6 +14,7 @@ const ITEMS = [
   { href: "/admin/sistema", label: "Sistema" },
   { href: "/admin/versoes", label: "Versões" },
   { href: "/admin/auditoria", label: "Auditoria" },
+  { href: "/admin/dispositivos", label: "Dispositivos" },
   { href: "/admin/seguranca", label: "Segurança" },
 ];
 

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LogoMark, Wordmark } from "@/components/shell/logo";
 import { adminCount } from "@/lib/admin/auth";
+import { serverTokenConfigured } from "@/lib/admin/mfa";
 import { getSession } from "@/lib/auth/session";
 import { ClaimAdminForm } from "../_components/forms";
 
@@ -14,7 +15,7 @@ export default async function ClaimAdminPage() {
   const session = await getSession();
   if (!session) redirect("/entrar?next=/admin/ativar");
   const exists = (await adminCount()) > 0;
-  const configured = (process.env.ADMIN_SETUP_TOKEN?.trim().length ?? 0) >= 24;
+  const configured = serverTokenConfigured();
   return (
     <div className="app-backdrop flex min-h-dvh items-center justify-center px-5 py-10">
       <div className="w-full max-w-md">

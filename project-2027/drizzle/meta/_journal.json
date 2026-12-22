@@ -176,6 +176,13 @@
       "when": 1797636074145,
       "tag": "0024_seguranca_2fa_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797928340094,
+      "tag": "0025_passkeys_admin",
+      "breakpoints": true
     }
   ]
 }

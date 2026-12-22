@@ -2,21 +2,38 @@
 
 import { useState } from "react";
 import { ActionForm, SubmitButton, type FormResult } from "@/components/ui/action-form";
+import { buttonClasses } from "@/components/ui/button";
+import { ConfirmButton } from "@/components/ui/confirm-button";
 import { Field, Input } from "@/components/ui/field";
-import { confirmMfaSetupAction, regenerateRecoveryCodesAction, resetMfaAction, verifyMfaAction } from "../mfa-actions";
+import { setUserRole } from "../actions";
+import { confirmMfaSetupAction, regenerateRecoveryCodesAction, renamePasskeyAction, verifyMfaAction, verifyServerTokenAction } from "../mfa-actions";
 
 function codesFrom(result: FormResult): string[] {
   const data = result.ok ? (result.data as { recoveryCodes?: string[] } | undefined) : undefined;
   return data?.recoveryCodes ?? [];
 }
 
-/** Códigos de recuperação mostrados uma única vez, com botão para copiar. */
-function RecoveryCodes({ codes }: { codes: string[] }) {
+function CopyButton({ text, children }: { text: string; children: string }) {
   const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      className="text-sm font-semibold text-accent-bright underline underline-offset-2"
+      onClick={() => {
+        void navigator.clipboard?.writeText(text).then(() => setCopied(true));
+      }}
+    >
+      {copied ? "Copiado" : children}
+    </button>
+  );
+}
+
+/** Códigos de recuperação mostrados uma única vez, com botão para copiar. */
+export function RecoveryCodes({ codes }: { codes: string[] }) {
   return (
     <div className="space-y-3 rounded-2xl border border-accent-line bg-accent-soft p-4" role="status">
       <p className="text-sm font-semibold text-fg">Guarde estes códigos de recuperação em lugar seguro (gerenciador de senhas ou papel).</p>
-      <p className="text-[13px] text-muted">Cada um vale uma vez, se você perder o celular. Eles não aparecem de novo.</p>
+      <p className="text-[13px] text-muted">Cada um vale uma vez, se você perder os aparelhos. Eles não aparecem de novo, e os anteriores deixaram de valer. Evite tirar foto da tela.</p>
       <ol className="grid grid-cols-2 gap-2 font-mono text-[15px] text-fg" aria-label="Códigos de recuperação">
         {codes.map((code) => (
           <li key={code} className="rounded-lg bg-surface px-2 py-1 text-center">
@@ -24,16 +41,25 @@ function RecoveryCodes({ codes }: { codes: string[] }) {
           </li>
         ))}
       </ol>
-      <button
-        type="button"
-        className="text-sm font-semibold text-accent-bright underline underline-offset-2"
-        onClick={() => {
-          void navigator.clipboard?.writeText(codes.join("\n")).then(() => setCopied(true));
-        }}
-      >
-        {copied ? "Copiados" : "Copiar códigos"}
-      </button>
+      <CopyButton text={codes.join("\n")}>Copiar códigos</CopyButton>
     </div>
+  );
+}
+
+/**
+ * Carrega a página de novo, em vez de usar <Link>: o roteador guarda por 30 s que "/admin" levava à
+ * configuração. Limpar esse cache na própria ação refaria a tela e sumiria com os códigos.
+ */
+export function GoToPanel({ children = "Guardei os códigos: ir para o painel" }: { children?: string }) {
+  return (
+    <button
+      type="button"
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- recarga completa de propósito (ver acima)
+      onClick={() => window.location.assign("/admin")}
+      className={buttonClasses("primary", "lg", "w-full")}
+    >
+      {children}
+    </button>
   );
 }
 
@@ -45,42 +71,56 @@ function CodeField({ id, label, hint }: { id: string; label: string; hint?: stri
   );
 }
 
+/** Confirma a chave nova do aplicativo autenticador com o primeiro código. */
 export function MfaSetupForm() {
-  const [codes, setCodes] = useState<string[]>([]);
-  if (codes.length > 0) {
+  const [result, setResult] = useState<FormResult | null>(null);
+  if (result?.ok) {
+    const codes = codesFrom(result);
     return (
       <div className="space-y-4">
-        <RecoveryCodes codes={codes} />
-        {/* Carrega a página de novo, em vez de usar <Link>: o roteador guarda por 30 s que "/admin"
-            levava à configuração. Limpar esse cache na própria ação refaria esta tela e sumiria com os códigos. */}
-        <button
-          type="button"
-          // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- recarga completa de propósito (ver acima)
-          onClick={() => window.location.assign("/admin")}
-          className="inline-flex min-h-11 w-full items-center justify-center rounded-2xl bg-accent px-4 font-semibold text-bg"
-        >
-          Guardei os códigos: ir para o painel
-        </button>
+        {codes.length > 0 ? (
+          <RecoveryCodes codes={codes} />
+        ) : (
+          <p className="rounded-2xl border border-accent-line bg-accent-soft px-4 py-3 text-sm text-fg" role="status">
+            {result.message} Os seus códigos de recuperação continuam os mesmos.
+          </p>
+        )}
+        <GoToPanel>{codes.length > 0 ? "Guardei os códigos: ir para o painel" : "Ir para o painel"}</GoToPanel>
       </div>
     );
   }
   return (
-    <ActionForm action={confirmMfaSetupAction} onSuccess={(r) => setCodes(codesFrom(r))} keepOpen className="space-y-4">
+    <ActionForm action={confirmMfaSetupAction} onSuccess={setResult} keepOpen className="space-y-4">
       <CodeField id="mfa-code" label="Código de 6 dígitos do aplicativo" />
       <SubmitButton size="lg" className="w-full">
-        Ativar verificação em duas etapas
+        Ativar esta chave
       </SubmitButton>
     </ActionForm>
   );
 }
 
-export function MfaVerifyForm({ next }: { next: string }) {
+export function MfaVerifyForm({ next, primary }: { next: string; primary: boolean }) {
   return (
     <ActionForm action={verifyMfaAction} keepOpen className="space-y-4">
       <input type="hidden" name="next" value={next} />
-      <CodeField id="mfa-code" label="Código" hint="Os 6 dígitos do aplicativo autenticador ou um código de recuperação." />
-      <SubmitButton size="lg" className="w-full">
-        Verificar
+      <CodeField id="mfa-code" label="Código" hint="Os 6 dígitos do aplicativo autenticador, um código de recuperação ou o código de ativação que você recebeu." />
+      <SubmitButton size="lg" variant={primary ? "primary" : "secondary"} className="w-full">
+        Verificar código
+      </SubmitButton>
+    </ActionForm>
+  );
+}
+
+/** Último recurso: prova de controle do servidor (primeira configuração ou perda de tudo). */
+export function ServerTokenForm({ next, primary }: { next: string; primary: boolean }) {
+  return (
+    <ActionForm action={verifyServerTokenAction} keepOpen className="space-y-4">
+      <input type="hidden" name="next" value={next} />
+      <Field label="Token do servidor" htmlFor="server-token" hint="O valor de ADMIN_SETUP_TOKEN, em Vercel › Settings › Environment Variables.">
+        <Input id="server-token" name="token" type="password" autoComplete="off" spellCheck={false} required maxLength={300} />
+      </Field>
+      <SubmitButton size="lg" variant={primary ? "primary" : "secondary"} className="w-full">
+        Confirmar com o token
       </SubmitButton>
     </ActionForm>
   );
@@ -98,11 +138,56 @@ export function RegenerateRecoveryCodesForm() {
   );
 }
 
-export function ResetMfaForm() {
+export function RenamePasskeyForm({ id, label }: { id: string; label: string }) {
   return (
-    <ActionForm action={resetMfaAction} keepOpen className="space-y-3" confirmMessage="Desativar no aparelho atual e configurar de novo?">
-      <CodeField id="mfa-reset-code" label="Código atual do aplicativo" hint="Para trocar de celular: confirme com um código e leia o novo QR code em seguida." />
-      <SubmitButton variant="secondary">Configurar em outro aparelho</SubmitButton>
-    </ActionForm>
+    <details className="text-sm">
+      <summary className="inline-flex min-h-10 cursor-pointer list-none items-center font-semibold text-accent-bright underline underline-offset-2 marker:content-none">Renomear</summary>
+      <ActionForm action={renamePasskeyAction} keepOpen className="mt-2 flex flex-wrap items-end gap-2">
+        <input type="hidden" name="id" value={id} />
+        <Field label={`Novo nome para ${label}`} htmlFor={`rename-${id}`}>
+          <Input id={`rename-${id}`} name="label" defaultValue={label} maxLength={40} required autoComplete="off" />
+        </Field>
+        <SubmitButton variant="secondary" size="sm">
+          Salvar nome
+        </SubmitButton>
+      </ActionForm>
+    </details>
+  );
+}
+
+/**
+ * Conceder ou retirar o papel de administrador. Os dois botões ficam no mesmo componente para o
+ * código de ativação continuar na tela depois que a página se atualiza com o papel novo.
+ */
+export function AdminRoleControl({ id, isAdmin }: { id: string; isAdmin: boolean }) {
+  const [code, setCode] = useState<string | null>(null);
+  return (
+    <div className="w-full space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-sm text-muted">Papel:</span>
+        <ConfirmButton
+          key={isAdmin ? "retirar" : "conceder"}
+          size="sm"
+          confirmLabel={isAdmin ? "Retirar admin?" : "Tornar admin?"}
+          action={async () => {
+            const result = await setUserRole(id, isAdmin ? "user" : "admin");
+            if (result.ok) setCode(result.data?.activationCode ?? null);
+            return result;
+          }}
+        >
+          {isAdmin ? "Retirar administrador" : "Tornar administrador"}
+        </ConfirmButton>
+      </div>
+      {code && (
+        <div className="space-y-2 rounded-2xl border border-accent-line bg-accent-soft p-4 text-sm" role="status">
+          <p className="font-semibold text-fg">Código de ativação: entregue pessoalmente ou por um canal seguro.</p>
+          <p className="font-mono text-[17px] text-fg" id="activation-code">
+            {code}
+          </p>
+          <p className="text-[13px] text-muted">Vale uma vez, por 7 dias, e não aparece de novo. A pessoa digita este código no primeiro acesso ao painel, antes de cadastrar o aparelho dela.</p>
+          <CopyButton text={code}>Copiar código</CopyButton>
+        </div>
+      )}
+    </div>
   );
 }

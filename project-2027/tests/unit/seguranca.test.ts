@@ -51,11 +51,14 @@ describe("painel administrativo", () => {
     const pages = globSync("src/app/admin/**/page.tsx").filter((f) => !f.includes("/ativar/"));
     expect(pages.length).toBeGreaterThan(10);
     for (const file of pages) expect(readFileSync(file, "utf8"), file).toMatch(/requireAdmin\(/);
-    const actions = readFileSync("src/app/admin/actions.ts", "utf8");
-    const exported = [...actions.matchAll(/export async function (\w+)\(/g)].map((m) => m[1]);
-    for (const name of exported) {
-      const body = actions.slice(actions.indexOf(`export async function ${name}(`)).slice(0, 700);
-      expect(body, name).toMatch(/requireAdmin\(|getSession\(/);
+    for (const file of ["src/app/admin/actions.ts", "src/app/admin/mfa-actions.ts"]) {
+      const actions = readFileSync(file, "utf8");
+      const exported = [...actions.matchAll(/export async function (\w+)\(/g)].map((m) => m[1]);
+      expect(exported.length, file).toBeGreaterThan(5);
+      for (const name of exported) {
+        const body = actions.slice(actions.indexOf(`export async function ${name}(`)).slice(0, 700);
+        expect(body, name).toMatch(/requireAdmin\(|getSession\(/);
+      }
     }
   });
 });
