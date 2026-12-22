@@ -14,6 +14,7 @@ import { formatActionRecall, formatSavedMemories, isMemoryListQuestion, recallQu
 import { AiQuotaError, quotaMessage } from "./quota";
 import { screenMessage } from "./safety";
 import type { ChatTurn, StreamCallbacks, ToolContext, TurnResult } from "./types";
+import { safeErrorMessage } from "@/lib/safe-log";
 
 export const MESSAGES_PER_HOUR = 60;
 
@@ -216,7 +217,7 @@ export async function runAssistantTurn(ctx: ToolContext, history: ChatTurn[], me
       return local(notice);
     }
     const e = err instanceof AiTurnError ? err : new AiTurnError("unavailable", err instanceof Error ? err.message : String(err), streamed.length > 0);
-    console.error(`[assistente] falha na IA (${e.kind}):`, e.message);
+    console.error(`[assistente] falha na IA (${e.kind}):`, safeErrorMessage(e));
     const reason = (config.provider === "cloudflare" ? CLOUDFLARE_FAILURE : FAILURE_REASON)[e.kind];
     if (streamed.trim()) {
       out.onText(`\n\n_${reason} A resposta foi interrompida._`);

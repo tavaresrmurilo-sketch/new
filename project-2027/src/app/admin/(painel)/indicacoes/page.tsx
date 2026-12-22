@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { formatDayMonth } from "@/lib/dates";
 import { REASON_LABELS, REFERRAL_RULES } from "@/lib/referral-rules";
 import { referralOverview } from "@/lib/referrals";
+import { requireAdmin } from "@/lib/admin/auth";
 
 export const metadata: Metadata = { title: "Indicações" };
 export const dynamic = "force-dynamic";
@@ -15,6 +16,8 @@ export const dynamic = "force-dynamic";
 const pct = (v: number | null) => (v === null ? "—" : `${Math.round(v * 100)}%`);
 
 export default async function AdminReferralsPage() {
+  // A checagem fica na própria página (o layout pode não rodar de novo numa navegação).
+  await requireAdmin();
   const r = await referralOverview(30);
   const decided = r.valid + r.invalid;
   return (

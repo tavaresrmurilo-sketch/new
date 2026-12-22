@@ -13,7 +13,7 @@ import { db } from "@/lib/db";
 import { emailLog, emailTokens, incidents, users } from "@/lib/db/schema";
 import { DELIVERY_LOOKUPS_PER_RUN, syncEmailDeliveries } from "@/lib/email/provider-status";
 import { RETRY_DELAY_MS, sendEmail } from "@/lib/email/send";
-import { actAs, createUser, expectRedirect, form, freshIp, signOut, signupForm, type TestUser } from "./helpers";
+import { actAs, createUser, expectRedirect, form, freshIp, signOut, signupForm, type TestUser, makeAdmin } from "./helpers";
 import { request } from "./request";
 
 /**
@@ -394,7 +394,7 @@ describe("painel administrativo: testes de e-mail", () => {
     } finally {
       process.env.BREVO_API_KEY = ENV.BREVO_API_KEY;
     }
-    await db.update(users).set({ role: "admin" }).where(eq(users.id, admin.id));
+    await makeAdmin(admin);
   });
   afterAll(async () => {
     await db.update(users).set({ role: "user" }).where(eq(users.id, admin.id));

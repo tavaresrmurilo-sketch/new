@@ -6,6 +6,7 @@ import { aiUsage, apiUsage } from "@/lib/db/schema";
 import { aiDailyNeuronLimit, aiUserDailyNeuronLimit } from "@/lib/env";
 import { recordApiUsage } from "@/lib/usage";
 import { estimateInputTokens, neuronsFor, outputBudget } from "./quota-math";
+import { safeErrorMessage } from "@/lib/safe-log";
 
 /**
  * Cota diária da IA externa (Cloudflare Workers AI), medida em neurônios como a própria
@@ -140,7 +141,7 @@ export class UsageMeter {
     if (this.reserved <= 0) return;
     const amount = this.reserved;
     this.reserved = 0;
-    await adjust(this.userId, this.date, -amount, { input: 0, output: 0 }).catch((e) => console.error("[cota] falha ao devolver a reserva", e));
+    await adjust(this.userId, this.date, -amount, { input: 0, output: 0 }).catch((e) => console.error("[cota] falha ao devolver a reserva", safeErrorMessage(e)));
   }
 
   /** Troca a reserva pelo consumo real (tokens informados pela Cloudflare). */
@@ -156,7 +157,7 @@ export class UsageMeter {
     await recordApiUsage("ia", `pedidos_${this.feature}`);
     this.totals.inputTokens += input;
     this.totals.outputTokens += output;
-    await adjust(this.userId, this.date, actual - reserved, { input, output }, 1).catch((e) => console.error("[cota] falha ao registrar o consumo", e));
+    await adjust(this.userId, this.date, actual - reserved, { input, output }, 1).catch((e) => console.error("[cota] falha ao registrar o consumo", safeErrorMessage(e)));
   }
 }
 

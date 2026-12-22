@@ -17,6 +17,7 @@ import {
 } from "@/lib/db/schema";
 import { notify, pushAllowed } from "@/lib/notifications";
 import { SUPPORT_LIMITS, type SupportArea, type SupportKind, type SupportStatus } from "@/lib/support-options";
+import { safeErrorMessage } from "@/lib/safe-log";
 
 /**
  * Central de suporte: solicitações com acompanhamento (a pessoa e a equipe conversam na mesma
@@ -177,7 +178,7 @@ export async function adminReply(adminId: string, ticketId: string, body: string
       dedupeKey: `suporte:${messageId}`,
     },
     { push: await pushAllowed(ticket.userId, "support"), now },
-  ).catch((err) => console.error("[suporte] aviso", err));
+  ).catch((err) => console.error("[suporte] aviso", safeErrorMessage(err)));
   return ok(undefined);
 }
 

@@ -181,8 +181,40 @@ export const sessions = pgTable(
     userAgent: text("user_agent"),
     /** Como entrou: "senha", "google" ou "link" (link de e-mail). */
     method: text("method").notNull().default("senha"),
+    /** Quando esta sessão passou pela verificação em duas etapas (exigida no painel administrativo). */
+    mfaVerifiedAt: timestamp("mfa_verified_at", { withTimezone: true }),
   },
   (t) => [index("sessions_user_idx").on(t.userId)],
+);
+
+/**
+ * Verificação em duas etapas por aplicativo autenticador (TOTP, RFC 6238), exigida dos
+ * administradores. O segredo fica cifrado (AES-256-GCM); null em confirmedAt = configuração em curso.
+ */
+export const mfaFactors = pgTable("mfa_factors", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  secretEnc: text("secret_enc").notNull(),
+  confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+  /** Último intervalo de 30 s aceito: o mesmo código não vale duas vezes. */
+  lastStep: bigint("last_step", { mode: "number" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+/** Códigos de recuperação da verificação em duas etapas (uso único; só o HMAC fica no banco). */
+export const mfaRecoveryCodes = pgTable(
+  "mfa_recovery_codes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    codeHash: text("code_hash").notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("mfa_recovery_user_idx").on(t.userId)],
 );
 
 /** Links enviados por e-mail (confirmação, nova senha, autorização do responsável). Só o hash fica no banco. */

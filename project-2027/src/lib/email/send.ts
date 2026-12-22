@@ -7,6 +7,7 @@ import { emailLog } from "@/lib/db/schema";
 import { classifyBrevoError, classifyNetworkError, classifyResendError, failureLogText, isDuplicateOfAcceptedSend, type EmailFailure, type EmailFailureCode } from "@/lib/email/errors";
 import { emailConfig, emailDailyLimit, type EmailConfig } from "@/lib/env";
 import { recordApiUsage } from "@/lib/usage";
+import { redactSensitive } from "@/lib/safe-log";
 
 export type EmailKind = "verificacao" | "conta_existente" | "nova_senha" | "senha_alterada" | "responsavel" | "familia" | "codigo" | "comunicado" | "teste";
 
@@ -162,7 +163,7 @@ export async function sendEmail(msg: EmailMessage): Promise<SendResult> {
   const { failure } = result;
   await db.insert(emailLog).values({ kind: msg.kind, toHash, provider: cfg.provider, status: "erro", attempts, errorCode: failure.code, error: failureLogText(failure) });
   await recordApiUsage("email", "erros");
-  console.error("[email] falha no envio", failure.code, failure.status ?? "", failure.detail);
+  console.error("[email] falha no envio", failure.code, failure.status ?? "", redactSensitive(String(failure.detail ?? "")));
   return { ok: false, reason: "provider_error", code: failure.code };
 }
 

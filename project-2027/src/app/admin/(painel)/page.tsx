@@ -8,6 +8,7 @@ import Link from "next/link";
 import { openIncidents } from "@/lib/admin/incidents";
 import { activeByDay, landingSummary, overview, retentionCohorts, signupsByDay, topFeatures } from "@/lib/admin/metrics";
 import { formatDayMonth } from "@/lib/dates";
+import { requireAdmin } from "@/lib/admin/auth";
 
 export const metadata: Metadata = { title: "Visão geral" };
 export const dynamic = "force-dynamic";
@@ -15,6 +16,8 @@ export const dynamic = "force-dynamic";
 const pct = (v: number | null) => (v === null ? "—" : `${Math.round(v * 100)}%`);
 
 export default async function AdminOverviewPage() {
+  // A checagem fica na própria página (o layout pode não rodar de novo numa navegação).
+  await requireAdmin();
   const [o, signups, active, cohorts, features, landing, incidents] = await Promise.all([
     overview(),
     signupsByDay(30),

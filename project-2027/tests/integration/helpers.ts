@@ -5,6 +5,11 @@ import { SESSION_COOKIE } from "@/lib/auth/session";
 import { issueFormToken } from "@/lib/auth/form-token";
 import { appSecret } from "@/lib/env";
 import { zonedNow } from "@/lib/dates";
+import { eq } from "drizzle-orm";
+import { newTotpSecret } from "@/lib/auth/totp";
+import { encrypt } from "@/lib/crypto";
+import { db } from "@/lib/db";
+import { mfaFactors, sessions, users } from "@/lib/db/schema";
 import { request } from "./request";
 
 export const TZ = "America/Sao_Paulo";
@@ -163,4 +168,14 @@ export async function notificationTarget(pushUrl: string | undefined): Promise<s
   const { eq } = await import("drizzle-orm");
   const [row] = await db.select({ url: notifications.url }).from(notifications).where(eq(notifications.id, id));
   return row?.url ?? null;
+}
+
+/**
+ * Torna a conta administradora com a verificação em duas etapas já configurada e feita na sessão
+ * atual (como depois de digitar o código do aplicativo). O fluxo real do 2FA tem testes próprios.
+ */
+export async function makeAdmin(user: TestUser): Promise<void> {
+  await db.update(users).set({ role: "admin" }).where(eq(users.id, user.id));
+  await db.insert(mfaFactors).values({ userId: user.id, secretEnc: encrypt(newTotpSecret()), confirmedAt: new Date() }).onConflictDoNothing();
+  await db.update(sessions).set({ mfaVerifiedAt: new Date() }).where(eq(sessions.userId, user.id));
 }

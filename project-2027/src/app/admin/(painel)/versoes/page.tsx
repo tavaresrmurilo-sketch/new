@@ -4,11 +4,14 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { listReleases, markRunningRelease, runningCommit } from "@/lib/admin/releases";
 import { ReleaseNotesForm } from "../../_components/forms";
+import { requireAdmin } from "@/lib/admin/auth";
 
 export const metadata: Metadata = { title: "Versões" };
 export const dynamic = "force-dynamic";
 
 export default async function AdminReleasesPage() {
+  // A checagem fica na própria página (o layout pode não rodar de novo numa navegação).
+  await requireAdmin();
   await markRunningRelease();
   const [releases, running] = [await listReleases(), runningCommit()];
   const fmt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });

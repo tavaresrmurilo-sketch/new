@@ -26,6 +26,7 @@ import { findTemplateSet, TEMPLATE_BY_KEY, TEMPLATE_SETS, assignWeekdays } from 
 import { cleanMemory, MAX_MEMORIES, memoryKey } from "./memory";
 import { createPendingAction } from "./pending";
 import type { ToolContext, ToolOutcome } from "./types";
+import { safeErrorMessage } from "@/lib/safe-log";
 
 /**
  * Ferramentas do assistente. As de leitura consultam os dados reais da pessoa; as "propor_*"
@@ -841,7 +842,7 @@ export async function runTool(ctx: ToolContext, name: string, rawInput: unknown)
   try {
     return await t.run(ctx, parsed.data as never);
   } catch (err) {
-    console.error(`[assistente] falha na ferramenta ${name}`, err);
+    console.error(`[assistente] falha na ferramenta ${name}`, safeErrorMessage(err));
     return error("Não foi possível consultar esses dados agora.");
   }
 }

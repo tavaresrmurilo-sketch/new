@@ -14,6 +14,7 @@ import { ageGroupOf, ageOn, sleepRange } from "@/lib/profile-options";
 import { notify, purgeOldNotifications } from "@/lib/notifications";
 import { purgeOldTickets } from "@/lib/support";
 import { applyDailyCap, computeReminders, selectDue, summaryMinutes, withinAwakeWindow, type Reminder, type ReminderItem } from "@/lib/reminders";
+import { safeErrorMessage } from "@/lib/safe-log";
 
 type Recipient = { profile: Profile; birthDate: string | null };
 
@@ -152,7 +153,7 @@ async function deliver(userId: string, r: Reminder, now: Date): Promise<number> 
  */
 export async function runReminders(now = new Date()): Promise<{ users: number; checked: number; due: number; sent: number; snoozed: number }> {
   const snoozed = await deliverSnoozed(now).catch((err) => {
-    console.error("[lembretes] falha nos adiados", err);
+    console.error("[lembretes] falha nos adiados", safeErrorMessage(err));
     return 0;
   });
   const recipients = await usersWithDevices();
@@ -169,7 +170,7 @@ export async function runReminders(now = new Date()): Promise<{ users: number; c
         sent += await deliver(recipient.profile.userId, r, now);
       }
     } catch (err) {
-      console.error("[lembretes] falha para uma conta", err);
+      console.error("[lembretes] falha para uma conta", safeErrorMessage(err));
     }
   });
   return { users: recipients.length, checked: awake.length, due, sent, snoozed };
@@ -194,7 +195,7 @@ export async function runMorningDigest(now = new Date()): Promise<number> {
       const summary = reminders.find((r) => r.key.startsWith("resumo:"));
       if (summary) sent += await deliver(recipient.profile.userId, summary, now);
     } catch (err) {
-      console.error("[resumo] falha para uma conta", err);
+      console.error("[resumo] falha para uma conta", safeErrorMessage(err));
     }
   });
   return sent;

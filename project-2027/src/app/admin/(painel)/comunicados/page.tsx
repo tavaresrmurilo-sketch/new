@@ -9,11 +9,14 @@ import { db } from "@/lib/db";
 import { announcements } from "@/lib/db/schema";
 import { endAnnouncement } from "../../actions";
 import { AnnouncementForm } from "../../_components/forms";
+import { requireAdmin } from "@/lib/admin/auth";
 
 export const metadata: Metadata = { title: "Comunicados" };
 export const dynamic = "force-dynamic";
 
 export default async function AdminAnnouncementsPage() {
+  // A checagem fica na própria página (o layout pode não rodar de novo numa navegação).
+  await requireAdmin();
   const rows = await db.select().from(announcements).orderBy(desc(announcements.createdAt)).limit(30);
   const now = new Date();
   const fmt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });

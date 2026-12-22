@@ -10,7 +10,7 @@ import { addDays, zonedNow } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { aiConversations, aiPendingActions, aiUsage, apiUsage, events, profiles, users } from "@/lib/db/schema";
 import { resetFlagCache, setFlag } from "@/lib/flags";
-import { actAs, birthDateForAge, createUser, form, type TestUser } from "./helpers";
+import { actAs, birthDateForAge, createUser, form, type TestUser, makeAdmin } from "./helpers";
 import { NextRequest } from "next/server";
 
 /**
@@ -43,7 +43,7 @@ beforeAll(async () => {
   adult = await createUser();
   teen = await createUser({ signup: { birthDate: birthDateForAge(15), guardianConsent: "on", guardianEmail: `responsavel.${Date.now()}@example.com` } });
   admin = await createUser();
-  await db.update(users).set({ role: "admin" }).where(eq(users.id, admin.id));
+  await makeAdmin(admin);
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = input instanceof Request ? input.url : String(input);
     if (url.startsWith("https://api.cloudflare.com/")) {

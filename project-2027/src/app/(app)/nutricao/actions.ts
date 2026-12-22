@@ -31,6 +31,7 @@ import {
 } from "@/lib/nutrition/service";
 import { daySchedule, isMealSlot, MEAL_SLOTS, SLOT_LABEL } from "@/lib/nutrition/slots";
 import { formToObject, isUuid, splitList, zDate, zOptionalDate, zOptionalText, zUuid } from "@/lib/validation";
+import { safeErrorMessage } from "@/lib/safe-log";
 
 const zSlot = z.enum(MEAL_SLOTS as [MealSlot, ...MealSlot[]], { error: "Escolha a refeição." });
 const zLocation = z.enum(["geladeira", "despensa", "freezer"]).default("geladeira");
@@ -434,7 +435,7 @@ export async function generateAiRecipes(formData: FormData): Promise<ActionResul
       count: 3,
     });
   } catch (err) {
-    console.error("[receitas-ia]", err);
+    console.error("[receitas-ia]", safeErrorMessage(err));
     return fail(err instanceof Error ? err.message : "Não foi possível gerar receitas agora.");
   }
 

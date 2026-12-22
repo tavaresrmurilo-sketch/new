@@ -169,6 +169,13 @@
       "when": 1797618867696,
       "tag": "0023_v1_codigo_de_acesso",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797636074145,
+      "tag": "0024_seguranca_2fa_admin",
+      "breakpoints": true
     }
   ]
 }

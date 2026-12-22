@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { db } from "@/lib/db";
 import { adminAuditLog } from "@/lib/db/schema";
+import { requireAdmin } from "@/lib/admin/auth";
 
 export const metadata: Metadata = { title: "Auditoria" };
 export const dynamic = "force-dynamic";
@@ -12,6 +13,8 @@ export const dynamic = "force-dynamic";
 const PAGE_SIZE = 50;
 
 export default async function AdminAuditPage({ searchParams }: PageProps<"/admin/auditoria">) {
+  // A checagem fica na própria página (o layout pode não rodar de novo numa navegação).
+  await requireAdmin();
   const sp = await searchParams;
   const page = Math.max(1, Number(typeof sp.p === "string" ? sp.p : 1) || 1);
   const [rows, [total]] = await Promise.all([

@@ -38,7 +38,7 @@ export const E2E = {
   },
   // Sessão da conta de teste salva pelo auth.setup.ts (fora do git). Arquivos separados para o
   // servidor local e o remoto: uma execução local não sobrescreve a sessão de uma execução remota.
-  storageState: path.resolve(process.cwd(), `tests/e2e/.auth/pessoa-${remoteUrl ? "remoto" : "local"}.json`),
+  storageState: path.resolve(process.cwd(), `tests/e2e/.auth/pessoa-${remoteUrl ? "remoto" : port === 3300 ? "local" : `local-${port}`}.json`),
   person: {
     name: "Alex Teste",
     email: process.env.E2E_EMAIL ?? "pessoa.e2e@example.com",

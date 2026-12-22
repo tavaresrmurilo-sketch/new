@@ -6,6 +6,7 @@ import { markRunningRelease } from "@/lib/admin/releases";
 import { expirePremium } from "@/lib/monetization";
 import { evaluateReferrals } from "@/lib/referrals";
 import { dailyCleanup, runMorningDigest } from "@/lib/reminders-runner";
+import { safeErrorMessage } from "@/lib/safe-log";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -22,7 +23,7 @@ async function handle(request: Request) {
     const referrals = await evaluateReferrals();
     // Benefícios com prazo (teste gratuito, cupom) que venceram voltam para o Free.
     const expired = await expirePremium();
-    const incidents = await checkIncidents().catch((err) => (console.error("[incidentes]", err), null));
+    const incidents = await checkIncidents().catch((err) => (console.error("[incidentes]", safeErrorMessage(err)), null));
     await markRunningRelease().catch(() => undefined);
     return { digests, referrals, expired, incidents };
   });

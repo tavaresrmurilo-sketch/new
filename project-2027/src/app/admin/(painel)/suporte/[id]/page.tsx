@@ -12,11 +12,14 @@ import { SUPPORT_AREAS, SUPPORT_KINDS, SUPPORT_STATUS, type SupportArea, type Su
 import { isUuid } from "@/lib/validation";
 import { adminChangeTicketStatus } from "../../../actions";
 import { AdminReplyForm } from "../../../_components/forms";
+import { requireAdmin } from "@/lib/admin/auth";
 
 export const metadata: Metadata = { title: "Solicitação" };
 export const dynamic = "force-dynamic";
 
 export default async function AdminTicketPage({ params }: PageProps<"/admin/suporte/[id]">) {
+  // A checagem fica na própria página (o layout pode não rodar de novo numa navegação).
+  await requireAdmin();
   const { id } = await params;
   if (!isUuid(id)) notFound();
   const t = await adminGetTicket(id);

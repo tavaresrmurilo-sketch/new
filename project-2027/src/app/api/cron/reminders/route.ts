@@ -5,6 +5,7 @@ import { checkIncidents } from "@/lib/admin/incidents";
 import { markRunningRelease } from "@/lib/admin/releases";
 import { syncEmailDeliveries } from "@/lib/email/provider-status";
 import { runReminders } from "@/lib/reminders-runner";
+import { safeErrorMessage } from "@/lib/safe-log";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -17,8 +18,8 @@ async function handle(request: Request) {
   const run = await runCronJob("lembretes", 90, async () => {
     const result = await runReminders();
     // Entrega dos e-mails, monitoramento de incidentes e versão no ar: nunca atrapalham os lembretes.
-    const emails = await syncEmailDeliveries().catch((err) => (console.error("[email] entrega", err), null));
-    const incidents = await checkIncidents().catch((err) => (console.error("[incidentes]", err), null));
+    const emails = await syncEmailDeliveries().catch((err) => (console.error("[email] entrega", safeErrorMessage(err)), null));
+    const incidents = await checkIncidents().catch((err) => (console.error("[incidentes]", safeErrorMessage(err)), null));
     await markRunningRelease().catch(() => undefined);
     return { ...result, emails, incidents };
   });

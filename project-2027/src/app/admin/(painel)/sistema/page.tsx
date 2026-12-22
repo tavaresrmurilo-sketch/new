@@ -14,6 +14,7 @@ import { recentEmails } from "@/lib/email/send";
 import { toggleFlag } from "../../actions";
 import { AiCard } from "./ai-card";
 import { EmailCard } from "./email-card";
+import { requireAdmin } from "@/lib/admin/auth";
 
 export const metadata: Metadata = { title: "Sistema" };
 export const dynamic = "force-dynamic";
@@ -31,6 +32,8 @@ const SERVICE_LABEL: Record<string, string> = { ia: "IA", email: "E-mail", push:
 const mb = (b: number) => `${(b / 1024 / 1024).toFixed(1)} MB`;
 
 export default async function AdminSystemPage() {
+  // A checagem fica na própria página (o layout pode não rodar de novo numa navegação).
+  await requireAdmin();
   const [services, stats, usage, aiDaily, cron, errors, flags, costs, incidentsOpen, incidentsDone, notifStats, emails, aiStatus, aiNeurons] = await Promise.all([
     servicesStatus(),
     dbStats(),

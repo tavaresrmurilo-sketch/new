@@ -1,5 +1,7 @@
 import { E2E } from "./env";
 import { expect, serverAction, test } from "./fixtures";
+import { logInWithCode } from "./signup";
+import { totpAt, totpStep } from "../../src/lib/auth/totp";
 
 /**
  * Painel administrativo (só no servidor local: no app publicado, a conta de teste não deve
@@ -8,7 +10,8 @@ import { expect, serverAction, test } from "./fixtures";
 test.describe("Painel administrativo", () => {
   test.skip(E2E.remote, "Executado só no servidor local de testes.");
 
-  test("conta comum não vê o painel; ativação inicial com o token; métricas, comunicados, flags e auditoria", async ({ page }) => {
+  test("conta comum não vê o painel; ativação inicial com o token; métricas, comunicados, flags e auditoria", async ({ page, browser }) => {
+    test.setTimeout(180_000);
     const denied = await page.goto("/admin");
     expect(denied?.status()).toBe(404);
     const deniedUsers = await page.goto("/admin/usuarios");
@@ -20,7 +23,23 @@ test.describe("Painel administrativo", () => {
     await expect(page.locator("[data-sonner-toast]").getByText("Token incorreto.")).toBeVisible();
     await page.fill("#adm-token", E2E.adminToken);
     await page.getByRole("button", { name: "Ativar administração" }).click();
+
+    // Verificação em duas etapas obrigatória: QR code + chave, código errado recusado, certo ativa.
+    await page.waitForURL(/\/admin\/seguranca$/);
+    await expect(page.getByRole("heading", { name: "Ative a verificação em duas etapas" })).toBeVisible();
+    await expect(page.getByRole("img", { name: "QR code para o aplicativo autenticador" })).toBeVisible();
+    const secret = (await page.locator("#mfa-secret").innerText()).replace(/\s/g, "");
+    const code = totpAt(secret, totpStep(Date.now()));
+    await page.fill("#mfa-code", code === "000000" ? "111111" : "000000");
+    await page.getByRole("button", { name: "Ativar verificação em duas etapas" }).click();
+    await expect(page.locator("[data-sonner-toast]").getByText(/Código incorreto/)).toBeVisible();
+    await page.fill("#mfa-code", totpAt(secret, totpStep(Date.now())));
+    await page.getByRole("button", { name: "Ativar verificação em duas etapas" }).click();
+    await expect(page.getByRole("list", { name: "Códigos de recuperação" }).getByRole("listitem")).toHaveCount(10);
+    const recovery = (await page.getByRole("list", { name: "Códigos de recuperação" }).getByRole("listitem").allInnerTexts()).map((c) => c.trim());
+    await page.getByRole("button", { name: "Guardei os códigos: ir para o painel" }).click();
     await page.waitForURL(/\/admin$/);
+    await expect(page.getByText("Ativos agora", { exact: true }).first()).toBeVisible();
 
     // Visão geral com indicadores e gráficos interativos (com tabela acessível).
     for (const label of ["Usuários", "Ativos agora", "Ativos hoje (DAU)", "Cadastros em 30 dias"]) {
@@ -125,5 +144,25 @@ test.describe("Painel administrativo", () => {
     for (const action of ["ativou primeiro admin", "criou comunicado", "respondeu solicitacao", "criou cupom", "desligou funcionalidade", "ligou funcionalidade", "alterou plano", "enviou email teste"]) {
       await expect(page.getByText(action, { exact: true }).first()).toBeVisible();
     }
+
+    // Outro aparelho (sessão nova da mesma conta): o painel pede o código antes de mostrar qualquer dado.
+    const other = await browser.newContext({ baseURL: E2E.baseURL, locale: "pt-BR", timezoneId: E2E.timezone, storageState: { cookies: [], origins: [] } });
+    const second = await other.newPage();
+    // O cadastro acabou de pedir um código para este e-mail: espera o intervalo mínimo entre pedidos (45 s).
+    await expect(async () => logInWithCode(second, E2E.person.email)).toPass({ timeout: 90_000, intervals: [5_000] });
+    await second.goto("/admin/usuarios");
+    await second.waitForURL(/\/admin\/verificar/);
+    await expect(second.getByText("Lista de contas")).toHaveCount(0);
+    await second.fill("#mfa-code", "000000");
+    await second.getByRole("button", { name: "Verificar", exact: true }).click();
+    await expect(second.locator("[data-sonner-toast]").getByText(/Código incorreto ou já usado/)).toBeVisible();
+    await second.fill("#mfa-code", recovery[0]!);
+    await second.getByRole("button", { name: "Verificar", exact: true }).click();
+    await second.waitForURL(/\/admin$/);
+    await expect(second.getByText("Ativos agora", { exact: true }).first()).toBeVisible();
+    await second.getByRole("link", { name: "Segurança", exact: true }).click();
+    await expect(second.getByText(/Ativa desde/)).toBeVisible();
+    await expect(second.getByText(/Restam 9 códigos de recuperação/)).toBeVisible();
+    await other.close();
   });
 });

@@ -5,6 +5,7 @@ import { foodProducts } from "@/lib/db/schema";
 import type { Nutrients } from "@/lib/nutrition/foods";
 import { isValidGtin, parseOffProduct, type Product } from "@/lib/nutrition/off";
 import { recordApiUsage } from "@/lib/usage";
+import { safeErrorMessage } from "@/lib/safe-log";
 
 export type LookupResult = { status: "found"; product: Product } | { status: "not_found" } | { status: "invalid" } | { status: "unavailable" };
 
@@ -46,7 +47,7 @@ export async function lookupProduct(barcode: string, fetcher: typeof fetch = fet
     else json = await res.json();
   } catch (error) {
     await recordApiUsage("openfoodfacts", "erros");
-    console.error("[codigo-de-barras] consulta falhou:", error instanceof Error ? error.message : error);
+    console.error("[codigo-de-barras] consulta falhou:", safeErrorMessage(error));
     // Com cache antigo, melhor o dado antigo do rótulo do que nada.
     if (cached?.found) return { status: "found", product: fromRow(cached) };
     return { status: "unavailable" };
