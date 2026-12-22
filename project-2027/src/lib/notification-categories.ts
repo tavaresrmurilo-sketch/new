@@ -5,6 +5,7 @@
  */
 
 import type { SummaryItem } from "@/lib/db/schema";
+import { internalPath } from "@/lib/internal-path";
 
 export const NOTIFICATION_CATEGORIES = {
   treino: { label: "Treino e movimento", short: "Treino" },
@@ -63,8 +64,7 @@ export function categoryOfTag(tag: string | null | undefined): NotificationCateg
 
 /** Link seguro: só caminhos do próprio app (nada de endereços externos ou "//outro-site"). */
 export function safeAppPath(url: string | null | undefined, fallback = "/hoje"): string {
-  if (!url || !/^\/(?!\/)[^\s\\]*$/.test(url)) return fallback;
-  return url;
+  return internalPath(url) ?? fallback;
 }
 
 /** Caminho que marca a notificação como lida e abre a tela dela. */

@@ -213,7 +213,7 @@ describe("central de notificações", () => {
       await db.update(users).set({ role: "user" }).where(eq(users.id, admin.id));
       await db.update(announcements).set({ endsAt: new Date() }).where(eq(announcements.title, "Novidade na central"));
     }
-    const rows = await db.select().from(notifications).where(eq(notifications.title, "Novidade na central"));
+    const rows = (await db.select().from(notifications)).filter((n) => n.title === "Novidade na central");
     const owners = new Set(rows.map((r) => r.userId));
     expect(owners.has(ana.id) && owners.has(bia.id)).toBe(true);
     expect(rows.every((r) => r.category === "comunicados")).toBe(true);

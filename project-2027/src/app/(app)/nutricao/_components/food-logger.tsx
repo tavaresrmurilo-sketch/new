@@ -8,6 +8,7 @@ import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { buttonClasses } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
 import { useSheet } from "@/components/ui/sheet";
+import { shrinkImage } from "@/lib/client/images";
 import { cn } from "@/lib/cn";
 import type { MealSlot } from "@/lib/db/schema";
 import { formatNutrient, NUTRIENT_INFO, OFF_CITATION, POF_CITATION, scaleNutrients, TACO_CITATION, type NutrientKey, type Nutrients } from "@/lib/nutrition/foods";
@@ -302,18 +303,6 @@ function BarcodeTab({ date, slot }: { date: string; slot: MealSlot }) {
 
 /* ---------------------------------- Foto --------------------------------- */
 
-/** Reduz a foto no aparelho (até 1024 px, JPEG) antes de enviar. */
-async function resizeImage(file: File): Promise<string> {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 1024 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  return canvas.toDataURL("image/jpeg", 0.75);
-}
-
 function PhotoTab({ date, slot, blocked, minor }: { date: string; slot: MealSlot; blocked: string | null; minor: boolean }) {
   const sheet = useSheet();
   const [pending, startTransition] = useTransition();
@@ -335,7 +324,7 @@ function PhotoTab({ date, slot, blocked, minor }: { date: string; slot: MealSlot
     if (!file) return;
     startTransition(async () => {
       try {
-        const dataUrl = await resizeImage(file);
+        const dataUrl = await shrinkImage(file, 1024);
         setPreview(dataUrl);
         const result = await identifyPhotoAction(dataUrl);
         if (!result.ok) {

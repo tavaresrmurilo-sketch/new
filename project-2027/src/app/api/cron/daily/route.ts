@@ -3,7 +3,9 @@ import { cronAuthorized } from "@/lib/cron-auth";
 import { runCronJob } from "@/lib/cron-lock";
 import { checkIncidents } from "@/lib/admin/incidents";
 import { markRunningRelease } from "@/lib/admin/releases";
+import { convertProtectedData } from "@/lib/data-crypto-job";
 import { expirePremium } from "@/lib/monetization";
+import { logError } from "@/lib/errors";
 import { evaluateReferrals } from "@/lib/referrals";
 import { dailyCleanup, runMorningDigest } from "@/lib/reminders-runner";
 import { safeErrorMessage } from "@/lib/safe-log";
@@ -25,7 +27,10 @@ async function handle(request: Request) {
     const expired = await expirePremium();
     const incidents = await checkIncidents().catch((err) => (console.error("[incidentes]", safeErrorMessage(err)), null));
     await markRunningRelease().catch(() => undefined);
-    return { digests, referrals, expired, incidents };
+    // Cifra o que ainda estiver em texto comum (ou desfaz), conforme DATA_ENCRYPTION. Só contagens no resultado.
+    const encryption = await convertProtectedData().catch(async (err) => (await logError("criptografia", err), null));
+    if (encryption?.failed) await logError("criptografia", new Error(`${encryption.failed} valores não puderam ser conferidos e ficaram como estavam.`));
+    return { digests, referrals, expired, incidents, encryption };
   });
   if (!run.ran) return NextResponse.json({ ok: true, skipped: run.reason, at: new Date().toISOString() });
   return NextResponse.json({ ok: true, ...run.result, at: new Date().toISOString() });

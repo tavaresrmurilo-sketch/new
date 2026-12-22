@@ -49,7 +49,7 @@ export default async function PersonalizePage() {
                   experienceLevel: profile.experienceLevel,
                   trainingPlace: profile.trainingPlace,
                   activities: profile.activities,
-                  limitations: profile.limitations ?? "",
+                  limitations: profile.limitations?.open(user.id) ?? "",
                   gymDays: profile.gymDays.map(String),
                   gymTime: profile.gymTime,
                   gymDurationMin: profile.gymDurationMin,

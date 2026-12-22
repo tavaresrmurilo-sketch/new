@@ -1,6 +1,8 @@
 import "server-only";
 import { and, count, desc, eq, gte, isNotNull, isNull, sql } from "drizzle-orm";
+import { copiesStatus, DATABASE_COPY_MAX_AGE_DAYS, type CopiesStatus } from "@/lib/admin/backups";
 import { lastCronRun, NEON_FREE_STORAGE_BYTES } from "@/lib/admin/system";
+import { currentKeyId } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
 import { apiUsage, emailLog, errorLog, incidents, users } from "@/lib/db/schema";
 import { cronSecret, emailConfig } from "@/lib/env";
@@ -9,11 +11,11 @@ import { notify } from "@/lib/notifications";
 /**
  * Monitoramento de incidentes: a cada execução dos agendadores, confere sinais simples de
  * problema (erros do servidor, agendador parado, falhas de notificação, armazenamento perto do
- * limite gratuito e falhas de e-mail). Cada tipo tem no máximo um incidente aberto; ele fecha
+ * limite gratuito, falhas de e-mail e cópias de segurança atrasadas). Cada tipo tem no máximo um incidente aberto; ele fecha
  * sozinho quando o sinal volta ao normal. Ao abrir, avisa os administradores.
  */
 
-export type IncidentKind = "erros" | "agendador" | "push" | "armazenamento" | "email";
+export type IncidentKind = "erros" | "agendador" | "push" | "armazenamento" | "email" | "copias";
 export type Finding = { kind: IncidentKind; severity: "aviso" | "grave"; title: string; detail: string };
 
 export const INCIDENT_LABEL: Record<IncidentKind, string> = {
@@ -22,6 +24,7 @@ export const INCIDENT_LABEL: Record<IncidentKind, string> = {
   push: "Entrega de notificações",
   armazenamento: "Armazenamento do banco",
   email: "Envio de e-mails",
+  copias: "Cópias de segurança",
 };
 
 /** Regras de decisão (puras, para testar sem banco). */
@@ -35,6 +38,8 @@ export function evaluateSignals(s: {
   dbBytes: number;
   emailConfigured: boolean;
   emailErrors24h: number;
+  /** null: ainda não dá para criar cópias (falta a chave de dados no servidor). */
+  copies: Pick<CopiesStatus, "keys" | "databaseAgeDays"> | null;
 }): Finding[] {
   const out: Finding[] = [];
   if (s.errorsLastHour >= 10) {
@@ -58,6 +63,17 @@ export function evaluateSignals(s: {
   if (s.emailConfigured && s.emailErrors24h >= 5) {
     out.push({ kind: "email", severity: "aviso", title: "E-mails falhando", detail: `${s.emailErrors24h} e-mails com erro ou não entregues nas últimas 24 h (veja Sistema → E-mails).` });
   }
+  if (s.copies) {
+    const missing = [
+      s.copies.keys === "conferida" ? null : s.copies.keys === "desatualizada" ? "As chaves do servidor mudaram depois da última cópia conferida." : "Falta uma cópia conferida das chaves do servidor.",
+      s.copies.databaseAgeDays === null
+        ? "Ainda não há cópia do banco guardada fora da Neon."
+        : s.copies.databaseAgeDays > DATABASE_COPY_MAX_AGE_DAYS
+          ? `A última cópia do banco foi há ${s.copies.databaseAgeDays} dias.`
+          : null,
+    ].filter(Boolean);
+    if (missing.length > 0) out.push({ kind: "copias", severity: "aviso", title: "Cópias de segurança pendentes", detail: `${missing.join(" ")} Resolva em Administração › Cópias.` });
+  }
   return out;
 }
 
@@ -66,7 +82,7 @@ async function readSignals(now: Date) {
   const dayAgo = new Date(now.getTime() - 86_400_000);
   const today = now.toISOString().slice(0, 10);
   const yesterday = new Date(now.getTime() - 86_400_000).toISOString().slice(0, 10);
-  const [errors, run, pushRows, size, mail] = await Promise.all([
+  const [errors, run, pushRows, size, mail, copies] = await Promise.all([
     db.select({ n: count() }).from(errorLog).where(gte(errorLog.createdAt, hourAgo)),
     lastCronRun("lembretes"),
     db
@@ -79,6 +95,7 @@ async function readSignals(now: Date) {
       .select({ n: count() })
       .from(emailLog)
       .where(and(gte(emailLog.createdAt, dayAgo), sql`${emailLog.provider} <> 'teste'`, sql`(${emailLog.status} in ('erro', 'limite') or ${emailLog.delivery} = 'falhou')`)),
+    currentKeyId() ? copiesStatus(now) : null,
   ]);
   const push = Object.fromEntries(pushRows.map((r) => [r.metric, Number(r.total)])) as Record<string, number>;
   return {
@@ -91,6 +108,7 @@ async function readSignals(now: Date) {
     dbBytes: Number(size.rows[0]?.bytes ?? 0),
     emailConfigured: emailConfig() !== null,
     emailErrors24h: mail[0]?.n ?? 0,
+    copies,
   };
 }
 

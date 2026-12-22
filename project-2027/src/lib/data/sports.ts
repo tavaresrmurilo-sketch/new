@@ -1,5 +1,6 @@
 import "server-only";
 import { and, asc, desc, eq, gte, lte } from "drizzle-orm";
+import { openRows } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
 import { goals, journalEntries, personalRecords } from "@/lib/db/schema";
 
@@ -17,13 +18,15 @@ export async function getGoals(userId: string) {
 }
 
 export async function getJournal(userId: string, limit = 100) {
-  return db.select().from(journalEntries).where(eq(journalEntries.userId, userId)).orderBy(desc(journalEntries.date), desc(journalEntries.createdAt)).limit(limit);
+  const rows = await db.select().from(journalEntries).where(eq(journalEntries.userId, userId)).orderBy(desc(journalEntries.date), desc(journalEntries.createdAt)).limit(limit);
+  return openRows(userId, rows);
 }
 
 export async function getJournalBetween(userId: string, start: string, end: string) {
-  return db
+  const rows = await db
     .select()
     .from(journalEntries)
     .where(and(eq(journalEntries.userId, userId), gte(journalEntries.date, start), lte(journalEntries.date, end)))
     .orderBy(asc(journalEntries.date));
+  return openRows(userId, rows);
 }

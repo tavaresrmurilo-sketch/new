@@ -1,5 +1,7 @@
 import "server-only";
 import { and, asc, count, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { oneAtATime } from "@/lib/auth/rate-limit";
+import { openRow, openRows, sealFor } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
 import {
   appRatings,
@@ -23,6 +25,7 @@ import { safeErrorMessage } from "@/lib/safe-log";
  * Central de suporte: solicitações com acompanhamento (a pessoa e a equipe conversam na mesma
  * solicitação), avaliação voluntária do app e o roteiro de primeiros passos. Toda leitura e
  * escrita da pessoa é filtrada pela conta dela; a equipe usa as funções "admin…" (só no painel).
+ * Assunto e mensagens ficam lacrados para a pessoa que abriu a solicitação (lib/data-crypto).
  */
 
 type Result<T = undefined> = { ok: true; data: T } | { ok: false; error: string };
@@ -34,21 +37,21 @@ const DAY_MS = 86_400_000;
 export type TicketInput = { kind: SupportKind; subject: string; body: string; area: SupportArea | null; device: string | null; appVersion: string | null };
 
 export async function createTicket(userId: string, input: TicketInput, now = new Date()): Promise<Result<{ id: string }>> {
-  const [recent] = await db
-    .select({ n: count() })
-    .from(supportTickets)
-    .where(and(eq(supportTickets.userId, userId), gte(supportTickets.createdAt, new Date(now.getTime() - DAY_MS))));
-  if ((recent?.n ?? 0) >= SUPPORT_LIMITS.ticketsPerDay) {
-    return no(`Você já abriu ${SUPPORT_LIMITS.ticketsPerDay} solicitações nas últimas 24 horas. Escreva numa delas ou tente amanhã.`);
-  }
-  const id = await db.transaction(async (tx) => {
+  const seal = sealFor(userId);
+  const id = await oneAtATime([`suporte:${userId}`], async (tx) => {
+    const [recent] = await tx
+      .select({ n: count() })
+      .from(supportTickets)
+      .where(and(eq(supportTickets.userId, userId), gte(supportTickets.createdAt, new Date(now.getTime() - DAY_MS))));
+    if ((recent?.n ?? 0) >= SUPPORT_LIMITS.ticketsPerDay) return null;
     const [ticket] = await tx
       .insert(supportTickets)
-      .values({ userId, kind: input.kind, subject: input.subject, area: input.area, device: input.device, appVersion: input.appVersion, createdAt: now, updatedAt: now })
+      .values({ userId, kind: input.kind, subject: seal(input.subject), area: input.area, device: input.device, appVersion: input.appVersion, createdAt: now, updatedAt: now })
       .returning({ id: supportTickets.id });
-    await tx.insert(supportMessages).values({ ticketId: ticket!.id, author: "pessoa", body: input.body, createdAt: now });
+    await tx.insert(supportMessages).values({ ticketId: ticket!.id, author: "pessoa", body: seal(input.body), createdAt: now });
     return ticket!.id;
   });
+  if (!id) return no(`Você já abriu ${SUPPORT_LIMITS.ticketsPerDay} solicitações nas últimas 24 horas. Escreva numa delas ou tente amanhã.`);
   return ok({ id });
 }
 
@@ -77,19 +80,20 @@ const summaryColumns = {
 
 export async function listTickets(userId: string): Promise<TicketSummary[]> {
   const rows = await db.select(summaryColumns).from(supportTickets).where(eq(supportTickets.userId, userId)).orderBy(desc(supportTickets.updatedAt)).limit(100);
-  return rows as TicketSummary[];
+  return openRows(userId, rows) as TicketSummary[];
 }
 
 export type TicketMessage = { id: string; author: "pessoa" | "equipe"; body: string; createdAt: Date };
 export type TicketDetail = TicketSummary & { device: string | null; appVersion: string | null; resolvedAt: Date | null; messageList: TicketMessage[] };
 
-async function messagesOf(ticketId: string): Promise<TicketMessage[]> {
+/** `ownerId` é quem abriu a solicitação: só com ele as mensagens abrem. */
+async function messagesOf(ownerId: string, ticketId: string): Promise<TicketMessage[]> {
   const rows = await db
     .select({ id: supportMessages.id, author: supportMessages.author, body: supportMessages.body, createdAt: supportMessages.createdAt })
     .from(supportMessages)
     .where(eq(supportMessages.ticketId, ticketId))
     .orderBy(asc(supportMessages.createdAt), asc(supportMessages.id));
-  return rows as TicketMessage[];
+  return openRows(ownerId, rows) as TicketMessage[];
 }
 
 /** Solicitação da própria pessoa (de outra conta: não encontrada). */
@@ -100,24 +104,25 @@ export async function getTicket(userId: string, id: string): Promise<TicketDetai
     .where(and(eq(supportTickets.id, id), eq(supportTickets.userId, userId)))
     .limit(1);
   if (!row) return null;
-  return { ...(row as TicketSummary & { device: string | null; appVersion: string | null; resolvedAt: Date | null }), messageList: await messagesOf(id) };
+  return { ...(openRow(userId, row) as TicketSummary & { device: string | null; appVersion: string | null; resolvedAt: Date | null }), messageList: await messagesOf(userId, id) };
 }
 
 /** Nova mensagem da pessoa: a solicitação volta para "aguardando a equipe" (reabre se estava resolvida). */
 export async function addPersonMessage(userId: string, ticketId: string, body: string, now = new Date()): Promise<Result> {
   const [ticket] = await db.select({ id: supportTickets.id }).from(supportTickets).where(and(eq(supportTickets.id, ticketId), eq(supportTickets.userId, userId))).limit(1);
   if (!ticket) return no("Solicitação não encontrada.");
-  const [sent] = await db
-    .select({ n: count() })
-    .from(supportMessages)
-    .innerJoin(supportTickets, eq(supportTickets.id, supportMessages.ticketId))
-    .where(and(eq(supportTickets.userId, userId), eq(supportMessages.author, "pessoa"), gte(supportMessages.createdAt, new Date(now.getTime() - DAY_MS))));
-  if ((sent?.n ?? 0) >= SUPPORT_LIMITS.messagesPerDay) return no("Muitas mensagens nas últimas 24 horas. Aguarde a resposta da equipe.");
-  await db.transaction(async (tx) => {
-    await tx.insert(supportMessages).values({ ticketId, author: "pessoa", body, createdAt: now });
+  const sent = await oneAtATime([`suporte:${userId}`], async (tx) => {
+    const [recent] = await tx
+      .select({ n: count() })
+      .from(supportMessages)
+      .innerJoin(supportTickets, eq(supportTickets.id, supportMessages.ticketId))
+      .where(and(eq(supportTickets.userId, userId), eq(supportMessages.author, "pessoa"), gte(supportMessages.createdAt, new Date(now.getTime() - DAY_MS))));
+    if ((recent?.n ?? 0) >= SUPPORT_LIMITS.messagesPerDay) return false;
+    await tx.insert(supportMessages).values({ ticketId, author: "pessoa", body: sealFor(userId)(body), createdAt: now });
     await tx.update(supportTickets).set({ status: "aberto", updatedAt: now, resolvedAt: null }).where(eq(supportTickets.id, ticketId));
+    return true;
   });
-  return ok(undefined);
+  return sent ? ok(undefined) : no("Muitas mensagens nas últimas 24 horas. Aguarde a resposta da equipe.");
 }
 
 export async function resolveTicket(userId: string, ticketId: string, now = new Date()): Promise<Result> {
@@ -143,7 +148,7 @@ export async function adminListTickets(filter: { status?: SupportStatus | null; 
     // Quem espera a equipe aparece primeiro; dentro disso, a mais antiga primeiro.
     .orderBy(sql`case ${supportTickets.status} when 'aberto' then 0 when 'respondido' then 1 else 2 end`, asc(supportTickets.updatedAt))
     .limit(200);
-  return rows as AdminTicketRow[];
+  return rows.map((row) => openRow(row.userId, row)) as AdminTicketRow[];
 }
 
 export async function adminGetTicket(id: string): Promise<(TicketDetail & { userId: string; userName: string; userEmail: string; userPlan: string }) | null> {
@@ -154,7 +159,7 @@ export async function adminGetTicket(id: string): Promise<(TicketDetail & { user
     .where(eq(supportTickets.id, id))
     .limit(1);
   if (!row) return null;
-  return { ...(row as TicketDetail & { userId: string; userName: string; userEmail: string; userPlan: string }), messageList: await messagesOf(id) };
+  return { ...(openRow(row.userId, row) as unknown as TicketDetail & { userId: string; userName: string; userEmail: string; userPlan: string }), messageList: await messagesOf(row.userId, id) };
 }
 
 /** Resposta da equipe: guarda a mensagem, marca como respondida e avisa a pessoa (central e, se permitido, celular). */
@@ -162,7 +167,7 @@ export async function adminReply(adminId: string, ticketId: string, body: string
   const [ticket] = await db.select({ id: supportTickets.id, userId: supportTickets.userId, subject: supportTickets.subject }).from(supportTickets).where(eq(supportTickets.id, ticketId)).limit(1);
   if (!ticket) return no("Solicitação não encontrada.");
   const messageId = await db.transaction(async (tx) => {
-    const [m] = await tx.insert(supportMessages).values({ ticketId, author: "equipe", authorId: adminId, body, createdAt: now }).returning({ id: supportMessages.id });
+    const [m] = await tx.insert(supportMessages).values({ ticketId, author: "equipe", authorId: adminId, body: sealFor(ticket.userId)(body), createdAt: now }).returning({ id: supportMessages.id });
     await tx.update(supportTickets).set({ status: "respondido", updatedAt: now, resolvedAt: null }).where(eq(supportTickets.id, ticketId));
     return m!.id;
   });
@@ -172,7 +177,7 @@ export async function adminReply(adminId: string, ticketId: string, body: string
     {
       category: "suporte",
       title: "A equipe respondeu",
-      body: `Sua solicitação “${ticket.subject.slice(0, 80)}” tem uma resposta nova.`,
+      body: `Sua solicitação “${ticket.subject.open(ticket.userId).slice(0, 80)}” tem uma resposta nova.`,
       url: `/ajuda/solicitacoes/${ticketId}`,
       tag: "suporte",
       dedupeKey: `suporte:${messageId}`,
@@ -315,7 +320,7 @@ export async function supportExport(userId: string) {
         .from(supportMessages)
         .where(inArray(supportMessages.ticketId, tickets.map((t) => t.id)))
     : [];
-  return { tickets, messages, rating: await getRating(userId) };
+  return { tickets: openRows(userId, tickets), messages: openRows(userId, messages), rating: await getRating(userId) };
 }
 
 /** Limpeza diária: solicitações resolvidas há mais de 1 ano. */

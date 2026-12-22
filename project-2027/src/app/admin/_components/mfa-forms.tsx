@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { toast } from "sonner";
 import { ActionForm, SubmitButton, type FormResult } from "@/components/ui/action-form";
 import { buttonClasses } from "@/components/ui/button";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { Field, Input } from "@/components/ui/field";
+import { copyText } from "@/lib/copy-text";
 import { setUserRole } from "../actions";
 import { confirmMfaSetupAction, regenerateRecoveryCodesAction, renamePasskeyAction, verifyMfaAction, verifyServerTokenAction } from "../mfa-actions";
 
@@ -20,7 +22,7 @@ function CopyButton({ text, children }: { text: string; children: string }) {
       type="button"
       className="text-sm font-semibold text-accent-bright underline underline-offset-2"
       onClick={() => {
-        void navigator.clipboard?.writeText(text).then(() => setCopied(true));
+        void copyText(text).then((ok) => (ok ? setCopied(true) : toast.info("Selecione o texto e copie.")));
       }}
     >
       {copied ? "Copiado" : children}

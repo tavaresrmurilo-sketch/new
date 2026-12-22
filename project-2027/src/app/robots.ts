@@ -19,7 +19,6 @@ export default function robots(): MetadataRoute.Robots {
           "/cadastro/google",
           "/responsavel",
           "/familia",
-          "/confirme-seu-email",
           "/verificar-email",
           "/redefinir-senha",
           "/hoje",

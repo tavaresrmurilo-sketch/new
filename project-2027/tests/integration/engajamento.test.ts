@@ -97,13 +97,14 @@ describe("notificações: silêncio, limite e adiar", () => {
   });
 
   it("o agendador entrega o lembrete adiado quando vence (uma vez)", async () => {
-    await db.update(t.snoozedReminders).set({ sendAt: new Date(Date.now() - 60_000) }).where(eq(t.snoozedReminders.title, "Hora de alongar"));
+    const waiting = async () => (await db.select().from(t.snoozedReminders)).filter((r) => r.title === "Hora de alongar");
+    for (const r of await waiting()) await db.update(t.snoozedReminders).set({ sendAt: new Date(Date.now() - 60_000) }).where(eq(t.snoozedReminders.id, r.id));
     push.sent = [];
     const result = await runReminders(new Date());
     expect(result.snoozed).toBeGreaterThanOrEqual(1);
     const delivered = push.sent.find((p) => p.title === "Hora de alongar" && p.endpoint.endsWith("/silencio"));
     expect(await notificationTarget(delivered?.url)).toBe("/recuperacao/mobilidade");
-    expect(await db.select().from(t.snoozedReminders).where(eq(t.snoozedReminders.title, "Hora de alongar"))).toEqual([]);
+    expect(await waiting()).toEqual([]);
   });
 
   it("preferências novas são salvas e validadas", async () => {

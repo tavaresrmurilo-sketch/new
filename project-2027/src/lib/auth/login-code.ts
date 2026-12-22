@@ -1,6 +1,6 @@
 import "server-only";
 import { and, desc, eq, isNull, lt, sql } from "drizzle-orm";
-import { anonymize, isRateLimited, recordAttempt } from "@/lib/auth/rate-limit";
+import { anonymize, countUse, oneAtATime, overLimit, startAttempt } from "@/lib/auth/rate-limit";
 import { hashToken, safeEqual } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { loginCodes } from "@/lib/db/schema";
@@ -9,16 +9,17 @@ import { CODE_MAX_ATTEMPTS, CODE_RESEND_GAP_MS, CODE_TTL_MS, generateCode, norma
 export { CODE_MAX_ATTEMPTS, CODE_RESEND_GAP_MS, CODE_TTL_MS, generateCode, normalizeCode } from "./code-rules";
 
 /**
- * Código de acesso por e-mail (entrar ou criar conta sem senha).
+ * Código por e-mail: para entrar ou criar conta sem senha e para confirmar uma mudança delicada na
+ * conta (ver identity.ts). O código de um uso não serve para o outro.
  *
  * - 6 dígitos sorteados com gerador criptográfico; vale 10 minutos e uma única vez.
  * - Cada código aceita no máximo 5 tentativas; a contagem sobe antes da comparação, numa única
  *   operação no banco, então tentativas em paralelo não passam do limite.
  * - Pedir um código novo invalida os anteriores do mesmo e-mail.
  * - Limites por e-mail (pedidos e erros por hora e por dia) e por rede, guardados como HMAC: o
- *   banco não guarda o e-mail nem o código em claro.
+ *   banco não guarda o e-mail nem o código em claro. Pedidos simultâneos entram numa fila por
+ *   e-mail e por rede: uma rajada não passa dos limites.
  */
-
 
 export const CODE_LIMITS = {
   /** Códigos pedidos por e-mail. */
@@ -32,49 +33,57 @@ export const CODE_LIMITS = {
   failuresPerIp15Min: 30,
 } as const;
 
+/** Para quem (e para quê) é o código: o e-mail, para entrar, ou a conta, para confirmar uma mudança. */
 export function emailKey(email: string): string {
   return anonymize(`email:${email.trim().toLowerCase()}`);
 }
-
-function codeHash(emailHash: string, code: string): string {
-  return hashToken(`login-code:${emailHash}:${code}`);
+export function confirmationKey(userId: string): string {
+  return anonymize(`confirmar:${userId}`);
 }
 
-export type SendCheck = { ok: true } | { ok: false; reason: "aguarde" | "limite_email" | "limite_rede"; waitSeconds?: number };
-
-/** Pode pedir um código agora? (limites por e-mail e por rede, iguais exista ou não a conta). */
-export async function canSendCode(email: string, ip: string, now = new Date()): Promise<SendCheck> {
-  const key = emailKey(email);
-  const [last] = await db.select({ createdAt: loginCodes.createdAt }).from(loginCodes).where(eq(loginCodes.emailHash, key)).orderBy(desc(loginCodes.createdAt)).limit(1);
-  if (last && now.getTime() - last.createdAt.getTime() < CODE_RESEND_GAP_MS) {
-    return { ok: false, reason: "aguarde", waitSeconds: Math.ceil((CODE_RESEND_GAP_MS - (now.getTime() - last.createdAt.getTime())) / 1000) };
-  }
-  if ((await isRateLimited(`code-ip:${ip}`, CODE_LIMITS.sendsPerIpHour, 60, { success: true }))) return { ok: false, reason: "limite_rede" };
-  if (
-    (await isRateLimited(`code-send:${key}`, CODE_LIMITS.sendsPerHour, 60, { success: true })) ||
-    (await isRateLimited(`code-send:${key}`, CODE_LIMITS.sendsPerDay, 24 * 60, { success: true }))
-  ) {
-    return { ok: false, reason: "limite_email" };
-  }
-  return { ok: true };
+function codeHash(subject: string, code: string): string {
+  return hashToken(`login-code:${subject}:${code}`);
 }
 
-/** Cria um código novo (os anteriores deixam de valer) e devolve o código em claro para o e-mail. */
-export async function issueLoginCode(email: string, ip: string, now = new Date()): Promise<{ code: string; id: string }> {
-  const key = emailKey(email);
-  const code = generateCode();
-  await db.update(loginCodes).set({ usedAt: now }).where(and(eq(loginCodes.emailHash, key), isNull(loginCodes.usedAt)));
-  const [row] = await db
-    .insert(loginCodes)
-    .values({ emailHash: key, codeHash: codeHash(key, code), expiresAt: new Date(now.getTime() + CODE_TTL_MS), createdAt: now })
-    .returning({ id: loginCodes.id });
-  await recordAttempt(`code-send:${key}`, true);
-  await recordAttempt(`code-ip:${ip}`, true);
-  return { code, id: row!.id };
+export type IssuedCode = { ok: true; code: string; id: string } | { ok: false; reason: "aguarde" | "limite_email" | "limite_rede"; waitSeconds?: number };
+
+/**
+ * Cria um código novo (os anteriores deixam de valer) e devolve o código em claro para o e-mail.
+ * Os limites são iguais exista ou não a conta, e são conferidos junto com a criação.
+ */
+export async function issueCode(subject: string, ip: string, now = new Date()): Promise<IssuedCode> {
+  const sends = `code-send:${subject}`;
+  const network = `code-ip:${ip}`;
+  return oneAtATime([sends, network], async (tx) => {
+    const [last] = await tx.select({ createdAt: loginCodes.createdAt }).from(loginCodes).where(eq(loginCodes.emailHash, subject)).orderBy(desc(loginCodes.createdAt)).limit(1);
+    const wait = last ? CODE_RESEND_GAP_MS - (now.getTime() - last.createdAt.getTime()) : 0;
+    if (wait > 0) return { ok: false, reason: "aguarde", waitSeconds: Math.ceil(wait / 1000) };
+    if (await overLimit(tx, [{ key: network, limit: CODE_LIMITS.sendsPerIpHour, minutes: 60 }], true)) return { ok: false, reason: "limite_rede" };
+    const perAddress = [
+      { key: sends, limit: CODE_LIMITS.sendsPerHour, minutes: 60 },
+      { key: sends, limit: CODE_LIMITS.sendsPerDay, minutes: 24 * 60 },
+    ];
+    if (await overLimit(tx, perAddress, true)) return { ok: false, reason: "limite_email" };
+    const code = generateCode();
+    await tx.update(loginCodes).set({ usedAt: now }).where(and(eq(loginCodes.emailHash, subject), isNull(loginCodes.usedAt)));
+    const [row] = await tx
+      .insert(loginCodes)
+      .values({ emailHash: subject, codeHash: codeHash(subject, code), expiresAt: new Date(now.getTime() + CODE_TTL_MS), createdAt: now })
+      .returning({ id: loginCodes.id });
+    await countUse(tx, [sends, network], true);
+    return { ok: true, code, id: row!.id };
+  });
+}
+
+/** Por que o código não foi enviado, na frase mostrada à pessoa. */
+export function sendProblem(refused: Extract<IssuedCode, { ok: false }>): string {
+  if (refused.reason === "aguarde") return `Aguarde ${refused.waitSeconds ?? 45} segundos para pedir outro código.`;
+  if (refused.reason === "limite_rede") return "Muitos pedidos a partir desta rede. Tente novamente mais tarde.";
+  return "Muitos códigos pedidos para este e-mail. Use o último que chegou ou tente de novo mais tarde.";
 }
 
 /** O e-mail não saiu: o código é descartado (nunca chegou a ninguém). */
-export async function discardLoginCode(id: string): Promise<void> {
+export async function discardCode(id: string): Promise<void> {
   await db.delete(loginCodes).where(eq(loginCodes.id, id));
 }
 
@@ -83,34 +92,41 @@ export type VerifyResult =
   | { ok: false; reason: "invalido"; remaining: number }
   | { ok: false; reason: "expirado" | "bloqueado" | "limite" };
 
-/** Confere o código do e-mail. Erros contam para os limites; o código certo é consumido. */
-export async function verifyLoginCode(email: string, rawCode: unknown, ip: string, now = new Date()): Promise<VerifyResult> {
-  const key = emailKey(email);
-  if (
-    (await isRateLimited(`code-fail:${key}`, CODE_LIMITS.failuresPerHour, 60)) ||
-    (await isRateLimited(`code-fail:${key}`, CODE_LIMITS.failuresPerDay, 24 * 60)) ||
-    (await isRateLimited(`code-fail-ip:${ip}`, CODE_LIMITS.failuresPerIp15Min, 15))
-  ) {
-    return { ok: false, reason: "limite" };
-  }
+/** Por que o código não foi aceito, na frase mostrada à pessoa. */
+export function codeProblem(refused: Extract<VerifyResult, { ok: false }>): string {
+  if (refused.reason === "invalido") return `Código incorreto. ${refused.remaining === 1 ? "Resta 1 tentativa" : `Restam ${refused.remaining} tentativas`} com este código.`;
+  if (refused.reason === "bloqueado") return "Este código foi bloqueado depois de várias tentativas. Peça um novo.";
+  if (refused.reason === "limite") return "Muitas tentativas erradas. Aguarde um pouco e peça um novo código.";
+  return "Este código expirou ou já foi usado. Peça um novo.";
+}
+
+/** Confere o código. Erros contam para os limites; o código certo é consumido. */
+export async function verifyCode(subject: string, rawCode: unknown, ip: string, now = new Date()): Promise<VerifyResult> {
+  const attempt = await startAttempt([
+    { key: `code-fail:${subject}`, limit: CODE_LIMITS.failuresPerHour, minutes: 60 },
+    { key: `code-fail:${subject}`, limit: CODE_LIMITS.failuresPerDay, minutes: 24 * 60 },
+    { key: `code-fail-ip:${ip}`, limit: CODE_LIMITS.failuresPerIp15Min, minutes: 15 },
+  ]);
+  if (!attempt) return { ok: false, reason: "limite" };
+  /** Nenhum código foi comparado: não conta como erro. */
+  const notCompared = async (reason: "expirado" | "bloqueado"): Promise<VerifyResult> => (await attempt.cancel(), { ok: false, reason });
+
   const code = normalizeCode(rawCode);
   const [row] = await db
     .select({ id: loginCodes.id, codeHash: loginCodes.codeHash, expiresAt: loginCodes.expiresAt, attempts: loginCodes.attempts })
     .from(loginCodes)
-    .where(and(eq(loginCodes.emailHash, key), isNull(loginCodes.usedAt)))
+    .where(and(eq(loginCodes.emailHash, subject), isNull(loginCodes.usedAt)))
     .orderBy(desc(loginCodes.createdAt))
     .limit(1);
-  if (!row || row.expiresAt <= now) return { ok: false, reason: "expirado" };
+  if (!row || row.expiresAt <= now) return notCompared("expirado");
   // Conta a tentativa antes de comparar (atômico): em paralelo, ninguém passa das 5.
   const [counted] = await db
     .update(loginCodes)
     .set({ attempts: sql`${loginCodes.attempts} + 1` })
     .where(and(eq(loginCodes.id, row.id), isNull(loginCodes.usedAt), lt(loginCodes.attempts, CODE_MAX_ATTEMPTS)))
     .returning({ attempts: loginCodes.attempts });
-  if (!counted) return { ok: false, reason: "bloqueado" };
-  if (!code || !safeEqual(codeHash(key, code), row.codeHash)) {
-    await recordAttempt(`code-fail:${key}`, false);
-    await recordAttempt(`code-fail-ip:${ip}`, false);
+  if (!counted) return notCompared("bloqueado");
+  if (!code || !safeEqual(codeHash(subject, code), row.codeHash)) {
     const remaining = CODE_MAX_ATTEMPTS - counted.attempts;
     return remaining > 0 ? { ok: false, reason: "invalido", remaining } : { ok: false, reason: "bloqueado" };
   }
@@ -119,7 +135,9 @@ export async function verifyLoginCode(email: string, rawCode: unknown, ip: strin
     .set({ usedAt: now })
     .where(and(eq(loginCodes.id, row.id), isNull(loginCodes.usedAt)))
     .returning({ id: loginCodes.id });
-  return used ? { ok: true } : { ok: false, reason: "expirado" };
+  if (!used) return notCompared("expirado");
+  await attempt.succeeded();
+  return { ok: true };
 }
 
 /** Limpeza diária: códigos com mais de 1 dia. */

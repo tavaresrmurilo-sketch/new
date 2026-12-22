@@ -50,6 +50,9 @@ export const MAX_GUARDIANS = 2;
 /** A exclusão pedida pelo responsável acontece depois deste prazo (dá para cancelar antes). */
 export const DELETION_GRACE_DAYS = 7;
 
+/** Quem pediu a exclusão precisa poder desistir dela: não sai antes de cancelar ou de ela acontecer. */
+export const PENDING_DELETION = "Há uma exclusão de conta agendada por você. Cancele ou espere ela acontecer antes de";
+
 /** Tempo de uso: um minuto conta a cada sinal com pelo menos 50 s de intervalo (várias abas não somam em dobro). */
 export const USAGE_PING_MIN_GAP_MS = 50_000;
 

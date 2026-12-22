@@ -72,7 +72,7 @@ describe("cadastro pelo convite", () => {
     const ref = await referralOf(id);
     expect(ref).toMatchObject({ referrerId: referrer.id, code, status: "pendente", reason: null });
     expect(ref!.ipHash).toBeTruthy();
-    expect(ref!.ipHash).not.toContain("2001:db8"); // só o código irreversível do IP
+    expect(ref!.ipHash).not.toContain(request.ip.split("::")[0]); // só o código irreversível do IP
     const [row] = await db.select({ source: users.signupSource }).from(users).where(eq(users.id, id));
     expect(row!.source).toBe("indicacao");
     expect(request.cookies.has(REFERRAL_COOKIE)).toBe(false);

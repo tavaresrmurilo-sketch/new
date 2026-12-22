@@ -7,6 +7,7 @@ import { issueFormToken } from "@/lib/auth/form-token";
 import { getSession } from "@/lib/auth/session";
 import { emailAvailable } from "@/lib/email/send";
 import { appSecret } from "@/lib/env";
+import { pick } from "@/lib/validation";
 import { EmailCodeForm } from "../acesso-forms";
 import { GoogleButton, LoginForm, OrDivider } from "../auth-forms";
 
@@ -25,7 +26,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/entrar">) 
   const params = await searchParams;
   const next = typeof params.next === "string" ? params.next : undefined;
   const deleted = params.conta === "excluida";
-  const googleMessage = typeof params.google === "string" ? GOOGLE_MESSAGES[params.google] : undefined;
+  const googleMessage = pick(GOOGLE_MESSAGES, params.google);
   const registration = registrationState();
   const google = googleLoginAvailable();
   const codeLogin = emailAvailable();

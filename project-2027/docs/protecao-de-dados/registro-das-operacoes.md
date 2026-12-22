@@ -1,7 +1,7 @@
 # Registro das operações de tratamento de dados pessoais (LGPD art. 37)
 
 **Minuta para revisão do controlador e da assessoria jurídica.** Este documento não é parecer jurídico.
-Ele foi montado a partir do que o código do PROJECT 2027 faz em 18/12/2026, versão 1.0. Os pontos
+Ele foi montado a partir do que o código do PROJECT 2027 faz em 22/12/2026. Os pontos
 marcados com **[revisar]** dependem de decisão do controlador.
 
 | Campo | Valor |
@@ -17,7 +17,7 @@ marcados com **[revisar]** dependem de decisão do controlador.
 | # | Operação | Titulares | Dados | Finalidade | Base legal (sugestão) [revisar] | Retenção |
 |---|---|---|---|---|---|---|
 | 1 | Cadastro e acesso | Usuários; responsáveis | E-mail, data de nascimento, nome (inicial vem do e-mail; editável), aceites e datas; código de acesso por e-mail (só HMAC, 10 minutos, uso único); senha opcional (só hash scrypt); login Google (identificador e e-mail) | Criar e proteger a conta, adequar o app à idade | Execução de contrato (art. 7º, V); para menores, art. 14 com autorização do responsável | Enquanto a conta existir; códigos, apagados 1 dia depois; cadastros não confirmados, 7 dias |
-| 2 | Segurança e antiabuso | Usuários e visitantes | IP e e-mail transformados em códigos irreversíveis (HMAC), aparelho e navegador das sessões; dos administradores, também passkeys (chave pública, nome do aparelho e datas; nunca biometria) | Limitar tentativas, evitar contas em massa, mostrar aparelhos conectados | Legítimo interesse e prevenção à fraude (art. 7º, IX; art. 11, II, "g") | Tentativas, 2 dias; sessões, até expirar; passkeys revogadas, 1 ano |
+| 2 | Segurança e antiabuso | Usuários e visitantes | IP e e-mail transformados em códigos irreversíveis (HMAC), aparelho e navegador das sessões; dos administradores, também passkeys (chave pública, nome do aparelho e datas; nunca biometria) | Limitar tentativas, evitar contas em massa, conter abusos (inclusive a contagem de alterações por dia, só o número), mostrar aparelhos conectados | Legítimo interesse e prevenção à fraude (art. 7º, IX; art. 11, II, "g") | Tentativas, 2 dias; sessões, 30 dias sem uso (no máximo 180 dias); contagem de alterações, só a do último dia de uso; passkeys revogadas, 1 ano |
 | 3 | Perfil e rotina | Usuários | **Peso e altura (opcionais)**; objetivos, nível, local e dias de treino, horários, preferências e restrições alimentares, **alergias e limitações físicas** (todos opcionais, informados quando a pessoa quiser) | Personalizar treinos, refeições, lembretes e assistente; peso de adultos sugere a meta de água (menores: nunca usado em metas) | Consentimento específico para dados de saúde (art. 11, I), colhido no cadastro | Enquanto a conta existir (apagáveis em Ajustes) |
 | 4 | Registros de saúde e bem-estar | Usuários | Treinos, séries, cargas, refeições, diário alimentar, sono, hidratação, check-ins (energia, dor, humor, estresse), hábitos, metas e diário | Funções principais do app, relatórios e conquistas | Consentimento específico (art. 11, I) | Enquanto a conta existir |
 | 5 | Assistente (modo básico) | Usuários | Mensagens, memórias confirmadas pela pessoa | Responder com os dados do próprio app | Consentimento específico (art. 11, I) | Conversas enquanto a conta existir (a pessoa pode apagar); memórias até 30 frases, apagáveis |
@@ -31,8 +31,9 @@ marcados com **[revisar]** dependem de decisão do controlador.
 | 13 | Suporte | Usuários | Mensagens, área do app e, se permitido, tipo de aparelho e navegador | Atender e responder | Execução de contrato; exercício de direitos | Até 1 ano depois de resolvida |
 | 14 | Métricas e operação | Usuários; visitantes (anônimos) | Dias de uso, funcionalidades usadas, erros do servidor, auditoria do painel; visitas à página inicial só em totais por dia, sem IP | Operar, corrigir falhas e medir uso | Legítimo interesse (art. 7º, IX) | Métricas, 400 dias; erros, 30 dias; auditoria, 1 ano |
 | 15 | Plano (sem cobrança) | Usuários | Plano, testes gratuitos, cupons (sem dados de pagamento) | Benefícios do plano | Execução de contrato | Enquanto a conta existir |
-| 16 | Exportação e exclusão | Usuários e responsáveis | Todos os dados da conta | Direitos do titular (art. 18) | Cumprimento de obrigação legal (art. 7º, II) | Exportação gerada na hora; exclusão imediata, ou em 7 dias quando pedida pelo responsável |
+| 16 | Exportação e exclusão | Usuários e responsáveis | Todos os dados da conta | Direitos do titular (art. 18) | Cumprimento de obrigação legal (art. 7º, II) | Exportação gerada na hora; exclusão imediata no app, ou em 7 dias quando pedida pelo responsável (as cópias de segurança seguem a operação 18) |
 | 17 | Código de barras e relatórios | Usuários | Só o código de barras vai ao Open Food Facts; relatórios PDF montados na hora | Identificar produtos e gerar relatórios | Execução de contrato | Cache de produtos sem dados pessoais (até 120 dias); PDF não é guardado |
+| 18 | Cópias de segurança do banco | Todos | Todos os dados do app, em um arquivo cifrado criado pelo administrador e guardado fora do servidor. Não leva sessões, códigos, links de uso único, tentativas de acesso nem registros de erro | Recuperar o app em caso de perda da infraestrutura | Segurança e prevenção (art. 46); legítimo interesse (art. 7º, IX); para dados de saúde, art. 11, II, "g" [revisar] | Cada cópia, no máximo 30 dias. Quem guarda é o administrador, que apaga as antigas |
 
 ## 2. Operadores e outros destinatários
 
@@ -54,9 +55,11 @@ da ANPD, Resolução CD/ANPD nº 19/2024, ou outro previsto no art. 33) e a regi
 ## 3. Medidas de segurança (art. 46)
 
 - Senhas com scrypt. Tokens do Google cifrados com AES-256-GCM. E-mails e IPs de controle guardados só como HMAC.
-- Sessões no banco, cookie `httpOnly`, `secure` e `SameSite=Lax`. Lista de aparelhos com desconexão.
+- Textos pessoais (diário, conversas e lembranças do assistente, alergias, limitações, anotações de saúde, metas, tarefas, compromissos, avisos e suporte) cifrados no banco com AES-256-GCM quando `DATA_ENCRYPTION=ativa`, com chave fora do banco. Cadastro, números, opções e nomes de alimentos e fichas não têm essa segunda camada. A situação aparece em Administração › Cópias.
+- Cópias cifradas das chaves e do banco, conferidas depois de guardadas, e procedimento de recuperação ensaiado ([guia](../recuperacao-de-desastre.md)).
+- Sessões no banco, cookie `httpOnly`, `secure` e `SameSite=Lax`. Lista de aparelhos com desconexão. Duração de 30 dias sem uso e 180 dias no máximo. Criar ou trocar a senha, excluir a conta e pedir a exclusão da conta do adolescente exigem prova de identidade.
 - Todo acesso a dados filtrado pela conta logada no servidor; isolamento entre contas e entre famílias coberto por testes automatizados.
 - Painel administrativo com papel conferido no servidor, verificação em duas etapas (passkeys, autenticador e códigos de recuperação) e auditoria das ações; não mostra dados de saúde.
-- Cabeçalhos de segurança: CSP com nonce, HSTS, `X-Frame-Options: DENY` e outros. Limites contra abuso em cadastro, login, suporte, cupons e convites.
+- Cabeçalhos de segurança: CSP com nonce, HSTS, `X-Frame-Options: DENY` e outros. Limites contra abuso em cadastro, login, suporte, cupons, convites e no total de alterações por conta.
 - Segredos só em variáveis de ambiente. Dependências de produção sem vulnerabilidades conhecidas na última verificação.
 - Retenção aplicada por uma tarefa diária, que apaga o que passou do prazo.

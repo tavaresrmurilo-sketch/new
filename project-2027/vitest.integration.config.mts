@@ -27,6 +27,10 @@ export default defineConfig({
     env: {
       DATABASE_URL: databaseUrl,
       APP_SECRET: "integration-only-secret-0123456789abcdef",
+      // Dados cifrados no banco, como em produção depois da ativação (chave só de testes).
+      DATA_ENCRYPTION_KEY: "aW50ZWdyYWNhby1jaGF2ZS1kZS1kYWRvcy0wMDAwMDE=",
+      DATA_ENCRYPTION_KEYS_OLD: "",
+      DATA_ENCRYPTION: "ativa",
       SIGNUP_MODE: "aberto",
       SIGNUP_CODE: "",
       SIGNUP_HOURLY_LIMIT: "",

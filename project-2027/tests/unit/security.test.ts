@@ -13,6 +13,11 @@ describe("senhas", () => {
     expect(await verifyPassword("x", "formato-invalido")).toBe(false);
   });
 
+  it("recusa as senhas mais comuns, mesmo enfeitadas, e as repetitivas", () => {
+    for (const p of ["Senha@123", "senha 1234", "Brasil2026", "q1w2e3r4", "PROJECT-2027", "aaaaaaa1", "Password.123"]) expect(passwordProblem(p), p).toMatch(/muito comum/);
+    for (const p of ["senha-forte-2027", "tres cavalos azuis 7", "Teste123456x"]) expect(passwordProblem(p), p).toBeNull();
+  });
+
   it("exige tamanho mínimo, letras e números", () => {
     expect(passwordProblem("curta1")).toMatch(/8 caracteres/);
     expect(passwordProblem("somenteletras")).toMatch(/letras e números/);

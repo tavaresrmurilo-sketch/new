@@ -1,6 +1,6 @@
 import "server-only";
 import { and, count, eq, gt, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
-import { isRateLimited, recordAttempt } from "@/lib/auth/rate-limit";
+import { startAttempt } from "@/lib/auth/rate-limit";
 import { matchTotp, newRecoveryCode, newTotpSecret, normalizeRecoveryCode, normalizeTotp, RECOVERY_CODE_COUNT } from "@/lib/auth/totp";
 import { decrypt, encrypt, hashToken, safeEqual } from "@/lib/crypto";
 import { db } from "@/lib/db";
@@ -37,7 +37,12 @@ export type MfaMethod = "passkey" | "autenticador" | "codigo_de_recuperacao" | "
 export type TotpState = "ativo" | "invalidado" | "nenhum";
 
 const recoveryHash = (userId: string, code: string) => hashToken(`mfa-recovery:${userId}:${code}`);
-const failureKey = (userId: string) => `mfa:${userId}`;
+/** Erros por conta, em 15 minutos e no dia. A tentativa conta antes de o código ser conferido. */
+const startMfaAttempt = (userId: string) =>
+  startAttempt([
+    { key: `mfa:${userId}`, limit: MFA_MAX_FAILURES, minutes: MFA_WINDOW_MINUTES },
+    { key: `mfa:${userId}`, limit: MFA_MAX_FAILURES_PER_DAY, minutes: 24 * 60 },
+  ]);
 
 export async function mfaFactor(userId: string) {
   const [row] = await db.select().from(mfaFactors).where(eq(mfaFactors.userId, userId)).limit(1);
@@ -155,11 +160,6 @@ export async function createActivationCode(userId: string, now = new Date()): Pr
 /** `blocked`: tentativa nem conferida (limite atingido); não gera mais registros na auditoria. */
 type MfaResult<T> = ({ ok: true } & T) | { ok: false; error: string; blocked?: true };
 
-export async function mfaBlocked(userId: string): Promise<boolean> {
-  const key = failureKey(userId);
-  return (await isRateLimited(key, MFA_MAX_FAILURES, MFA_WINDOW_MINUTES)) || (await isRateLimited(key, MFA_MAX_FAILURES_PER_DAY, 24 * 60));
-}
-
 const BLOCKED = "Muitos códigos errados. Aguarde 15 minutos e tente de novo (depois de 20 erros no dia, até 24 horas).";
 
 /**
@@ -181,16 +181,15 @@ export async function startTotpSetup(userId: string, now = new Date()): Promise<
 
 /** Confirma a chave nova com o primeiro código do aplicativo: só agora ela passa a valer (e a anterior deixa de valer). */
 export async function confirmTotp(userId: string, raw: unknown, now = new Date()): Promise<MfaResult<{ renewed: boolean }>> {
-  if (await mfaBlocked(userId)) return { ok: false, error: BLOCKED, blocked: true };
   const factor = await mfaFactor(userId);
   const fresh = factor?.pendingCreatedAt && now.getTime() - factor.pendingCreatedAt.getTime() < TOTP_PENDING_MINUTES * 60_000;
   const secret = fresh ? readSecret(factor.pendingSecretEnc) : null;
   if (!factor || !secret) return { ok: false, error: "Esta chave venceu. Recarregue a página para ver um QR code novo." };
+  const attempt = await startMfaAttempt(userId);
+  if (!attempt) return { ok: false, error: BLOCKED, blocked: true };
   const step = normalizeTotp(raw) ? matchTotp(secret, raw, now.getTime(), null) : null;
-  if (step === null) {
-    await recordAttempt(failureKey(userId), false);
-    return { ok: false, error: "Código incorreto. Confira o horário do celular e digite o código que aparece agora no aplicativo." };
-  }
+  if (step === null) return { ok: false, error: "Código incorreto. Confira o horário do celular e digite o código que aparece agora no aplicativo." };
+  await attempt.succeeded();
   // A comparação com a chave pendente lida acima evita confirmar uma chave trocada no meio do caminho.
   const [confirmed] = await db
     .update(mfaFactors)
@@ -207,7 +206,8 @@ export async function confirmTotp(userId: string, raw: unknown, now = new Date()
  * mesmo tempo); os outros valem uma única vez. Uma chave invalidada nunca é aceita.
  */
 export async function verifyMfa(userId: string, sessionId: string, raw: unknown, now = new Date()): Promise<MfaResult<{ method: MfaMethod }>> {
-  if (await mfaBlocked(userId)) return { ok: false, error: BLOCKED, blocked: true };
+  const attempt = await startMfaAttempt(userId);
+  if (!attempt) return { ok: false, error: BLOCKED, blocked: true };
   let error = "Código incorreto ou já usado.";
 
   if (normalizeTotp(raw)) {
@@ -223,7 +223,7 @@ export async function verifyMfa(userId: string, sessionId: string, raw: unknown,
         .where(and(eq(mfaFactors.userId, userId), isNull(mfaFactors.revokedAt), or(isNull(mfaFactors.lastStep), lt(mfaFactors.lastStep, step))))
         .returning({ userId: mfaFactors.userId });
       if (used) {
-        await recordAttempt(failureKey(userId), true);
+        await attempt.succeeded();
         await markSessionVerified(userId, sessionId, now);
         return { ok: true, method: "autenticador" };
       }
@@ -237,13 +237,12 @@ export async function verifyMfa(userId: string, sessionId: string, raw: unknown,
         .where(and(usableCode(userId, now), eq(mfaRecoveryCodes.codeHash, recoveryHash(userId, code))))
         .returning({ id: mfaRecoveryCodes.id });
       if (used) {
-        await recordAttempt(failureKey(userId), true);
+        await attempt.succeeded();
         await markSessionVerified(userId, sessionId, now);
         return { ok: true, method: "codigo_de_recuperacao" };
       }
     }
   }
-  await recordAttempt(failureKey(userId), false);
   return { ok: false, error };
 }
 
@@ -258,18 +257,23 @@ export function serverTokenMatches(raw: unknown): boolean {
   return expected.length >= SERVER_TOKEN_MIN && given.length > 0 && safeEqual(given, expected);
 }
 
+/** Confere o token do servidor dentro do limite de erros da conta, sem mudar a sessão. */
+export async function checkServerToken(userId: string, raw: unknown): Promise<MfaResult<object>> {
+  if (!serverTokenConfigured()) return { ok: false, error: "O token do servidor não está configurado na Vercel (ADMIN_SETUP_TOKEN).", blocked: true };
+  const attempt = await startMfaAttempt(userId);
+  if (!attempt) return { ok: false, error: BLOCKED, blocked: true };
+  if (!serverTokenMatches(raw)) return { ok: false, error: "Token incorreto." };
+  await attempt.succeeded();
+  return { ok: true };
+}
+
 /**
  * Último recurso (primeira configuração ou perda de todos os aparelhos e códigos): prova de que a
  * pessoa controla o servidor, com o ADMIN_SETUP_TOKEN guardado na Vercel.
  */
 export async function verifyServerToken(userId: string, sessionId: string, raw: unknown, now = new Date()): Promise<MfaResult<{ method: MfaMethod }>> {
-  if (await mfaBlocked(userId)) return { ok: false, error: BLOCKED, blocked: true };
-  if (!serverTokenConfigured()) return { ok: false, error: "O token do servidor não está configurado na Vercel (ADMIN_SETUP_TOKEN)." };
-  if (!serverTokenMatches(raw)) {
-    await recordAttempt(failureKey(userId), false);
-    return { ok: false, error: "Token incorreto." };
-  }
-  await recordAttempt(failureKey(userId), true);
+  const result = await checkServerToken(userId, raw);
+  if (!result.ok) return result;
   await markSessionVerified(userId, sessionId, now);
   return { ok: true, method: "token_do_servidor" };
 }

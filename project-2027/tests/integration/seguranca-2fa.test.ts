@@ -1,19 +1,16 @@
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { loginAction } from "@/app/(auth)/actions";
 import { setUserPlan, toggleFlag } from "@/app/admin/actions";
 import { confirmMfaSetupAction, regenerateRecoveryCodesAction, verifyMfaAction, verifyServerTokenAction } from "@/app/admin/mfa-actions";
 import { GET as exportData } from "@/app/api/export/route";
 import { requireAdmin } from "@/lib/admin/auth";
 import { MFA_SESSION_HOURS, adminMfaGate, recoveryCodesLeft, startTotpSetup } from "@/lib/admin/mfa";
 import { totpAt, totpStep } from "@/lib/auth/totp";
-import { SESSION_COOKIE } from "@/lib/auth/session";
 import { hashToken } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { adminAuditLog, authAttempts, errorLog, mfaFactors, mfaRecoveryCodes, sessions, users } from "@/lib/db/schema";
 import { logError } from "@/lib/errors";
-import { actAs, createUser, expectRedirect, form, type TestUser } from "./helpers";
-import { request } from "./request";
+import { actAs, createUser, expectRedirect, form, newSession, type TestUser } from "./helpers";
 
 let admin: TestUser;
 let person: TestUser;
@@ -27,14 +24,6 @@ async function expectNotFound(run: Promise<unknown>) {
     return;
   }
   throw new Error("Esperava 404");
-}
-
-/** Novo login (outra sessão, como outro aparelho) da conta. */
-async function newSession(user: TestUser): Promise<void> {
-  request.cookies.clear();
-  request.ip = user.ip;
-  await expectRedirect(loginAction(form({ email: user.email, password: user.password })), /\/(hoje|admin)/);
-  user.token = request.cookies.get(SESSION_COOKIE)!;
 }
 
 const nextCode = (secret: string, ahead = 1) => totpAt(secret, totpStep(Date.now()) + ahead);

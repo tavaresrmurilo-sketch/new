@@ -5,8 +5,8 @@ import { z } from "zod";
 import { trackFeature } from "@/lib/activity";
 import { done, fail, parse, revalidateApp, type ActionResult } from "@/lib/actions";
 import { identifyFoodsInPhoto } from "@/lib/ai/food-photo";
-import { isRateLimited, recordAttempt } from "@/lib/auth/rate-limit";
-import { getContext } from "@/lib/context";
+import { takeSlot } from "@/lib/auth/rate-limit";
+import { getActionContext, getContext } from "@/lib/context";
 import { addDays } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { foodEntries, foodProducts, type MealSlot } from "@/lib/db/schema";
@@ -31,7 +31,7 @@ const zGrams = z.coerce.number({ error: "Informe a quantidade." }).positive({ er
 
 /** O diário vale para hoje e os 30 dias anteriores (o planejamento futuro fica nas refeições). */
 async function diaryContext(date: string) {
-  const ctx = await getContext();
+  const ctx = await getActionContext();
   if (date > ctx.today || date < addDays(ctx.today, -30)) return { ctx, error: "Registre alimentos de hoje ou dos últimos 30 dias." };
   return { ctx, error: null };
 }
@@ -124,12 +124,10 @@ export async function addTacoEntry(formData: FormData): Promise<ActionResult> {
 export type BarcodeLookup = { ok: true; product: Product; showNutrients: boolean } | { ok: false; error: string };
 
 export async function lookupBarcodeAction(raw: string): Promise<BarcodeLookup> {
-  const { user, age } = await getContext();
+  const { user, age } = await getActionContext();
   if (!(await isEnabled("codigo_barras"))) return { ok: false, error: "A consulta por código de barras está desativada no momento." };
   const code = cleanBarcode(typeof raw === "string" ? raw : "");
-  const key = `barcode:${user.id}`;
-  if (await isRateLimited(key, 60, 60, { success: true })) return { ok: false, error: "Muitas consultas seguidas. Tente de novo em alguns minutos." };
-  await recordAttempt(key, true);
+  if (!(await takeSlot(`barcode:${user.id}`, 60, 60))) return { ok: false, error: "Muitas consultas seguidas. Tente de novo em alguns minutos." };
   const result = await lookupProduct(code);
   switch (result.status) {
     case "found":
@@ -221,12 +219,10 @@ export async function addManualEntry(formData: FormData): Promise<ActionResult> 
 export type PhotoItem = { name: string; grams: number; confidence: "alta" | "media" | "baixa"; tacoId: number | null; tacoName: string | null };
 
 export async function identifyPhotoAction(dataUrl: string): Promise<ActionResult<{ items: PhotoItem[]; note: string }>> {
-  const ctx = await getContext();
+  const ctx = await getActionContext();
   const blocked = await photoBlocker(ctx.profile, ctx.age);
   if (blocked) return fail(blocked);
-  const key = `foto:${ctx.user.id}`;
-  if (await isRateLimited(key, 10, 24 * 60, { success: true })) return fail("Limite de 10 fotos por dia atingido. Registre pela busca ou manualmente.");
-  await recordAttempt(key, true);
+  if (!(await takeSlot(`foto:${ctx.user.id}`, 10, 24 * 60))) return fail("Limite de 10 fotos por dia atingido. Registre pela busca ou manualmente.");
   try {
     const { foods, note } = await identifyFoodsInPhoto(dataUrl, ctx.user.id);
     const items = foods.map((f) => {
@@ -280,7 +276,7 @@ export async function addPhotoEntries(input: { date: string; slot: string; items
 /* -------------------------------- Excluir -------------------------------- */
 
 export async function deleteFoodEntry(id: string): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   if (!isUuid(id)) return fail("Registro não encontrado.");
   const deleted = await db
     .delete(foodEntries)

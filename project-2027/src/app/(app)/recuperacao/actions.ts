@@ -4,8 +4,9 @@ import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { trackFeature } from "@/lib/activity";
 import { done, fail, parse, revalidateApp, type ActionResult } from "@/lib/actions";
-import { getContext } from "@/lib/context";
+import { getActionContext } from "@/lib/context";
 import { addDays, isValidDate, sleepDurationMinutes } from "@/lib/dates";
+import { sealFor } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
 import { hydrationLogs, mobilityLogs, profiles, restDays, sleepLogs, wellnessCheckins } from "@/lib/db/schema";
 import { sanitizeContainers, waterGoalRange } from "@/lib/hydration";
@@ -17,7 +18,7 @@ import { checkbox, formToObject, zDate, zIntIn, zOptionalText, zTime, zUuid } fr
  * offline e é reenviado ao reconectar, não duplica.
  */
 export async function addWater(amountMl: number, date?: string, clientId?: string): Promise<ActionResult> {
-  const { user, today } = await getContext();
+  const { user, today } = await getActionContext();
   const day = date && isValidDate(date) && date <= today && date >= addDays(today, -2) ? date : today;
   if (!Number.isInteger(amountMl) || amountMl < 50 || amountMl > 2000) return fail("Quantidade inválida.");
   const cid = typeof clientId === "string" && /^[A-Za-z0-9-]{8,64}$/.test(clientId) ? clientId : null;
@@ -36,7 +37,7 @@ export async function addWaterForm(formData: FormData): Promise<ActionResult> {
 
 /** Desfaz o último registro de água de hoje (toque errado no botão). */
 export async function undoLastWater(): Promise<ActionResult> {
-  const { user, today } = await getContext();
+  const { user, today } = await getActionContext();
   const [last] = await db
     .select({ id: hydrationLogs.id, amountMl: hydrationLogs.amountMl })
     .from(hydrationLogs)
@@ -51,7 +52,7 @@ export async function undoLastWater(): Promise<ActionResult> {
 
 /** Meta diária (dentro da faixa segura para a idade) e recipientes do registro rápido. */
 export async function saveWaterSettings(formData: FormData): Promise<ActionResult> {
-  const { user, age } = await getContext();
+  const { user, age } = await getActionContext();
   const range = waterGoalRange(age);
   const goal = parse(zIntIn(range.min, range.max, "Meta diária"), formData.get("goal"));
   if (!goal.ok) return fail(`${goal.error} Use entre ${range.min} e ${range.max} ml.`);
@@ -65,7 +66,7 @@ export async function saveWaterSettings(formData: FormData): Promise<ActionResul
 }
 
 export async function deleteWater(id: string): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   const parsedId = parse(zUuid, id);
   if (!parsedId.ok) return fail(parsedId.error);
   await db.delete(hydrationLogs).where(and(eq(hydrationLogs.id, parsedId.data), eq(hydrationLogs.userId, user.id)));
@@ -84,12 +85,13 @@ const checkinSchema = z.object({
 });
 
 export async function saveCheckin(formData: FormData): Promise<ActionResult> {
-  const { user, today } = await getContext();
+  const { user, today } = await getActionContext();
   const parsed = parse(checkinSchema, { date: today, ...formToObject(formData) });
   if (!parsed.ok) return fail(parsed.error);
   if (parsed.data.date > today) return fail("Data inválida.");
   const pain = checkbox(formData, "pain");
-  const values = { ...parsed.data, pain, painNotes: pain ? parsed.data.painNotes : null };
+  const seal = sealFor(user.id);
+  const values = { ...parsed.data, pain, painNotes: seal(pain ? parsed.data.painNotes : null), notes: seal(parsed.data.notes) };
   await db
     .insert(wellnessCheckins)
     .values({ userId: user.id, ...values })
@@ -108,13 +110,13 @@ const sleepSchema = z.object({
 });
 
 export async function saveSleep(formData: FormData): Promise<ActionResult> {
-  const { user, today } = await getContext();
+  const { user, today } = await getActionContext();
   const parsed = parse(sleepSchema, formToObject(formData));
   if (!parsed.ok) return fail(parsed.error);
   if (parsed.data.date > today) return fail("Registre o sono a partir da manhã em que acordou.");
   const durationMin = sleepDurationMinutes(parsed.data.bedtime, parsed.data.wakeTime);
   if (durationMin < 60 || durationMin > 16 * 60) return fail("Confira os horários: a duração ficou fora do esperado.");
-  const values = { ...parsed.data, durationMin };
+  const values = { ...parsed.data, durationMin, notes: sealFor(user.id)(parsed.data.notes) };
   await db
     .insert(sleepLogs)
     .values({ userId: user.id, ...values })
@@ -127,7 +129,7 @@ export async function saveSleep(formData: FormData): Promise<ActionResult> {
 }
 
 export async function deleteSleep(id: string): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   const parsedId = parse(zUuid, id);
   if (!parsedId.ok) return fail(parsedId.error);
   await db.delete(sleepLogs).where(and(eq(sleepLogs.id, parsedId.data), eq(sleepLogs.userId, user.id)));
@@ -142,19 +144,20 @@ const restSchema = z.object({
 });
 
 export async function setRestDay(formData: FormData): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   const parsed = parse(restSchema, formToObject(formData));
   if (!parsed.ok) return fail(parsed.error);
+  const values = { type: parsed.data.type, notes: sealFor(user.id)(parsed.data.notes) };
   await db
     .insert(restDays)
-    .values({ userId: user.id, ...parsed.data })
-    .onConflictDoUpdate({ target: [restDays.userId, restDays.date], set: { type: parsed.data.type, notes: parsed.data.notes } });
+    .values({ userId: user.id, date: parsed.data.date, ...values })
+    .onConflictDoUpdate({ target: [restDays.userId, restDays.date], set: values });
   revalidateApp();
   return done("Dia de descanso marcado.");
 }
 
 export async function removeRestDay(id: string): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   const parsedId = parse(zUuid, id);
   if (!parsedId.ok) return fail(parsedId.error);
   await db.delete(restDays).where(and(eq(restDays.id, parsedId.data), eq(restDays.userId, user.id)));
@@ -163,7 +166,7 @@ export async function removeRestDay(id: string): Promise<ActionResult> {
 }
 
 export async function logMobility(slug: string, minutes: number): Promise<ActionResult> {
-  const { user, today } = await getContext();
+  const { user, today } = await getActionContext();
   const routine = findRoutine(slug);
   if (!routine) return fail("Rotina não encontrada.");
   const durationMin = Math.max(1, Math.min(120, Math.round(minutes)));
@@ -174,7 +177,7 @@ export async function logMobility(slug: string, minutes: number): Promise<Action
 }
 
 export async function deleteMobilityLog(id: string): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   const parsedId = parse(zUuid, id);
   if (!parsedId.ok) return fail(parsedId.error);
   await db.delete(mobilityLogs).where(and(eq(mobilityLogs.id, parsedId.data), eq(mobilityLogs.userId, user.id)));

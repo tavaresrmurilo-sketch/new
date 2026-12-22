@@ -1,7 +1,8 @@
 import { and, desc, eq, gt, isNull, max } from "drizzle-orm";
 import { NextRequest } from "next/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { loginAction, registerAction, requestResetAction, resendPendingVerification } from "@/app/(auth)/actions";
+import { requestCodeAction } from "@/app/(auth)/acesso-actions";
+import { loginAction, requestResetAction } from "@/app/(auth)/actions";
 import { sendAdminTestEmail, testEmailConnection } from "@/app/admin/actions";
 import { GET as cronReminders } from "@/app/api/cron/reminders/route";
 import { GET as diagnosticsRoute } from "@/app/api/test/email/route";
@@ -13,8 +14,8 @@ import { db } from "@/lib/db";
 import { emailLog, emailTokens, incidents, users } from "@/lib/db/schema";
 import { DELIVERY_LOOKUPS_PER_RUN, syncEmailDeliveries } from "@/lib/email/provider-status";
 import { RETRY_DELAY_MS, sendEmail } from "@/lib/email/send";
-import { actAs, createUser, expectRedirect, form, freshIp, signOut, signupForm, type TestUser, makeAdmin } from "./helpers";
-import { request } from "./request";
+import { actAs, createUser, form, formToken, freshIp, signOut, type TestUser, makeAdmin } from "./helpers";
+import { request, settled } from "./request";
 
 /**
  * Envio real pela Brevo com a API simulada: o que o app manda, o que guarda e como reage a cada
@@ -232,29 +233,18 @@ describe("links de uso único quando o envio falha", () => {
 });
 
 describe("telas quando o envio falha", () => {
-  it("cadastro: a tela de espera avisa que o e-mail não saiu (igual para conta nova e e-mail já cadastrado)", async () => {
+  it("código de acesso: se o e-mail não sai, a tela avisa e dá para pedir outro na mesma hora", async () => {
+    signOut();
+    request.ip = freshIp();
+    const ask = (email: string) => requestCodeAction(form({ email, formToken: formToken(), website: "" }));
+    const email = realEmail("codigo");
     respond = () => json(500, { message: "Internal error" });
-    signOut();
-    request.ip = freshIp();
-    const email = realEmail("cadastro");
-    await expectRedirect(registerAction(signupForm({ email })), "/confirme-seu-email?envio=falhou");
-    signOut();
-    request.ip = freshIp();
-    await expectRedirect(registerAction(signupForm({ email, password: "outra-senha-123" })), "/confirme-seu-email?envio=falhou");
-
-    // Com o provedor de volta, "Reenviar o link" funciona.
-    respond = () => accepted(4);
+    expect(await ask(email)).toMatchObject({ ok: false, error: expect.stringMatching(/Não foi possível enviar o código agora/) });
     calls = [];
-    expect(await resendPendingVerification()).toMatchObject({ ok: true });
+    respond = () => accepted(4);
+    expect(await ask(email)).toMatchObject({ ok: true });
     expect(sends()).toHaveLength(1);
-    expect(sends()[0]!.body?.subject).toBe("Confirme seu e-mail no PROJECT 2027");
-  });
-
-  it("cadastro com o envio funcionando vai para a tela normal", async () => {
-    signOut();
-    request.ip = freshIp();
-    await expectRedirect(registerAction(signupForm({ email: realEmail("cadastro") })), "/confirme-seu-email");
-    expect(sends()).toHaveLength(1);
+    expect(sends()[0]!.body?.subject).toMatch(/^\d{6} é o seu código do PROJECT 2027$/);
   });
 
   it("login de conta não confirmada: diz a verdade sobre o envio do novo link", async () => {
@@ -272,8 +262,12 @@ describe("telas quando o envio falha", () => {
     respond = () => json(500, {});
     request.ip = freshIp();
     const failed = await requestResetAction(form({ email: user.email }));
+    await settled();
+    expect(await lastLog()).toMatchObject({ kind: "nova_senha", status: "erro" });
     respond = () => accepted(6);
     const sent = await requestResetAction(form({ email: user.email }));
+    await settled();
+    expect(await lastLog()).toMatchObject({ kind: "nova_senha", status: "enviado" });
     const missing = await requestResetAction(form({ email: realEmail("ninguem") }));
     expect(failed).toEqual(sent);
     expect(missing).toEqual(sent);

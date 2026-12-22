@@ -1,10 +1,12 @@
 import "server-only";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
+import { sealFor } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
 import { aiPendingActions, events, exercises, profiles, restDays, tasks, type AssistantActionView, type MealSlot, type Profile } from "@/lib/db/schema";
 import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
-import { addPlanItemFor, createPlanFor, planItemFrom, planSchema } from "@/lib/training/plan-mutations";
+import { PLANS_FULL } from "@/lib/limits";
+import { addPlanItemFor, createPlanFor, planItemFrom, planSchema, roomForPlans } from "@/lib/training/plan-mutations";
 import { importTemplateSet } from "@/lib/training/service";
 import { findTemplateSet } from "@/lib/training/templates";
 import { addMemory } from "./memory";
@@ -98,9 +100,10 @@ export async function createPendingAction<T extends ActionType>(
   summary: string,
   items?: string[],
 ): Promise<AssistantActionView> {
+  const seal = sealFor(userId);
   const [row] = await db
     .insert(aiPendingActions)
-    .values({ userId, conversationId, type, payload: payload as Record<string, unknown>, summary: summary.slice(0, 300) })
+    .values({ userId, conversationId, type, payload: seal(payload as Record<string, unknown>), summary: seal(summary.slice(0, 300)) })
     .returning({ id: aiPendingActions.id });
   return { id: row.id, type, summary, status: "pendente", ...(items?.length ? { items: items.slice(0, 30) } : {}) };
 }
@@ -147,8 +150,8 @@ async function execute(userId: string, profile: Profile, type: string, payload: 
       const p = PAYLOADS.descanso.parse(payload);
       await db
         .insert(restDays)
-        .values({ userId, date: p.date, type: p.type, notes: p.notes })
-        .onConflictDoUpdate({ target: [restDays.userId, restDays.date], set: { type: p.type, notes: p.notes } });
+        .values({ userId, date: p.date, type: p.type, notes: sealFor(userId)(p.notes) })
+        .onConflictDoUpdate({ target: [restDays.userId, restDays.date], set: { type: p.type, notes: sealFor(userId)(p.notes) } });
       return { ok: true, message: "Dia de descanso marcado." };
     }
     case "memoria": {
@@ -160,6 +163,7 @@ async function execute(userId: string, profile: Profile, type: string, payload: 
     }
     case "ficha": {
       const p = PAYLOADS.ficha.parse(payload);
+      if (!(await roomForPlans(userId))) return { ok: false, error: PLANS_FULL };
       if (p.templateSet) {
         const set = findTemplateSet(p.templateSet);
         if (!set) return { ok: false, error: "Plano pronto não encontrado." };
@@ -206,33 +210,33 @@ async function execute(userId: string, profile: Profile, type: string, payload: 
 }
 
 export async function confirmPendingAction(userId: string, profile: Profile, id: string): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
-  const [action] = await db
-    .select()
-    .from(aiPendingActions)
-    .where(and(eq(aiPendingActions.id, id), eq(aiPendingActions.userId, userId)))
-    .limit(1);
+  const own = and(eq(aiPendingActions.id, id), eq(aiPendingActions.userId, userId));
+  const [action] = await db.select().from(aiPendingActions).where(own).limit(1);
   if (!action) return { ok: false, error: "Ação não encontrada." };
   if (action.status !== "pendente") return { ok: false, error: action.status === "confirmada" ? "Essa ação já foi confirmada." : "Essa ação não está mais disponível." };
   if (Date.now() - action.createdAt.getTime() > ACTION_TTL_MS) {
-    await db.update(aiPendingActions).set({ status: "expirada", resolvedAt: new Date() }).where(eq(aiPendingActions.id, id));
+    await db.update(aiPendingActions).set({ status: "expirada", resolvedAt: new Date() }).where(own);
     return { ok: false, error: "A proposta expirou. Peça de novo ao assistente." };
   }
+  // Abre antes de marcar: se o conteúdo não abrir, a proposta continua como estava.
+  const payload = action.payload.open(userId);
+  const seal = sealFor(userId);
   // Marca antes de executar para evitar execução dupla (dois toques rápidos).
   const claimed = await db
     .update(aiPendingActions)
     .set({ status: "executando" })
-    .where(and(eq(aiPendingActions.id, id), eq(aiPendingActions.status, "pendente")))
+    .where(and(own, eq(aiPendingActions.status, "pendente")))
     .returning({ id: aiPendingActions.id });
   if (claimed.length === 0) return { ok: false, error: "Essa ação já está sendo processada." };
   try {
-    const result = await execute(userId, profile, action.type, action.payload);
+    const result = await execute(userId, profile, action.type, payload);
     await db
       .update(aiPendingActions)
-      .set({ status: result.ok ? "confirmada" : "falhou", result: result.ok ? result.message : result.error, resolvedAt: new Date() })
-      .where(eq(aiPendingActions.id, id));
+      .set({ status: result.ok ? "confirmada" : "falhou", result: seal(result.ok ? result.message : result.error), resolvedAt: new Date() })
+      .where(own);
     return result;
   } catch {
-    await db.update(aiPendingActions).set({ status: "falhou", result: "Dados inválidos.", resolvedAt: new Date() }).where(eq(aiPendingActions.id, id));
+    await db.update(aiPendingActions).set({ status: "falhou", result: seal("Dados inválidos."), resolvedAt: new Date() }).where(own);
     return { ok: false, error: "Não foi possível executar essa ação." };
   }
 }
@@ -257,7 +261,7 @@ export async function getActionStatuses(userId: string, ids: string[]): Promise<
   for (const r of rows) {
     let status = (r.status === "executando" ? "pendente" : r.status) as AssistantActionView["status"];
     if (status === "pendente" && Date.now() - r.createdAt.getTime() > ACTION_TTL_MS) status = "expirada";
-    map.set(r.id, { status, result: r.result });
+    map.set(r.id, { status, result: r.result?.open(userId) ?? null });
   }
   return map;
 }

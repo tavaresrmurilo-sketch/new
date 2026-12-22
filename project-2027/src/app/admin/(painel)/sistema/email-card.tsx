@@ -10,6 +10,7 @@ import { sendAdminTestEmail, testEmailConnection } from "../../actions";
 const KIND_LABEL: Record<string, string> = {
   verificacao: "Confirmação de e-mail",
   conta_existente: "Aviso de conta existente",
+  seguranca: "Aviso de segurança",
   nova_senha: "Nova senha",
   senha_alterada: "Senha alterada",
   responsavel: "Autorização do responsável",

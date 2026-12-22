@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
+import { internalPath } from "@/lib/internal-path";
 
 /**
  * Markdown mínimo e seguro para as respostas do assistente (sem HTML bruto):
@@ -33,9 +34,10 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
       const close = token.indexOf("](");
       const label = token.slice(1, close);
       const href = token.slice(close + 2, -1);
-      if (href.startsWith("/") && !href.startsWith("//")) {
+      const internal = internalPath(href);
+      if (internal) {
         out.push(
-          <Link key={key} href={href} className="font-medium text-accent-bright underline decoration-accent/40 underline-offset-[3px] hover:decoration-accent-bright">
+          <Link key={key} href={internal} className="font-medium text-accent-bright underline decoration-accent/40 underline-offset-[3px] hover:decoration-accent-bright">
             {label}
           </Link>,
         );

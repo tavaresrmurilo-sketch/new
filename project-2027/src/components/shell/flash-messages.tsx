@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 const MESSAGES: Record<string, Record<string, string>> = {
   email: { confirmado: "E-mail confirmado. Obrigado!" },
+  acesso: { renovado: "E-mail confirmado. Por segurança, a senha antiga e os outros aparelhos desta conta foram desligados. Se quiser, crie uma senha em Ajustes." },
   senha: { alterada: "Senha alterada. Os outros aparelhos foram desconectados." },
   bemvindo: { "1": "Conta pronta! Ajuste objetivos, rotina e alimentação quando quiser, em Ajustes." },
 };

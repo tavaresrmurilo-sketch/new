@@ -5,10 +5,11 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { trackFeature } from "@/lib/activity";
 import { done, fail, parse, revalidateApp, type ActionResult } from "@/lib/actions";
-import { getContext } from "@/lib/context";
+import { getActionContext } from "@/lib/context";
 import { getActiveSession, getLastPerformance, getPreviousBests } from "@/lib/data/training";
 import { db } from "@/lib/db";
 import { exercises, workoutPlans, workoutSessions, workoutSets } from "@/lib/db/schema";
+import { PLAN_ITEMS_FULL, PLANS_FULL } from "@/lib/limits";
 import { CATEGORY_LABEL, MUSCLE_GROUP_LABEL } from "@/lib/training/exercise-library";
 import {
   addPlanItemFor,
@@ -23,6 +24,7 @@ import {
   planSchema,
   removePlanItemFor,
   replacePlanItemExerciseFor,
+  roomForPlans,
   setPlanActiveFor,
   syncGymDaysFor,
   targetForMeasure,
@@ -39,7 +41,7 @@ import { findTemplateSet, templateSetFor } from "@/lib/training/templates";
 import { formToObject, isUuid, zIntIn, zOptionalText, zUuid } from "@/lib/validation";
 
 async function actor(): Promise<{ userId: string; actor: Actor }> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   return { userId: user.id, actor: { kind: "atleta", name: user.name } };
 }
 
@@ -47,7 +49,7 @@ async function actor(): Promise<{ userId: string; actor: Actor }> {
 
 /** Inicia um treino (da ficha ou livre). Se já houver um em andamento, volta para ele. */
 export async function startSession(planId?: string | null): Promise<ActionResult> {
-  const { user, today } = await getContext();
+  const { user, today } = await getActionContext();
   const active = await getActiveSession(user.id);
   if (active) redirect(`/treino/sessao/${active.id}`);
   const opened = await openSessionForPlan(user.id, planId ?? null, today);
@@ -162,7 +164,7 @@ const exerciseDoneSchema = z.object({
  * aberto, abre o treino da ficha no primeiro toque (a ficha não muda). Devolve o treino usado.
  */
 export async function setExerciseDone(input: { sessionId?: string | null; planId?: string | null; position: number; done: boolean }): Promise<ActionResult<{ sessionId: string }>> {
-  const { user, today } = await getContext();
+  const { user, today } = await getActionContext();
   const parsed = parse(exerciseDoneSchema, input);
   if (!parsed.ok) return fail(parsed.error);
   let sessionId = parsed.data.sessionId ?? null;
@@ -424,6 +426,7 @@ export async function createPlan(formData: FormData): Promise<ActionResult> {
   const { userId, actor: a } = await actor();
   const parsed = parse(planSchema, formToObject(formData, ["weekdays"]));
   if (!parsed.ok) return fail(parsed.error);
+  if (!(await roomForPlans(userId))) return fail(PLANS_FULL);
   const id = await createPlanFor(userId, a, parsed.data);
   await syncGymDaysFor(userId);
   revalidateApp();
@@ -454,6 +457,7 @@ export async function togglePlanActive(planId: string, active: boolean): Promise
 export async function duplicatePlan(planId: string): Promise<ActionResult> {
   const { userId, actor: a } = await actor();
   if (!isUuid(planId)) return fail("Ficha não encontrada.");
+  if (!(await roomForPlans(userId))) return fail(PLANS_FULL);
   const id = await duplicatePlanFor(userId, a, planId);
   if (!id) return fail("Ficha não encontrada.");
   await trackFeature(userId, "ficha_duplicada");
@@ -479,7 +483,7 @@ export async function addPlanItem(formData: FormData): Promise<ActionResult> {
   const parsed = planItemFrom(formToObject(formData));
   if (!parsed.ok) return fail(parsed.error);
   const result = await addPlanItemFor(userId, a, planId.data, exercise, parsed.data);
-  if (result !== "ok") return fail(result === "plan" ? "Ficha não encontrada." : "Exercício não encontrado.");
+  if (result !== "ok") return fail(result === "full" ? PLAN_ITEMS_FULL : result === "plan" ? "Ficha não encontrada." : "Exercício não encontrado.");
   revalidateApp();
   return done("Exercício adicionado à ficha.");
 }
@@ -499,7 +503,8 @@ export async function updatePlanItem(formData: FormData): Promise<ActionResult> 
 export async function duplicatePlanItem(itemId: string): Promise<ActionResult> {
   const { userId, actor: a } = await actor();
   if (!isUuid(itemId)) return fail("Item não encontrado.");
-  if (!(await duplicatePlanItemFor(userId, a, itemId))) return fail("Item não encontrado.");
+  const result = await duplicatePlanItemFor(userId, a, itemId);
+  if (result !== "ok") return fail(result === "full" ? PLAN_ITEMS_FULL : "Item não encontrado.");
   revalidateApp();
   return done("Exercício duplicado logo abaixo.");
 }
@@ -535,10 +540,11 @@ export async function movePlanItem(itemId: string, direction: "up" | "down"): Pr
 
 /** Cria as fichas de um plano pronto (ou do recomendado para o local e o nível do perfil). */
 export async function importSuggestedPlans(setKey?: string | null): Promise<ActionResult> {
-  const { user, profile } = await getContext();
+  const { user, profile } = await getActionContext();
   const set =
     (typeof setKey === "string" && setKey ? findTemplateSet(setKey) : null) ??
     templateSetFor(profile.trainingPlace, profile.experienceLevel);
+  if (!(await roomForPlans(user.id))) return fail(PLANS_FULL);
   const count = await importTemplateSet(user.id, set, profile.gymDays);
   await syncGymDaysFor(user.id);
   revalidateApp();

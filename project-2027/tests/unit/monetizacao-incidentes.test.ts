@@ -16,6 +16,7 @@ const calm = {
   dbBytes: 50 * 1024 * 1024,
   emailConfigured: true,
   emailErrors24h: 0,
+  copies: { keys: "conferida", databaseAgeDays: 2 } as Parameters<typeof evaluateSignals>[0]["copies"],
 };
 
 describe("monitoramento de incidentes", () => {
@@ -34,6 +35,17 @@ describe("monitoramento de incidentes", () => {
     expect(kinds({ dbBytes: 430 * 1024 * 1024 })).toEqual(["armazenamento:aviso"]);
     expect(kinds({ dbBytes: 500 * 1024 * 1024 })).toEqual(["armazenamento:grave"]);
     expect(kinds({ emailErrors24h: 6 })).toEqual(["email:aviso"]);
+    expect(kinds({ copies: { keys: "conferida", databaseAgeDays: 8 } })).toEqual(["copias:aviso"]);
+  });
+
+  it("cópias de segurança: diz o que falta e some quando está em dia", () => {
+    const detail = (copies: (typeof calm)["copies"]) => evaluateSignals({ ...calm, copies })[0]?.detail;
+    expect(detail({ keys: "nenhuma", databaseAgeDays: null })).toMatch(/Falta uma cópia conferida das chaves.*Ainda não há cópia do banco/);
+    expect(detail({ keys: "desatualizada", databaseAgeDays: 1 })).toMatch(/^As chaves do servidor mudaram/);
+    expect(detail({ keys: "conferida", databaseAgeDays: 30 })).toMatch(/^A última cópia do banco foi há 30 dias/);
+    expect(detail({ keys: "conferida", databaseAgeDays: 7 })).toBeUndefined();
+    // Sem a chave de dados no servidor não há como criar cópias: nenhum aviso.
+    expect(detail(null)).toBeUndefined();
   });
 
   it("sem agendador configurado ou sem e-mail, esses sinais não contam", () => {

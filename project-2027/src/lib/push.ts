@@ -1,9 +1,10 @@
 import "server-only";
-import { and, eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { sendNotification, setVapidDetails, type WebPushError } from "web-push";
 import { db } from "@/lib/db";
 import { pushSubscriptions } from "@/lib/db/schema";
 import { vapidConfig } from "@/lib/env";
+import { LIMITS } from "@/lib/limits";
 import { recordApiUsage } from "@/lib/usage";
 
 /** `snooze`: mostra o botão "Adiar 30 min" (onde o navegador permite ações na notificação). */
@@ -32,17 +33,26 @@ function configure(): boolean {
 
 export type SubscriptionInput = { endpoint: string; keys: { p256dh: string; auth: string } };
 
-export async function saveSubscription(userId: string, sub: SubscriptionInput, userAgent: string | null, previousEndpoint?: string | null): Promise<void> {
+export async function saveSubscription(session: { userId: string; sessionId: string }, sub: SubscriptionInput, userAgent: string | null, previousEndpoint?: string | null): Promise<void> {
+  const { userId, sessionId } = session;
   if (previousEndpoint && previousEndpoint !== sub.endpoint) {
     await db.delete(pushSubscriptions).where(and(eq(pushSubscriptions.endpoint, previousEndpoint), eq(pushSubscriptions.userId, userId)));
   }
   await db
     .insert(pushSubscriptions)
-    .values({ userId, endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth, userAgent: userAgent?.slice(0, 300) ?? null })
+    .values({ userId, sessionId, endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth, userAgent: userAgent?.slice(0, 300) ?? null })
     .onConflictDoUpdate({
       target: pushSubscriptions.endpoint,
-      set: { userId, p256dh: sub.keys.p256dh, auth: sub.keys.auth, userAgent: userAgent?.slice(0, 300) ?? null, failureCount: 0 },
+      set: { userId, sessionId, p256dh: sub.keys.p256dh, auth: sub.keys.auth, userAgent: userAgent?.slice(0, 300) ?? null, failureCount: 0 },
     });
+  // Cada lembrete vai para todos os aparelhos: sem teto, uma conta multiplicaria os envios à vontade.
+  const extra = await db
+    .select({ id: pushSubscriptions.id })
+    .from(pushSubscriptions)
+    .where(and(eq(pushSubscriptions.userId, userId), ne(pushSubscriptions.endpoint, sub.endpoint)))
+    .orderBy(desc(sql`greatest(${pushSubscriptions.createdAt}, ${pushSubscriptions.lastSuccessAt})`))
+    .offset(LIMITS.pushDevices - 1);
+  if (extra.length > 0) await db.delete(pushSubscriptions).where(inArray(pushSubscriptions.id, extra.map((s) => s.id)));
 }
 
 export async function removeSubscription(userId: string, endpoint: string): Promise<void> {

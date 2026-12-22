@@ -17,6 +17,8 @@ async function streamed(page: Page): Promise<void> {
 
 export const test = base.extend<{ failOnPageError: void }>({
   page: async ({ page }, provide) => {
+    const session = async () => (await page.context().cookies()).find((c) => c.name === "p27_session")?.value;
+    const before = await session();
     const goto = page.goto.bind(page);
     const reload = page.reload.bind(page);
     page.goto = async (...args: Parameters<Page["goto"]>) => {
@@ -30,6 +32,10 @@ export const test = base.extend<{ failOnPageError: void }>({
       return response;
     };
     await provide(page);
+    // A verificação do painel troca o cookie da sessão (um cookie copiado antes deixa de valer): os
+    // próximos testes, que partem da sessão salva, continuam com o novo.
+    const after = await session();
+    if (before && after && after !== before) await page.context().storageState({ path: E2E.storageState });
   },
   failOnPageError: [
     async ({ page }, use) => {

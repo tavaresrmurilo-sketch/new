@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gt } from "drizzle-orm";
+import { and, count, desc, eq } from "drizzle-orm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -7,6 +7,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ActionButton, ConfirmButton } from "@/components/ui/confirm-button";
 import { PageHeader } from "@/components/ui/page-header";
 import { requireAdmin } from "@/lib/admin/auth";
+import { liveSession } from "@/lib/auth/session";
 import { activityDays } from "@/lib/admin/metrics";
 import { db } from "@/lib/db";
 import { adminAuditLog, guardianLinks, oauthAccounts, pushSubscriptions, sessions, subscriptionEvents, users } from "@/lib/db/schema";
@@ -35,7 +36,7 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/usuari
   const [u] = await db.select().from(users).where(eq(users.id, id)).limit(1);
   if (!u) notFound();
   const [[live], logins, [devices], days30, history] = await Promise.all([
-    db.select({ n: count() }).from(sessions).where(and(eq(sessions.userId, u.id), gt(sessions.expiresAt, new Date()))),
+    db.select({ n: count() }).from(sessions).where(and(eq(sessions.userId, u.id), liveSession())),
     db.select({ provider: oauthAccounts.provider, createdAt: oauthAccounts.createdAt }).from(oauthAccounts).where(eq(oauthAccounts.userId, u.id)),
     db.select({ n: count() }).from(pushSubscriptions).where(eq(pushSubscriptions.userId, u.id)),
     activityDays(u.id, 30),

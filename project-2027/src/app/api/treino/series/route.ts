@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { takeAction } from "@/lib/action-quota";
 import { getSession } from "@/lib/auth/session";
+import { sameOrigin } from "@/lib/same-origin";
 import { setWriteSchema, writeSessionSets } from "@/lib/training/session-writes";
 import { isUuid } from "@/lib/validation";
 
@@ -10,17 +12,6 @@ const bodySchema = z.object({
   sessionId: z.string().refine(isUuid),
   sets: z.array(setWriteSchema).max(200),
 });
-
-/** Só aceita chamadas do próprio site (o cookie de sessão já é SameSite=Lax). */
-function sameOrigin(request: Request): boolean {
-  const origin = request.headers.get("origin");
-  if (!origin) return true;
-  try {
-    return new URL(origin).host === new URL(request.url).host || new URL(origin).host === request.headers.get("host");
-  } catch {
-    return false;
-  }
-}
 
 /**
  * Salvamento ao fechar o app ou trocar de aba: a tela do treino manda aqui (com keepalive, que o
@@ -41,6 +32,7 @@ export async function POST(request: Request) {
   }
   const parsed = bodySchema.safeParse(raw);
   if (!parsed.success) return NextResponse.json({ error: "Dados inválidos." }, { status: 400 });
+  if (!(await takeAction(session.user.id))) return NextResponse.json({ error: "Limite diário de alterações atingido." }, { status: 429 });
   const result = await writeSessionSets(session.user.id, parsed.data.sessionId, parsed.data.sets);
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: 409 });
   return NextResponse.json({ ok: true, saved: result.data.saved });

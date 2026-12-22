@@ -11,6 +11,7 @@ import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool } from "pg";
+import { currentKeyId, dataKeyProblem, encryptionMode } from "../src/lib/data-crypto";
 import { poolOptions } from "../src/lib/db/pool";
 import * as schema from "../src/lib/db/schema";
 import { computeRecipeTags, recipeTraits } from "../src/lib/nutrition/engine";
@@ -30,6 +31,15 @@ async function main() {
   const close = () => pool.end();
   await migrate(db, { migrationsFolder });
   console.log("[migrate] migrations aplicadas");
+
+  // Uma versão sem a chave dos dados deixaria conteúdo ilegível no ar: melhor não publicar.
+  if (process.env.VERCEL_ENV === "production") {
+    const problem = dataKeyProblem(await db.select().from(schema.dataKeys));
+    if (problem) throw new Error(problem);
+  }
+  // A partir desta versão a chave atual abre dados novos: fica registrada como em uso.
+  const kid = encryptionMode() === "ativa" ? currentKeyId() : null;
+  if (kid) await db.insert(schema.dataKeys).values({ kid }).onConflictDoUpdate({ target: schema.dataKeys.kid, set: { retiredAt: null } });
 
   // Biblioteca de exercícios (user_id = null).
   for (const ex of EXERCISE_LIBRARY) {

@@ -104,7 +104,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Toque em “Salvar” para criar as fichas.",
     ],
     tips: [
-      "A foto é lida no próprio celular (sem enviar a imagem para ninguém). Fotos nítidas, retas e bem iluminadas dão melhor resultado.",
+      "A foto e o PDF são lidos no próprio celular (sem enviar o arquivo para ninguém). Fotos nítidas, retas e bem iluminadas dão melhor resultado.",
       "Nada é salvo antes da sua revisão.",
       "Com o assistente de IA ativo e permitido para você, também dá para pedir a leitura por IA.",
     ],

@@ -49,9 +49,9 @@ describe("configuração inicial personalizada", () => {
       allergies: ["amendoim"],
       dislikes: ["jiló", "quiabo"],
       hydrationGoalMl: 2500,
-      limitations: "Dor leve no joelho direito",
       prepStartDate: today(),
     });
+    expect(p.limitations?.open(user.id)).toBe("Dor leve no joelho direito");
     // Lembretes ajustados à rotina: alongar 1 h e revisar hábitos 2h30 antes de dormir.
     expect(p.notificationPrefs).toMatchObject({ stretchTime: "22:00", habitsTime: "20:30" });
 

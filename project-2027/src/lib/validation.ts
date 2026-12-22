@@ -89,6 +89,34 @@ export function splitList(value: string | null | undefined, max = 40): string[] 
   ].slice(0, max);
 }
 
+/**
+ * Tira o caractere nulo dos textos recebidos: nenhum teclado o digita, e o Postgres recusa a gravação
+ * inteira quando ele aparece (viraria um erro interno em vez de uma resposta comum).
+ */
+export function withoutNul(value: unknown, depth = 0): unknown {
+  if (typeof value === "string") return value.includes("\0") ? value.replaceAll("\0", "") : value;
+  // Nenhum formulário tem tantos níveis: o que passar disso é recusado pela validação, sem percorrer.
+  if (value === null || typeof value !== "object" || depth > 10) return value;
+  if (Array.isArray(value)) return value.map((item) => withoutNul(item, depth + 1));
+  if (Object.getPrototypeOf(value) !== Object.prototype) return value;
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, withoutNul(item, depth + 1)]));
+}
+
+/** Corpo JSON de um pedido às APIs. null: não é JSON ou passa do tamanho que o app envia. */
+export async function readJson(request: Request, maxLength = 20_000): Promise<unknown> {
+  try {
+    const text = await request.text();
+    return text.length > maxLength ? null : withoutNul(JSON.parse(text));
+  } catch {
+    return null;
+  }
+}
+
+/** Texto fixo escolhido por um valor do endereço ("?google=erro"): só vale o que está na lista. */
+export function pick<T>(options: Record<string, T>, key: unknown): T | undefined {
+  return typeof key === "string" && Object.hasOwn(options, key) ? options[key] : undefined;
+}
+
 export function firstIssue(error: z.ZodError): string {
   return error.issues[0]?.message ?? "Dados inválidos.";
 }

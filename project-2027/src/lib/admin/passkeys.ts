@@ -11,7 +11,7 @@ import {
 } from "@simplewebauthn/server";
 import { and, count, desc, eq, gt, isNull, lt } from "drizzle-orm";
 import { z } from "zod";
-import { isRateLimited, recordAttempt } from "@/lib/auth/rate-limit";
+import { type Attempt, overLimit, startAttempt, takeSlot } from "@/lib/auth/rate-limit";
 import { hashToken } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { adminPasskeys, webauthnChallenges } from "@/lib/db/schema";
@@ -67,12 +67,16 @@ const registrationSchema = z.object({
   response: z.object({ clientDataJSON: b64(8192), attestationObject: b64(65_536), transports: z.array(z.string().max(30)).max(10).default([]) }),
 });
 
-async function blocked(sessionId: string): Promise<boolean> {
-  return isRateLimited(failureKey(sessionId), LIMITS.failures, LIMITS.failureMinutes);
+const failureLimit = (sessionId: string) => [{ key: failureKey(sessionId), limit: LIMITS.failures, minutes: LIMITS.failureMinutes }];
+
+/** Pode pedir um desafio? Sem erros demais nesta sessão e dentro dos pedidos por hora. */
+async function mayAsk(sessionId: string): Promise<boolean> {
+  return !(await overLimit(db, failureLimit(sessionId), false)) && takeSlot(challengeKey(sessionId), LIMITS.challengesPerHour, 60);
 }
 
-async function reject(sessionId: string, reason: PasskeyFailure): Promise<{ ok: false; reason: PasskeyFailure; error: string }> {
-  if (reason !== "bloqueado" && reason !== "limite" && reason !== "duplicada") await recordAttempt(failureKey(sessionId), false);
+/** A tentativa já conta como erro; "limite" e "duplicada" são só avisos e saem da contagem. */
+async function reject(reason: PasskeyFailure, attempt?: Attempt): Promise<{ ok: false; reason: PasskeyFailure; error: string }> {
+  if (attempt && (reason === "limite" || reason === "duplicada")) await attempt.cancel();
   return { ok: false, reason, error: MESSAGES[reason] };
 }
 
@@ -90,7 +94,6 @@ async function saveChallenge(userId: string, sessionId: string, purpose: Passkey
     .insert(webauthnChallenges)
     .values({ sessionId, purpose, ...values })
     .onConflictDoUpdate({ target: [webauthnChallenges.sessionId, webauthnChallenges.purpose], set: values });
-  await recordAttempt(challengeKey(sessionId), true);
 }
 
 /**
@@ -129,9 +132,9 @@ export async function passkeyRegistrationOptions(
   sessionId: string,
   now = new Date(),
 ): Promise<PasskeyResult<{ options: PublicKeyCredentialCreationOptionsJSON }>> {
-  if ((await blocked(sessionId)) || (await isRateLimited(challengeKey(sessionId), LIMITS.challengesPerHour, 60, { success: true }))) return reject(sessionId, "bloqueado");
+  if (!(await mayAsk(sessionId))) return reject("bloqueado");
   const existing = await activePasskeys(user.id);
-  if (existing.length >= MAX_PASSKEYS) return reject(sessionId, "limite");
+  if (existing.length >= MAX_PASSKEYS) return reject("limite");
   const rp = relyingParty();
   const options = await generateRegistrationOptions({
     rpName: rp.name,
@@ -157,12 +160,13 @@ export async function registerPasskey(
   label: unknown,
   now = new Date(),
 ): Promise<PasskeyResult<{ id: string; label: string; synced: boolean }>> {
-  if (await blocked(sessionId)) return reject(sessionId, "bloqueado");
+  const attempt = await startAttempt(failureLimit(sessionId));
+  if (!attempt) return reject("bloqueado");
   const parsed = registrationSchema.safeParse(raw);
-  if (!parsed.success) return reject(sessionId, "formato");
+  if (!parsed.success) return reject("formato", attempt);
   const response = parsed.data as RegistrationResponseJSON;
   const challenge = await consumeChallenge(userId, sessionId, "cadastro", response.response.clientDataJSON, now);
-  if (!challenge) return reject(sessionId, "desafio");
+  if (!challenge) return reject("desafio", attempt);
 
   const rp = relyingParty();
   let info;
@@ -175,18 +179,18 @@ export async function registerPasskey(
       requireUserVerification: true,
       supportedAlgorithmIDs: ALGORITHMS,
     });
-    if (!result.verified || !result.registrationInfo.userVerified) return reject(sessionId, "verificacao");
+    if (!result.verified || !result.registrationInfo.userVerified) return reject("verificacao", attempt);
     info = result.registrationInfo;
   } catch {
     // O motivo técnico não vai para a tela nem para os registros (a mensagem traz o desafio).
-    return reject(sessionId, "verificacao");
+    return reject("verificacao", attempt);
   }
 
   const [{ n }] = (await db
     .select({ n: count() })
     .from(adminPasskeys)
     .where(and(eq(adminPasskeys.userId, userId), isNull(adminPasskeys.revokedAt)))) as [{ n: number }];
-  if (n >= MAX_PASSKEYS) return reject(sessionId, "limite");
+  if (n >= MAX_PASSKEYS) return reject("limite", attempt);
   // Informado pelo aparelho: a passkey já está copiada para a conta dele (iCloud, Google...).
   const synced = info.credentialBackedUp;
   const [created] = await db
@@ -205,8 +209,9 @@ export async function registerPasskey(
     })
     .onConflictDoNothing({ target: adminPasskeys.credentialId })
     .returning({ id: adminPasskeys.id, label: adminPasskeys.label });
-  if (!created) return reject(sessionId, "duplicada");
+  if (!created) return reject("duplicada", attempt);
   // Cadastrar também provou a identidade agora (Face ID, digital ou PIN).
+  await attempt.succeeded();
   await markSessionVerified(userId, sessionId, now);
   return { ok: true, ...created, synced };
 }
@@ -214,7 +219,7 @@ export async function registerPasskey(
 /* ------------------------------- Verificação ------------------------------ */
 
 export async function passkeyAuthenticationOptions(userId: string, sessionId: string, now = new Date()): Promise<PasskeyResult<{ options: PublicKeyCredentialRequestOptionsJSON }>> {
-  if ((await blocked(sessionId)) || (await isRateLimited(challengeKey(sessionId), LIMITS.challengesPerHour, 60, { success: true }))) return reject(sessionId, "bloqueado");
+  if (!(await mayAsk(sessionId))) return reject("bloqueado");
   const passkeys = await activePasskeys(userId);
   if (passkeys.length === 0) return { ok: false, reason: "credencial", error: MESSAGES.credencial };
   const options = await generateAuthenticationOptions({
@@ -228,18 +233,19 @@ export async function passkeyAuthenticationOptions(userId: string, sessionId: st
 }
 
 export async function verifyPasskey(userId: string, sessionId: string, raw: unknown, now = new Date()): Promise<PasskeyResult<{ id: string; label: string }>> {
-  if (await blocked(sessionId)) return reject(sessionId, "bloqueado");
+  const attempt = await startAttempt(failureLimit(sessionId));
+  if (!attempt) return reject("bloqueado");
   const parsed = authenticationSchema.safeParse(raw);
-  if (!parsed.success) return reject(sessionId, "formato");
+  if (!parsed.success) return reject("formato", attempt);
   const response = parsed.data as AuthenticationResponseJSON;
   const challenge = await consumeChallenge(userId, sessionId, "verificacao", response.response.clientDataJSON, now);
-  if (!challenge) return reject(sessionId, "desafio");
+  if (!challenge) return reject("desafio", attempt);
 
   // A credencial precisa ser desta conta e não estar revogada: a passkey de outra pessoa não serve.
   const passkey = (await activePasskeys(userId)).find((p) => p.credentialId === response.id);
-  if (!passkey) return reject(sessionId, "credencial");
+  if (!passkey) return reject("credencial", attempt);
   const handle = response.response.userHandle;
-  if (handle && handle !== Buffer.from(userHandle(userId)).toString("base64url")) return reject(sessionId, "credencial");
+  if (handle && handle !== Buffer.from(userHandle(userId)).toString("base64url")) return reject("credencial", attempt);
 
   const rp = relyingParty();
   let newCounter: number;
@@ -253,12 +259,12 @@ export async function verifyPasskey(userId: string, sessionId: string, raw: unkn
       requireUserVerification: true,
       credential: { id: passkey.credentialId, publicKey: new Uint8Array(Buffer.from(passkey.publicKey, "base64url")), counter: passkey.counter, transports: passkey.transports },
     });
-    if (!result.verified || !result.authenticationInfo.userVerified) return reject(sessionId, "verificacao");
+    if (!result.verified || !result.authenticationInfo.userVerified) return reject("verificacao", attempt);
     newCounter = result.authenticationInfo.newCounter;
     synced = result.authenticationInfo.credentialBackedUp;
   } catch (error) {
     // Contador que não avança: a mesma chave pode estar em dois lugares (aparelho clonado).
-    return reject(sessionId, error instanceof Error && /counter/i.test(error.message) ? "clonagem" : "verificacao");
+    return reject(error instanceof Error && /counter/i.test(error.message) ? "clonagem" : "verificacao", attempt);
   }
 
   // Só libera se o aparelho continua autorizado e ninguém usou o mesmo contador no meio do caminho.
@@ -267,8 +273,8 @@ export async function verifyPasskey(userId: string, sessionId: string, raw: unkn
     .set({ counter: newCounter, synced, lastUsedAt: now })
     .where(and(eq(adminPasskeys.id, passkey.id), eq(adminPasskeys.userId, userId), isNull(adminPasskeys.revokedAt), eq(adminPasskeys.counter, passkey.counter)))
     .returning({ id: adminPasskeys.id, label: adminPasskeys.label });
-  if (!updated) return reject(sessionId, "credencial");
-  await recordAttempt(failureKey(sessionId), true);
+  if (!updated) return reject("credencial", attempt);
+  await attempt.succeeded();
   await markSessionVerified(userId, sessionId, now);
   return { ok: true, ...updated };
 }

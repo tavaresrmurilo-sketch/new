@@ -4,13 +4,13 @@ import { and, eq } from "drizzle-orm";
 import { done, fail, parse, revalidateApp, type ActionResult } from "@/lib/actions";
 import { clearMemories, deleteMemory } from "@/lib/ai/memory";
 import { cancelPendingAction, confirmPendingAction } from "@/lib/ai/pending";
-import { getContext } from "@/lib/context";
+import { getActionContext } from "@/lib/context";
 import { db } from "@/lib/db";
 import { aiConversations } from "@/lib/db/schema";
 import { zUuid } from "@/lib/validation";
 
 export async function confirmAssistantAction(id: string): Promise<ActionResult<{ status: string; result?: string }>> {
-  const { user, profile } = await getContext();
+  const { user, profile } = await getActionContext();
   const parsed = parse(zUuid, id);
   if (!parsed.ok) return fail(parsed.error);
   const result = await confirmPendingAction(user.id, profile, parsed.data);
@@ -20,7 +20,7 @@ export async function confirmAssistantAction(id: string): Promise<ActionResult<{
 }
 
 export async function cancelAssistantAction(id: string): Promise<ActionResult<{ status: string }>> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   const parsed = parse(zUuid, id);
   if (!parsed.ok) return fail(parsed.error);
   const ok = await cancelPendingAction(user.id, parsed.data);
@@ -29,7 +29,7 @@ export async function cancelAssistantAction(id: string): Promise<ActionResult<{ 
 }
 
 export async function deleteConversation(id: string): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   const parsed = parse(zUuid, id);
   if (!parsed.ok) return fail(parsed.error);
   await db.delete(aiConversations).where(and(eq(aiConversations.id, parsed.data), eq(aiConversations.userId, user.id)));
@@ -38,14 +38,14 @@ export async function deleteConversation(id: string): Promise<ActionResult> {
 }
 
 export async function clearAssistantHistory(): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   await db.delete(aiConversations).where(eq(aiConversations.userId, user.id));
   revalidateApp();
   return done("Histórico do assistente apagado.");
 }
 
 export async function deleteAssistantMemory(id: string): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   const parsed = parse(zUuid, id);
   if (!parsed.ok) return fail(parsed.error);
   if (!(await deleteMemory(user.id, parsed.data))) return fail("Lembrança não encontrada.");
@@ -54,7 +54,7 @@ export async function deleteAssistantMemory(id: string): Promise<ActionResult> {
 }
 
 export async function clearAssistantMemories(): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   const removed = await clearMemories(user.id);
   revalidateApp();
   return done(removed > 0 ? "Memória do assistente apagada." : "Não havia lembranças guardadas.");

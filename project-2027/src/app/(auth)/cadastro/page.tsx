@@ -44,7 +44,7 @@ export default async function RegisterPage({ searchParams }: PageProps<"/cadastr
           {emailAvailable() ? (
             <EmailCodeForm intent="cadastro" formToken={issueFormToken(appSecret(), "signup")} referralCode={referralCode} />
           ) : (
-            <RegisterForm needsCode={state === "code"} formToken={issueFormToken(appSecret(), "signup")} emailMode={false} referralCode={referralCode} />
+            <RegisterForm needsCode={state === "code"} formToken={issueFormToken(appSecret(), "signup")} referralCode={referralCode} />
           )}
         </div>
       )}

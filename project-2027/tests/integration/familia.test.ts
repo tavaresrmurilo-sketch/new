@@ -1,15 +1,15 @@
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { confirmEmailAction, guardianDecisionAction, registerAction } from "@/app/(auth)/actions";
+import { guardianDecisionAction } from "@/app/(auth)/actions";
 import { acceptFamilyInviteAction, createGuardianAccountAction } from "@/app/(auth)/responsavel/vincular/actions";
-import { createShareLink, inviteGuardianToPanel, redeemCouponAction, startPremiumTrial } from "@/app/(app)/ajustes/actions";
+import { changePassword, createShareLink, deleteAccount, inviteGuardianToPanel, redeemCouponAction, startPremiumTrial } from "@/app/(app)/ajustes/actions";
+import { setUserSuspended } from "@/app/admin/actions";
 import { GET as exportRoute } from "@/app/api/export/route";
 import { GET as googleConnect } from "@/app/api/google/connect/route";
 import { POST as usageRoute } from "@/app/api/uso/route";
 import {
   cancelDeletionAction,
-  deleteGuardianAccountAction,
   disconnectGoogleAction,
   endLinkAction,
   inviteCoGuardianAction,
@@ -22,8 +22,9 @@ import {
 import { completeOnboarding } from "@/app/onboarding/actions";
 import { requireProfile, SESSION_COOKIE } from "@/lib/auth/session";
 import { encrypt } from "@/lib/crypto";
+import { sealFor } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
-import { emailLog, emailTokens, familyEvents, featureFlags, googleAccounts, guardianLinks, journalEntries, notifications, referrals, shareLinks, teenControls, usageMinutes, users } from "@/lib/db/schema";
+import { emailLog, emailTokens, familyEvents, featureFlags, googleAccounts, guardianLinks, journalEntries, notifications, referrals, sessions, shareLinks, teenControls, usageMinutes, users } from "@/lib/db/schema";
 import {
   endLinksAtAdulthood,
   familyGate,
@@ -38,7 +39,7 @@ import {
 import { setFlag } from "@/lib/flags";
 import { attachReferral, findReferrer, getOrCreateReferralCode } from "@/lib/referrals";
 import { dailyCleanup } from "@/lib/reminders-runner";
-import { actAs, birthDateForAge, createUser, expectRedirect, form, freshIp, onboardingForm, signOut, signupForm, today, uniqueEmail, type TestUser } from "./helpers";
+import { actAs, birthDateForAge, createUser, expectRedirect, form, freshIp, makeAdmin, onboardingForm, signOut, signupByCode, today, uniqueEmail, type TestUser } from "./helpers";
 import { request } from "./request";
 
 /**
@@ -110,22 +111,9 @@ function tokenFrom(text: string, path: string): string {
   return match[1]!;
 }
 
-/** Adolescente de verdade: cadastro com o e-mail do responsável, confirmação do e-mail e configuração. */
+/** Adolescente de verdade: cadastro com o e-mail do responsável e configuração. */
 async function signupTeen(age = 15, guardianEmail = uniqueEmail("resp")): Promise<{ teen: TestUser; guardianEmail: string }> {
-  signOut();
-  const ip = freshIp();
-  request.ip = ip;
-  const fd = signupForm({ name: "Bia Teste Lima", birthDate: birthDateForAge(age), guardianConsent: "on", guardianEmail });
-  await expectRedirect(registerAction(fd), "/confirme-seu-email");
-  const email = String(fd.get("email")).toLowerCase();
-  const verify = tokenFrom((await inbox(email)).find((m) => m.kind === "verificacao")!.text, "/verificar-email");
-  signOut();
-  request.ip = ip;
-  await expectRedirect(confirmEmailAction(form({ token: verify })), "/onboarding");
-  const token = request.cookies.get(SESSION_COOKIE)!;
-  const [row] = await db.select({ id: users.id }).from(users).where(eq(users.email, email));
-  const teen: TestUser = { id: row!.id, email, password: String(fd.get("password")), token, ip };
-  actAs(teen);
+  const teen = await signupByCode(uniqueEmail("bia"), { birthDate: birthDateForAge(age), guardianConsent: "on", guardianEmail });
   await expectRedirect(completeOnboarding(onboardingForm({ name: "Bia Teste Lima" })), "/hoje");
   return { teen, guardianEmail };
 }
@@ -159,6 +147,9 @@ async function family(age = 15) {
   const [link] = await db.select().from(guardianLinks).where(and(eq(guardianLinks.teenId, teen.id), eq(guardianLinks.guardianId, guardian.id)));
   return { teen, guardian, linkId: link!.id };
 }
+
+/** Confirmação por escrito e a senha do responsável, como na tela. */
+const deletionForm = (guardian: TestUser, values: Record<string, string> = {}) => form({ confirm: "EXCLUIR", password: guardian.password, ...values });
 
 const controlsForm = (values: Record<string, string> = {}) => form({ dailyLimitMin: "", ...values });
 
@@ -424,7 +415,7 @@ describe("isolamento entre famílias", () => {
   it("o painel não mostra dados pessoais do adolescente (diário, e-mail, data de nascimento)", async () => {
     const { teen, guardian, linkId } = await family();
     const secret = `segredo-do-diario-${Date.now()}`;
-    await db.insert(journalEntries).values({ userId: teen.id, date: today(), content: secret });
+    await db.insert(journalEntries).values({ userId: teen.id, date: today(), content: sealFor(teen.id)(secret) });
     const view = await teenOverview(guardian.id, linkId);
     const json = JSON.stringify(view);
     expect(view?.teen).toEqual({ firstName: "Bia", age: 15, deletionScheduledFor: null });
@@ -444,8 +435,12 @@ describe("exclusão da conta e dos dados", () => {
     await saveTeenControlsAction(linkId, controlsForm({ allowProfessionals: "on" }));
     await newShareLink(teen);
     actAs(guardian);
-    expect(await requestDeletionAction(linkId, form({ confirm: "apagar" }))).toMatchObject({ ok: false, error: expect.stringMatching(/EXCLUIR/) });
-    expect(await requestDeletionAction(linkId, form({ confirm: "excluir" }))).toMatchObject({ ok: true });
+    expect(await requestDeletionAction(linkId, deletionForm(guardian, { confirm: "apagar" }))).toMatchObject({ ok: false, error: expect.stringMatching(/EXCLUIR/) });
+    // Um aparelho aberto não basta: a senha do responsável é conferida.
+    expect(await requestDeletionAction(linkId, form({ confirm: "EXCLUIR" }))).toMatchObject({ ok: false, error: "Informe a sua senha atual." });
+    expect(await requestDeletionAction(linkId, deletionForm(guardian, { password: "senha-errada-2027" }))).toMatchObject({ ok: false, error: "Senha atual incorreta." });
+    expect((await db.select().from(users).where(eq(users.id, teen.id)))[0]!.deletionScheduledFor).toBeNull();
+    expect(await requestDeletionAction(linkId, deletionForm(guardian, { confirm: "excluir" }))).toMatchObject({ ok: true });
     const [scheduled] = await db.select().from(users).where(eq(users.id, teen.id));
     const days = (scheduled!.deletionScheduledFor!.getTime() - Date.now()) / 86_400_000;
     expect(days).toBeGreaterThan(6.9);
@@ -461,7 +456,7 @@ describe("exclusão da conta e dos dados", () => {
     expect((await db.select().from(users).where(eq(users.id, teen.id)))[0]!.deletionScheduledFor).toBeNull();
 
     // De novo, agora com o prazo vencido: a tarefa diária apaga a conta e tudo dela.
-    await requestDeletionAction(linkId, form({ confirm: "EXCLUIR" }));
+    await requestDeletionAction(linkId, deletionForm(guardian));
     await db.update(users).set({ deletionScheduledFor: new Date(Date.now() - 60_000) }).where(eq(users.id, teen.id));
     await dailyCleanup();
     expect(await db.select().from(users).where(eq(users.id, teen.id))).toHaveLength(0);
@@ -473,7 +468,7 @@ describe("exclusão da conta e dos dados", () => {
   it("quem completou 18 anos sai da supervisão: o vínculo acaba e um pedido de exclusão perde efeito", async () => {
     const { teen, guardian, linkId } = await family(17);
     actAs(guardian);
-    await requestDeletionAction(linkId, form({ confirm: "EXCLUIR" }));
+    expect(await requestDeletionAction(linkId, deletionForm(guardian))).toMatchObject({ ok: true });
     await db.update(users).set({ birthDate: birthDateForAge(18), deletionScheduledFor: new Date(Date.now() - 60_000) }).where(eq(users.id, teen.id));
     // Antes mesmo da tarefa diária, o painel já não alcança a conta.
     expect(await teenOverview(guardian.id, linkId)).toBeNull();
@@ -495,9 +490,57 @@ describe("exclusão da conta e dos dados", () => {
     expect(await linkedTeens(guardian.id)).toEqual([]);
     expect((await teenNotices(teen.id))[0]).toMatchObject({ title: "Um responsável deixou de acompanhar a conta" });
     actAs(guardian);
-    await expectRedirect(deleteGuardianAccountAction(), "/entrar?conta=excluida");
+    // Excluir pede a confirmação por escrito e a senha, como em Ajustes.
+    expect(await deleteAccount(form({ confirmation: "EXCLUIR", password: "senha-errada-2027" }))).toMatchObject({ ok: false, error: "Senha atual incorreta." });
+    expect(await deleteAccount(form({ password: guardian.password! }))).toMatchObject({ ok: false, error: expect.stringMatching(/EXCLUIR/) });
+    await expectRedirect(deleteAccount(form({ confirmation: "EXCLUIR", password: guardian.password! })), "/entrar?conta=excluida");
     expect(await db.select().from(users).where(eq(users.id, guardian.id))).toHaveLength(0);
     expect(await db.select().from(users).where(eq(users.id, teen.id))).toHaveLength(1);
+  });
+
+  it("o responsável troca a própria senha no painel, e os outros aparelhos dele são desconectados", async () => {
+    const { guardian } = await family();
+    await db.insert(sessions).values({ userId: guardian.id, tokenHash: `outro-aparelho-${guardian.id}`, expiresAt: new Date(Date.now() + 86_400_000) });
+    actAs(guardian);
+    const next = { next: "nova-senha-do-responsavel-2027", confirm: "nova-senha-do-responsavel-2027" };
+    expect(await changePassword(form({ current: "senha-errada-2027", ...next }))).toMatchObject({ ok: false });
+    expect(await changePassword(form({ current: guardian.password!, ...next }))).toMatchObject({ ok: true, message: expect.stringMatching(/1 outro aparelho foi desconectado/) });
+    expect(await db.select().from(sessions).where(eq(sessions.userId, guardian.id))).toHaveLength(1);
+  });
+
+  it("quem pediu a exclusão não deixa de acompanhar nem exclui a própria conta antes de cancelar", async () => {
+    const { teen, guardian, linkId } = await family();
+    actAs(guardian);
+    expect(await requestDeletionAction(linkId, deletionForm(guardian))).toMatchObject({ ok: true });
+    const pending = { ok: false, error: expect.stringMatching(/Há uma exclusão de conta agendada por você/) };
+    expect(await endLinkAction(linkId)).toMatchObject(pending);
+    expect(await deleteAccount(form({ confirmation: "EXCLUIR", password: guardian.password! }))).toMatchObject(pending);
+    expect(await linkedTeens(guardian.id)).toHaveLength(1);
+    expect(await cancelDeletionAction(linkId)).toMatchObject({ ok: true });
+    await expectRedirect(endLinkAction(linkId), "/familia");
+    expect((await db.select().from(users).where(eq(users.id, teen.id)))[0]!.deletionScheduledFor).toBeNull();
+  });
+
+  it("responsável suspenso pela administração: a exclusão que ele pediu é cancelada e o adolescente é avisado", async () => {
+    const { teen, guardian, linkId } = await family();
+    actAs(guardian);
+    expect(await requestDeletionAction(linkId, deletionForm(guardian))).toMatchObject({ ok: true });
+    const admin = await createUserWithoutEmail();
+    await makeAdmin(admin);
+    actAs(admin);
+    expect(await setUserSuspended(guardian.id, true)).toMatchObject({ ok: true });
+    expect((await db.select().from(users).where(eq(users.id, teen.id)))[0]).toMatchObject({ deletionScheduledFor: null, deletionRequestedBy: null });
+    expect((await teenNotices(teen.id))[0]).toMatchObject({ title: "O pedido de exclusão foi cancelado", body: expect.stringMatching(/não acompanha mais a sua conta/) });
+  });
+
+  it("a tarefa diária não apaga a conta se quem pediu não acompanha mais (vínculo encerrado)", async () => {
+    const { teen, guardian, linkId } = await family();
+    actAs(guardian);
+    expect(await requestDeletionAction(linkId, deletionForm(guardian))).toMatchObject({ ok: true });
+    await db.update(guardianLinks).set({ status: "encerrado", endedAt: new Date() }).where(eq(guardianLinks.id, linkId));
+    await db.update(users).set({ deletionScheduledFor: new Date(Date.now() - 60_000) }).where(eq(users.id, teen.id));
+    await purgeScheduledDeletions();
+    expect((await db.select().from(users).where(eq(users.id, teen.id)))[0]).toMatchObject({ deletionScheduledFor: null, deletionRequestedBy: null });
   });
 
   it("conta de responsável que também quer usar o app segue para a configuração inicial", async () => {
@@ -506,8 +549,6 @@ describe("exclusão da conta e dos dados", () => {
     await expectRedirect(startUsingAppAction(), "/onboarding");
     const [row] = await db.select({ kind: users.kind }).from(users).where(eq(users.id, guardian.id));
     expect(row?.kind).toBe("pessoa");
-    // Conta comum não usa a exclusão "de responsável" (usa Ajustes › Seus dados).
-    expect(await deleteGuardianAccountAction()).toMatchObject({ ok: false });
   });
 });
 

@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { aiAdminStatus, runAiDiagnostic, type DiagnosticKind } from "@/lib/ai/diagnostic";
-import { isRateLimited, recordAttempt } from "@/lib/auth/rate-limit";
+import { takeSlot } from "@/lib/auth/rate-limit";
 import { safeEqual } from "@/lib/crypto";
 import { e2eOutboxSecret } from "@/lib/env";
 
@@ -58,11 +58,9 @@ export async function POST(request: NextRequest) {
   const body = (await request.json().catch(() => null)) as { tipo?: unknown } | null;
   const kind = body?.tipo === "completo" ? "completo" : body?.tipo === "rapido" ? "rapido" : null;
   if (!kind) return NextResponse.json({ error: "Informe tipo: rapido ou completo." }, { status: 400 });
-  const key = `ia-diagnostico:${kind}`;
-  if (await isRateLimited(key, RULES[kind].max, RULES[kind].minutes, { success: true })) {
+  if (!(await takeSlot(`ia-diagnostico:${kind}`, RULES[kind].max, RULES[kind].minutes))) {
     return NextResponse.json({ error: "Limite diário de diagnósticos atingido (eles usam a cota gratuita)." }, { status: 429 });
   }
-  await recordAttempt(key, true);
   const result = await runAiDiagnostic(kind, "api");
   return NextResponse.json({ result, status: await summary() });
 }

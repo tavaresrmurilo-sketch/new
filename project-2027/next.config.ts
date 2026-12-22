@@ -26,6 +26,9 @@ const nextConfig: NextConfig = {
   // Não gerar AGENTS.md automaticamente neste subprojeto.
   agentRules: false,
   serverExternalPackages: ["web-push"],
+  // O app não usa next/image: sem isto, /_next/image ficaria aberto para qualquer pessoa gastar
+  // processamento (e a cota da hospedagem) redimensionando as imagens do site.
+  images: { unoptimized: true },
   experimental: {
     // Detecta quedas de conexão e reenvia navegações e Server Actions quando a rede volta
     // (útil na academia, onde o sinal costuma oscilar).

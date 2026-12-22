@@ -2,7 +2,10 @@ import "server-only";
 import { cookies } from "next/headers";
 import { decrypt, encrypt } from "@/lib/crypto";
 
-/** Cookie com o e-mail do cadastro recém-enviado (cifrado), para a tela "confirme seu e-mail". */
+/**
+ * Cookie cifrado (1 hora) de quem acertou a senha de uma conta ainda sem o e-mail confirmado: o link
+ * aberto neste navegador confirma a conta mantendo a senha (ver email-proof.ts).
+ */
 export const PENDING_EMAIL_COOKIE = "p27_pending_email";
 
 export async function rememberPendingEmail(email: string): Promise<void> {

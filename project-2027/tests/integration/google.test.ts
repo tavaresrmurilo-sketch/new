@@ -123,7 +123,7 @@ describe("enviar compromissos ao Google Agenda", () => {
       });
     const first = await createEvent(eventForm({ title: "Consulta sem API" }));
     expect(first).toMatchObject({ ok: true, message: expect.stringMatching(/^Compromisso criado\. Não foi enviado ao Google Agenda: .*API do Google Agenda não está ativa/) });
-    const [saved] = await db.select().from(events).where(eq(events.title, "Consulta sem API"));
+    const saved = (await db.select().from(events).where(eq(events.userId, person.id))).find((e) => e.title === "Consulta sem API");
     expect(saved!.googleEventId).toBeNull();
     const [account] = await db.select().from(googleAccounts).where(eq(googleAccounts.userId, person.id));
     expect(account!.lastError).toMatch(/API do Google Agenda não está ativa/);

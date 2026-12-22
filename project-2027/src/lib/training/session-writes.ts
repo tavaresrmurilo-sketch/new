@@ -1,9 +1,10 @@
 import "server-only";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, count, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getLastPerformance, getPlan } from "@/lib/data/training";
 import { db } from "@/lib/db";
 import { exercises, users, workoutSessions, workoutSets } from "@/lib/db/schema";
+import { LIMITS, WORKOUTS_FULL } from "@/lib/limits";
 import { completionValues, targetOf } from "@/lib/training/completion";
 import { schemeOf } from "@/lib/training/set-scheme";
 import { isUuid, zOptionalNumber } from "@/lib/validation";
@@ -153,6 +154,8 @@ export async function openSessionForPlan(
       .where(and(eq(workoutSessions.userId, userId), eq(workoutSessions.status, "em_andamento")))
       .limit(1);
     if (open) return { id: open.id, created: false, planId: open.planId, planName: open.planName };
+    const [sameDay] = await tx.select({ n: count() }).from(workoutSessions).where(and(eq(workoutSessions.userId, userId), eq(workoutSessions.date, today)));
+    if ((sameDay?.n ?? 0) >= LIMITS.workoutsPerDay) return null;
     const [session] = await tx
       .insert(workoutSessions)
       .values({ userId, planId: resolvedPlanId, planName, date: today, lastActivityAt: new Date() })
@@ -160,5 +163,5 @@ export async function openSessionForPlan(
     if (rows.length > 0) await tx.insert(workoutSets).values(rows.map((r) => ({ ...r, sessionId: session!.id })));
     return { id: session!.id, created: true, planId: resolvedPlanId, planName };
   });
-  return { ok: true, data: result };
+  return result ? { ok: true, data: result } : { ok: false, error: WORKOUTS_FULL };
 }

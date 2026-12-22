@@ -1,6 +1,7 @@
 import "server-only";
 import { and, count, desc, eq, gt, isNull, lt, ne, sql } from "drizzle-orm";
 import { cache } from "react";
+import { protectedValue } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
 import { notifications, profiles } from "@/lib/db/schema";
 import { categoryOfTag, notificationIdFromPath, openPath, safeAppPath, type NotificationCategory } from "@/lib/notification-categories";
@@ -207,7 +208,7 @@ export async function recordAnnouncement(a: { id: string; title: string; body: s
   if (a.plans.length === 0) return new Map();
   const result = await db.execute<{ id: string; user_id: string }>(sql`
     insert into notifications (user_id, category, title, body, url, tag, dedupe_key, created_at)
-    select u.id, 'comunicados', ${a.title.slice(0, 120)}, ${a.body.slice(0, 300)}, '/hoje', 'comunicado', ${`comunicado:${a.id}`}, ${now.toISOString()}::timestamptz
+    select u.id, 'comunicados', ${protectedValue("notifications.title", a.title.slice(0, 120))}, ${protectedValue("notifications.body", a.body.slice(0, 300))}, '/hoje', 'comunicado', ${`comunicado:${a.id}`}, ${now.toISOString()}::timestamptz
     from users u
     where u.plan in (${sql.join(
       a.plans.map((p) => sql`${p}`),

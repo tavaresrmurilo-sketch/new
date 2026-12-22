@@ -4,8 +4,10 @@ import { referralStats } from "@/lib/referrals";
 import { supportExport } from "@/lib/support";
 import { familyExport } from "@/lib/family/service";
 import { trackFeature } from "@/lib/activity";
+import { takeSlot } from "@/lib/auth/rate-limit";
 import { getSession, getProfile } from "@/lib/auth/session";
 import { zonedNow } from "@/lib/dates";
+import { openRow, openRows } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
 import * as t from "@/lib/db/schema";
 
@@ -14,12 +16,14 @@ export const dynamic = "force-dynamic";
 /**
  * Exporta todos os dados da conta em JSON (portabilidade, LGPD art. 18). Inclui também as
  * tabelas de versões anteriores (competições, notas e índices), para nada se perder.
- * Não inclui segredos: senha, sessões, tokens do Google, chaves de notificação.
+ * Não inclui segredos: senha, sessões, tokens do Google, chaves de notificação. Os textos cifrados
+ * no banco saem abertos: o arquivo é da própria pessoa.
  */
 export async function GET() {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
   const userId = session.user.id;
+  if (!(await takeSlot(`export:${userId}`, 10, 60))) return NextResponse.json({ error: "Muitas cópias seguidas. Aguarde alguns minutos." }, { status: 429 });
   await trackFeature(userId, "exportacao");
   const profile = await getProfile(userId);
 
@@ -129,6 +133,7 @@ export async function GET() {
     db.select({ event: t.subscriptionEvents.event, plan: t.subscriptionEvents.plan, premiumUntil: t.subscriptionEvents.premiumUntil, createdAt: t.subscriptionEvents.createdAt }).from(t.subscriptionEvents).where(eq(t.subscriptionEvents.userId, userId)),
     db.select({ label: t.adminPasskeys.label, createdAt: t.adminPasskeys.createdAt, lastUsedAt: t.adminPasskeys.lastUsedAt, revokedAt: t.adminPasskeys.revokedAt }).from(t.adminPasskeys).where(eq(t.adminPasskeys.userId, userId)),
   ]);
+  const own = <R extends object>(rows: R[]) => openRows(userId, rows);
   const tz = profile?.timezone ?? "America/Sao_Paulo";
   const today = zonedNow(tz).date;
   const payload = {
@@ -149,13 +154,13 @@ export async function GET() {
     },
     // Convites: o seu código e as contagens (sem dados de quem entrou pelo convite).
     invites: { code: account?.referralCode ?? null, ...(await referralStats(userId)) },
-    profile,
+    profile: profile ? openRow(userId, profile) : null,
     agenda: { tasks, events, habits, habitLogs },
     training: { customExercises: exercises, plans, planItems, sessions, sets },
     nutrition: { recipes, favorites, pantry, shopping, meals, foodDiary },
-    sports: { competitions, results, dives, records, goals, standards, journal },
-    recovery: { sleep, hydration, checkins, restDays, mobility },
-    assistant: { conversations, messages, memories },
+    sports: { competitions, results, dives, records, goals, standards, journal: own(journal) },
+    recovery: { sleep: own(sleep), hydration, checkins: own(checkins), restDays: own(restDays), mobility },
+    assistant: { conversations: own(conversations), messages: own(messages), memories: own(memories) },
     instructorLinks: shareLinks,
     // Central de notificações (últimos 90 dias).
     notifications: inbox,

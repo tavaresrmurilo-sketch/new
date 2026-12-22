@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { formToObject, splitList, zOptionalNumber, zOptionalTime, zWeekdays } from "@/lib/validation";
+import { formToObject, pick, readJson, splitList, withoutNul, zOptionalNumber, zOptionalTime, zWeekdays } from "@/lib/validation";
 
 describe("validação de formulários", () => {
   it("número opcional: ausente ou vazio vira null, vírgula decimal é aceita", () => {
@@ -35,5 +35,30 @@ describe("validação de formulários", () => {
     fd.append("name", "Ficha A");
     fd.append("$ACTION_ID_abc", "");
     expect(formToObject(fd, ["gymDays", "allergies"])).toEqual({ gymDays: ["1", "3"], name: "Ficha A", allergies: [] });
+  });
+});
+
+describe("entradas hostis", () => {
+  const read = (body: string, max?: number) => readJson(new Request("https://app.example/api", { method: "POST", body }), max);
+
+  it("o caractere nulo sai dos textos, em qualquer nível; o resto fica como veio", () => {
+    expect(withoutNul({ a: "x\0y", b: ["\0", { c: "ok\0" }], n: 1, v: null, d: undefined })).toEqual({ a: "xy", b: ["", { c: "ok" }], n: 1, v: null, d: undefined });
+    const file = new File(["x"], "a.txt");
+    expect(withoutNul({ file })).toEqual({ file });
+  });
+
+  it("corpo que não é JSON, grande demais ou aninhado sem fim vira null, sem erro", async () => {
+    expect(await read('{"title":"Trei\\u0000no"}')).toEqual({ title: "Treino" });
+    for (const body of ["", "{", "a", "\0"]) expect(await read(body)).toBeNull();
+    expect(await read(JSON.stringify("a".repeat(30_000)))).toBeNull();
+    expect(await read(JSON.stringify("a".repeat(30_000)), 40_000)).toHaveLength(30_000);
+    const nested = await read("[".repeat(200_000) + "]".repeat(200_000), 1_000_000);
+    expect(z.object({ a: z.string() }).safeParse(nested).success).toBe(false);
+  });
+
+  it("texto escolhido pelo endereço: só o que está na lista, nunca o que todo objeto tem", () => {
+    const options = { erro: "Não deu certo." };
+    expect(pick(options, "erro")).toBe("Não deu certo.");
+    for (const key of ["constructor", "__proto__", "toString", "outro", ["erro"], undefined]) expect(pick(options, key)).toBeUndefined();
   });
 });

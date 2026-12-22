@@ -1,5 +1,6 @@
 import { expect, test as teardown } from "./fixtures";
 import { E2E } from "./env";
+import { codeFromInbox } from "./mail";
 
 /**
  * Roda por último (teardown do "setup"), mesmo se outros testes falharem: exclui a conta de teste
@@ -25,6 +26,12 @@ teardown("exclui a conta e todos os dados pelo app", async ({ page }) => {
   await expect(page).toHaveURL(/\/ajustes/);
 
   await page.fill("#del-confirm", "EXCLUIR");
+  // Login feito há mais de 15 minutos numa conta sem senha: a tela pede também um código por e-mail.
+  if ((await page.locator("#del-code").count()) > 0) {
+    await page.locator("form", { has: page.locator("#del-code") }).getByRole("button", { name: "Enviar código" }).click();
+    await expect(page.locator("[data-sonner-toast]").getByText(/Enviamos um código/)).toBeVisible();
+    await page.fill("#del-code", await codeFromInbox(page.request, E2E.person.email, 20_000, undefined, /confirmar a mudança/));
+  }
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Excluir minha conta" }).click();
   await expect(page).toHaveURL(/conta=excluida/);

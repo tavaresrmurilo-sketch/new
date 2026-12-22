@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { countAction } from "@/lib/action-quota";
 import { requireProfile } from "@/lib/auth/session";
 import { zonedNow } from "@/lib/dates";
 import { ageGroupOf, ageOn, sleepRange } from "@/lib/profile-options";
@@ -16,3 +17,10 @@ export const getContext = cache(async () => {
 });
 
 export type AppContext = Awaited<ReturnType<typeof getContext>>;
+
+/** O mesmo contexto, para as ações: cada chamada conta no teto diário de alterações da conta. */
+export async function getActionContext(): Promise<AppContext> {
+  const ctx = await getContext();
+  await countAction(ctx.user.id);
+  return ctx;
+}

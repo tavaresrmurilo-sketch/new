@@ -1,7 +1,7 @@
-import { and, desc, eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { completeSignupAction, requestCodeAction, verifyCodeAction } from "@/app/(auth)/acesso-actions";
-import { completeGoogleSignup, registerAction } from "@/app/(auth)/actions";
+import { completeGoogleSignup } from "@/app/(auth)/actions";
 import { updateBasics } from "@/app/(app)/ajustes/actions";
 import { completeQuickSetup } from "@/app/onboarding/actions";
 import { issueFormToken } from "@/lib/auth/form-token";
@@ -12,7 +12,7 @@ import { db } from "@/lib/db";
 import { emailLog, featureFlags, loginCodes, oauthAccounts, profiles, sessions, users } from "@/lib/db/schema";
 import { appSecret } from "@/lib/env";
 import { setFlag } from "@/lib/flags";
-import { birthDateForAge, expectRedirect, form, freshIp, signOut, signupForm, uniqueEmail } from "./helpers";
+import { birthDateForAge, expectRedirect, form, freshIp, lastCode, shortSignupForm, signOut, signupByCode as signup, type SignupInput, uniqueEmail } from "./helpers";
 import { request } from "./request";
 
 /**
@@ -51,14 +51,6 @@ afterAll(async () => {
 
 const token = () => issueFormToken(appSecret(), "signup", Date.now() - 10_000);
 
-async function lastCode(to: string): Promise<string> {
-  const [row] = await db.select().from(emailLog).where(and(eq(emailLog.testTo, to.toLowerCase()), eq(emailLog.kind, "codigo"))).orderBy(desc(emailLog.id)).limit(1);
-  const text = (JSON.parse(row?.testBody ?? "{}") as { text?: string }).text ?? "";
-  const match = /Código: (\d{6})/.exec(text);
-  if (!match) throw new Error(`nenhum código para ${to}`);
-  return match[1]!;
-}
-
 async function ask(email: string, ip = freshIp()) {
   signOut();
   request.ip = ip;
@@ -71,16 +63,10 @@ async function ageCodes(email: string) {
   await db.update(loginCodes).set({ createdAt: new Date(Date.now() - 60_000) }).where(eq(loginCodes.emailHash, emailKey(email)));
 }
 
-const completeForm = (values: Record<string, string> = {}) =>
-  form({ via: "codigo", birthDate: birthDateForAge(30), acceptTerms: "on", healthConsent: "on", timezone: "America/Sao_Paulo", ...values });
-
-/** E-mail novo: pede, confere e conclui o cadastro curto. */
-async function signupByCode(email: string, values: Record<string, string> = {}) {
-  expect(await ask(email)).toMatchObject({ ok: true });
-  await expectRedirect(verifyCodeAction(form({ email, code: await lastCode(email) })), "/cadastro/concluir");
-  expect(request.cookies.has(EMAIL_SIGNUP_COOKIE)).toBe(true);
-  await expectRedirect(completeSignupAction(completeForm(values)), "/hoje?bemvindo=1");
-  const [user] = await db.select().from(users).where(eq(users.email, email));
+/** E-mail novo: pede, confere e conclui o cadastro curto. Devolve a conta como ficou no banco. */
+async function signupByCode(email: string, values: SignupInput = {}) {
+  const { id } = await signup(email, values);
+  const [user] = await db.select().from(users).where(eq(users.id, id));
   return user!;
 }
 
@@ -178,17 +164,13 @@ describe("conferir o código", () => {
     expect(await verifyCodeAction(form({ email, code: await lastCode(email) }))).toMatchObject({ ok: false, error: expect.stringMatching(/Muitas tentativas/) });
   });
 
-  it("conta antiga (com senha, e-mail não confirmado) entra pelo código e fica confirmada; conta suspensa não entra", async () => {
-    signOut();
-    request.ip = freshIp();
-    const old = signupForm({ email: uniqueEmail("senha") });
-    await expectRedirect(registerAction(old), "/confirme-seu-email");
-    const email = String(old.get("email")).toLowerCase();
+  it("quem já tem conta entra direto na tela que tinha pedido; conta suspensa não entra", async () => {
+    const { email } = await signupByCode(uniqueEmail("volta"));
+    await ageCodes(email);
     await ask(email);
     signOut();
     await expectRedirect(verifyCodeAction(form({ email, code: await lastCode(email), next: "/nutricao" })), "/nutricao");
     const [row] = await db.select().from(users).where(eq(users.email, email));
-    expect(row!.emailVerifiedAt).toBeInstanceOf(Date);
     const [session] = await db.select().from(sessions).where(eq(sessions.userId, row!.id)).orderBy(desc(sessions.createdAt)).limit(1);
     expect(session!.method).toBe("codigo");
     expect(request.cookies.has(SESSION_COOKIE)).toBe(true);
@@ -222,11 +204,11 @@ describe("cadastro curto", () => {
     const email = uniqueEmail("teen");
     await ask(email);
     await expectRedirect(verifyCodeAction(form({ email, code: await lastCode(email) })), "/cadastro/concluir");
-    expect(await completeSignupAction(completeForm({ birthDate: birthDateForAge(15) }))).toMatchObject({ ok: false, error: expect.stringMatching(/responsável/) });
-    expect(await completeSignupAction(completeForm({ birthDate: birthDateForAge(11) }))).toMatchObject({ ok: false, error: expect.stringMatching(/13 anos/) });
+    expect(await completeSignupAction(shortSignupForm({ birthDate: birthDateForAge(15) }))).toMatchObject({ ok: false, error: expect.stringMatching(/responsável/) });
+    expect(await completeSignupAction(shortSignupForm({ birthDate: birthDateForAge(11) }))).toMatchObject({ ok: false, error: expect.stringMatching(/13 anos/) });
     const guardian = uniqueEmail("resp");
     await expectRedirect(
-      completeSignupAction(completeForm({ birthDate: birthDateForAge(15), guardianEmail: guardian, guardianConsent: "on", weightKg: "60" })),
+      completeSignupAction(shortSignupForm({ birthDate: birthDateForAge(15), guardianEmail: guardian, guardianConsent: "on", weightKg: "60" })),
       "/hoje?bemvindo=1",
     );
     const [teen] = await db.select().from(users).where(eq(users.email, email));
@@ -244,7 +226,7 @@ describe("cadastro curto", () => {
     await expectRedirect(verifyCodeAction(form({ email, code: await lastCode(email) })), "/cadastro/concluir");
     expect(await completeSignupAction(form({ via: "codigo", birthDate: birthDateForAge(30) }))).toMatchObject({ ok: false, error: expect.stringMatching(/Termos/) });
     request.cookies.delete(EMAIL_SIGNUP_COOKIE);
-    expect(await completeSignupAction(completeForm())).toMatchObject({ ok: false, error: expect.stringMatching(/tempo/) });
+    expect(await completeSignupAction(shortSignupForm())).toMatchObject({ ok: false, error: expect.stringMatching(/tempo/) });
     expect(await db.select().from(users).where(eq(users.email, email))).toHaveLength(0);
 
     const existing = await signupByCode(uniqueEmail("ja.tem"));

@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
@@ -8,7 +8,6 @@ import {
   loginAction,
   registerAction,
   requestResetAction,
-  resendPendingVerification,
   resetPasswordAction,
 } from "@/app/(auth)/actions";
 import { deleteAccount, logoutEverywhere, resendVerificationEmail } from "@/app/(app)/ajustes/actions";
@@ -18,11 +17,12 @@ import { peekEmailToken } from "@/lib/auth/email-tokens";
 import { GOOGLE_SIGNUP_COOKIE } from "@/lib/auth/google-login";
 import { hashPassword } from "@/lib/auth/password";
 import { SESSION_COOKIE } from "@/lib/auth/session";
+import { createStarterProfile } from "@/lib/auth/signup";
 import { db } from "@/lib/db";
 import { emailLog, emailTokens, oauthAccounts, sessions, users } from "@/lib/db/schema";
 import { dailyCleanup } from "@/lib/reminders-runner";
-import { birthDateForAge, expectRedirect, form, freshIp, signOut, signupForm, uniqueEmail } from "./helpers";
-import { request } from "./request";
+import { birthDateForAge, expectRedirect, form, freshIp, oldPendingSignup, signOut, signupByCode, signupForm, uniqueEmail } from "./helpers";
+import { request, settled } from "./request";
 
 const ENV = {
   EMAIL_PROVIDER: "brevo",
@@ -64,44 +64,30 @@ function tokenFrom(text: string, path: string): string {
   return match[1]!;
 }
 
-async function safeSignup(overrides: Record<string, string | undefined> = {}, ip = freshIp()) {
-  signOut();
-  request.ip = ip;
-  const fd = signupForm(overrides);
-  await expectRedirect(registerAction(fd), "/confirme-seu-email");
-  return { email: String(fd.get("email")).toLowerCase(), password: String(fd.get("password")) };
-}
-
 function loginForm(email: string, password: string) {
   return form({ email, password });
 }
 
-describe("cadastro com confirmação de e-mail (sem revelar e-mails cadastrados)", () => {
-  it("novo e-mail e e-mail já usado recebem a mesma resposta; só o dono do e-mail sabe a diferença", async () => {
-    const fresh = await safeSignup();
-    expect(request.cookies.has(SESSION_COOKIE)).toBe(false);
-    const [created] = await db.select().from(users).where(eq(users.email, fresh.email));
-    expect(created).toMatchObject({ verificationRequired: true, emailVerifiedAt: null });
-    expect((await inbox(fresh.email))[0]).toMatchObject({ kind: "verificacao", subject: "Confirme seu e-mail no PROJECT 2027" });
-
-    // Mesmo e-mail de novo: mesma tela, nenhuma conta nova, aviso ao dono do e-mail.
-    await safeSignup({ email: fresh.email, password: "outra-senha-123" });
-    expect(request.cookies.has(SESSION_COOKIE)).toBe(false);
-    expect(await db.select().from(users).where(eq(users.email, fresh.email))).toHaveLength(1);
-    expect((await inbox(fresh.email))[0]).toMatchObject({ kind: "conta_existente" });
-  });
-
-  it("não entra antes de confirmar; o link (uso único) confirma e já entra no app", async () => {
-    const acc = await safeSignup();
+describe("confirmação do e-mail", () => {
+  it("com o envio de e-mails ativo, ninguém deixa pronta uma conta com senha usando o e-mail de outra pessoa", async () => {
     signOut();
     request.ip = freshIp();
+    const email = uniqueEmail("alheio");
+    expect(await registerAction(signupForm({ email }))).toMatchObject({ ok: false, error: expect.stringMatching(/código enviado ao seu e-mail/) });
+    expect(await db.select().from(users).where(eq(users.email, email))).toHaveLength(0);
+    expect(await inbox(email)).toHaveLength(0);
+  });
+
+  it("cadastro antigo pendente: não entra antes de confirmar; o link (uso único) confirma e já entra no app", async () => {
+    const acc = await oldPendingSignup();
     expect(await loginAction(loginForm(acc.email, acc.password))).toMatchObject({ ok: false, error: expect.stringMatching(/Confirme seu e-mail/) });
+    expect(request.cookies.has(SESSION_COOKIE)).toBe(false);
 
     const token = tokenFrom((await inbox(acc.email))[0]!.text, "/verificar-email");
     expect(await peekEmailToken(token, "verificar")).toMatchObject({ email: acc.email });
     // Abrir a página (ou um verificador de links abrir) não consome o link: só o botão confirma.
     expect(await peekEmailToken(token, "verificar")).not.toBeNull();
-    signOut();
+    // Mesmo navegador em que a pessoa acertou a senha: a conta e a senha continuam.
     await expectRedirect(confirmEmailAction(form({ token })), "/onboarding");
     expect(request.cookies.has(SESSION_COOKIE)).toBe(true);
     const [user] = await db.select().from(users).where(eq(users.email, acc.email));
@@ -112,67 +98,52 @@ describe("cadastro com confirmação de e-mail (sem revelar e-mails cadastrados)
     await expectRedirect(loginAction(loginForm(acc.email, acc.password)), "/hoje");
   });
 
-  it("reenviar o link na tela de espera funciona e não revela nada", async () => {
-    const acc = await safeSignup();
-    const before = (await inbox(acc.email)).length;
-    expect(await resendPendingVerification()).toMatchObject({ ok: true, message: expect.stringMatching(/Se houver um cadastro/) });
-    expect((await inbox(acc.email)).length).toBe(before + 1);
-  });
-
   it("no máximo 3 e-mails por hora para o mesmo endereço", async () => {
-    const acc = await safeSignup();
-    await resendPendingVerification();
-    await resendPendingVerification();
-    await resendPendingVerification();
-    expect((await inbox(acc.email)).length).toBe(3);
+    const acc = await oldPendingSignup();
+    for (let i = 0; i < 2; i++) expect(await loginAction(loginForm(acc.email, acc.password))).toMatchObject({ ok: false, error: expect.stringMatching(/enviamos um novo link/) });
+    expect(await loginAction(loginForm(acc.email, acc.password))).toMatchObject({ ok: false, error: expect.stringMatching(/e-mail mais recente/) });
+    expect(await inbox(acc.email)).toHaveLength(3);
   });
 
   it("menor de idade: o responsável recebe o pedido e pode autorizar", async () => {
     const guardian = uniqueEmail("responsavel");
-    const teen = await safeSignup({ birthDate: birthDateForAge(15), guardianConsent: "on", guardianEmail: guardian });
+    const teen = await signupByCode(uniqueEmail("teen"), { birthDate: birthDateForAge(15), guardianConsent: "on", guardianEmail: guardian });
     const [mail] = await inbox(guardian);
     expect(mail).toMatchObject({ kind: "responsavel" });
     const token = tokenFrom(mail!.text, "/responsavel");
     expect(await guardianDecisionAction(form({ token, decision: "autorizo" }))).toMatchObject({ ok: true, data: { decision: "autorizado" } });
-    const [user] = await db.select().from(users).where(eq(users.email, teen.email));
+    const [user] = await db.select().from(users).where(eq(users.id, teen.id));
     expect(user?.guardianConfirmedAt).toBeInstanceOf(Date);
   });
 
-  it("menor de idade: sem e-mail do responsável não cria; se o responsável recusar, a conta é excluída", async () => {
-    signOut();
-    request.ip = freshIp();
-    expect(await registerAction(signupForm({ birthDate: birthDateForAge(14), guardianConsent: "on" }))).toMatchObject({
-      ok: false,
-      error: expect.stringMatching(/e-mail do seu pai, mãe ou responsável/),
-    });
+  it("menor de idade: se o responsável recusar, a conta é excluída", async () => {
     const guardian = uniqueEmail("responsavel");
-    const teen = await safeSignup({ birthDate: birthDateForAge(14), guardianConsent: "on", guardianEmail: guardian });
+    const teen = await signupByCode(uniqueEmail("teen"), { birthDate: birthDateForAge(14), guardianConsent: "on", guardianEmail: guardian });
     const token = tokenFrom((await inbox(guardian))[0]!.text, "/responsavel");
     expect(await guardianDecisionAction(form({ token, decision: "nao_autorizo" }))).toMatchObject({ ok: true, data: { decision: "recusado" } });
-    expect(await db.select().from(users).where(eq(users.email, teen.email))).toHaveLength(0);
+    expect(await db.select().from(users).where(eq(users.id, teen.id))).toHaveLength(0);
   });
 
-  it("cadastros não confirmados em 7 dias são apagados; os confirmados ficam", async () => {
-    const stale = await safeSignup();
-    const kept = await safeSignup();
-    const old = new Date(Date.now() - 8 * 86_400_000);
-    await db.update(users).set({ createdAt: old }).where(eq(users.email, stale.email));
-    await db.update(users).set({ createdAt: old, emailVerifiedAt: new Date() }).where(eq(users.email, kept.email));
+  it("cadastros não confirmados em 7 dias são apagados; os confirmados e os já em uso ficam", async () => {
+    const createdAt = new Date(Date.now() - 8 * 86_400_000);
+    const stale = await oldPendingSignup({ createdAt });
+    const confirmed = await oldPendingSignup({ createdAt, emailVerifiedAt: new Date() });
+    const inUse = await oldPendingSignup({ createdAt });
+    await createStarterProfile(inUse.id, { birthDate: birthDateForAge(30), body: { weightKg: null, heightCm: null } });
     await dailyCleanup();
-    expect(await db.select().from(users).where(eq(users.email, stale.email))).toHaveLength(0);
-    expect(await db.select().from(users).where(eq(users.email, kept.email))).toHaveLength(1);
+    const left = await db.select({ id: users.id }).from(users).where(inArray(users.id, [stale.id, confirmed.id, inUse.id]));
+    expect(left.map((u) => u.id).sort()).toEqual([confirmed.id, inUse.id].sort());
   });
 });
 
-describe("recuperação de senha", () => {
-  async function verifiedAccount() {
-    const acc = await safeSignup();
-    const token = tokenFrom((await inbox(acc.email))[0]!.text, "/verificar-email");
-    signOut();
-    await expectRedirect(confirmEmailAction(form({ token })), "/onboarding");
-    return acc;
-  }
+/** Conta com senha e e-mail confirmado, logada neste navegador. */
+async function verifiedAccount() {
+  const acc = await oldPendingSignup({ emailVerifiedAt: new Date() });
+  await expectRedirect(loginAction(loginForm(acc.email, acc.password)), "/hoje");
+  return acc;
+}
 
+describe("recuperação de senha", () => {
   it("resposta igual exista ou não a conta; o link troca a senha, desconecta tudo e avisa por e-mail", async () => {
     const acc = await verifiedAccount();
     const otherDevice = request.cookies.get(SESSION_COOKIE);
@@ -182,6 +153,7 @@ describe("recuperação de senha", () => {
     const a = await requestResetAction(form({ email: acc.email }));
     const b = await requestResetAction(form({ email: ghost }));
     expect(a).toEqual(b);
+    await settled();
     expect(await inbox(ghost)).toHaveLength(0);
     const resetMail = (await inbox(acc.email)).find((m) => m.kind === "nova_senha");
     const token = tokenFrom(resetMail!.text, "/redefinir-senha");
@@ -205,6 +177,7 @@ describe("recuperação de senha", () => {
     const acc = await verifiedAccount();
     request.ip = freshIp();
     await requestResetAction(form({ email: acc.email }));
+    await settled();
     const token = tokenFrom((await inbox(acc.email)).find((m) => m.kind === "nova_senha")!.text, "/redefinir-senha");
     await db.update(emailTokens).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(emailTokens.purpose, "senha"));
     expect(await resetPasswordAction(form({ token, password: "nova-senha-2027", confirm: "nova-senha-2027" }))).toMatchObject({
@@ -298,34 +271,30 @@ describe("login com Google", () => {
   });
 
   it("e-mail já cadastrado: o Google confirma o dono e vincula à conta existente", async () => {
-    const acc = await safeSignup();
+    const acc = await verifiedAccount();
     signOut();
     stubGoogle({ sub: "g-existente-1", email: acc.email });
     const res = await callback();
-    expect(res.headers.get("location")).toContain("/onboarding");
-    const [user] = await db.select().from(users).where(eq(users.email, acc.email));
-    expect(user?.emailVerifiedAt).toBeInstanceOf(Date);
-    expect(await db.select().from(oauthAccounts).where(eq(oauthAccounts.userId, user!.id))).toHaveLength(1);
+    expect(res.headers.get("location")).toContain("/onboarding"); // a conta ainda não tinha feito a configuração inicial
+    expect(await db.select().from(oauthAccounts).where(eq(oauthAccounts.userId, acc.id))).toHaveLength(1);
+    // Conta já confirmada: a senha continua valendo.
+    signOut();
+    await expectRedirect(loginAction(loginForm(acc.email, acc.password)), "/hoje");
   });
 });
 
 describe("sessões e caixa de saída de testes", () => {
   it("sair de todos os aparelhos encerra todas as sessões da conta", async () => {
-    const acc = await safeSignup();
-    const token = tokenFrom((await inbox(acc.email))[0]!.text, "/verificar-email");
-    signOut();
-    await expectRedirect(confirmEmailAction(form({ token })), "/onboarding");
-    request.ip = freshIp();
+    const acc = await verifiedAccount();
     signOut();
     await expectRedirect(loginAction(loginForm(acc.email, acc.password)), "/hoje");
-    const [user] = await db.select().from(users).where(eq(users.email, acc.email));
-    expect((await db.select().from(sessions).where(eq(sessions.userId, user!.id))).length).toBe(2);
+    expect(await db.select().from(sessions).where(eq(sessions.userId, acc.id))).toHaveLength(2);
     await expectRedirect(logoutEverywhere(), "/entrar");
-    expect(await db.select().from(sessions).where(eq(sessions.userId, user!.id))).toHaveLength(0);
+    expect(await db.select().from(sessions).where(eq(sessions.userId, acc.id))).toHaveLength(0);
   });
 
   it("a caixa de saída só abre com o segredo e só para endereços de teste", async () => {
-    const acc = await safeSignup();
+    const acc = await oldPendingSignup();
     const url = (to: string) => `http://localhost:3000/api/test/outbox?to=${encodeURIComponent(to)}`;
     expect((await outboxRoute(new NextRequest(url(acc.email)))).status).toBe(401);
     expect((await outboxRoute(new NextRequest(url(acc.email), { headers: { authorization: "Bearer errado" } }))).status).toBe(401);

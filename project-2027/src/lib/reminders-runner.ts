@@ -1,15 +1,17 @@
 import "server-only";
-import { and, count, eq, gte, inArray, isNotNull, isNull, lt, lte, sql } from "drizzle-orm";
+import { and, count, eq, gte, inArray, isNotNull, isNull, lt, lte, notExists, sql } from "drizzle-orm";
 import { getEventsBetween, getDayAgenda } from "@/lib/data/agenda";
 import { getHabitsWithLogs } from "@/lib/data/habits";
 import { getHydrationTotal, getReadiness } from "@/lib/data/recovery";
 import { addDays, zonedNow } from "@/lib/dates";
 import { db } from "@/lib/db";
-import { adminAuditLog, aiDiagnostics, aiUsage, authAttempts, cronRuns, dailyActivity, emailLog, errorLog, familyEvents, featureUsage, foodProducts, mobilityLogs, notificationLog, profiles, pushSubscriptions, sessions, snoozedReminders, type MealSlot, type Profile, usageMinutes, users, workoutSessions } from "@/lib/db/schema";
+import { adminAuditLog, aiDiagnostics, aiUsage, cronRuns, dailyActivity, emailLog, errorLog, familyEvents, featureUsage, foodProducts, mobilityLogs, notificationLog, profiles, pushSubscriptions, snoozedReminders, type MealSlot, type Profile, usageMinutes, users, workoutSessions } from "@/lib/db/schema";
 import { endLinksAtAdulthood, purgeScheduledDeletions } from "@/lib/family/service";
 import { purgeEmailTokens } from "@/lib/auth/email-tokens";
 import { purgePasskeys } from "@/lib/admin/passkeys";
 import { purgeLoginCodes } from "@/lib/auth/login-code";
+import { purgeAttempts } from "@/lib/auth/rate-limit";
+import { purgeSessions } from "@/lib/auth/session";
 import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
 import { ageGroupOf, ageOn, sleepRange } from "@/lib/profile-options";
 import { notify, purgeOldNotifications } from "@/lib/notifications";
@@ -209,15 +211,14 @@ export const E2E_ACCOUNT_NAME = "Alex Teste";
 export async function dailyCleanup(now = new Date()): Promise<void> {
   const dayAgo = new Date(now.getTime() - 86_400_000);
   const weekAgo = new Date(now.getTime() - 7 * 86_400_000);
-  const twoDaysAgo = new Date(now.getTime() - 2 * 86_400_000);
   const quarterAgo = new Date(now.getTime() - 90 * 86_400_000);
   await Promise.all([
     db.delete(notificationLog).where(lt(notificationLog.sentAt, weekAgo)),
     // Central de notificações: histórico de 90 dias. Suporte: resolvidas há mais de 1 ano.
     purgeOldNotifications(now),
     purgeOldTickets(now),
-    db.delete(sessions).where(lt(sessions.expiresAt, now)),
-    db.delete(authAttempts).where(and(lt(authAttempts.createdAt, twoDaysAgo))),
+    purgeSessions(now),
+    purgeAttempts(now),
     purgeEmailTokens(now),
     purgeLoginCodes(now),
     purgePasskeys(now),
@@ -242,8 +243,18 @@ export async function dailyCleanup(now = new Date()): Promise<void> {
     endLinksAtAdulthood(now),
     db.delete(usageMinutes).where(lt(usageMinutes.date, quarterAgo.toISOString().slice(0, 10))),
     db.delete(familyEvents).where(lt(familyEvents.createdAt, new Date(now.getTime() - 365 * 86_400_000))),
-    // Cadastros que exigiam confirmação e não foram confirmados em 7 dias liberam o e-mail.
-    db.delete(users).where(and(eq(users.verificationRequired, true), isNull(users.emailVerifiedAt), lt(users.createdAt, weekAgo))),
+    // Cadastros que exigiam confirmação e não foram confirmados em 7 dias liberam o e-mail (quem já usa
+    // a conta tem perfil e nunca entra aqui).
+    db
+      .delete(users)
+      .where(
+        and(
+          eq(users.verificationRequired, true),
+          isNull(users.emailVerifiedAt),
+          lt(users.createdAt, weekAgo),
+          notExists(db.select({ one: sql`1` }).from(profiles).where(eq(profiles.userId, users.id))),
+        ),
+      ),
     // Contas dos testes automáticos contra produção (marcadas como teste, e-mail
     // "e2e.<código>@example.com" ou "push.<código>@example.com" e nome de teste): o próprio teste
     // exclui a conta no fim; isto só remove as que uma execução interrompida deixou, depois de 6 horas.

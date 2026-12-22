@@ -1,5 +1,6 @@
 import "server-only";
-import { and, asc, count, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { sendCoGuardianInvite, sendFamilyInvite } from "@/lib/auth/account-email";
 import { isDisposableEmail } from "@/lib/auth/disposable-domains";
 import { consumeEmailToken, peekEmailToken } from "@/lib/auth/email-tokens";
@@ -19,6 +20,7 @@ import {
   featureAllowed,
   maskGuardianEmail,
   MAX_GUARDIANS,
+  PENDING_DELETION,
   PROTECTIVE_DEFAULTS,
   shouldCountPing,
   USAGE_PING_MIN_GAP_MS,
@@ -322,6 +324,16 @@ export async function requestTeenDeletion(guardianId: string, linkId: string, co
   return ok({ scheduledFor });
 }
 
+/** Há exclusão de conta pedida por este responsável e ainda não feita? */
+export async function hasRequestedDeletion(guardianId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(and(eq(users.deletionRequestedBy, guardianId), isNotNull(users.deletionScheduledFor)))
+    .limit(1);
+  return Boolean(row);
+}
+
 export async function cancelTeenDeletion(guardianId: string, linkId: string): Promise<Result> {
   const link = await guardianLink(guardianId, linkId);
   if (!link) return fail("Vínculo não encontrado.");
@@ -335,31 +347,54 @@ export async function cancelTeenDeletion(guardianId: string, linkId: string): Pr
 export async function endGuardianLink(guardianId: string, linkId: string): Promise<Result> {
   const link = await guardianLink(guardianId, linkId);
   if (!link) return fail("Vínculo não encontrado.");
+  const [teen] = await db.select({ scheduled: users.deletionScheduledFor, by: users.deletionRequestedBy }).from(users).where(eq(users.id, link.teenId)).limit(1);
+  if (teen?.scheduled && teen.by === guardianId) return fail(`${PENDING_DELETION} deixar de acompanhar.`);
   await db.update(guardianLinks).set({ status: "encerrado", endedAt: new Date(), endedBy: "responsavel" }).where(eq(guardianLinks.id, link.linkId));
   const eventId = await logEvent(link.teenId, guardianId, "vinculo_encerrado");
   await tellTeen(link.teenId, eventId, "Um responsável deixou de acompanhar a conta", "O acompanhamento pelo painel da família foi encerrado por ele.");
   return ok(undefined);
 }
 
+const CANCELLED_BECAUSE = {
+  maioridade: "Você completou 18 anos: o pedido de exclusão feito pelo responsável deixou de valer. A conta continua normalmente.",
+  sem_acompanhamento: "Quem pediu a exclusão não acompanha mais a sua conta: o pedido deixou de valer. A conta continua normalmente.",
+} as const;
+
+async function dropDeletionRequest(teenId: string, reason: keyof typeof CANCELLED_BECAUSE): Promise<void> {
+  await db.update(users).set({ deletionScheduledFor: null, deletionRequestedBy: null }).where(eq(users.id, teenId));
+  const eventId = await logEvent(teenId, null, "exclusao_cancelada", { motivo: reason });
+  await tellTeen(teenId, eventId, "O pedido de exclusão foi cancelado", CANCELLED_BECAUSE[reason]);
+}
+
+/** Conta suspensa pela administração: os pedidos de exclusão que ela fez deixam de valer na hora. */
+export async function dropDeletionRequestsBy(guardianId: string): Promise<number> {
+  const pending = await db.select({ id: users.id }).from(users).where(and(eq(users.deletionRequestedBy, guardianId), isNotNull(users.deletionScheduledFor)));
+  for (const { id } of pending) await dropDeletionRequest(id, "sem_acompanhamento");
+  return pending.length;
+}
+
 /**
- * Tarefa diária: apaga as contas cuja exclusão pedida pelo responsável já venceu. Se a pessoa fez
- * 18 anos no meio do prazo, o pedido do responsável perde efeito: é cancelado e ela é avisada.
+ * Tarefa diária: apaga as contas cuja exclusão pedida pelo responsável já venceu. O pedido perde
+ * efeito, com aviso à pessoa, se ela fez 18 anos no meio do prazo ou se quem pediu não acompanha
+ * mais a conta (vínculo encerrado, conta suspensa ou excluída).
  */
 export async function purgeScheduledDeletions(now = new Date()): Promise<{ deleted: number; cancelled: number }> {
-  const due = await db.select({ id: users.id, birthDate: users.birthDate }).from(users).where(lte(users.deletionScheduledFor, now));
+  const guardian = alias(users, "responsavel");
+  const due = await db
+    .select({ id: users.id, birthDate: users.birthDate, guardianId: guardian.id })
+    .from(users)
+    .leftJoin(guardianLinks, and(eq(guardianLinks.teenId, users.id), eq(guardianLinks.guardianId, users.deletionRequestedBy), eq(guardianLinks.status, "ativo")))
+    .leftJoin(guardian, and(eq(guardian.id, guardianLinks.guardianId), isNull(guardian.suspendedAt)))
+    .where(lte(users.deletionScheduledFor, now));
   const date = zonedNow("America/Sao_Paulo", now).date;
   const adults = due.filter((u) => !isMinorOrUnknown(ageOn(u.birthDate, date))).map((u) => u.id);
-  const minors = due.filter((u) => !adults.includes(u.id)).map((u) => u.id);
-  if (adults.length > 0) {
-    await db.update(users).set({ deletionScheduledFor: null, deletionRequestedBy: null }).where(inArray(users.id, adults));
-    for (const id of adults) {
-      const eventId = await logEvent(id, null, "exclusao_cancelada", { motivo: "maioridade" });
-      await tellTeen(id, eventId, "O pedido de exclusão foi cancelado", "Você completou 18 anos: o pedido de exclusão feito pelo responsável deixou de valer. A conta continua normalmente.");
-    }
-  }
+  const orphans = due.filter((u) => !u.guardianId && !adults.includes(u.id)).map((u) => u.id);
+  const minors = due.filter((u) => u.guardianId && !adults.includes(u.id)).map((u) => u.id);
+  for (const id of adults) await dropDeletionRequest(id, "maioridade");
+  for (const id of orphans) await dropDeletionRequest(id, "sem_acompanhamento");
   for (const id of minors) await disconnectGoogle(id).catch(() => {});
   const deleted = minors.length > 0 ? (await db.delete(users).where(inArray(users.id, minors)).returning({ id: users.id })).length : 0;
-  return { deleted, cancelled: adults.length };
+  return { deleted, cancelled: adults.length + orphans.length };
 }
 
 /** Tarefa diária: encerra os vínculos de quem completou 18 anos (a supervisão termina na maioridade). */
@@ -570,5 +605,6 @@ export function familyEventDetail(action: string, details: Record<string, unknow
   if (action === "links_revogados" && typeof details.revoked === "number") return `${details.revoked} ${details.revoked === 1 ? "link" : "links"}`;
   if (action === "convite_enviado" && typeof details.para === "string") return `para ${details.para}`;
   if (details.motivo === "maioridade") return "18 anos completos";
+  if (details.motivo === "sem_acompanhamento") return "quem pediu não acompanha mais a conta";
   return null;
 }

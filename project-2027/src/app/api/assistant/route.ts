@@ -4,14 +4,17 @@ import { z } from "zod";
 import { getProfile, getSession } from "@/lib/auth/session";
 import { trackFeature } from "@/lib/activity";
 import { isEnabled } from "@/lib/flags";
-import { isAssistantRateLimited, loadHistory, runAssistantTurn } from "@/lib/ai/engine";
+import { loadHistory, runAssistantTurn, takeMessage } from "@/lib/ai/engine";
 import { TOOL_LABEL } from "@/lib/ai/labels";
 import { getMemories } from "@/lib/ai/memory";
 import { zonedNow } from "@/lib/dates";
 import { ageOn } from "@/lib/profile-options";
+import { sealFor } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
 import { aiConversations, aiMessages } from "@/lib/db/schema";
 import { safeErrorMessage } from "@/lib/safe-log";
+import { sameOrigin } from "@/lib/same-origin";
+import { readJson } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -31,22 +34,24 @@ function titleFrom(message: string): string {
  * conversation → (text | tool | action)* → done | error.
  */
 export async function POST(request: Request) {
+  if (!sameOrigin(request)) return NextResponse.json({ error: "Origem não permitida." }, { status: 403 });
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Sessão expirada. Entre novamente." }, { status: 401 });
   const profile = await getProfile(session.user.id);
   if (!profile) return NextResponse.json({ error: "Conclua a configuração inicial." }, { status: 409 });
 
-  const parsed = bodySchema.safeParse(await request.json().catch(() => null));
+  const parsed = bodySchema.safeParse(await readJson(request));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Requisição inválida." }, { status: 400 });
   const { message } = parsed.data;
   const userId = session.user.id;
 
   if (!(await isEnabled("assistente"))) return NextResponse.json({ error: "O assistente está temporariamente desativado." }, { status: 503 });
-  await trackFeature(userId, "assistente");
-  if (await isAssistantRateLimited(userId)) {
+  if (!(await takeMessage(userId))) {
     return NextResponse.json({ error: "Muitas mensagens em pouco tempo. Aguarde alguns minutos." }, { status: 429 });
   }
+  await trackFeature(userId, "assistente");
 
+  const seal = sealFor(userId);
   let conversationId = parsed.data.conversationId;
   let title: string;
   if (conversationId) {
@@ -56,15 +61,15 @@ export async function POST(request: Request) {
       .where(and(eq(aiConversations.id, conversationId), eq(aiConversations.userId, userId)))
       .limit(1);
     if (!conv) return NextResponse.json({ error: "Conversa não encontrada." }, { status: 404 });
-    title = conv.title;
+    title = conv.title.open(userId);
   } else {
     title = titleFrom(message);
-    const [conv] = await db.insert(aiConversations).values({ userId, title }).returning({ id: aiConversations.id });
+    const [conv] = await db.insert(aiConversations).values({ userId, title: seal(title) }).returning({ id: aiConversations.id });
     conversationId = conv.id;
   }
 
   const history = await loadHistory(userId, conversationId);
-  await db.insert(aiMessages).values({ conversationId, userId, role: "user", content: message });
+  await db.insert(aiMessages).values({ conversationId, userId, role: "user", content: seal(message) });
 
   const now = zonedNow(profile.timezone);
   const memories = (await getMemories(userId)).map((m) => m.content);
@@ -93,9 +98,9 @@ export async function POST(request: Request) {
         });
         const [saved] = await db
           .insert(aiMessages)
-          .values({ conversationId: convId, userId, role: "assistant", content: result.text, actions: result.actions, engine: result.engine })
+          .values({ conversationId: convId, userId, role: "assistant", content: seal(result.text), actions: seal(result.actions), engine: result.engine })
           .returning({ id: aiMessages.id });
-        await db.update(aiConversations).set({ updatedAt: new Date() }).where(eq(aiConversations.id, convId));
+        await db.update(aiConversations).set({ updatedAt: new Date() }).where(and(eq(aiConversations.id, convId), eq(aiConversations.userId, userId)));
         send("done", { messageId: saved.id, engine: result.engine });
       } catch (err) {
         console.error("[assistente] erro ao responder", safeErrorMessage(err));

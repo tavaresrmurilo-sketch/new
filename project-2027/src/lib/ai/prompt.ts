@@ -79,7 +79,7 @@ export function buildContextBlock(ctx: ToolContext): string {
     `- Agora: ${weekdayLong(ctx.now.weekday)}, ${formatDateBr(ctx.today)}, ${ctx.now.time} (fuso ${p.timezone}). Data ISO de hoje: ${ctx.today}.`,
     `- Faixa etária: ${group ? AGE_GROUP_TEXT[group] : "não informada (aplique as regras para menores de 18 anos)"}.`,
     `- Objetivos: ${goals}. Nível de experiência: ${(LEVEL_LABEL[p.experienceLevel] ?? p.experienceLevel).toLowerCase()}. Treina ${placePhrase(p.trainingPlace)}. Atividades de que gosta: ${activities}.`,
-    `- Limitações informadas: ${p.limitations?.trim() || "nenhuma"}.`,
+    `- Limitações informadas: ${p.limitations?.open(ctx.userId).trim() || "nenhuma"}.`,
     journey.dayNumber !== null
       ? `- Jornada no app: dia ${journey.dayNumber}${journey.daysToReturn !== null && p.returnDate ? `; marco pessoal "${p.returnLabel}" em ${formatDateBr(p.returnDate)} (${journey.daysToReturn >= 0 ? `faltam ${journey.daysToReturn} dias` : "data já passou"})` : ""}.`
       : `- Jornada no app começa em ${journey.daysToStart} dias.`,

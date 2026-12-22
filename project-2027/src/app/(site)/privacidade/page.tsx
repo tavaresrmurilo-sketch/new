@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { encryptionMode } from "@/lib/data-crypto";
 import { privacyContact, privacyController } from "@/lib/env";
 import { LegalPage, LegalSection } from "../_components/legal";
 
@@ -11,10 +12,12 @@ export const metadata: Metadata = {
 export default function PrivacyPage() {
   const contact = privacyContact();
   const controller = privacyController();
+  // Só descreve a segunda camada de criptografia quando ela está ligada neste servidor.
+  const textsEncrypted = encryptionMode() === "ativa";
   return (
     <LegalPage
       title="Política de Privacidade"
-      updated="18 de dezembro de 2026"
+      updated="22 de dezembro de 2026"
       intro={
         <p>
           Esta política explica quais dados o PROJECT 2027 coleta, para que eles servem, com quem são compartilhados e como você controla tudo isso, em linha com a Lei
@@ -47,9 +50,9 @@ export default function PrivacyPage() {
             metas, recordes e anotações do diário.
           </li>
           <li>
-            <strong>Fichas de treino importadas:</strong> fotos e capturas de tela da ficha são lidas no próprio aparelho (a imagem não é enviada ao app); o texto de
-            um PDF é lido no servidor do app e o arquivo não é guardado. Só se você escolher a leitura com IA (quando disponível e autorizada em Ajustes ›
-            Assistente), a imagem é enviada ao provedor de IA apenas para essa leitura. Fica guardado só o que você confere e salva na revisão.
+            <strong>Fichas de treino importadas:</strong> fotos, capturas de tela e PDFs da ficha são lidos no próprio aparelho (o arquivo não é enviado ao app). Só
+            se você escolher a leitura com IA (quando disponível e autorizada em Ajustes › Assistente), a imagem é enviada ao provedor de IA apenas para essa leitura.
+            Fica guardado só o que você confere e salva na revisão.
           </li>
           <li>
             <strong>Organização:</strong> compromissos, tarefas e, se você conectar, eventos do Google Agenda.
@@ -61,7 +64,7 @@ export default function PrivacyPage() {
           <li>
             <strong>Dados técnicos:</strong> cookie de sessão, aparelho e navegador de cada sessão (para você ver e desconectar aparelhos), inscrições de notificação
             do aparelho e registros de tentativas de acesso, cadastro e envio de e-mails (com o endereço IP e o e-mail transformados em códigos irreversíveis),
-            usados para segurança e proteção contra abuso.
+            usados para segurança e proteção contra abuso. Também contamos quantas alterações a conta faz por dia (só o número), para impedir abusos.
           </li>
           <li>
             <strong>Convites:</strong> o seu código de convite e, se você entrou pelo convite de alguém, o vínculo com essa conta, para a contagem de convites (quem
@@ -92,8 +95,8 @@ export default function PrivacyPage() {
             <strong>Execução do contrato</strong> (art. 7º, V): dados de cadastro e de uso necessários para prestar o serviço.
           </li>
           <li>
-            <strong>Consentimento específico e destacado</strong> (art. 11, I): dados de saúde e bem-estar, autorizados por você no cadastro. Você pode
-            revogar a qualquer momento apagando a conta.
+            <strong>Consentimento específico e destacado</strong> (art. 11, I): dados de saúde e bem-estar, autorizados por você no cadastro (e, para menores de 18
+            anos, também pelo responsável). Você pode revogar a qualquer momento apagando a conta.
           </li>
           <li>
             <strong>Consentimento</strong> (art. 7º, I): assistente de IA com provedor externo, Google Agenda e notificações — todos opcionais e revogáveis em Ajustes.
@@ -108,7 +111,7 @@ export default function PrivacyPage() {
         <p>
           O PROJECT 2027 é destinado a pessoas a partir de 13 anos. Entre 13 e 17 anos, o cadastro exige a confirmação de que o responsável legal está ciente e de
           acordo; quando o envio de e-mails está ativo, o próprio responsável recebe um link para autorizar — e, se não autorizar, a conta e todos os dados são
-          excluídos na hora. O app aplica regras de proteção: nada de dietas restritivas, contagem de calorias, metas de emagrecimento ou comentários sobre peso e forma do
+          excluídos na hora. Enquanto ele não responde, tudo o que compartilha dados com outras pessoas ou serviços fica desligado. O app aplica regras de proteção: nada de dietas restritivas, contagem de calorias, metas de emagrecimento ou comentários sobre peso e forma do
           corpo; sono e treinos seguem referências da faixa etária; e o assistente com provedor externo de IA fica indisponível. O tratamento sempre considera o melhor
           interesse do adolescente (art. 14 da LGPD) e o Estatuto Digital da Criança e do Adolescente (Lei nº 15.211/2025).
         </p>
@@ -207,13 +210,25 @@ export default function PrivacyPage() {
         <ul>
           <li>Conexões sempre criptografadas (HTTPS) e cabeçalhos de segurança rígidos.</li>
           <li>Senhas com hash scrypt; credenciais do Google Agenda criptografadas com AES-256-GCM. O banco de dados também é criptografado em repouso pelo provedor.</li>
+          {textsEncrypted && (
+            <li>
+              Os textos mais pessoais (diário, conversas e lembranças do assistente, alergias, limitações físicas, anotações de sono, dor, bem-estar e treinos, metas,
+              hábitos, tarefas, compromissos, avisos e mensagens ao suporte) recebem uma segunda camada de criptografia (AES-256-GCM), com uma chave que não fica no
+              banco. O cadastro, os nomes de alimentos e fichas e os registros em números ou opções (como horários, cargas, quantidades e peso) seguem protegidos pelas
+              demais medidas desta seção.
+            </li>
+          )}
           <li>Cada registro pertence a uma única conta e todas as consultas são filtradas pela conta conectada: uma pessoa não acessa os dados de outra.</li>
           <li>Limites de tentativas, proteção contra robôs e bloqueio de e-mails descartáveis no cadastro.</li>
           <li>
             Confirmação de e-mail e links de uso único com validade curta (confirmação: 24 horas; nova senha: 1 hora), guardados apenas como hash. A troca de
-            senha desconecta todos os aparelhos. Com o envio de e-mails ativo, o cadastro não revela se um e-mail já tem conta.
+            senha desconecta os outros aparelhos. Com o envio de e-mails ativo, o cadastro não revela se um e-mail já tem conta.
           </li>
-          <li>Em Ajustes › Segurança você vê os aparelhos conectados e pode desconectar cada um ou todos de uma vez.</li>
+          <li>
+            Em Ajustes › Segurança você vê os aparelhos conectados e pode desconectar cada um ou todos de uma vez. Um aparelho sem uso por 30 dias é desconectado; com
+            uso, a cada 180 dias é preciso entrar de novo.
+          </li>
+          <li>Criar ou trocar a senha e excluir a conta pedem uma confirmação de que é você: a senha atual, um login recente ou um código enviado ao seu e-mail.</li>
           <li>
             A equipe de administração acessa apenas dados de cadastro (nome, e-mail, datas, plano e situação da conta), para suporte e segurança, com permissão
             conferida no servidor, verificação em duas etapas e todas as ações registradas. O painel não mostra treinos, refeições, sono, hidratação, anotações nem conversas. Quando você abre uma solicitação na central de ajuda, a equipe vê o que você escreveu nela (e, se você permitir, o tipo de aparelho e de navegador), para poder responder.
@@ -223,8 +238,11 @@ export default function PrivacyPage() {
 
       <LegalSection title="8. Por quanto tempo guardamos">
         <ul>
-          <li>Dados da conta: enquanto ela existir. Ao apagar a conta, todos os dados são excluídos na hora.</li>
-          <li>Registros de tentativas de acesso: até 2 dias. Registro de notificações enviadas: até 7 dias. Central de notificações (histórico dos avisos que o app mostrou a você): até 90 dias. Solicitações de suporte: enquanto estiverem abertas e até 1 ano depois de resolvidas (ou até a exclusão da conta). Relatórios em PDF: montados na hora, a seu pedido, e não ficam guardados. Histórico do plano (testes gratuitos, cupons e benefícios, sem nenhum dado de pagamento): enquanto a conta existir. Sessões: até expirarem.</li>
+          <li>
+            Dados da conta: enquanto ela existir. Ao apagar a conta, todos os dados são excluídos do app na hora. A administração guarda cópias de segurança cifradas do
+            banco, só para recuperar o app em caso de perda; cada cópia é apagada em até 30 dias.
+          </li>
+          <li>Registros de tentativas de acesso: até 2 dias. Registro de notificações enviadas: até 7 dias. Central de notificações (histórico dos avisos que o app mostrou a você): até 90 dias. Solicitações de suporte: enquanto estiverem abertas e até 1 ano depois de resolvidas (ou até a exclusão da conta). Relatórios em PDF: montados na hora, a seu pedido, e não ficam guardados. Histórico do plano (testes gratuitos, cupons e benefícios, sem nenhum dado de pagamento): enquanto a conta existir. Sessões: até 30 dias sem uso (no máximo 180 dias). Contagem de alterações por dia: só a do último dia de uso.</li>
           <li>Links e códigos de acesso enviados por e-mail: apagados 1 dia depois de usados ou vencidos. Registro de e-mails enviados (sem o endereço em texto): até 90 dias.</li>
           <li>Cadastros que exigem confirmação de e-mail e não são confirmados em 7 dias são apagados.</li>
           <li>Painel da família: minutos de uso por dia até 90 dias; histórico da supervisão até 1 ano; vínculos e permissões enquanto as contas existirem. A exclusão pedida pelo responsável acontece 7 dias depois do pedido.</li>

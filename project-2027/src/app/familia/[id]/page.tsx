@@ -3,13 +3,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import { IdentityFields } from "@/app/(app)/ajustes/_components/security-forms";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { ActionButton, ConfirmButton } from "@/components/ui/confirm-button";
 import { Field, Input, Toggle } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
-import { requireUser } from "@/lib/auth/session";
+import { needsEmailCode } from "@/lib/auth/identity";
+import { getSession, requireUser } from "@/lib/auth/session";
 import { FIXED_PROTECTIONS, formatMinutes, MAX_GUARDIANS } from "@/lib/family/rules";
 import { FAMILY_EVENT_LABEL, familyEventDetail, teenOverview } from "@/lib/family/service";
 import {
@@ -51,9 +53,10 @@ function Section({ id, icon, title, description, children }: { id: string; icon:
 export default async function TeenPanelPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await requireUser();
-  const view = await teenOverview(user.id, id);
+  const [view, session] = await Promise.all([teenOverview(user.id, id), getSession()]);
   if (!view) notFound();
   const { teen, controls, linkId } = view;
+  const needsCode = session ? needsEmailCode(session) : false;
   const maxUsage = Math.max(...view.usage.map((u) => u.minutes), controls.dailyLimitMin ?? 0, 1);
   const weekTotal = view.usage.reduce((sum, u) => sum + u.minutes, 0);
 
@@ -282,13 +285,12 @@ export default async function TeenPanelPage({ params }: { params: Promise<{ id: 
         {teen.deletionScheduledFor ? (
           <p className="text-sm text-muted">Exclusão já agendada para {dateTime.format(teen.deletionScheduledFor)}. Use “Cancelar exclusão” no topo da página para desistir.</p>
         ) : (
-          <ActionForm action={requestDeletionAction.bind(null, linkId)} keepOpen resetOnSuccess>
+          <ActionForm action={requestDeletionAction.bind(null, linkId)} keepOpen resetOnSuccess className="max-w-md space-y-4">
             <Field label="Para confirmar, digite EXCLUIR" htmlFor="confirm-delete">
               <Input id="confirm-delete" name="confirm" autoComplete="off" autoCapitalize="characters" placeholder="EXCLUIR" className="max-w-[240px]" required />
             </Field>
-            <SubmitButton variant="danger" className="mt-4">
-              Agendar exclusão
-            </SubmitButton>
+            <IdentityFields idPrefix="teen-del" passwordSet={user.passwordSet} needsCode={needsCode} />
+            <SubmitButton variant="danger">Agendar exclusão</SubmitButton>
           </ActionForm>
         )}
       </Section>

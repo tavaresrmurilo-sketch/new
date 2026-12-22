@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, isNull, ne } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
@@ -9,21 +9,28 @@ import { waterGoalRange } from "@/lib/hydration";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { EQUIPMENT_OPTIONS, sanitizeEquipment, type EquipmentTag } from "@/lib/training/equipment";
 import { done, fail, parse, revalidateApp, type ActionResult } from "@/lib/actions";
-import { hashPassword, passwordProblem, verifyPassword } from "@/lib/auth/password";
-import { isRateLimited, recordAttempt } from "@/lib/auth/rate-limit";
-import { sendFailureMessage, sendGuardianRequest, sendVerification } from "@/lib/auth/account-email";
-import { destroyAllSessions, destroyOtherSessions, destroySession, getSession, requireUser } from "@/lib/auth/session";
+import { afterResponse } from "@/lib/after-response";
+import { checkAdmin, isAdmin } from "@/lib/admin/auth";
+import { hashPassword, passwordProblem } from "@/lib/auth/password";
+import { clientIp, takeSlot } from "@/lib/auth/rate-limit";
+import { publicUrl, sendFailureMessage, sendGuardianRequest, sendPasswordChangedNotice, sendVerification } from "@/lib/auth/account-email";
+import { confirmIdentity } from "@/lib/auth/identity";
+import { confirmationKey, discardCode, issueCode, sendProblem } from "@/lib/auth/login-code";
+import { destroyAllSessions, destroyOtherSessions, destroySession, endSession, getSession } from "@/lib/auth/session";
 import { isDisposableEmail } from "@/lib/auth/disposable-domains";
-import { emailAvailable } from "@/lib/email/send";
+import { emailAvailable, sendEmail } from "@/lib/email/send";
+import { confirmationCodeEmail } from "@/lib/email/templates";
 import { isEnabled } from "@/lib/flags";
 import { pingAnthropic } from "@/lib/ai/anthropic";
 import { assistantMode } from "@/lib/ai/engine";
 import { pingOpenAi } from "@/lib/ai/openai";
-import { familyGate, inviteGuardian } from "@/lib/family/service";
+import { PENDING_DELETION } from "@/lib/family/rules";
+import { familyGate, hasRequestedDeletion, inviteGuardian } from "@/lib/family/service";
 import { parseBody } from "@/lib/auth/signup";
-import { getContext } from "@/lib/context";
+import { getActionContext } from "@/lib/context";
+import { sealFor } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
-import { googleAccounts, notifications, oauthAccounts, profiles, sessions, shareLinks, users, type MealTimes, type NotificationPrefs } from "@/lib/db/schema";
+import { googleAccounts, notifications, oauthAccounts, profiles, shareLinks, users, type MealTimes, type NotificationPrefs } from "@/lib/db/schema";
 import { aiConfig } from "@/lib/env";
 import { disconnectGoogle, getGoogleAccount } from "@/lib/google";
 import { ALLERGEN_LABEL, DIET_LABEL } from "@/lib/nutrition/ingredients";
@@ -54,7 +61,7 @@ const basicsSchema = z.object({
 });
 
 export async function updateBasics(formData: FormData): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   const parsed = parse(basicsSchema, formToObject(formData));
   if (!parsed.ok) return fail(parsed.error);
   if (!isValidTimezone(parsed.data.timezone)) return fail("Fuso horário inválido.");
@@ -77,7 +84,7 @@ const goalsSchema = z.object({
 });
 
 export async function updateGoals(formData: FormData): Promise<ActionResult> {
-  const { user, today } = await getContext();
+  const { user, today } = await getActionContext();
   const parsed = parse(goalsSchema, formToObject(formData, ["goals", "activities", "equipment"]));
   if (!parsed.ok) return fail(parsed.error);
   const [account] = await db.select({ birthDate: users.birthDate }).from(users).where(eq(users.id, user.id)).limit(1);
@@ -89,7 +96,7 @@ export async function updateGoals(formData: FormData): Promise<ActionResult> {
     trainingPlace: parsed.data.trainingPlace,
     activities: parsed.data.activities,
     equipment: sanitizeEquipment(parsed.data.equipment),
-    limitations: parsed.data.limitations,
+    limitations: sealFor(user.id)(parsed.data.limitations),
   });
   return done("Objetivos atualizados.");
 }
@@ -103,7 +110,7 @@ const milestoneSchema = z.object({
 });
 
 export async function updateMilestone(formData: FormData): Promise<ActionResult> {
-  const { user, today } = await getContext();
+  const { user, today } = await getActionContext();
   const parsed = parse(milestoneSchema, formToObject(formData));
   if (!parsed.ok) return fail(parsed.error);
   if (parsed.data.returnDate && parsed.data.returnDate < today) return fail("Escolha uma data a partir de hoje.");
@@ -122,7 +129,7 @@ const routineSchema = z.object({
 });
 
 export async function updateRoutine(formData: FormData): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   const parsed = parse(routineSchema, formToObject(formData, ["gymDays"]));
   if (!parsed.ok) return fail(parsed.error);
   const mealTimes = {} as MealTimes;
@@ -147,7 +154,7 @@ const foodSchema = z.object({
 });
 
 export async function updateFood(formData: FormData): Promise<ActionResult> {
-  const { user, age } = await getContext();
+  const { user, age } = await getActionContext();
   const parsed = parse(foodSchema, formToObject(formData, ["allergies"]));
   if (!parsed.ok) return fail(parsed.error);
   const range = waterGoalRange(age);
@@ -168,35 +175,43 @@ const passwordSchema = z.object({
   current: z.string().max(128).optional().default(""),
   next: z.string().max(128),
   confirm: z.string().max(128),
+  identityCode: z.string().max(20).optional().default(""),
 });
+
+/** Conta sem senha e login antigo: envia ao e-mail da conta o código que confirma quem está pedindo. */
+export async function sendConfirmationCode(): Promise<ActionResult> {
+  const session = await getSession();
+  if (!session) redirect("/entrar");
+  if (session.user.passwordSet) return fail("Confirme com a sua senha.");
+  if (!emailAvailable()) return fail("O envio de e-mails não está disponível no momento. Saia, entre de novo e volte aqui.");
+  const issued = await issueCode(confirmationKey(session.user.id), await clientIp());
+  if (!issued.ok) return fail(sendProblem(issued));
+  const sent = await sendEmail({ kind: "codigo", to: session.user.email, ...confirmationCodeEmail(issued.code, publicUrl("/ajustes#seguranca")) });
+  if (!sent.ok) {
+    await discardCode(issued.id);
+    return fail(sendFailureMessage(sent));
+  }
+  return done("Enviamos um código para o seu e-mail. Ele vale por 10 minutos.");
+}
 
 export async function changePassword(formData: FormData): Promise<ActionResult> {
   const session = await getSession();
   if (!session) redirect("/entrar");
   const parsed = parse(passwordSchema, formToObject(formData));
   if (!parsed.ok) return fail(parsed.error);
-  const key = `password:${session.user.id}`;
-  if (await isRateLimited(key, 5, 15)) return fail("Muitas tentativas. Aguarde 15 minutos.");
-  const [row] = await db.select({ passwordHash: users.passwordHash, passwordSet: users.passwordSet }).from(users).where(eq(users.id, session.user.id)).limit(1);
-  if (!row) redirect("/entrar");
-  // Conta criada pelo Google ainda sem senha: pode criar uma sem informar a "atual".
-  if (row.passwordSet) {
-    if (!parsed.data.current) return fail("Informe a senha atual.");
-    if (!(await verifyPassword(parsed.data.current, row.passwordHash))) {
-      await recordAttempt(key, false);
-      return fail("Senha atual incorreta.");
-    }
-  }
+  // Primeiro o que não depende de provar nada: um erro de digitação não gasta o código do e-mail.
   const problem = passwordProblem(parsed.data.next);
   if (problem) return fail(problem);
   if (parsed.data.next !== parsed.data.confirm) return fail("A confirmação não confere com a nova senha.");
-  if (row.passwordSet && parsed.data.next === parsed.data.current) return fail("A nova senha precisa ser diferente da atual.");
+  if (session.user.passwordSet && parsed.data.next === parsed.data.current) return fail("A nova senha precisa ser diferente da atual.");
+  const identity = await confirmIdentity(session, { password: parsed.data.current, code: parsed.data.identityCode });
+  if (!identity.ok) return fail(identity.error);
   await db
     .update(users)
     .set({ passwordHash: await hashPassword(parsed.data.next), passwordSet: true, passwordChangedAt: new Date() })
     .where(eq(users.id, session.user.id));
-  await recordAttempt(key, true);
   const ended = await destroyOtherSessions(session.user.id, session.sessionId);
+  if (emailAvailable()) afterResponse("senha-alterada", () => sendPasswordChangedNotice(session.user));
   revalidateApp();
   return done(ended > 0 ? `Senha alterada. ${ended} ${ended === 1 ? "outro aparelho foi desconectado" : "outros aparelhos foram desconectados"}.` : "Senha alterada.");
 }
@@ -207,7 +222,7 @@ export async function revokeSession(id: string): Promise<ActionResult> {
   const parsed = parse(zUuid, id);
   if (!parsed.ok) return fail(parsed.error);
   if (parsed.data === session.sessionId) return fail("Para sair deste aparelho, use “Sair”.");
-  await db.delete(sessions).where(and(eq(sessions.id, parsed.data), eq(sessions.userId, session.user.id), ne(sessions.id, session.sessionId)));
+  await endSession(session.user.id, parsed.data);
   revalidateApp();
   return done("Aparelho desconectado.");
 }
@@ -223,10 +238,10 @@ export async function logoutEverywhere(): Promise<void> {
 export async function unlinkGoogleLogin(): Promise<ActionResult> {
   const session = await getSession();
   if (!session) redirect("/entrar");
-  if (!session.user.passwordSet) return fail("Crie uma senha antes de desvincular o Google, para não perder o acesso à conta.");
+  if (!session.user.passwordSet && !emailAvailable()) return fail("Crie uma senha antes de desvincular o Google, para não perder o acesso à conta.");
   await db.delete(oauthAccounts).where(and(eq(oauthAccounts.userId, session.user.id), eq(oauthAccounts.provider, "google")));
   revalidateApp();
-  return done("Conta Google desvinculada. Entre com e-mail e senha.");
+  return done(session.user.passwordSet ? "Conta Google desvinculada. Entre com e-mail e senha." : "Conta Google desvinculada. Entre com o código enviado ao seu e-mail.");
 }
 
 /* ----------------------------- E-mail e responsável ---------------------------- */
@@ -299,29 +314,21 @@ export async function revokeOtherSessions(): Promise<ActionResult> {
 
 /* ---------------------------------- Conta --------------------------------- */
 
+/** Vale para qualquer conta, inclusive a de responsável (os vínculos acabam junto; as contas dos adolescentes continuam). */
 export async function deleteAccount(formData: FormData): Promise<ActionResult> {
-  const user = await requireUser();
-  const password = formData.get("password");
+  const session = await getSession();
+  if (!session) redirect("/entrar");
+  const { user } = session;
   const confirmation = String(formData.get("confirmation") ?? "").trim().toUpperCase();
   if (confirmation !== "EXCLUIR") return fail("Digite EXCLUIR para confirmar.");
-  const key = `delete:${user.id}`;
-  if (await isRateLimited(key, 5, 15)) return fail("Muitas tentativas. Aguarde 15 minutos.");
-  const [row] = await db.select({ passwordHash: users.passwordHash, passwordSet: users.passwordSet, email: users.email }).from(users).where(eq(users.id, user.id)).limit(1);
-  if (!row) redirect("/entrar");
-  if (row.passwordSet) {
-    if (typeof password !== "string" || !password) return fail("Informe sua senha.");
-    if (!(await verifyPassword(password, row.passwordHash))) {
-      await recordAttempt(key, false);
-      return fail("Senha incorreta.");
-    }
-  } else {
-    // Conta do Google sem senha: confirma digitando o e-mail da conta.
-    const typed = String(formData.get("email") ?? "").trim().toLowerCase();
-    if (typed !== row.email) {
-      await recordAttempt(key, false);
-      return fail("Digite o e-mail da conta para confirmar.");
-    }
+  // Conta sem senha: digitar o e-mail evita excluir a conta errada; quem pede se confirma logo abaixo.
+  if (!user.passwordSet && String(formData.get("email") ?? "").trim().toLowerCase() !== user.email) return fail("Digite o e-mail da conta para confirmar.");
+  if ((await isAdmin(user.id)) && !(await checkAdmin({ recente: true })).ok) {
+    return fail("Esta conta administra o app. Abra a Administração, confirme a sua identidade e volte aqui em até 10 minutos.");
   }
+  if (await hasRequestedDeletion(user.id)) return fail(`${PENDING_DELETION} excluir a sua conta.`);
+  const identity = await confirmIdentity(session, { password: formData.get("password"), code: formData.get("identityCode") });
+  if (!identity.ok) return fail(identity.error);
   // Revoga o acesso ao Google Agenda antes de apagar (se estiver conectado).
   await disconnectGoogle(user.id).catch(() => {});
   // Todas as tabelas do usuário usam ON DELETE CASCADE. A sessão só é encerrada depois: se algo
@@ -334,7 +341,7 @@ export async function deleteAccount(formData: FormData): Promise<ActionResult> {
 /* -------------------------------- Assistente ------------------------------- */
 
 export async function updateAssistant(formData: FormData): Promise<ActionResult> {
-  const { user, profile, today } = await getContext();
+  const { user, profile, today } = await getActionContext();
   const enabled = checkbox(formData, "aiEnabled");
   if (!enabled) {
     // Desativar também retira o consentimento: para voltar, a pessoa consente de novo.
@@ -357,13 +364,11 @@ export async function updateAssistant(formData: FormData): Promise<ActionResult>
 }
 
 export async function testAiConnection(): Promise<ActionResult> {
-  const { user, profile, age } = await getContext();
+  const { user, profile, age } = await getActionContext();
   const config = aiConfig();
   if (!config) return fail("Nenhuma chave de IA configurada no servidor.");
   if ((await assistantMode(profile, age)).mode !== "ia") return fail("A IA não está ativa para esta conta.");
-  const key = `aitest:${user.id}`;
-  if (await isRateLimited(key, 5, 10)) return fail("Muitos testes seguidos. Aguarde alguns minutos.");
-  await recordAttempt(key, false);
+  if (!(await takeSlot(`aitest:${user.id}`, 5, 10))) return fail("Muitos testes seguidos. Aguarde alguns minutos.");
   const result = config.provider === "anthropic" ? await pingAnthropic(config) : await pingOpenAi(config, user.id);
   if (!result.ok) return fail(`Falha na conexão: ${result.error}`);
   return done(`Conexão funcionando (${config.model}).`);
@@ -386,7 +391,7 @@ const notificationSchema = z.object({
 });
 
 export async function updateNotificationPrefs(formData: FormData): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   const parsed = parse(notificationSchema, formToObject(formData));
   if (!parsed.ok) return fail(parsed.error);
   const prefs: NotificationPrefs = {
@@ -418,12 +423,10 @@ export async function updateNotificationPrefs(formData: FormData): Promise<Actio
 }
 
 export async function sendTestNotification(): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   if (!pushAvailable()) return fail("As notificações ainda não foram configuradas no servidor (chaves VAPID).");
   if ((await countSubscriptions(user.id)) === 0) return fail("Ative as notificações neste aparelho primeiro.");
-  const key = `pushtest:${user.id}`;
-  if (await isRateLimited(key, 5, 10)) return fail("Muitos testes seguidos. Aguarde alguns minutos.");
-  await recordAttempt(key, false);
+  if (!(await takeSlot(`pushtest:${user.id}`, 5, 10))) return fail("Muitos testes seguidos. Aguarde alguns minutos.");
   // Também entra na central de notificações (o teste anterior ainda não lido é substituído).
   const result = await notify(
     user.id,
@@ -441,7 +444,7 @@ export async function sendTestNotification(): Promise<ActionResult> {
 /* ------------------------------ Google Agenda ------------------------------ */
 
 export async function updateGooglePrefs(formData: FormData): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   if (!(await getGoogleAccount(user.id))) return fail("Conecte o Google Agenda primeiro.");
   const showEvents = checkbox(formData, "showEvents");
   await db.update(googleAccounts).set({ showEvents }).where(eq(googleAccounts.userId, user.id));
@@ -450,7 +453,7 @@ export async function updateGooglePrefs(formData: FormData): Promise<ActionResul
 }
 
 export async function disconnectGoogleAction(): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   await disconnectGoogle(user.id);
   revalidateApp();
   return done("Google Agenda desconectado.");
@@ -464,7 +467,7 @@ const shareSchema = z.object({
 });
 
 export async function createShareLink(formData: FormData): Promise<ActionResult<{ token: string }>> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   if (!(await isEnabled("link_profissional"))) return fail("O link do profissional está temporariamente desativado.");
   // Menores: compartilhar com profissionais depende da permissão do responsável (painel da família).
   const allowed = await familyGate(user.id, "profissionais");
@@ -485,7 +488,7 @@ export async function createShareLink(formData: FormData): Promise<ActionResult<
 }
 
 export async function revokeShareLink(id: string): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   const parsed = parse(zUuid, id);
   if (!parsed.ok) return fail(parsed.error);
   const updated = await db
@@ -502,7 +505,7 @@ export async function revokeShareLink(id: string): Promise<ActionResult> {
 
 /** Tema claro, escuro ou automático (guardado num cookie do aparelho; aplicado já no servidor). */
 export async function setThemeAction(formData: FormData): Promise<ActionResult> {
-  await getContext();
+  await getActionContext();
   const theme = parseTheme(String(formData.get("theme") ?? ""));
   (await cookies()).set(THEME_COOKIE, theme, { path: "/", maxAge: 400 * 86_400, sameSite: "lax", httpOnly: true, secure: process.env.NODE_ENV === "production" });
   revalidatePath("/", "layout");
@@ -512,7 +515,7 @@ export async function setThemeAction(formData: FormData): Promise<ActionResult> 
 /* --------------------------- Plano (sem cobrança) --------------------------- */
 
 export async function startPremiumTrial(): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   const result = await startTrial(user.id);
   if (!result.ok) return fail(result.error);
   revalidateApp();
@@ -520,11 +523,9 @@ export async function startPremiumTrial(): Promise<ActionResult> {
 }
 
 export async function redeemCouponAction(formData: FormData): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   // Contra tentativas em série de adivinhar códigos.
-  const key = `cupom:${user.id}`;
-  if (await isRateLimited(key, 10, 60)) return fail("Muitas tentativas. Aguarde alguns minutos.");
-  await recordAttempt(key, false);
+  if (!(await takeSlot(`cupom:${user.id}`, 10, 60))) return fail("Muitas tentativas. Aguarde alguns minutos.");
   const result = await redeemCoupon(user.id, formData.get("code"));
   if (!result.ok) return fail(result.error);
   revalidateApp();

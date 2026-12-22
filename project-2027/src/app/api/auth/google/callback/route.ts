@@ -1,10 +1,16 @@
 import { and, eq } from "drizzle-orm";
 import { NextResponse, type NextRequest } from "next/server";
+import { afterResponse } from "@/lib/after-response";
+import { requestDevice, sendGoogleLinkedNotice } from "@/lib/auth/account-email";
+import { proveEmail } from "@/lib/auth/email-proof";
 import { exchangeGoogleLoginCode, GOOGLE_LOGIN_COOKIE, GOOGLE_SIGNUP_COOKIE, sealPendingSignup } from "@/lib/auth/google-login";
+import { signedInRecently } from "@/lib/auth/identity";
 import { createSession, getProfile, getSession } from "@/lib/auth/session";
 import { safeEqual } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { oauthAccounts, users } from "@/lib/db/schema";
+import { emailAvailable } from "@/lib/email/send";
+import { internalPath } from "@/lib/internal-path";
 
 export const dynamic = "force-dynamic";
 
@@ -45,20 +51,34 @@ export async function GET(request: NextRequest) {
       .limit(1);
     if (other && other.userId !== session.user.id) return go("/ajustes?google_login=em_uso#seguranca");
     if (!other) {
+      // Um Google de outro endereço passa a abrir esta conta: só logo depois de entrar, e com aviso.
+      const foreign = identity.email !== session.user.email;
+      if (foreign && !signedInRecently(session)) return go("/ajustes?google_login=confirmar#seguranca");
       await db.insert(oauthAccounts).values({ userId: session.user.id, provider: "google", subject: identity.sub, email: identity.email }).onConflictDoNothing();
+      if (foreign && emailAvailable()) {
+        const device = await requestDevice();
+        afterResponse("google-vinculado", () => sendGoogleLinkedNotice(session.user, identity.email, device));
+      }
     }
     return go("/ajustes?google_login=vinculado#seguranca");
   }
 
   const [linked] = await db.select({ userId: oauthAccounts.userId }).from(oauthAccounts).where(and(eq(oauthAccounts.provider, "google"), eq(oauthAccounts.subject, identity.sub))).limit(1);
   let userId = linked?.userId ?? null;
+  let renewed = false;
   if (!userId) {
-    const [existing] = await db.select({ id: users.id, emailVerifiedAt: users.emailVerifiedAt }).from(users).where(eq(users.email, identity.email)).limit(1);
-    if (existing) {
-      // O Google confirmou que a pessoa controla este e-mail: vincula à conta existente.
+    const [existing] = await db
+      .select({ id: users.id, email: users.email, emailVerifiedAt: users.emailVerifiedAt, suspendedAt: users.suspendedAt })
+      .from(users)
+      .where(eq(users.email, identity.email))
+      .limit(1);
+    if (existing?.suspendedAt) return go("/entrar?google=suspensa");
+    // O Google confirmou que a pessoa controla este e-mail: vincula à conta existente (ver email-proof.ts).
+    const proof = existing ? await proveEmail(existing) : "recomecar";
+    if (existing && proof !== "recomecar") {
       await db.insert(oauthAccounts).values({ userId: existing.id, provider: "google", subject: identity.sub, email: identity.email }).onConflictDoNothing();
-      if (!existing.emailVerifiedAt) await db.update(users).set({ emailVerifiedAt: new Date() }).where(eq(users.id, existing.id));
       userId = existing.id;
+      renewed = proof === "acesso_renovado";
     }
   }
 
@@ -81,10 +101,9 @@ export async function GET(request: NextRequest) {
   const profile = await getProfile(userId);
   let target = "/hoje";
   try {
-    const decoded = decodeURIComponent(next);
-    if (decoded.startsWith("/") && !decoded.startsWith("//") && !decoded.startsWith("/\\")) target = decoded;
+    target = internalPath(decodeURIComponent(next)) ?? target;
   } catch {
     // "next" inválido: segue para o painel.
   }
-  return go(profile?.onboardedAt ? target : "/onboarding");
+  return go(!profile?.onboardedAt ? "/onboarding" : renewed ? "/hoje?acesso=renovado" : target);
 }

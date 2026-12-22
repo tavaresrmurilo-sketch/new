@@ -1,15 +1,19 @@
 import "server-only";
-import { and, eq, gt, isNull, ne } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, ne, not, or, type SQL } from "drizzle-orm";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { hashToken, randomToken } from "@/lib/crypto";
 import { db } from "@/lib/db";
-import { profiles, sessions, users, type Profile } from "@/lib/db/schema";
+import { profiles, pushSubscriptions, sessions, users, type Profile } from "@/lib/db/schema";
+import { LIMITS } from "@/lib/limits";
 
 export const SESSION_COOKIE = "p27_session";
+const DAY_MS = 86_400_000;
+/** Sem uso por 30 dias, a sessão acaba (cada visita renova). */
 const SESSION_DAYS = 30;
-const COOKIE_MAX_AGE = 60 * 60 * 24 * 180;
+/** Mesmo em uso, dura no máximo 180 dias: depois é preciso entrar de novo. */
+const SESSION_MAX_DAYS = 180;
 
 export type SessionUser = {
   id: string;
@@ -32,28 +36,69 @@ export type SessionUser = {
 
 export type SessionMethod = "senha" | "google" | "link" | "codigo";
 
-export async function createSession(userId: string, method: SessionMethod = "senha"): Promise<void> {
-  const token = randomToken(32);
-  const h = await headers();
-  await db.insert(sessions).values({
-    userId,
-    tokenHash: hashToken(token),
-    expiresAt: new Date(Date.now() + SESSION_DAYS * 86_400_000),
-    userAgent: h.get("user-agent")?.slice(0, 300) ?? null,
-    method,
-  });
-  const jar = await cookies();
-  jar.set(SESSION_COOKIE, token, {
+export type Session = {
+  sessionId: string;
+  /** Quando a pessoa entrou neste aparelho (um login recente vale como prova de identidade). */
+  signedInAt: Date;
+  user: SessionUser;
+};
+
+/** Sessões que ainda valem: usadas nos últimos 30 dias e abertas há no máximo 180. */
+export function liveSession(now = new Date()): SQL {
+  return and(gt(sessions.expiresAt, now), gt(sessions.createdAt, new Date(now.getTime() - SESSION_MAX_DAYS * DAY_MS)))!;
+}
+
+/** Limpeza diária: sessões vencidas. As notificações do aparelho continuam (a pessoa não saiu dele). */
+export async function purgeSessions(now = new Date()): Promise<void> {
+  await db.delete(sessions).where(not(liveSession(now)));
+}
+
+async function setSessionCookie(token: string): Promise<void> {
+  (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
-    maxAge: COOKIE_MAX_AGE,
+    maxAge: (SESSION_MAX_DAYS * DAY_MS) / 1000,
   });
 }
 
+export async function createSession(userId: string, method: SessionMethod = "senha"): Promise<void> {
+  const previous = await sessionInCookie();
+  const token = randomToken(32);
+  const h = await headers();
+  const [created] = await db
+    .insert(sessions)
+    .values({
+      userId,
+      tokenHash: hashToken(token),
+      expiresAt: new Date(Date.now() + SESSION_DAYS * DAY_MS),
+      userAgent: h.get("user-agent")?.slice(0, 300) ?? null,
+      method,
+    })
+    .returning({ id: sessions.id });
+  // A sessão que estava aberta neste navegador acaba. Se era da mesma conta, as notificações continuam.
+  if (previous) {
+    if (previous.userId === userId) await db.update(pushSubscriptions).set({ sessionId: created!.id }).where(and(eq(pushSubscriptions.userId, userId), eq(pushSubscriptions.sessionId, previous.id)));
+    await endSession(previous.userId, previous.id);
+  }
+  const extra = await db.select({ id: sessions.id }).from(sessions).where(eq(sessions.userId, userId)).orderBy(desc(sessions.lastSeenAt)).offset(LIMITS.sessions);
+  for (const old of extra) await endSession(userId, old.id);
+  await setSessionCookie(token);
+}
+
+/**
+ * Troca o segredo da sessão ao ganhar um privilégio (verificar-se no painel administrativo): um
+ * cookie copiado antes deste momento deixa de valer, em vez de ganhar o acesso junto.
+ */
+export async function renewSessionToken(sessionId: string): Promise<void> {
+  const token = randomToken(32);
+  await db.update(sessions).set({ tokenHash: hashToken(token) }).where(eq(sessions.id, sessionId));
+  await setSessionCookie(token);
+}
+
 /** Sessão atual (uma consulta por requisição graças ao cache do React). */
-export const getSession = cache(async (): Promise<{ sessionId: string; user: SessionUser } | null> => {
+export const getSession = cache(async (): Promise<Session | null> => {
   const jar = await cookies();
   const token = jar.get(SESSION_COOKIE)?.value;
   if (!token || token.length > 200) return null;
@@ -61,6 +106,7 @@ export const getSession = cache(async (): Promise<{ sessionId: string; user: Ses
   const [row] = await db
     .select({
       sessionId: sessions.id,
+      signedInAt: sessions.createdAt,
       lastSeenAt: sessions.lastSeenAt,
       id: users.id,
       email: users.email,
@@ -77,18 +123,19 @@ export const getSession = cache(async (): Promise<{ sessionId: string; user: Ses
     })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
-    .where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, new Date()), isNull(users.suspendedAt)))
+    .where(and(eq(sessions.tokenHash, tokenHash), liveSession(), isNull(users.suspendedAt)))
     .limit(1);
   if (!row) return null;
   // Expiração deslizante e "visto por último" (usado em "ativos agora"): no máximo a cada 5 minutos.
   if (Date.now() - row.lastSeenAt.getTime() > 5 * 60_000) {
     await db
       .update(sessions)
-      .set({ lastSeenAt: new Date(), expiresAt: new Date(Date.now() + SESSION_DAYS * 86_400_000) })
+      .set({ lastSeenAt: new Date(), expiresAt: new Date(Date.now() + SESSION_DAYS * DAY_MS) })
       .where(eq(sessions.id, row.sessionId));
   }
   return {
     sessionId: row.sessionId,
+    signedInAt: row.signedInAt,
     user: {
       id: row.id,
       email: row.email,
@@ -133,25 +180,53 @@ export async function requireProfile(): Promise<{ user: SessionUser; profile: Pr
   return { user, profile };
 }
 
+/**
+ * Encerrar uma sessão também desliga as notificações do mesmo aparelho: elas mostram dados pessoais
+ * e não podem continuar chegando a um celular de onde a pessoa saiu. Ao entrar de novo, o aparelho
+ * reativa sozinho as que já estavam permitidas (push-sync.tsx).
+ */
+export async function endSession(userId: string, sessionId: string): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const ended = await tx.delete(sessions).where(and(eq(sessions.id, sessionId), eq(sessions.userId, userId))).returning({ id: sessions.id });
+    if (ended.length > 0) await tx.delete(pushSubscriptions).where(and(eq(pushSubscriptions.userId, userId), eq(pushSubscriptions.sessionId, sessionId)));
+    return ended.length > 0;
+  });
+}
+
+async function sessionInCookie(): Promise<{ id: string; userId: string } | null> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+  const [row] = await db.select({ id: sessions.id, userId: sessions.userId }).from(sessions).where(eq(sessions.tokenHash, hashToken(token))).limit(1);
+  return row ?? null;
+}
+
 export async function destroySession(): Promise<void> {
-  const jar = await cookies();
-  const token = jar.get(SESSION_COOKIE)?.value;
-  if (token) await db.delete(sessions).where(eq(sessions.tokenHash, hashToken(token)));
-  jar.delete(SESSION_COOKIE);
+  const current = await sessionInCookie();
+  if (current) await endSession(current.userId, current.id);
+  (await cookies()).delete(SESSION_COOKIE);
 }
 
-/** Encerra todas as sessões da conta (todos os aparelhos, inclusive o atual). */
+/** Encerra todas as sessões da conta (menos `keep`) e as notificações dos outros aparelhos. */
+export async function endAllSessions(userId: string, keep?: string): Promise<number> {
+  return db.transaction(async (tx) => {
+    const ended = await tx
+      .delete(sessions)
+      .where(and(eq(sessions.userId, userId), keep ? ne(sessions.id, keep) : undefined))
+      .returning({ id: sessions.id });
+    await tx
+      .delete(pushSubscriptions)
+      .where(and(eq(pushSubscriptions.userId, userId), keep ? or(isNull(pushSubscriptions.sessionId), ne(pushSubscriptions.sessionId, keep)) : undefined));
+    return ended.length;
+  });
+}
+
+/** Sair de todos os aparelhos, inclusive deste. */
 export async function destroyAllSessions(userId: string): Promise<number> {
-  const removed = await db.delete(sessions).where(eq(sessions.userId, userId)).returning({ id: sessions.id });
-  const jar = await cookies();
-  jar.delete(SESSION_COOKIE);
-  return removed.length;
+  const ended = await endAllSessions(userId);
+  (await cookies()).delete(SESSION_COOKIE);
+  return ended;
 }
 
-export async function destroyOtherSessions(userId: string, currentSessionId: string): Promise<number> {
-  const removed = await db
-    .delete(sessions)
-    .where(and(eq(sessions.userId, userId), ne(sessions.id, currentSessionId)))
-    .returning({ id: sessions.id });
-  return removed.length;
+export function destroyOtherSessions(userId: string, currentSessionId: string): Promise<number> {
+  return endAllSessions(userId, currentSessionId);
 }

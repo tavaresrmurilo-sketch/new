@@ -4,7 +4,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { done, fail, parse, type ActionResult } from "@/lib/actions";
-import { getContext } from "@/lib/context";
+import { getActionContext } from "@/lib/context";
 import { timeToMinutes } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { notificationLog, snoozedReminders } from "@/lib/db/schema";
@@ -14,7 +14,7 @@ const zKey = z.string().min(3).max(200);
 
 /** Lembrete de hoje da própria conta, recalculado no servidor (nunca confia no que veio da tela). */
 async function findToday(key: string) {
-  const { user, profile } = await getContext();
+  const { user, profile } = await getActionContext();
   const today = await getTodayReminders({ profile, birthDate: user.birthDate });
   const item = today.items.find((r) => r.key === key);
   return { user, profile, today, item };
@@ -60,7 +60,7 @@ export async function snoozeReminderToday(key: string, minutes: number): Promise
 export async function restoreReminderToday(key: string): Promise<ActionResult> {
   const parsed = parse(zKey, key);
   if (!parsed.ok) return fail(parsed.error);
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   await db.transaction(async (tx) => {
     await tx.delete(notificationLog).where(and(eq(notificationLog.userId, user.id), eq(notificationLog.key, parsed.data), inArray(notificationLog.status, ["pulado", "adiado"])));
     await tx.delete(snoozedReminders).where(and(eq(snoozedReminders.userId, user.id), eq(snoozedReminders.reminderKey, parsed.data)));

@@ -9,7 +9,7 @@ import { emailConfig, emailDailyLimit, type EmailConfig } from "@/lib/env";
 import { recordApiUsage } from "@/lib/usage";
 import { redactSensitive } from "@/lib/safe-log";
 
-export type EmailKind = "verificacao" | "conta_existente" | "nova_senha" | "senha_alterada" | "responsavel" | "familia" | "codigo" | "comunicado" | "teste";
+export type EmailKind = "verificacao" | "nova_senha" | "senha_alterada" | "responsavel" | "familia" | "codigo" | "comunicado" | "seguranca" | "teste";
 
 export type EmailMessage = {
   kind: EmailKind;

@@ -7,6 +7,7 @@ import { assistantMode } from "@/lib/ai/engine";
 import { UsageMeter, quotaToday } from "@/lib/ai/quota";
 import { utcDay } from "@/lib/activity";
 import { addDays, zonedNow } from "@/lib/dates";
+import { openRow, sealFor } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
 import { aiConversations, aiPendingActions, aiUsage, apiUsage, events, profiles, users } from "@/lib/db/schema";
 import { resetFlagCache, setFlag } from "@/lib/flags";
@@ -159,7 +160,7 @@ describe("conversa pela Cloudflare (simulada)", () => {
     expect(reply).toContain('"engine":"cloudflare"');
     const [pending] = await db.select().from(aiPendingActions).where(and(eq(aiPendingActions.userId, adult.id), eq(aiPendingActions.type, "tarefa")));
     expect(pending?.status).toBe("pendente");
-    expect(JSON.stringify(pending?.payload)).toContain("(11) 98765-4321");
+    expect(JSON.stringify(openRow(adult.id, pending!).payload)).toContain("(11) 98765-4321");
 
     const [usage] = await db.select().from(aiUsage).where(and(eq(aiUsage.userId, adult.id), eq(aiUsage.date, utcDay())));
     // 7.000 + 7.100 tokens de entrada e 70 de saída no preço do Gemma 4 ≈ 130 neurônios.
@@ -294,14 +295,14 @@ describe("memória local entre conversas", () => {
     await setFlag("ia_externa", true, admin.id);
     resetFlagCache();
     const conversations = await db.insert(aiConversations).values([
-      { userId: adult.id, title: "Histórico de teste adulto" },
-      { userId: teen.id, title: "Histórico de teste adolescente" },
+      { userId: adult.id, title: sealFor(adult.id)("Histórico de teste adulto") },
+      { userId: teen.id, title: sealFor(teen.id)("Histórico de teste adolescente") },
     ]).returning({ id: aiConversations.id });
     const ids = conversations.map((c) => c.id);
     try {
       await db.insert(aiPendingActions).values([
-        { userId: adult.id, conversationId: ids[0], type: "compromisso", payload: {}, summary: "Treino de perna ALFA", status: "confirmada" },
-        { userId: teen.id, conversationId: ids[1], type: "compromisso", payload: {}, summary: "Treino de perna BETA", status: "pendente" },
+        { userId: adult.id, conversationId: ids[0], type: "compromisso", payload: sealFor(adult.id)({}), summary: sealFor(adult.id)("Treino de perna ALFA"), status: "confirmada" },
+        { userId: teen.id, conversationId: ids[1], type: "compromisso", payload: sealFor(teen.id)({}), summary: sealFor(teen.id)("Treino de perna BETA"), status: "pendente" },
       ]);
       actAs(adult);
       const adultReply = await ask("Lembra do treino de perna que você agendou?");
@@ -349,10 +350,10 @@ describe("assistente local ampliado para adolescentes", () => {
         .where(and(eq(aiPendingActions.userId, teen.id), eq(aiPendingActions.conversationId, conversationId)));
       expect(proposal?.status).toBe("pendente");
       expect(proposal?.type).toBe("compromisso");
-      expect(proposal?.payload.startTime).toBe("15:00");
-      const created = await db.select().from(events)
-        .where(and(eq(events.userId, teen.id), eq(events.title, String(proposal?.payload.title))));
-      expect(created).toHaveLength(0);
+      const payload = openRow(teen.id, proposal!).payload;
+      expect(payload.startTime).toBe("15:00");
+      const created = await db.select().from(events).where(eq(events.userId, teen.id));
+      expect(created.filter((e) => e.title === String(payload.title))).toHaveLength(0);
     } finally {
       await db.delete(aiConversations).where(eq(aiConversations.id, conversationId));
     }

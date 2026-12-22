@@ -2,16 +2,13 @@
 
 import { redirect } from "next/navigation";
 import { done, fail, type ActionResult } from "@/lib/actions";
-import { clientIp, isRateLimited, recordAttempt } from "@/lib/auth/rate-limit";
+import { clientIp, takeSlot } from "@/lib/auth/rate-limit";
 import { createSession, getSession } from "@/lib/auth/session";
 import { acceptFamilyInvite, createGuardianAccount } from "@/lib/family/service";
 
 /** Cria a conta de responsável a partir do convite e entra no painel da família. */
 export async function createGuardianAccountAction(formData: FormData): Promise<ActionResult> {
-  const ip = await clientIp();
-  const key = `familia-conta:${ip}`;
-  if (await isRateLimited(key, 10, 60)) return fail("Muitas tentativas. Aguarde alguns minutos.");
-  await recordAttempt(key, false);
+  if (!(await takeSlot(`familia-conta:${await clientIp()}`, 10, 60))) return fail("Muitas tentativas. Aguarde alguns minutos.");
   const created = await createGuardianAccount({
     token: formData.get("token"),
     name: String(formData.get("name") ?? ""),

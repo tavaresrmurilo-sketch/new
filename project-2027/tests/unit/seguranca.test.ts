@@ -44,21 +44,107 @@ describe("registros sem dados pessoais", () => {
     expect(redactSensitive('constraint "workout_sets_session_id_workout_sessions_id_fk"')).toContain("workout_sets_session_id_workout_sessions_id_fk");
     expect(safePath("/instrutor/abc123DEF456ghi789?x=1")).toBe("/instrutor/[token]");
   });
+
+  it("um texto enorme na mensagem do banco não trava o registro, e o endereço cortado não aparece", () => {
+    const start = performance.now();
+    const line = safeErrorMessage({ message: "erro", cause: { message: `invalid input syntax for type uuid: "${"-".repeat(1_000_000)}"` } });
+    expect(line.length).toBeLessThanOrEqual(500);
+    expect(safePath(`/${"-".repeat(1_000_000)}`)!.length).toBeLessThanOrEqual(200);
+    expect(safeErrorMessage({ message: `${"4f8c0b8d2a9e4c7f9a1b3c5d7e9f1a2b3c4d5e6f ".repeat(48)} ${"x".repeat(8)} pessoa.teste@example.com` })).not.toContain("pessoa");
+    expect(performance.now() - start).toBeLessThan(500);
+  });
 });
 
-describe("painel administrativo", () => {
-  it("toda página, rota e arquivo de ações do painel chama requireAdmin (não só o layout)", () => {
+/**
+ * Cada tela, rota e ação confere sozinha quem está pedindo. O layout e o proxy não bastam: o Next.js
+ * pode montar a tela sem rodar o layout, e o proxy só vê se existe um cookie. Estes testes leem todos os
+ * arquivos: uma tela, rota ou ação nova sem a própria checagem reprova aqui.
+ */
+describe("cada tela, rota e ação confere o acesso por conta própria", () => {
+  const read = (file: string) => readFileSync(file, "utf8");
+  const exportedFunctions = (code: string) =>
+    [...code.matchAll(/export (?:async function|const) (\w+)/g)].map((m) => ({ name: m[1]!, body: code.slice(m.index).split(/\n}\n/)[0]! }));
+
+  /** Funções exportadas que não passam pela checagem, nem direto nem por outra função do mesmo arquivo. */
+  const without = (proof: RegExp, file: string): string[] => {
+    const code = read(file);
+    const all = [...code.matchAll(/^(?:export )?async function (\w+)[^\n]*(?:\n(?!}).*)*/gm)].map((m) => ({ name: m[1]!, body: m[0] }));
+    const guarded = new Set(all.filter((f) => proof.test(f.body)).map((f) => f.name));
+    for (let size = -1; size !== guarded.size; ) {
+      size = guarded.size;
+      for (const f of all) if ([...guarded].some((name) => f.body.includes(` ${name}(`))) guarded.add(f.name);
+    }
+    return exportedFunctions(code).map((f) => f.name).filter((name) => !guarded.has(name));
+  };
+
+  it("todas as páginas do painel exigem um administrador", () => {
     const pages = globSync("src/app/admin/**/page.tsx").filter((f) => !f.includes("/ativar/"));
     expect(pages.length).toBeGreaterThan(10);
-    for (const file of pages) expect(readFileSync(file, "utf8"), file).toMatch(/requireAdmin\(/);
-    for (const file of ["src/app/admin/actions.ts", "src/app/admin/mfa-actions.ts"]) {
-      const actions = readFileSync(file, "utf8");
-      const exported = [...actions.matchAll(/export async function (\w+)\(/g)].map((m) => m[1]);
-      expect(exported.length, file).toBeGreaterThan(5);
-      for (const name of exported) {
-        const body = actions.slice(actions.indexOf(`export async function ${name}(`)).slice(0, 700);
-        expect(body, name).toMatch(/requireAdmin\(|getSession\(/);
+    for (const file of pages) expect(read(file), file).toMatch(/await requireAdmin\(/);
+  });
+
+  it("todas as ações do painel exigem um administrador na primeira linha", () => {
+    const files = globSync("src/app/admin/**/*actions.ts");
+    expect(files.length).toBeGreaterThanOrEqual(3);
+    for (const file of files) {
+      for (const { name, body } of exportedFunctions(read(file))) {
+        // Ativação do primeiro administrador: exige login e o token do servidor (testada em admin.test.ts).
+        const guard = name === "claimFirstAdmin" ? /await getSession\(\)/ : /^[^\n]*\n\s*const admin = await requireAdmin\(/;
+        expect(body, `${file}: ${name}`).toMatch(guard);
       }
     }
+  });
+
+  it("todas as telas do app exigem login; as exceções são conteúdo público", () => {
+    const PUBLIC = ["src/app/(app)/ajuda/contato/page.tsx", "src/app/(app)/recuperacao/mobilidade/[slug]/page.tsx"];
+    const pages = globSync(["src/app/(app)/**/page.tsx", "src/app/familia/**/page.tsx", "src/app/onboarding/**/page.tsx"]);
+    expect(pages.length).toBeGreaterThan(35);
+    const open = pages.filter((file) => !/await (?:requireUser|requireProfile|requireGuardian|getContext|getSession)\(/.test(read(file)));
+    expect(open.sort()).toEqual(PUBLIC);
+  });
+
+  it("todas as ações do app exigem login ou uma prova própria (link do profissional, convite do responsável)", () => {
+    const files = globSync("src/app/**/*actions.ts").filter((f) => !/\/admin\/|\(auth\)\/(?:actions|acesso-actions)\.ts/.test(f));
+    // Conta criada a partir do convite: quem confere o convite é o serviço da família (familia.test.ts).
+    const PROVED_INSIDE = ["createGuardianAccountAction"];
+    expect(files.length).toBeGreaterThan(12);
+    const PROOF = /require(?:ActionUser|Guardian)\(|get(?:Action)?Context\(|getSession\(|resolveShareLink\(|peekFamilyInvite\(/;
+    for (const file of files) expect(without(PROOF, file).filter((name) => !PROVED_INSIDE.includes(name)), file).toEqual([]);
+  });
+
+  it("todas as ações do app contam no teto diário de alterações, menos as que têm limite próprio", () => {
+    const OWN_LIMIT = [
+      "changePassword",
+      "deleteAccount",
+      "inviteGuardianToPanel",
+      "logoutEverywhere",
+      "resendGuardianEmail",
+      "resendVerificationEmail",
+      "revokeOtherSessions",
+      "revokeSession",
+      "searchFoodsAction", // chamada a cada letra digitada; não grava nada
+      "sendConfirmationCode",
+      "unlinkGoogleLogin",
+    ];
+    const files = globSync(["src/app/(app)/**/*actions.ts", "src/app/familia/**/*actions.ts", "src/app/onboarding/**/*actions.ts"]);
+    expect(files.length).toBeGreaterThan(14);
+    expect(files.flatMap((file) => without(/requireActionUser\(|getActionContext\(/, file)).sort()).toEqual(OWN_LIMIT);
+  });
+
+  it("todas as rotas têm dono: sessão, administrador, segredo do servidor ou, de propósito, públicas", () => {
+    const PUBLIC = [
+      "src/app/api/auth/google/route.ts", // começa o login com Google
+      "src/app/api/health/route.ts", // situação do servidor, sem dados
+      "src/app/api/metricas/landing/route.ts", // contagem anônima da página inicial
+      "src/app/convite/[codigo]/route.ts", // link de indicação
+    ];
+    const routes = globSync("src/app/**/route.ts");
+    expect(routes.length).toBeGreaterThan(20);
+    const open = routes.filter((file) => !/await (?:getSession|checkAdmin)\(|cronAuthorized\(|safeEqual\(/.test(read(file)));
+    expect(open.sort()).toEqual(PUBLIC);
+    // Rotas que mudam algo com o cookie da sessão também conferem a origem do pedido (CSRF).
+    const writes = routes.filter((file) => /export async function (?:POST|PUT|PATCH|DELETE)/.test(read(file)) && /getSession\(|checkAdmin\(/.test(read(file)));
+    expect(writes.length).toBeGreaterThan(5);
+    expect(writes.filter((file) => !/sameOrigin\(/.test(read(file)))).toEqual([]);
   });
 });

@@ -2,7 +2,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { isDisposableEmail } from "@/lib/auth/disposable-domains";
-import { isRateLimited, recordAttempt } from "@/lib/auth/rate-limit";
+import { overLimit, startAttempt, takeSlot } from "@/lib/auth/rate-limit";
 import { registrationState, signupCapReached } from "@/lib/auth/registration";
 import { isAutomatedTestSignup } from "@/lib/auth/test-accounts";
 import { decrypt, encrypt, safeEqual } from "@/lib/crypto";
@@ -29,10 +29,16 @@ import { checkbox, zEmail } from "@/lib/validation";
  */
 
 const SIGNUP_LIMITS = { failuresPerHour: 10, accountsPerDay: 8 } as const;
+const failures = (ip: string) => [{ key: `signup-ip:${ip}`, limit: SIGNUP_LIMITS.failuresPerHour, minutes: 60 }];
+
+/** Erros típicos de abuso (robô, convite adivinhado, e-mail temporário) contam por rede. */
+export async function countSignupFailure(ip: string): Promise<void> {
+  await startAttempt(failures(ip));
+}
 
 export type SignupGate =
   | { ok: false; error: string }
-  | { ok: true; birthDate: string; minor: boolean; guardianEmail: string | null; automatedTest: boolean };
+  | { ok: true; birthDate: string; minor: boolean; guardianEmail: string | null };
 
 export async function signupGates(
   formData: FormData,
@@ -45,19 +51,16 @@ export async function signupGates(
   }
   // Testes automáticos autenticados (ver test-accounts) não esbarram no limite por rede.
   const automatedTest = await isAutomatedTestSignup(input.email);
-  if (!automatedTest && (await isRateLimited(`signup-ip:${ip}`, SIGNUP_LIMITS.failuresPerHour, 60))) return { ok: false, error: "Muitas tentativas. Tente novamente mais tarde." };
-  if (!automatedTest && (await isRateLimited(`signup-ok-ip:${ip}`, SIGNUP_LIMITS.accountsPerDay, 24 * 60, { success: true }))) {
-    return { ok: false, error: "Muitas contas foram criadas a partir desta rede hoje. Tente novamente amanhã." };
-  }
+  if (!automatedTest && (await overLimit(db, failures(ip), false))) return { ok: false, error: "Muitas tentativas. Tente novamente mais tarde." };
   const state = registrationState();
   if (state === "closed" || !(await isEnabled("cadastro"))) return { ok: false, error: "Novos cadastros estão temporariamente fechados." };
   if (state === "code") {
     const expected = signupCode() ?? "";
+    const attempt = await startAttempt(failures(ip));
+    if (!attempt) return { ok: false, error: "Muitas tentativas. Tente novamente mais tarde." };
     // Sem diferenciar maiúsculas: o teclado do celular costuma pôr a primeira letra maiúscula.
-    if (!input.code || !safeEqual(input.code.trim().toLowerCase(), expected.trim().toLowerCase())) {
-      await recordAttempt(`signup-ip:${ip}`, false);
-      return { ok: false, error: "Código de convite inválido." };
-    }
+    if (!input.code || !safeEqual(input.code.trim().toLowerCase(), expected.trim().toLowerCase())) return { ok: false, error: "Código de convite inválido." };
+    await attempt.cancel();
   }
   if (await signupCapReached()) return { ok: false, error: "Muitos cadastros neste momento. Tente novamente em alguns minutos." };
 
@@ -81,10 +84,14 @@ export async function signupGates(
   }
 
   if (isDisposableEmail(input.email)) {
-    await recordAttempt(`signup-ip:${ip}`, false);
+    await countSignupFailure(ip);
     return { ok: false, error: "Use um e-mail pessoal válido. E-mails temporários não são aceitos." };
   }
-  return { ok: true, birthDate: input.birthDate, minor, guardianEmail, automatedTest };
+  // Por último, com tudo certo: usa uma das vagas de contas novas desta rede.
+  if (!automatedTest && !(await takeSlot(`signup-ok-ip:${ip}`, SIGNUP_LIMITS.accountsPerDay, 24 * 60))) {
+    return { ok: false, error: "Muitas contas foram criadas a partir desta rede hoje. Tente novamente amanhã." };
+  }
+  return { ok: true, birthDate: input.birthDate, minor, guardianEmail };
 }
 
 /** Origem do cadastro (só a categoria: google, instagram, indicação...), do cookie da página inicial. */

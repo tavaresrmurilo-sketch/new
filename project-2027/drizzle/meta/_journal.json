@@ -183,6 +183,27 @@
       "when": 1797928340094,
       "tag": "0025_passkeys_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797952287842,
+      "tag": "0026_criptografia_e_copias",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797954944870,
+      "tag": "0027_sessao_do_aparelho",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1797957971973,
+      "tag": "0028_teto_de_alteracoes",
+      "breakpoints": true
     }
   ]
 }

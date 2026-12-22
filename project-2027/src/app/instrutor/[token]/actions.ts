@@ -11,12 +11,15 @@ import {
   planSchema,
   removePlanItemFor,
   replacePlanItemExerciseFor,
+  roomForPlans,
   syncGymDaysFor,
   updatePlanFor,
   updatePlanItemFor,
   type Actor,
 } from "@/lib/training/plan-mutations";
+import { takeSlot } from "@/lib/auth/rate-limit";
 import { isEnabled } from "@/lib/flags";
+import { LIMITS, PLAN_ITEMS_FULL, PLANS_FULL } from "@/lib/limits";
 import { resolveShareLink } from "@/lib/share-links";
 import { formToObject, zUuid } from "@/lib/validation";
 
@@ -27,18 +30,19 @@ import { formToObject, zUuid } from "@/lib/validation";
 
 const EXPIRED = "Este link expirou ou foi revogado. Peça um novo a quem compartilhou.";
 
-async function access(token: string): Promise<{ userId: string; actor: Actor } | null> {
-  if (typeof token !== "string") return null;
-  if (!(await isEnabled("link_profissional"))) return null;
-  const link = await resolveShareLink(token);
-  return link ? { userId: link.userId, actor: { kind: "instrutor", name: link.label } } : null;
+async function access(token: string): Promise<{ ok: true; userId: string; actor: Actor } | { ok: false; error: string }> {
+  const link = typeof token === "string" && (await isEnabled("link_profissional")) ? await resolveShareLink(token) : null;
+  if (!link) return fail(EXPIRED);
+  if (!(await takeSlot(`profissional:${link.id}`, LIMITS.instructorChangesPerHour, 60))) return fail("Muitas alterações seguidas. Aguarde alguns minutos.");
+  return { ok: true, userId: link.userId, actor: { kind: "instrutor", name: link.label } };
 }
 
 export async function instructorCreatePlan(token: string, formData: FormData): Promise<ActionResult> {
   const a = await access(token);
-  if (!a) return fail(EXPIRED);
+  if (!a.ok) return a;
   const parsed = parse(planSchema, formToObject(formData, ["weekdays"]));
   if (!parsed.ok) return fail(parsed.error);
+  if (!(await roomForPlans(a.userId))) return fail(PLANS_FULL);
   await createPlanFor(a.userId, a.actor, parsed.data);
   await syncGymDaysFor(a.userId);
   revalidateApp();
@@ -47,7 +51,7 @@ export async function instructorCreatePlan(token: string, formData: FormData): P
 
 export async function instructorUpdatePlan(token: string, formData: FormData): Promise<ActionResult> {
   const a = await access(token);
-  if (!a) return fail(EXPIRED);
+  if (!a.ok) return a;
   const id = parse(zUuid, formData.get("id"));
   if (!id.ok) return fail(id.error);
   const parsed = parse(planSchema, formToObject(formData, ["weekdays"]));
@@ -60,7 +64,7 @@ export async function instructorUpdatePlan(token: string, formData: FormData): P
 
 export async function instructorAddItem(token: string, formData: FormData): Promise<ActionResult> {
   const a = await access(token);
-  if (!a) return fail(EXPIRED);
+  if (!a.ok) return a;
   const planId = parse(zUuid, formData.get("planId"));
   if (!planId.ok) return fail(planId.error);
   const exercise = exerciseInput(formData);
@@ -68,14 +72,14 @@ export async function instructorAddItem(token: string, formData: FormData): Prom
   const parsed = planItemFrom(formToObject(formData));
   if (!parsed.ok) return fail(parsed.error);
   const result = await addPlanItemFor(a.userId, a.actor, planId.data, exercise, parsed.data);
-  if (result !== "ok") return fail(result === "plan" ? "Ficha não encontrada." : "Exercício não encontrado.");
+  if (result !== "ok") return fail(result === "full" ? PLAN_ITEMS_FULL : result === "plan" ? "Ficha não encontrada." : "Exercício não encontrado.");
   revalidateApp();
   return done("Exercício adicionado à ficha.");
 }
 
 export async function instructorUpdateItem(token: string, formData: FormData): Promise<ActionResult> {
   const a = await access(token);
-  if (!a) return fail(EXPIRED);
+  if (!a.ok) return a;
   const id = parse(zUuid, formData.get("id"));
   if (!id.ok) return fail(id.error);
   const parsed = planItemFrom(formToObject(formData));
@@ -88,7 +92,7 @@ export async function instructorUpdateItem(token: string, formData: FormData): P
 
 export async function instructorReplaceItem(token: string, formData: FormData): Promise<ActionResult> {
   const a = await access(token);
-  if (!a) return fail(EXPIRED);
+  if (!a.ok) return a;
   const id = parse(zUuid, formData.get("id"));
   const exerciseId = parse(zUuid, formData.get("exerciseId"));
   if (!id.ok) return fail("Item não encontrado.");
@@ -101,7 +105,7 @@ export async function instructorReplaceItem(token: string, formData: FormData): 
 
 export async function instructorRemoveItem(token: string, itemId: string): Promise<ActionResult> {
   const a = await access(token);
-  if (!a) return fail(EXPIRED);
+  if (!a.ok) return a;
   const id = parse(zUuid, itemId);
   if (!id.ok) return fail(id.error);
   if (!(await removePlanItemFor(a.userId, a.actor, id.data))) return fail("Item não encontrado.");
@@ -111,7 +115,7 @@ export async function instructorRemoveItem(token: string, itemId: string): Promi
 
 export async function instructorMoveItem(token: string, itemId: string, direction: "up" | "down"): Promise<ActionResult> {
   const a = await access(token);
-  if (!a) return fail(EXPIRED);
+  if (!a.ok) return a;
   const id = parse(zUuid, itemId);
   if (!id.ok) return fail(id.error);
   if (direction !== "up" && direction !== "down") return fail("Direção inválida.");
@@ -122,10 +126,11 @@ export async function instructorMoveItem(token: string, itemId: string, directio
 
 export async function instructorDuplicateItem(token: string, itemId: string): Promise<ActionResult> {
   const a = await access(token);
-  if (!a) return fail(EXPIRED);
+  if (!a.ok) return a;
   const id = parse(zUuid, itemId);
   if (!id.ok) return fail(id.error);
-  if (!(await duplicatePlanItemFor(a.userId, a.actor, id.data))) return fail("Item não encontrado.");
+  const result = await duplicatePlanItemFor(a.userId, a.actor, id.data);
+  if (result !== "ok") return fail(result === "full" ? PLAN_ITEMS_FULL : "Item não encontrado.");
   revalidateApp();
   return done("Exercício duplicado logo abaixo.");
 }

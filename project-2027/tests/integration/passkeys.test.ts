@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/server";
-import { loginAction } from "@/app/(auth)/actions";
 import { setUserRole, toggleFlag } from "@/app/admin/actions";
 import {
   confirmMfaSetupAction,
@@ -20,13 +19,11 @@ import { GET as exportData } from "@/app/api/export/route";
 import { requireAdmin } from "@/lib/admin/auth";
 import { adminSecurity, recoveryCodesLeft, startTotpSetup, TOTP_PENDING_MINUTES } from "@/lib/admin/mfa";
 import { listPasskeys, MAX_PASSKEYS, purgePasskeys } from "@/lib/admin/passkeys";
-import { SESSION_COOKIE } from "@/lib/auth/session";
 import { matchTotp, totpAt, totpStep } from "@/lib/auth/totp";
 import { encrypt, hashToken } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import * as t from "@/lib/db/schema";
-import { actAs, createUser, expectRedirect, form, type TestUser } from "./helpers";
-import { request } from "./request";
+import { actAs, createUser, expectRedirect, form, newSession, redirectTarget, type TestUser } from "./helpers";
 import { anotherKey, SoftAuthenticator, type Tamper } from "./soft-authenticator";
 
 const ORIGIN = "https://painel.example.com";
@@ -47,14 +44,6 @@ async function expectNotFound(run: Promise<unknown>) {
     return;
   }
   throw new Error("Esperava 404");
-}
-
-/** Outro login da mesma conta (como outro navegador): sessão nova, sem verificação. */
-async function newSession(user: TestUser): Promise<void> {
-  request.cookies.clear();
-  request.ip = user.ip;
-  await expectRedirect(loginAction(form({ email: user.email, password: user.password })), /\/(hoje|admin|onboarding)/);
-  user.token = request.cookies.get(SESSION_COOKIE)!;
 }
 
 const sessionIdOf = async (user: TestUser) => (await db.select({ id: t.sessions.id }).from(t.sessions).where(eq(t.sessions.tokenHash, hashToken(user.token))))[0]!.id;
@@ -157,8 +146,10 @@ describe("Verificar identidade", () => {
     await newSession(owner);
     const options = await loginOptions();
     const response = iphone.get(options);
-    const both = await Promise.all([passkeyLoginAction(response), passkeyLoginAction(response)]);
-    expect(both.filter((r) => r.ok)).toHaveLength(1);
+    const both = await Promise.allSettled([passkeyLoginAction(response), passkeyLoginAction(response)]);
+    expect(both.filter((r) => r.status === "fulfilled" && r.value.ok)).toHaveLength(1);
+    // O outro é recusado pelo desafio já usado ou, se chegou depois da troca do cookie da sessão, vai para o login.
+    for (const r of both) if (r.status === "rejected") expect(redirectTarget(r.reason)).toBe("/entrar?next=/admin");
     await newSession(owner);
     expect(await passkeyLoginAction(response)).toMatchObject({ ok: false, error: expect.stringMatching(/venceu ou já foi usado/) });
     expect((await security(owner)).verified).toBe(false);
