@@ -118,6 +118,16 @@ export async function GET() {
       .limit(1),
     db.select({ provider: t.oauthAccounts.provider, email: t.oauthAccounts.email, createdAt: t.oauthAccounts.createdAt }).from(t.oauthAccounts).where(eq(t.oauthAccounts.userId, userId)),
   ]);
+  // Uso, aparelhos, plano e conexão com o Google: também são dados da pessoa (sem nenhuma chave ou token).
+  const [activeDays, featuresUsed, devices, pushDevices, [calendar], [plan], planHistory] = await Promise.all([
+    db.select({ date: t.dailyActivity.date }).from(t.dailyActivity).where(eq(t.dailyActivity.userId, userId)),
+    db.select({ date: t.featureUsage.date, feature: t.featureUsage.feature, count: t.featureUsage.count }).from(t.featureUsage).where(eq(t.featureUsage.userId, userId)),
+    db.select({ method: t.sessions.method, device: t.sessions.userAgent, createdAt: t.sessions.createdAt, lastSeenAt: t.sessions.lastSeenAt }).from(t.sessions).where(eq(t.sessions.userId, userId)),
+    db.select({ device: t.pushSubscriptions.userAgent, createdAt: t.pushSubscriptions.createdAt }).from(t.pushSubscriptions).where(eq(t.pushSubscriptions.userId, userId)),
+    db.select({ email: t.googleAccounts.email, connectedAt: t.googleAccounts.connectedAt, showEvents: t.googleAccounts.showEvents }).from(t.googleAccounts).where(eq(t.googleAccounts.userId, userId)),
+    db.select({ plan: t.users.plan }).from(t.users).where(eq(t.users.id, userId)),
+    db.select({ event: t.subscriptionEvents.event, plan: t.subscriptionEvents.plan, premiumUntil: t.subscriptionEvents.premiumUntil, createdAt: t.subscriptionEvents.createdAt }).from(t.subscriptionEvents).where(eq(t.subscriptionEvents.userId, userId)),
+  ]);
   const tz = profile?.timezone ?? "America/Sao_Paulo";
   const today = zonedNow(tz).date;
   const payload = {
@@ -152,6 +162,11 @@ export async function GET() {
     support: await supportExport(userId),
     // Painel da família: responsáveis, permissões, tempo de uso por dia e histórico da supervisão.
     family: await familyExport(userId),
+    // Dias de uso, funções usadas, aparelhos conectados, plano e conexão com o Google Agenda.
+    usage: { activeDays: activeDays.map((d) => d.date), features: featuresUsed },
+    devices: { signedIn: devices, notifications: pushDevices },
+    plan: { current: plan?.plan ?? "free", history: planHistory },
+    googleCalendar: calendar ?? null,
   };
   return new NextResponse(JSON.stringify(payload, null, 2), {
     headers: {
