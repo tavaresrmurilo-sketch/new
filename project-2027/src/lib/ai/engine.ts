@@ -1,15 +1,16 @@
 import "server-only";
 import { recordApiUsage } from "@/lib/usage";
-import { and, asc, count, desc, eq, gte } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNotNull } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { aiConversations, aiMessages, type AssistantActionView, type Profile } from "@/lib/db/schema";
+import { aiConversations, aiMessages, aiPendingActions, type AssistantActionView, type Profile } from "@/lib/db/schema";
 import { aiConfig, type AiProviderName } from "@/lib/env";
 import { isEnabled } from "@/lib/flags";
 import { ADULT_AGE } from "@/lib/profile-options";
 import { AiTurnError, runAnthropicTurn } from "./anthropic";
 import { runLocalTurn } from "./local";
 import { runOpenAiTurn } from "./openai";
-import { getActionStatuses } from "./pending";
+import { ACTION_TTL_MS, getActionStatuses } from "./pending";
+import { formatActionRecall, formatSavedMemories, isMemoryListQuestion, recallQuery, RECALL_ACTION_TYPES, resolveReadOnlyFollowup, resolveEventFollowup, routinePreferenceReply } from "./recall";
 import { AiQuotaError, quotaMessage } from "./quota";
 import { screenMessage } from "./safety";
 import type { ChatTurn, StreamCallbacks, ToolContext, TurnResult } from "./types";
@@ -150,7 +151,14 @@ export async function runAssistantTurn(ctx: ToolContext, history: ChatTurn[], me
   };
 
   const local = async (notice?: string): Promise<TurnResult> => {
-    const result = await runLocalTurn(ctx, message);
+    const resolved = resolveEventFollowup(history, resolveReadOnlyFollowup(history, message));
+    // A junção com uma mensagem antiga passa novamente pela triagem de segurança.
+    const contextualRisk = screenMessage(resolved, ctx.age);
+    if (contextualRisk) {
+      out.onText(contextualRisk.text);
+      return { text: streamed, actions: [], engine: "local" };
+    }
+    const result = await runLocalTurn(ctx, resolved);
     out.onText(result.text);
     for (const a of result.actions) out.onAction?.(a);
     if (notice) out.onText(`\n\n_${notice}_`);
@@ -162,6 +170,29 @@ export async function runAssistantTurn(ctx: ToolContext, history: ChatTurn[], me
   const risk = screenMessage(message, ctx.age);
   if (risk) {
     out.onText(risk.text);
+    return { text: streamed, actions: [], engine: "local" };
+  }
+
+  // Consultas explícitas de memória são resolvidas localmente, inclusive com a cota esgotada.
+  // Nunca recorremos a propostas de memória apagadas ou a ações de outra conta.
+  if (isMemoryListQuestion(message)) {
+    out.onText(formatSavedMemories(ctx.memories));
+    return { text: streamed, actions: [], engine: "local" };
+  }
+  const preference = routinePreferenceReply(message, ctx.memories);
+  if (preference) {
+    out.onText(preference);
+    return { text: streamed, actions: [], engine: "local" };
+  }
+  const recall = recallQuery(message);
+  if (recall) {
+    const actions = await db
+      .select({ type: aiPendingActions.type, summary: aiPendingActions.summary, status: aiPendingActions.status, createdAt: aiPendingActions.createdAt })
+      .from(aiPendingActions)
+      .where(and(eq(aiPendingActions.userId, ctx.userId), isNotNull(aiPendingActions.conversationId), inArray(aiPendingActions.type, [...RECALL_ACTION_TYPES])))
+      .orderBy(desc(aiPendingActions.createdAt))
+      .limit(50);
+    out.onText(formatActionRecall(recall, actions, Date.now(), ACTION_TTL_MS));
     return { text: streamed, actions: [], engine: "local" };
   }
 

@@ -20,6 +20,7 @@ vi.mock("web-push", () => ({
 const keys = { p256dh: "p256dh-de-teste", auth: "auth-de-teste" };
 async function addDevice(user: TestUser, endpoint: string) {
   await db.insert(pushSubscriptions).values({ userId: user.id, endpoint, ...keys });
+  devicesCreated.push(endpoint);
 }
 async function setHabitsTime(user: TestUser, time: string) {
   const [p] = await db.select().from(profiles).where(eq(profiles.userId, user.id));
@@ -28,6 +29,7 @@ async function setHabitsTime(user: TestUser, time: string) {
 
 let u1: TestUser;
 let u2: TestUser;
+const devicesCreated: string[] = [];
 // 20:35 em São Paulo (UTC-3): horário do lembrete de hábitos configurado para 20:30.
 const now = new Date(`${today()}T20:35:00-03:00`);
 
@@ -53,7 +55,8 @@ beforeAll(async () => {
   await db.insert(habitLogs).values({ habitId: water!.id, userId: u1.id, date: today() });
 });
 
-afterAll(() => {
+afterAll(async () => {
+  for (const endpoint of devicesCreated) await db.delete(pushSubscriptions).where(eq(pushSubscriptions.endpoint, endpoint));
   process.env.VAPID_PUBLIC_KEY = "";
   process.env.VAPID_PRIVATE_KEY = "";
 });
