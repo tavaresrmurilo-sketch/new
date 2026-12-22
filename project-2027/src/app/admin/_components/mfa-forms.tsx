@@ -63,10 +63,10 @@ export function GoToPanel({ children = "Guardei os códigos: ir para o painel" }
   );
 }
 
-function CodeField({ id, label, hint }: { id: string; label: string; hint?: string }) {
+function CodeField({ id, label, hint, placeholder = "000000" }: { id: string; label: string; hint?: string; placeholder?: string }) {
   return (
     <Field label={label} htmlFor={id} hint={hint}>
-      <Input id={id} name="code" inputMode="text" autoComplete="one-time-code" autoCapitalize="characters" spellCheck={false} required maxLength={14} placeholder="000000" />
+      <Input id={id} name="code" inputMode="text" autoComplete="one-time-code" autoCapitalize="characters" spellCheck={false} required maxLength={14} placeholder={placeholder} />
     </Field>
   );
 }
@@ -99,11 +99,16 @@ export function MfaSetupForm() {
   );
 }
 
-export function MfaVerifyForm({ next, primary }: { next: string; primary: boolean }) {
+/** `app`: há um aplicativo autenticador ativo. Sem ele, a tela só fala nos códigos que de fato funcionam. */
+export function MfaVerifyForm({ next, primary, app }: { next: string; primary: boolean; app: boolean }) {
   return (
     <ActionForm action={verifyMfaAction} keepOpen className="space-y-4">
       <input type="hidden" name="next" value={next} />
-      <CodeField id="mfa-code" label="Código" hint="Os 6 dígitos do aplicativo autenticador, um código de recuperação ou o código de ativação que você recebeu." />
+      {app ? (
+        <CodeField id="mfa-code" label="Código" hint="Os 6 dígitos do aplicativo autenticador, um código de recuperação ou o código de ativação que você recebeu." />
+      ) : (
+        <CodeField id="mfa-code" label="Código" placeholder="XXXXX-XXXXX" hint="Um código de recuperação ou o código de ativação que você recebeu." />
+      )}
       <SubmitButton size="lg" variant={primary ? "primary" : "secondary"} className="w-full">
         Verificar código
       </SubmitButton>

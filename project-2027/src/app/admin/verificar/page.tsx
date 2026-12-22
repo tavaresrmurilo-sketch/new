@@ -48,11 +48,11 @@ export default async function AdminVerifyPage({ searchParams }: PageProps<"/admi
         <details>
           <summary className={summaryClass}>Usar outra forma de verificação</summary>
           <div className="mt-4">
-            <MfaVerifyForm next={next} primary={false} />
+            <MfaVerifyForm next={next} primary={false} app={totp === "ativo"} />
           </div>
         </details>
       ) : (
-        hasCode && <MfaVerifyForm next={next} primary />
+        hasCode && <MfaVerifyForm next={next} primary app={totp === "ativo"} />
       )}
 
       {hasPasskey || hasCode ? (

@@ -113,6 +113,8 @@ test.describe("Passkeys no painel administrativo", () => {
 
     await test.step("com o código de ativação, cadastra o iPhone e recebe os códigos de recuperação", async () => {
       await phone.page.goto("/admin");
+      // Sem autenticador ativo, a dica só fala nos códigos que funcionam.
+      await expect(phone.page.getByText("Um código de recuperação ou o código de ativação que você recebeu.", { exact: true })).toBeVisible();
       await phone.page.fill("#mfa-code", activation);
       await phone.page.getByRole("button", { name: "Verificar código" }).click();
       await phone.page.waitForURL(/\/admin\/seguranca$/);
@@ -189,6 +191,7 @@ test.describe("Passkeys no painel administrativo", () => {
       await logOut(laptop.page);
       await logIn(laptop.page, email);
       await laptop.page.getByText("Usar outra forma de verificação").click();
+      await expect(laptop.page.getByText(/^Os 6 dígitos do aplicativo autenticador/)).toBeVisible();
       // O código seguinte: o servidor aceita 30 s de diferença e nunca o mesmo código duas vezes.
       await laptop.page.fill("#mfa-code", totpAt(first, totpStep(Date.now()) + 1));
       await laptop.page.getByRole("button", { name: "Verificar código" }).click();
