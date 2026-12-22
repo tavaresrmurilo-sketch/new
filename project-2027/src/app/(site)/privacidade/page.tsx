@@ -212,10 +212,10 @@ export default function PrivacyPage() {
           <li>Senhas com hash scrypt; credenciais do Google Agenda criptografadas com AES-256-GCM. O banco de dados também é criptografado em repouso pelo provedor.</li>
           {textsEncrypted && (
             <li>
-              Os textos mais pessoais (diário, conversas e lembranças do assistente, alergias, limitações físicas, anotações de sono, dor, bem-estar e treinos, metas,
-              hábitos, tarefas, compromissos, avisos e mensagens ao suporte) recebem uma segunda camada de criptografia (AES-256-GCM), com uma chave que não fica no
-              banco. O cadastro, os nomes de alimentos e fichas e os registros em números ou opções (como horários, cargas, quantidades e peso) seguem protegidos pelas
-              demais medidas desta seção.
+              Os dados mais pessoais recebem uma segunda camada de criptografia (AES-256-GCM), com uma chave que não fica no banco: diário, conversas e lembranças do
+              assistente, peso, altura, sono, respostas do check-in, alergias, limitações físicas, anotações de dor, bem-estar e treinos, metas, hábitos, tarefas,
+              compromissos, avisos, mensagens ao suporte, o e-mail do responsável e o das contas Google vinculadas. Nome, e-mail de acesso, data de nascimento, datas
+              dos registros, nomes de alimentos e fichas e os demais números (como cargas e quantidades) seguem protegidos pelas demais medidas desta seção.
             </li>
           )}
           <li>Cada registro pertence a uma única conta e todas as consultas são filtradas pela conta conectada: uma pessoa não acessa os dados de outra.</li>

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { bodyColumns } from "@/lib/health-numbers";
 import { waterGoalRange } from "@/lib/hydration";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { EQUIPMENT_OPTIONS, sanitizeEquipment, type EquipmentTag } from "@/lib/training/equipment";
@@ -68,7 +69,7 @@ export async function updateBasics(formData: FormData): Promise<ActionResult> {
   const body = parseBody(formData.get("weightKg"), formData.get("heightCm"));
   if ("error" in body) return fail(body.error);
   await db.update(users).set({ name: parsed.data.name }).where(eq(users.id, user.id));
-  await saveProfile(user.id, { timezone: parsed.data.timezone, weightKg: body.weightKg, heightCm: body.heightCm });
+  await saveProfile(user.id, { timezone: parsed.data.timezone, ...bodyColumns(user.id, body) });
   return done("Perfil atualizado.");
 }
 

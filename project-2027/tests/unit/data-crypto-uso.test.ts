@@ -47,11 +47,14 @@ describe("uso das colunas protegidas", () => {
         "journal_entries.content",
         "journal_entries.tags",
         "journal_entries.title",
+        "profiles.body_sealed",
         "profiles.limitations",
         "rest_days.notes",
+        "sleep_logs.details_sealed",
         "sleep_logs.notes",
         "support_messages.body",
         "support_tickets.subject",
+        "wellness_checkins.answers_sealed",
         "wellness_checkins.notes",
         "wellness_checkins.pain_notes",
       ].sort(),
@@ -76,6 +79,20 @@ describe("uso das colunas protegidas", () => {
     expect(compare.test('.where(eq(habits.name, "Beber água"))')).toBe(true);
     expect(compare.test(".orderBy(asc(t.tasks.title))")).toBe(true);
     expect(raw.test("sql`lower(${events.title})`")).toBe(true);
+  });
+
+  it("números de saúde só passam por lib/health-numbers", () => {
+    // Com a criptografia ativa as colunas comuns ficam vazias: ler direto mostraria zeros.
+    const direct = /\b(?:sleepLogs\.(?:bedtime|wakeTime|durationMin|quality)|wellnessCheckins\.(?:energy|soreness|mood|stress|pain)|profile\??\.(?:weightKg|heightCm|body)|(?:bedtime|wake_time|duration_min|soreness|weight_kg|height_cm|details_sealed|answers_sealed|body_sealed)\b.*\bfrom\b)/;
+    const problems = sources
+      .filter(({ file }) => !["lib/db/schema.ts", "lib/health-numbers.ts"].includes(file))
+      .flatMap(({ file, text }) => text.split("\n").flatMap((line, i) => (direct.test(line) ? [`${file}:${i + 1} ${line.trim()}`] : [])));
+    expect(problems).toEqual([]);
+    expect(direct.test("gte(sleepLogs.durationMin, 60)")).toBe(true);
+    // Quem lê a linha inteira dessas tabelas abre com as funções do módulo.
+    const readers = sources.filter(({ text }) => /\.select\(\)\s*\.from\((?:t\.)?(?:sleepLogs|wellnessCheckins)\)/.test(text));
+    expect(readers.map((r) => r.file).sort()).toEqual(["app/api/export/route.ts", "lib/data/recovery.ts"]);
+    for (const { file, text } of readers) expect(text, file).toMatch(/import \{[^}]*openCheckin[^}]*openSleep[^}]*\} from "@\/lib\/health-numbers"/);
   });
 
   it("nada disso entra no navegador", () => {

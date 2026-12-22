@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { GET as exportData } from "@/app/api/export/route";
 import { currentKeyId, dataKeyProblem, ENVELOPE_PREFIX, openRow, openRows, PROTECTED_COLUMNS, sealFor } from "@/lib/data-crypto";
@@ -7,6 +7,7 @@ import { convertProtectedData, encryptionStatus } from "@/lib/data-crypto-job";
 import { getJournal } from "@/lib/data/sports";
 import { db } from "@/lib/db";
 import * as t from "@/lib/db/schema";
+import { bodyColumns, HEALTH_GROUPS, openSleep, sleepColumns } from "@/lib/health-numbers";
 import { recordAnnouncement } from "@/lib/notifications";
 import { getTicket } from "@/lib/support";
 import { actAs, createUser, today, type TestUser } from "./helpers";
@@ -41,7 +42,10 @@ async function rawDump(): Promise<Record<string, Array<Record<string, unknown>>>
 function untouched(dump: Awaited<ReturnType<typeof rawDump>>) {
   return Object.fromEntries(
     Object.entries(dump).map(([table, rows]) => {
-      const mine = new Set(PROTECTED_COLUMNS.filter((c) => c.table === table).map((c) => c.column));
+      const mine = new Set([
+        ...PROTECTED_COLUMNS.filter((c) => c.table === table).map((c) => c.column),
+        ...HEALTH_GROUPS.filter((g) => g.table === table).flatMap((g) => g.fields.map((f) => f.column)),
+      ]);
       return [table, rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !mine.has(k))))];
     }),
   );
@@ -72,7 +76,14 @@ async function fill(user: TestUser) {
   const seal = sealFor(uid);
   const s = (what: string) => `${SECRET} ${what} 😣 "aspas" 'simples' \\ barra\nlinha`;
   const d = today();
-  await db.update(t.profiles).set({ limitations: seal(s("limitação")), allergies: [s("alergia"), "amendoim"] }).where(eq(t.profiles.userId, uid));
+  await db
+    .update(t.profiles)
+    .set({ limitations: seal(s("limitação")), allergies: [s("alergia"), "amendoim"], weightKg: 72.4, heightCm: 178 })
+    .where(eq(t.profiles.userId, uid));
+  await db.update(t.users).set({ guardianEmail: `${SECRET}@responsavel.test` }).where(eq(t.users.id, uid));
+  await db.insert(t.emailTokens).values({ userId: uid, purpose: "senha", tokenHash: `cripto-${uid}`, email: `${SECRET}@link.test`, expiresAt: new Date(Date.now() + 86_400_000) });
+  await db.insert(t.oauthAccounts).values({ userId: uid, provider: "google", subject: `cripto-${uid}`, email: `${SECRET}@login.test` });
+  await db.insert(t.googleAccounts).values({ userId: uid, email: `${SECRET}@agenda.test`, refreshTokenEnc: "x" });
   await db.insert(t.journalEntries).values([
     { userId: uid, date: d, title: seal(s("título do diário")), content: seal(s("diário")), tags: seal([s("tag"), "b, c", ""]) },
     { userId: uid, date: d, title: null, content: seal("só conteúdo") },
@@ -129,6 +140,7 @@ afterAll(() => {
 describe("conversão reversível dos dados existentes", () => {
   it("o preparo cobre todas as colunas protegidas", async () => {
     for (const c of PROTECTED_COLUMNS) {
+      if (HEALTH_GROUPS.some((g) => g.table === c.table && g.column === c.column)) continue; // Números: conferidos abaixo.
       const found = await db.execute(sql.raw(`select 1 from "${c.table}" where "${c.column}"::text like '%${SECRET}%' limit 1`));
       expect(found.rowCount, `${c.table}.${c.column}`).toBe(1);
     }
@@ -163,6 +175,11 @@ describe("conversão reversível dos dados existentes", () => {
 
     const encrypted = await rawDump();
     expect(JSON.stringify(encrypted)).not.toContain(SECRET);
+    // Os números de saúde saíram das colunas comuns, em todas as linhas.
+    for (const g of HEALTH_GROUPS) {
+      expect(encrypted[g.table]!.some((r) => String(r[g.column]).startsWith(ENVELOPE_PREFIX)), g.table).toBe(true);
+      for (const r of encrypted[g.table]!) expect(Object.fromEntries(g.fields.map((f) => [f.column, r[f.column]]))).toEqual(Object.fromEntries(g.fields.map((f) => [f.column, f.empty])));
+    }
     expect(untouched(encrypted)).toEqual(untouched(plain));
     expect(await encryptionStatus()).toMatchObject({ mode: "ativa", plain: 0, encrypted: paused.pending });
     expect(await exportOf(ana)).toEqual(exported.ana);
@@ -215,6 +232,49 @@ describe("conversão reversível dos dados existentes", () => {
     const after = new Map(openRows(ana.id, await db.select().from(t.journalEntries).where(eq(t.journalEntries.userId, ana.id))).map((r) => [r.id, r.content]));
     expect(rows.map((r) => after.get(r.id))).toEqual(rows.map((_, i) => `edição 3 de ${i}`));
     await db.delete(t.journalEntries).where(sql`${t.journalEntries.id} in (${sql.join(rows.map((r) => sql`${r.id}`), sql`, `)})`);
+  });
+
+  it("número gravado por uma versão anterior do app, com o lacre antigo na linha, não se perde", async () => {
+    configure("ativa");
+    const profileOf = async () => (await db.execute<{ weight_kg: number | null; height_cm: number | null; body_sealed: string | null }>(sql`select weight_kg, height_cm, body_sealed from profiles where user_id = ${ana.id}`)).rows[0]!;
+    const before = await exportOf(ana);
+    await db.update(t.profiles).set(bodyColumns(ana.id, { weightKg: 70, heightCm: 178 })).where(eq(t.profiles.userId, ana.id));
+    // A versão anterior só conhece as colunas comuns.
+    await db.execute(sql`update profiles set weight_kg = 71.5, height_cm = 179 where user_id = ${ana.id}`);
+    expect((await exportOf(ana)).profile).toMatchObject({ weightKg: 71.5, heightCm: 179 });
+    expect((await encryptionStatus()).plain).toBe(1);
+    expect(await convertProtectedData()).toMatchObject({ converted: 1, failed: 0, pending: 0 });
+    expect(await profileOf()).toMatchObject({ weight_kg: null, height_cm: null, body_sealed: expect.stringContaining(ENVELOPE_PREFIX) });
+    expect((await exportOf(ana)).profile).toMatchObject({ weightKg: 71.5, heightCm: 179 });
+    // Desfazer com as duas formas na linha: vale a gravação mais recente.
+    await db.execute(sql`update profiles set weight_kg = 72.4, height_cm = 178 where user_id = ${ana.id}`);
+    configure("desfazer");
+    expect(await convertProtectedData()).toMatchObject({ failed: 0, pending: 0 });
+    expect(await profileOf()).toEqual({ weight_kg: 72.4, height_cm: 178, body_sealed: null });
+    configure("ativa");
+    await convertProtectedData();
+    expect(await exportOf(ana)).toEqual(before);
+  });
+
+  it("sono editado durante a conversão nunca se perde", async () => {
+    configure("");
+    const dates = Array.from({ length: 40 }, (_, i) => `2025-0${1 + Math.floor(i / 20)}-${String(1 + (i % 20)).padStart(2, "0")}`);
+    const values = (round: number, i: number) => ({ bedtime: "22:00", wakeTime: "06:00", durationMin: 400 + i, quality: round });
+    await db.insert(t.sleepLogs).values(dates.map((date, i) => ({ userId: ana.id, date, ...sleepColumns(ana.id, values(1, i)) })));
+    configure("ativa");
+    const edits = (async () => {
+      for (let round = 2; round <= 4; round++) {
+        await Promise.all(dates.map((date, i) => db.update(t.sleepLogs).set(sleepColumns(ana.id, values(round, i))).where(and(eq(t.sleepLogs.userId, ana.id), eq(t.sleepLogs.date, date)))));
+      }
+    })();
+    const jobs = (async () => {
+      for (let i = 0; i < 4; i++) expect((await convertProtectedData({ batch: 5 })).failed).toBe(0);
+    })();
+    await Promise.all([edits, jobs]);
+    const mine = and(eq(t.sleepLogs.userId, ana.id), inArray(t.sleepLogs.date, dates));
+    const after = new Map((await db.select().from(t.sleepLogs).where(mine)).map((r) => [r.date, openSleep(ana.id, r)]));
+    expect(dates.map((d) => after.get(d))).toEqual(dates.map((_, i) => expect.objectContaining(values(4, i))));
+    await db.delete(t.sleepLogs).where(mine);
   });
 
   it("valor adulterado fica como está, é contado e não derruba o resto", async () => {

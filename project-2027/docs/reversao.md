@@ -41,7 +41,7 @@ Observação: no plano gratuito (Hobby), a Vercel pode limitar a volta à public
   3. Apague a branch de conferência: ela guarda dados pessoais.
 - Esse caminho foi testado em 22/12/2026: branch separada do dia 18/12, com esquema idêntico, as 24 migrações da época, nenhuma linha órfã e uma conta de teste já excluída de volta. A branch foi apagada em seguida.
 - **Voltar para antes das passkeys (migração `0025`):** pode reverter sem mexer no banco. A versão anterior ignora as tabelas novas; o painel volta a pedir o aplicativo autenticador. As chaves antigas continuam recusadas (de propósito) e os códigos de recuperação continuam valendo.
-- **Voltar para antes da proteção dos textos (migração `0026`):** a versão anterior não sabe ler textos cifrados. Antes de voltar, defina `DATA_ENCRYPTION=desfazer` na Vercel, publique e espere a tarefa diária (ou chame `/api/cron/daily`) até Administração › Cópias mostrar **0 textos cifrados**. Só então volte. Não remova a `DATA_ENCRYPTION_KEY`.
+- **Voltar para antes da proteção dos dados (migrações `0026` e `0029`):** com a criptografia ainda desligada, volte direto. Com ela ligada, a versão anterior não sabe ler os dados cifrados. Antes de voltar, defina `DATA_ENCRYPTION=desfazer` na Vercel, publique e espere a tarefa diária (ou chame `/api/cron/daily`) até Administração › Cópias mostrar **0 dados cifrados**: os textos voltam ao normal, e peso, altura, sono e check-ins voltam às colunas de sempre. Só então volte. Não remova a `DATA_ENCRYPTION_KEY`.
 - Antes de uma migração arriscada, crie uma branch manual: ela não vence em 6 horas (apague depois de validar).
 - Registre o ocorrido. Se houve risco a dados pessoais, siga `docs/protecao-de-dados/plano-de-incidentes.md`.
 

@@ -15,6 +15,7 @@ import { getContext } from "@/lib/context";
 import { db } from "@/lib/db";
 import { notificationLog, oauthAccounts, sessions, users } from "@/lib/db/schema";
 import { and, desc, eq } from "drizzle-orm";
+import { bodyOf } from "@/lib/health-numbers";
 import { countSubscriptions, vapidPublicKey } from "@/lib/push";
 import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
@@ -230,7 +231,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
 
       <div className="space-y-4">
         <Section id="perfil" title="Perfil">
-          <BasicsForm defaults={{ name: user.name, email: user.email, birthDate: user.birthDate, timezone: profile.timezone, weightKg: profile.weightKg, heightCm: profile.heightCm }} minor={minor} />
+          <BasicsForm defaults={{ name: user.name, email: user.email, birthDate: user.birthDate, timezone: profile.timezone, ...bodyOf(user.id, profile) }} minor={minor} />
           {(mailOn || account?.emailVerifiedAt) && (
             <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-line pt-5">
               {account?.emailVerifiedAt ? (

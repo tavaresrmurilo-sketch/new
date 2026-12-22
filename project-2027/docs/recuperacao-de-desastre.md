@@ -79,7 +79,7 @@ Cópias semanais mantêm esse intervalo pequeno.
    - novas, geradas na hora: `CRON_SECRET` e `ADMIN_SETUP_TOKEN` (`npm run secret`);
    - emitidas de novo em cada serviço: `BREVO_API_KEY`, `GOOGLE_CLIENT_SECRET`, `CLOUDFLARE_API_TOKEN`;
    - as demais (`EMAIL_FROM`, `APP_URL`, `PRIVACY_CONTACT`...), conforme o [README](../README.md#todas-as-variáveis);
-   - `DATA_ENCRYPTION=ativa`, se a proteção dos textos estava ligada.
+   - `DATA_ENCRYPTION=ativa`, se a proteção dos dados estava ligada.
 3. Publique e confira `/api/health`.
 4. Atualize o agendador de lembretes (cron-job.org) com o novo `CRON_SECRET` e, se mudar, o novo endereço.
 5. **Se o endereço do app mudar:** as passkeys do painel são presas ao endereço antigo. Entre com um código de recuperação, o aplicativo autenticador ou o `ADMIN_SETUP_TOKEN` e cadastre os aparelhos de novo. Atualize também os endereços de retorno do login com Google, e avise as pessoas para reinstalar o app e reativar as notificações.
@@ -95,7 +95,7 @@ Só é necessário se a `DATA_ENCRYPTION_KEY` vazar.
 1. Gere a chave nova (`npm run secret`) e coloque-a em `DATA_ENCRYPTION_KEYS_OLD` (aceita várias, separadas por vírgula). Publique: por enquanto ela só fica disponível.
 2. Em Administração › Cópias, crie e confira uma cópia das chaves. Ela já leva a nova, e o app só aceita usar uma chave que tenha cópia conferida.
 3. Na Vercel, troque as duas de lugar: a nova em `DATA_ENCRYPTION_KEY`, a antiga em `DATA_ENCRYPTION_KEYS_OLD`. Publique, crie e confira outra cópia das chaves e uma nova cópia do banco.
-4. A tarefa diária converte os textos para a chave nova. Remova a antiga da Vercel somente quando o painel não mostrar mais textos com ela **e** as cópias do banco feitas com ela já tiverem sido apagadas: cada arquivo `.p27` abre só com a chave do dia em que foi criado.
+4. A tarefa diária converte os dados para a chave nova. Remova a antiga da Vercel somente quando o painel não mostrar mais dados com ela **e** as cópias do banco feitas com ela já tiverem sido apagadas: cada arquivo `.p27` abre só com a chave do dia em que foi criado.
 
 Se a remoção for cedo demais, a publicação é recusada: o app confere, no build, se as chaves que ainda abrem dados estão no servidor.
 

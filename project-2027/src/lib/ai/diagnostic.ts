@@ -246,6 +246,7 @@ function fictitiousContext(): ToolContext {
     limitations: null,
     weightKg: null,
     heightCm: null,
+    body: null,
     uiPrefs: {},
     aiEnabled: true,
     aiConsentAt: new Date(),

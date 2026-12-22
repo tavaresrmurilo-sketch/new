@@ -15,7 +15,7 @@ import type { SecurityEvent } from "./audit";
 
 /** Só o que não dá para refazer. Chaves de provedores (Brevo, Google, Cloudflare...) são emitidas de novo em cada um. */
 export const BACKUP_KEYS = [
-  { name: "DATA_ENCRYPTION_KEY", use: "abre os textos pessoais e as cópias do banco" },
+  { name: "DATA_ENCRYPTION_KEY", use: "abre os dados pessoais cifrados e as cópias do banco" },
   { name: "DATA_ENCRYPTION_KEYS_OLD", use: "abre dados gravados com chaves anteriores" },
   { name: "APP_SECRET", use: "códigos de recuperação, autenticador e conexão com o Google Agenda" },
   { name: "VAPID_PUBLIC_KEY", use: "notificações nos aparelhos já autorizados" },

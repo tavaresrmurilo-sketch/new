@@ -2,21 +2,21 @@ import "server-only";
 import { and, asc, desc, eq, gte, lte, sum } from "drizzle-orm";
 import { openRows } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
+import { openCheckin, openSleep } from "@/lib/health-numbers";
 import { batchedByRange } from "./batch";
 import { hydrationLogs, mobilityLogs, restDays, sleepLogs, wellnessCheckins } from "@/lib/db/schema";
 import { computeReadiness, type Readiness } from "@/lib/recovery/readiness";
 
 // Consultas por período do mesmo instante da renderização viram uma só (ver ./batch).
 const sleepByRange = batchedByRange(
-  async (userId: string, start: string, end: string) =>
-    openRows(
-      userId,
-      await db
-        .select()
-        .from(sleepLogs)
-        .where(and(eq(sleepLogs.userId, userId), gte(sleepLogs.date, start), lte(sleepLogs.date, end)))
-        .orderBy(asc(sleepLogs.date)),
-    ),
+  async (userId: string, start: string, end: string) => {
+    const rows = await db
+      .select()
+      .from(sleepLogs)
+      .where(and(eq(sleepLogs.userId, userId), gte(sleepLogs.date, start), lte(sleepLogs.date, end)))
+      .orderBy(asc(sleepLogs.date));
+    return rows.map((row) => openSleep(userId, row));
+  },
   (row) => row.date,
 );
 
@@ -31,15 +31,14 @@ const hydrationByRange = batchedByRange(
 );
 
 const checkinsByRange = batchedByRange(
-  async (userId: string, start: string, end: string) =>
-    openRows(
-      userId,
-      await db
-        .select()
-        .from(wellnessCheckins)
-        .where(and(eq(wellnessCheckins.userId, userId), gte(wellnessCheckins.date, start), lte(wellnessCheckins.date, end)))
-        .orderBy(asc(wellnessCheckins.date)),
-    ),
+  async (userId: string, start: string, end: string) => {
+    const rows = await db
+      .select()
+      .from(wellnessCheckins)
+      .where(and(eq(wellnessCheckins.userId, userId), gte(wellnessCheckins.date, start), lte(wellnessCheckins.date, end)))
+      .orderBy(asc(wellnessCheckins.date));
+    return rows.map((row) => openCheckin(userId, row));
+  },
   (row) => row.date,
 );
 

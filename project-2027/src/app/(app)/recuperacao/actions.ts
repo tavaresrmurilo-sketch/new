@@ -9,6 +9,7 @@ import { addDays, isValidDate, sleepDurationMinutes } from "@/lib/dates";
 import { sealFor } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
 import { hydrationLogs, mobilityLogs, profiles, restDays, sleepLogs, wellnessCheckins } from "@/lib/db/schema";
+import { checkinColumns, sleepColumns } from "@/lib/health-numbers";
 import { sanitizeContainers, waterGoalRange } from "@/lib/hydration";
 import { findRoutine } from "@/lib/recovery/mobility";
 import { checkbox, formToObject, zDate, zIntIn, zOptionalText, zTime, zUuid } from "@/lib/validation";
@@ -89,9 +90,10 @@ export async function saveCheckin(formData: FormData): Promise<ActionResult> {
   const parsed = parse(checkinSchema, { date: today, ...formToObject(formData) });
   if (!parsed.ok) return fail(parsed.error);
   if (parsed.data.date > today) return fail("Data inválida.");
+  const { date, painNotes, notes, ...answers } = parsed.data;
   const pain = checkbox(formData, "pain");
   const seal = sealFor(user.id);
-  const values = { ...parsed.data, pain, painNotes: seal(pain ? parsed.data.painNotes : null), notes: seal(parsed.data.notes) };
+  const values = { date, ...checkinColumns(user.id, { ...answers, pain }), painNotes: seal(pain ? painNotes : null), notes: seal(notes) };
   await db
     .insert(wellnessCheckins)
     .values({ userId: user.id, ...values })
@@ -116,7 +118,8 @@ export async function saveSleep(formData: FormData): Promise<ActionResult> {
   if (parsed.data.date > today) return fail("Registre o sono a partir da manhã em que acordou.");
   const durationMin = sleepDurationMinutes(parsed.data.bedtime, parsed.data.wakeTime);
   if (durationMin < 60 || durationMin > 16 * 60) return fail("Confira os horários: a duração ficou fora do esperado.");
-  const values = { ...parsed.data, durationMin, notes: sealFor(user.id)(parsed.data.notes) };
+  const { date, bedtime, wakeTime, quality, notes } = parsed.data;
+  const values = { date, ...sleepColumns(user.id, { bedtime, wakeTime, durationMin, quality }), notes: sealFor(user.id)(notes) };
   await db
     .insert(sleepLogs)
     .values({ userId: user.id, ...values })

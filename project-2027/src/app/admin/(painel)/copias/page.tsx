@@ -106,17 +106,17 @@ export default async function AdminBackupsPage() {
       </Card>
 
       <Card>
-        <CardHeader label="Banco de dados" title="Textos pessoais cifrados" />
+        <CardHeader label="Banco de dados" title="Dados pessoais cifrados" />
         <CardBody className="space-y-3">
           <p className="flex flex-wrap items-center gap-2 text-sm text-muted" role="status">
             <Badge tone={encryption.mode === "ativa" ? (encryption.plain === 0 ? "ok" : "warn") : "neutral"}>
               {encryption.mode === "ativa" ? "Ativa" : encryption.mode === "desfazer" ? "Sendo desfeita" : "Desligada"}
             </Badge>
-            {n(encryption.encrypted)} {encryption.encrypted === 1 ? "texto cifrado" : "textos cifrados"} · {n(encryption.plain)} em texto comum
+            {n(encryption.encrypted)} {encryption.encrypted === 1 ? "dado cifrado" : "dados cifrados"} · {n(encryption.plain)} sem cifra
             {encryption.kid && ` · chave ${encryption.kid}${status.dataKeyVerified ? " (cópia conferida)" : " (sem cópia conferida)"}`}
           </p>
           <p className="text-[13px] leading-relaxed text-muted">
-            Diário, conversas com o assistente, anotações de saúde, alergias, suporte, tarefas e compromissos são gravados cifrados: quem só tiver acesso ao banco não lê nada disso.{" "}
+            Diário, conversas com o assistente, peso, altura, sono, check-ins, anotações de saúde, alergias, suporte, tarefas e compromissos são gravados cifrados: quem só tiver acesso ao banco não lê nada disso.{" "}
             {encryption.mode !== "ativa" && "Para ligar, confira a cópia das chaves e defina DATA_ENCRYPTION=ativa na Vercel. "}O que já existe é convertido na tarefa diária.
           </p>
         </CardBody>

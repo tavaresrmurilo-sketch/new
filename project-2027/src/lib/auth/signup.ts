@@ -1,5 +1,5 @@
 import "server-only";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { isDisposableEmail } from "@/lib/auth/disposable-domains";
 import { overLimit, startAttempt, takeSlot } from "@/lib/auth/rate-limit";
@@ -12,6 +12,7 @@ import { profiles } from "@/lib/db/schema";
 import { emailAvailable } from "@/lib/email/send";
 import { signupCode } from "@/lib/env";
 import { isEnabled } from "@/lib/flags";
+import { bodyColumns, bodyOf } from "@/lib/health-numbers";
 import { normalizeSource, SOURCE_COOKIE } from "@/lib/landing/source";
 import { DEFAULT_MEAL_TIMES } from "@/lib/nutrition/slots";
 import { DEFAULT_NOTIFICATION_PREFS, isValidTimezone } from "@/lib/profile-defaults";
@@ -155,6 +156,10 @@ export async function createStarterProfile(userId: string, opts: { birthDate: st
   const today = zonedNow(timezone).date;
   const age = ageOn(opts.birthDate, today);
   const now = new Date();
+  // Conta que já tinha perfil: mantém o que existe (e o início da jornada); só completa.
+  const [current] = await db.select({ weightKg: profiles.weightKg, heightCm: profiles.heightCm, body: profiles.body }).from(profiles).where(eq(profiles.userId, userId)).limit(1);
+  const kept = current ? bodyOf(userId, current) : null;
+  const body = bodyColumns(userId, { weightKg: opts.body.weightKg ?? kept?.weightKg ?? null, heightCm: opts.body.heightCm ?? kept?.heightCm ?? null });
   await db
     .insert(profiles)
     .values({
@@ -168,17 +173,14 @@ export async function createStarterProfile(userId: string, opts: { birthDate: st
       gymDays: [],
       activities: [],
       hydrationGoalMl: starterWaterGoal(age, opts.body.weightKg),
-      weightKg: opts.body.weightKg,
-      heightCm: opts.body.heightCm,
+      ...body,
       onboardedAt: now,
       updatedAt: now,
     })
     .onConflictDoUpdate({
       target: profiles.userId,
-      // Conta que já tinha perfil: mantém o que existe (e o início da jornada); só completa.
       set: {
-        weightKg: sql`coalesce(${opts.body.weightKg}, ${profiles.weightKg})`,
-        heightCm: sql`coalesce(${opts.body.heightCm}, ${profiles.heightCm})`,
+        ...body,
         onboardedAt: sql`coalesce(${profiles.onboardedAt}, now())`,
         updatedAt: now,
       },

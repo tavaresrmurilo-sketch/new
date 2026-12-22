@@ -39,6 +39,11 @@ export type MealSlot =
 
 export type MealTimes = Record<MealSlot, { time: string; enabled: boolean }>;
 
+/** Números de saúde que, com a criptografia ativa, ficam juntos num campo lacrado (ver lib/data/health-numbers). */
+export type BodyNumbers = { weightKg: number | null; heightCm: number | null };
+export type SleepNumbers = { bedtime: string; wakeTime: string; durationMin: number; quality: number };
+export type CheckinNumbers = { energy: number; soreness: number; mood: number; stress: number; pain: boolean };
+
 /** Preferências de interface guardadas no perfil (sincronizam entre aparelhos). */
 export type UiPrefs = {
   /** Cartões da tela Hoje escondidos pela pessoa e a ordem escolhida. */
@@ -143,7 +148,7 @@ export const users = pgTable("users", {
   /** false nas contas criadas pelo Google que ainda não definiram uma senha própria. */
   passwordSet: boolean("password_set").notNull().default(true),
   /** Menores de 18: e-mail do responsável que confirma a autorização pelo link enviado. */
-  guardianEmail: text("guardian_email"),
+  guardianEmail: protectedText("users", "guardian_email"),
   guardianConfirmedAt: timestamp("guardian_confirmed_at", { withTimezone: true }),
   /** "user" ou "admin". Só um administrador (ou a ativação inicial com token do servidor) muda isso. */
   role: text("role").notNull().default("user"),
@@ -290,7 +295,7 @@ export const emailTokens = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     purpose: text("purpose").notNull(),
     tokenHash: text("token_hash").notNull().unique(),
-    email: text("email").notNull(),
+    email: protectedText("email_tokens", "email").notNull(),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     usedAt: timestamp("used_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -308,7 +313,7 @@ export const oauthAccounts = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     provider: text("provider").notNull(),
     subject: text("subject").notNull(),
-    email: text("email"),
+    email: protectedText("oauth_accounts", "email"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
   },
@@ -432,6 +437,8 @@ export const profiles = pgTable("profiles", {
   /** Peso (kg) e altura (cm), opcionais. Para menores, nunca usados em metas ou comparações. */
   weightKg: real("weight_kg"),
   heightCm: smallint("height_cm"),
+  /** Peso e altura lacrados, com a criptografia ativa (as duas colunas acima ficam vazias). Ver lib/data/health-numbers. */
+  body: sealedJson<BodyNumbers>("profiles", "body_sealed"),
   /** Preferências de interface: cartões da tela Hoje e avisos dispensados. */
   uiPrefs: jsonb("ui_prefs").$type<UiPrefs>().notNull().default(sql`'{}'::jsonb`),
   aiEnabled: boolean("ai_enabled").notNull().default(true),
@@ -926,6 +933,8 @@ export const sleepLogs = pgTable(
     wakeTime: text("wake_time").notNull(),
     durationMin: integer("duration_min").notNull(),
     quality: smallint("quality").notNull().default(3),
+    /** Horários, duração e qualidade lacrados, com a criptografia ativa (as colunas acima ficam zeradas). */
+    details: sealedJson<SleepNumbers>("sleep_logs", "details_sealed"),
     notes: sealedText("sleep_logs", "notes"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
@@ -1005,6 +1014,8 @@ export const wellnessCheckins = pgTable(
     mood: smallint("mood").notNull(),
     stress: smallint("stress").notNull(),
     pain: boolean("pain").notNull().default(false),
+    /** Respostas lacradas, com a criptografia ativa (as colunas acima ficam zeradas). */
+    answers: sealedJson<CheckinNumbers>("wellness_checkins", "answers_sealed"),
     painNotes: sealedText("wellness_checkins", "pain_notes"),
     notes: sealedText("wellness_checkins", "notes"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -1214,7 +1225,7 @@ export const googleAccounts = pgTable("google_accounts", {
   userId: uuid("user_id")
     .primaryKey()
     .references(() => users.id, { onDelete: "cascade" }),
-  email: text("email"),
+  email: protectedText("google_accounts", "email"),
   refreshTokenEnc: text("refresh_token_enc").notNull(),
   accessTokenEnc: text("access_token_enc"),
   accessTokenExpiresAt: timestamp("access_token_expires_at", { withTimezone: true }),

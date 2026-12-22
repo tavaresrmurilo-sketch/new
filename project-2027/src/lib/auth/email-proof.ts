@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, isNull, ne, notExists, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, notExists, sql } from "drizzle-orm";
 import { randomToken } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { oauthAccounts, profiles, users } from "@/lib/db/schema";
@@ -65,5 +65,8 @@ export async function discardUnusedSignup(userId: string): Promise<boolean> {
 /** Encerra todas as sessões e desvincula qualquer Google com e-mail diferente do da conta. */
 export async function endForeignAccess(account: { id: string; email: string }): Promise<void> {
   await endAllSessions(account.id);
-  await db.delete(oauthAccounts).where(and(eq(oauthAccounts.userId, account.id), or(isNull(oauthAccounts.email), ne(oauthAccounts.email, account.email))));
+  // Comparado aqui, e não no banco: lá o e-mail pode estar cifrado.
+  const linked = await db.select({ id: oauthAccounts.id, email: oauthAccounts.email }).from(oauthAccounts).where(eq(oauthAccounts.userId, account.id));
+  const foreign = linked.filter((l) => l.email !== account.email).map((l) => l.id);
+  if (foreign.length > 0) await db.delete(oauthAccounts).where(and(eq(oauthAccounts.userId, account.id), inArray(oauthAccounts.id, foreign)));
 }

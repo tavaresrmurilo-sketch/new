@@ -12,6 +12,7 @@ import { db } from "@/lib/db";
 import { emailLog, featureFlags, loginCodes, oauthAccounts, profiles, sessions, users } from "@/lib/db/schema";
 import { appSecret } from "@/lib/env";
 import { setFlag } from "@/lib/flags";
+import { bodyColumns, bodyOf } from "@/lib/health-numbers";
 import { birthDateForAge, expectRedirect, form, freshIp, lastCode, shortSignupForm, signOut, signupByCode as signup, type SignupInput, uniqueEmail } from "./helpers";
 import { request } from "./request";
 
@@ -191,13 +192,14 @@ describe("cadastro curto", () => {
     expect(user.emailVerifiedAt).toBeInstanceOf(Date);
     expect(user.name).toBe("Adulto");
     const [profile] = await db.select().from(profiles).where(eq(profiles.userId, user.id));
-    expect(profile).toMatchObject({ goals: [], gymDays: [], activities: [], weightKg: 70, heightCm: 175, hydrationGoalMl: 2500 });
+    expect(profile).toMatchObject({ goals: [], gymDays: [], activities: [], hydrationGoalMl: 2500 });
+    expect(bodyOf(user.id, profile!)).toEqual({ weightKg: 70, heightCm: 175 });
     expect(profile!.onboardedAt).toBeInstanceOf(Date);
 
     // Sem peso e altura também vale.
     const plain = await signupByCode(uniqueEmail("sem.peso"));
     const [p2] = await db.select().from(profiles).where(eq(profiles.userId, plain.id));
-    expect(p2).toMatchObject({ weightKg: null, heightCm: null, hydrationGoalMl: 2500 });
+    expect(p2).toMatchObject({ weightKg: null, heightCm: null, body: null, hydrationGoalMl: 2500 });
   });
 
   it("adolescente: pede o responsável (e envia o pedido a ele); peso não muda a meta; menor de 13 não cria", async () => {
@@ -215,7 +217,8 @@ describe("cadastro curto", () => {
     expect(teen!.guardianEmail).toBe(guardian);
     expect(teen!.guardianConsentAt).toBeInstanceOf(Date);
     const [profile] = await db.select().from(profiles).where(eq(profiles.userId, teen!.id));
-    expect(profile).toMatchObject({ hydrationGoalMl: 2000, weightKg: 60 });
+    expect(profile).toMatchObject({ hydrationGoalMl: 2000 });
+    expect(bodyOf(teen!.id, profile!)).toEqual({ weightKg: 60, heightCm: null });
     const [mail] = await db.select().from(emailLog).where(eq(emailLog.testTo, guardian));
     expect(mail!.kind).toBe("responsavel");
   });
@@ -270,17 +273,18 @@ describe("contas antigas e Ajustes", () => {
     const email = uniqueEmail("legado");
     const user = await signupByCode(email);
     await db.update(users).set({ birthDate: null }).where(eq(users.id, user.id));
-    await db.update(profiles).set({ onboardedAt: null }).where(eq(profiles.userId, user.id));
+    await db.update(profiles).set({ onboardedAt: null, ...bodyColumns(user.id, { weightKg: 71, heightCm: null }) }).where(eq(profiles.userId, user.id));
     expect(await completeQuickSetup(form({ birthDate: "" }))).toMatchObject({ ok: false });
     await expectRedirect(completeQuickSetup(form({ birthDate: birthDateForAge(40), heightCm: "180" })), "/hoje?bemvindo=1");
     const [profile] = await db.select().from(profiles).where(eq(profiles.userId, user.id));
-    expect(profile).toMatchObject({ heightCm: 180 });
+    // Completa só o que faltava: o peso que já existia continua.
+    expect(bodyOf(user.id, profile!)).toEqual({ weightKg: 71, heightCm: 180 });
     expect(profile!.onboardedAt).toBeInstanceOf(Date);
 
     expect(await updateBasics(form({ name: "Novo Nome", timezone: "America/Sao_Paulo", weightKg: "500" }))).toMatchObject({ ok: false, error: expect.stringMatching(/peso/) });
     expect(await updateBasics(form({ name: "Novo Nome", timezone: "America/Sao_Paulo", weightKg: "72,4", heightCm: "" }))).toMatchObject({ ok: true });
     const [after] = await db.select().from(profiles).where(eq(profiles.userId, user.id));
-    expect(after).toMatchObject({ weightKg: expect.closeTo(72.4, 1), heightCm: null });
+    expect(bodyOf(user.id, after!)).toEqual({ weightKg: 72.4, heightCm: null });
     const [renamed] = await db.select({ name: users.name }).from(users).where(eq(users.id, user.id));
     expect(renamed!.name).toBe("Novo Nome");
   });

@@ -10,7 +10,10 @@ import * as nutricao from "@/app/(app)/nutricao/actions";
 import * as diario from "@/app/(app)/nutricao/diary-actions";
 import * as recuperacao from "@/app/(app)/recuperacao/actions";
 import * as treino from "@/app/(app)/treino/actions";
+import { POST as assistantPost } from "@/app/api/assistant/route";
 import { GET as exportData } from "@/app/api/export/route";
+import { POST as snoozePost } from "@/app/api/push/snooze/route";
+import { POST as seriesPost } from "@/app/api/treino/series/route";
 import * as profissional from "@/app/instrutor/[token]/actions";
 import { db } from "@/lib/db";
 import * as t from "@/lib/db/schema";
@@ -37,6 +40,71 @@ async function settle(run: Promise<unknown>): Promise<unknown> {
 
 const notFound = { ok: false };
 
+/** Ações da conta A com os ids da conta B, e o resultado esperado quando a tela mostra um erro. */
+const attacks = (d: string): Array<[string, () => Promise<unknown>, unknown?]> => [
+  // Agenda, tarefas e hábitos
+  ["updateEvent", () => agenda.updateEvent(form({ id: b.event, title: "invadido", category: "pessoal", date: d, recurrence: "none" })), notFound],
+  ["deleteEvent", () => agenda.deleteEvent(b.event), notFound],
+  ["updateTask", () => agenda.updateTask(form({ id: b.task, title: "invadido", priority: "2", category: "pessoal", repeat: "none" })), notFound],
+  ["toggleTask", () => agenda.toggleTask(b.task, true)],
+  ["deleteTask", () => agenda.deleteTask(b.task)],
+  ["updateHabit", () => agenda.updateHabit(form({ id: b.habit, name: "invadido", targetDays: ["1"] }))],
+  ["archiveHabit", () => agenda.archiveHabit(b.habit)],
+  ["toggleHabit", () => agenda.toggleHabit(b.habit, d, false), notFound],
+  // Alimentação
+  ["updatePantryItem", () => nutricao.updatePantryItem(form({ id: b.pantry, name: "invadido", location: "geladeira" })), notFound],
+  ["deletePantryItem", () => nutricao.deletePantryItem(b.pantry)],
+  ["pantryToShopping", () => nutricao.pantryToShopping(b.pantry), notFound],
+  ["toggleShoppingItem", () => nutricao.toggleShoppingItem(b.shopping, true)],
+  ["deleteShoppingItem", () => nutricao.deleteShoppingItem(b.shopping)],
+  ["setMealStatus", () => nutricao.setMealStatus(b.meal, "pulada")],
+  ["deleteMeal", () => nutricao.deleteMeal(b.meal)],
+  ["deleteRecipe", () => nutricao.deleteRecipe(b.recipe), notFound],
+  ["toggleFavorite(off)", () => nutricao.toggleFavorite(b.recipe, false)],
+  // Treino
+  ["saveSet", () => treino.saveSet(b.set, { reps: "99", loadKg: "200" }, true), notFound],
+  ["addSet", () => treino.addSet(b.session, b.libExercise), notFound],
+  ["removeSet", () => treino.removeSet(b.set), notFound],
+  ["addExerciseToSession", () => treino.addExerciseToSession(form({ sessionId: b.session, exerciseId: b.libExercise, sets: "3" })), notFound],
+  ["finishSession", () => treino.finishSession(form({ sessionId: b.session, perceivedEffort: "5" })), notFound],
+  ["correctSessionDuration", () => treino.correctSessionDuration(form({ sessionId: b.session, minutes: "30" })), notFound],
+  ["discardSession", () => treino.discardSession(b.session), notFound],
+  ["deleteSession", () => treino.deleteSession(b.session), notFound],
+  ["updatePlan", () => treino.updatePlan(form({ id: b.plan, name: "invadido", weekdays: ["1"] })), notFound],
+  ["togglePlanActive", () => treino.togglePlanActive(b.plan, false), notFound],
+  ["deletePlan", () => treino.deletePlan(b.plan), notFound],
+  ["addPlanItem", () => treino.addPlanItem(form({ planId: b.plan, exerciseId: b.libExercise, sets: "3", reps: "10", restSeconds: "60" })), notFound],
+  ["updatePlanItem", () => treino.updatePlanItem(form({ id: b.planItem, sets: "9", reps: "1", restSeconds: "0" })), notFound],
+  ["movePlanItem", () => treino.movePlanItem(b.planItem, "down"), notFound],
+  ["removePlanItem", () => treino.removePlanItem(b.planItem), notFound],
+  ["archiveExercise", () => treino.archiveExercise(b.exercise), notFound],
+  ["duplicatePlan", () => treino.duplicatePlan(b.plan), notFound],
+  ["replacePlanItemExercise", () => treino.replacePlanItemExercise(form({ id: b.planItem, exerciseId: b.libExercise })), notFound],
+  ["replaceSessionExercise", () => treino.replaceSessionExercise(b.session, b.libExercise, 0, b.libExercise2), notFound],
+  ["applySuggestedLoad", () => treino.applySuggestedLoad(b.session, b.libExercise, 0, 50), notFound],
+  ["reorderPlans", () => treino.reorderPlans([b.plan])],
+  // Evolução
+  ["deleteRecord", () => evolucao.deleteRecord(b.record)],
+  ["updateGoal", () => evolucao.updateGoal(form({ id: b.goal, title: "invadido", category: "saude" })), notFound],
+  ["updateGoalProgress", () => evolucao.updateGoalProgress(form({ id: b.goal, currentValue: "99" }))],
+  ["setGoalStatus", () => evolucao.setGoalStatus(b.goal, "concluida")],
+  ["deleteGoal", () => evolucao.deleteGoal(b.goal)],
+  ["saveJournal", () => evolucao.saveJournal(form({ id: b.journal, date: d, content: "invadido" })), notFound],
+  ["deleteJournal", () => evolucao.deleteJournal(b.journal)],
+  // Sono, água e recuperação
+  ["deleteWater", () => recuperacao.deleteWater(b.water)],
+  ["deleteFoodEntry", () => diario.deleteFoodEntry(b.foodEntry), notFound],
+  ["deleteSleep", () => recuperacao.deleteSleep(b.sleep)],
+  ["removeRestDay", () => recuperacao.removeRestDay(b.rest)],
+  ["deleteMobilityLog", () => recuperacao.deleteMobilityLog(b.mobility)],
+  // Conta, links e assistente
+  ["revokeSession", () => ajustes.revokeSession(b.authSession)],
+  ["revokeShareLink", () => ajustes.revokeShareLink(b.link), notFound],
+  ["confirmAssistantAction", () => assistente.confirmAssistantAction(b.pending), notFound],
+  ["cancelAssistantAction", () => assistente.cancelAssistantAction(b.pending), notFound],
+  ["deleteConversation", () => assistente.deleteConversation(b.conversation)],
+];
+
 beforeAll(async () => {
   A = await createUser();
   B = await createUser({ onboarding: { trainingPlace: "casa", experienceLevel: "intermediario" } });
@@ -47,74 +115,44 @@ describe("isolamento entre contas", () => {
   it("nenhuma ação da conta A altera ou apaga dados da conta B, mesmo com os ids certos", async () => {
     const before = await everythingOf(B.id);
     actAs(A);
-    const d = today();
-    const attacks: Array<[string, () => Promise<unknown>, unknown?]> = [
-      // Agenda, tarefas e hábitos
-      ["updateEvent", () => agenda.updateEvent(form({ id: b.event, title: "invadido", category: "pessoal", date: d, recurrence: "none" })), notFound],
-      ["deleteEvent", () => agenda.deleteEvent(b.event), notFound],
-      ["updateTask", () => agenda.updateTask(form({ id: b.task, title: "invadido", priority: "2", category: "pessoal", repeat: "none" })), notFound],
-      ["toggleTask", () => agenda.toggleTask(b.task, true)],
-      ["deleteTask", () => agenda.deleteTask(b.task)],
-      ["updateHabit", () => agenda.updateHabit(form({ id: b.habit, name: "invadido", targetDays: ["1"] }))],
-      ["archiveHabit", () => agenda.archiveHabit(b.habit)],
-      ["toggleHabit", () => agenda.toggleHabit(b.habit, d, false), notFound],
-      // Alimentação
-      ["updatePantryItem", () => nutricao.updatePantryItem(form({ id: b.pantry, name: "invadido", location: "geladeira" })), notFound],
-      ["deletePantryItem", () => nutricao.deletePantryItem(b.pantry)],
-      ["pantryToShopping", () => nutricao.pantryToShopping(b.pantry), notFound],
-      ["toggleShoppingItem", () => nutricao.toggleShoppingItem(b.shopping, true)],
-      ["deleteShoppingItem", () => nutricao.deleteShoppingItem(b.shopping)],
-      ["setMealStatus", () => nutricao.setMealStatus(b.meal, "pulada")],
-      ["deleteMeal", () => nutricao.deleteMeal(b.meal)],
-      ["deleteRecipe", () => nutricao.deleteRecipe(b.recipe), notFound],
-      ["toggleFavorite(off)", () => nutricao.toggleFavorite(b.recipe, false)],
-      // Treino
-      ["saveSet", () => treino.saveSet(b.set, { reps: "99", loadKg: "200" }, true), notFound],
-      ["addSet", () => treino.addSet(b.session, b.libExercise), notFound],
-      ["removeSet", () => treino.removeSet(b.set), notFound],
-      ["addExerciseToSession", () => treino.addExerciseToSession(form({ sessionId: b.session, exerciseId: b.libExercise, sets: "3" })), notFound],
-      ["finishSession", () => treino.finishSession(form({ sessionId: b.session, perceivedEffort: "5" })), notFound],
-      ["discardSession", () => treino.discardSession(b.session), notFound],
-      ["deleteSession", () => treino.deleteSession(b.session), notFound],
-      ["updatePlan", () => treino.updatePlan(form({ id: b.plan, name: "invadido", weekdays: ["1"] })), notFound],
-      ["togglePlanActive", () => treino.togglePlanActive(b.plan, false), notFound],
-      ["deletePlan", () => treino.deletePlan(b.plan), notFound],
-      ["addPlanItem", () => treino.addPlanItem(form({ planId: b.plan, exerciseId: b.libExercise, sets: "3", reps: "10", restSeconds: "60" })), notFound],
-      ["updatePlanItem", () => treino.updatePlanItem(form({ id: b.planItem, sets: "9", reps: "1", restSeconds: "0" })), notFound],
-      ["movePlanItem", () => treino.movePlanItem(b.planItem, "down"), notFound],
-      ["removePlanItem", () => treino.removePlanItem(b.planItem), notFound],
-      ["archiveExercise", () => treino.archiveExercise(b.exercise), notFound],
-      ["duplicatePlan", () => treino.duplicatePlan(b.plan), notFound],
-      ["replacePlanItemExercise", () => treino.replacePlanItemExercise(form({ id: b.planItem, exerciseId: b.libExercise })), notFound],
-      ["replaceSessionExercise", () => treino.replaceSessionExercise(b.session, b.libExercise, 0, b.libExercise2), notFound],
-      ["applySuggestedLoad", () => treino.applySuggestedLoad(b.session, b.libExercise, 0, 50), notFound],
-      ["reorderPlans", () => treino.reorderPlans([b.plan])],
-      // Evolução
-      ["deleteRecord", () => evolucao.deleteRecord(b.record)],
-      ["updateGoal", () => evolucao.updateGoal(form({ id: b.goal, title: "invadido", category: "saude" })), notFound],
-      ["updateGoalProgress", () => evolucao.updateGoalProgress(form({ id: b.goal, currentValue: "99" }))],
-      ["setGoalStatus", () => evolucao.setGoalStatus(b.goal, "concluida")],
-      ["deleteGoal", () => evolucao.deleteGoal(b.goal)],
-      ["saveJournal", () => evolucao.saveJournal(form({ id: b.journal, date: d, content: "invadido" })), notFound],
-      ["deleteJournal", () => evolucao.deleteJournal(b.journal)],
-      // Sono, água e recuperação
-      ["deleteWater", () => recuperacao.deleteWater(b.water)],
-      ["deleteFoodEntry", () => diario.deleteFoodEntry(b.foodEntry), notFound],
-      ["deleteSleep", () => recuperacao.deleteSleep(b.sleep)],
-      ["removeRestDay", () => recuperacao.removeRestDay(b.rest)],
-      ["deleteMobilityLog", () => recuperacao.deleteMobilityLog(b.mobility)],
-      // Conta, links e assistente
-      ["revokeSession", () => ajustes.revokeSession(b.authSession)],
-      ["revokeShareLink", () => ajustes.revokeShareLink(b.link), notFound],
-      ["confirmAssistantAction", () => assistente.confirmAssistantAction(b.pending), notFound],
-      ["cancelAssistantAction", () => assistente.cancelAssistantAction(b.pending), notFound],
-      ["deleteConversation", () => assistente.deleteConversation(b.conversation)],
-    ];
-    for (const [name, run, expected] of attacks) {
+    for (const [name, run, expected] of attacks(today())) {
       const result = await settle(run());
       if (expected) expect(result, name).toMatchObject(expected);
       expect(result, `${name} não pode redirecionar para uma página de sucesso`).not.toHaveProperty("redirect");
     }
+    expect(await everythingOf(B.id)).toEqual(before);
+  });
+
+  /** Uma ação nova que receba um id pelo formulário precisa entrar na lista de ataques. */
+  it("toda ação que recebe um id por formulário está no teste acima", () => {
+    const attacked = new Set(attacks(today()).map(([name]) => name.replace(/\(.*/, "")));
+    const withId: string[] = [];
+    for (const file of globSync("src/app/**/*actions.ts").filter((f) => !/\/admin\/|\(auth\)|\/familia\/|\/instrutor\//.test(f))) {
+      const source = readFileSync(file, "utf8");
+      const schemas = [...source.matchAll(/^const (\w+) = z\b[\s\S]*?;$/gm)];
+      for (const [chunk, name] of source.matchAll(/^export async function (\w+)\(formData: FormData\)[\s\S]*?^}/gm)) {
+        const code = [chunk, ...schemas.filter(([, schema]) => chunk.includes(schema!)).map(([text]) => text)].join("\n");
+        if (/zUuid|isUuid|formData\.get\("(?:\w+Id|id)"\)/.test(code)) withId.push(name!);
+      }
+    }
+    expect(withId.length).toBeGreaterThan(12);
+    // planMeal tem teste próprio, com a receita particular de B (ver abaixo).
+    expect(withId.filter((name) => !attacked.has(name) && name !== "planMeal")).toEqual([]);
+  });
+
+  it("as rotas de API não aceitam os ids da conta B", async () => {
+    const before = await everythingOf(B.id);
+    actAs(A);
+    const post = (body: unknown) => new Request("http://localhost/api", { method: "POST", headers: { "Content-Type": "application/json", origin: "http://localhost", host: "localhost" }, body: JSON.stringify(body) });
+    const chat = await assistantPost(post({ conversationId: b.conversation, message: "o que eu escrevi antes?" }));
+    expect(chat.status).toBe(404);
+    const sets = await seriesPost(post({ sessionId: b.session, sets: [{ id: b.set, reps: "99", loadKg: "200", completed: true }] }));
+    expect(sets.status).toBe(409);
+    // O aviso adiado não leva para a tela guardada no aviso de B.
+    expect((await snoozePost(post({ title: "x", body: "y", url: `/notificacoes/abrir/${b.notification}` }))).status).toBe(200);
+    const mine = await everythingOf(A.id);
+    expect(mine.snoozed_reminders).toEqual([expect.objectContaining({ url: "/hoje" })]);
+    expect(JSON.stringify(mine)).not.toMatch(new RegExp(PRIVATE_TEXTS.join("|")));
     expect(await everythingOf(B.id)).toEqual(before);
   });
 

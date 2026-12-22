@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, gt, isNull, ne, not, or, type SQL } from "drizzle-orm";
+import { and, desc, eq, gt, isNotNull, isNull, ne, not, or, type SQL } from "drizzle-orm";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
@@ -116,7 +116,7 @@ export const getSession = cache(async (): Promise<Session | null> => {
       healthConsentAt: users.healthConsentAt,
       emailVerifiedAt: users.emailVerifiedAt,
       passwordSet: users.passwordSet,
-      guardianEmail: users.guardianEmail,
+      guardianInvited: isNotNull(users.guardianEmail).mapWith(Boolean),
       guardianConfirmedAt: users.guardianConfirmedAt,
       kind: users.kind,
       deletionScheduledFor: users.deletionScheduledFor,
@@ -144,7 +144,7 @@ export const getSession = cache(async (): Promise<Session | null> => {
       consented: Boolean(row.termsAcceptedAt && row.healthConsentAt),
       emailVerified: Boolean(row.emailVerifiedAt),
       passwordSet: row.passwordSet,
-      guardianPending: Boolean(row.guardianEmail && !row.guardianConfirmedAt),
+      guardianPending: row.guardianInvited && !row.guardianConfirmedAt,
       kind: row.kind === "responsavel" ? "responsavel" : "pessoa",
       deletionScheduledFor: row.deletionScheduledFor,
     },

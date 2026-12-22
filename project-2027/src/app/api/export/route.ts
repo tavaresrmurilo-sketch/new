@@ -7,9 +7,10 @@ import { trackFeature } from "@/lib/activity";
 import { takeSlot } from "@/lib/auth/rate-limit";
 import { getSession, getProfile } from "@/lib/auth/session";
 import { zonedNow } from "@/lib/dates";
-import { openRow, openRows } from "@/lib/data-crypto";
+import { openRows } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
 import * as t from "@/lib/db/schema";
+import { openCheckin, openProfile, openSleep } from "@/lib/health-numbers";
 
 export const dynamic = "force-dynamic";
 
@@ -154,12 +155,12 @@ export async function GET() {
     },
     // Convites: o seu código e as contagens (sem dados de quem entrou pelo convite).
     invites: { code: account?.referralCode ?? null, ...(await referralStats(userId)) },
-    profile: profile ? openRow(userId, profile) : null,
+    profile: profile ? openProfile(userId, profile) : null,
     agenda: { tasks, events, habits, habitLogs },
     training: { customExercises: exercises, plans, planItems, sessions, sets },
     nutrition: { recipes, favorites, pantry, shopping, meals, foodDiary },
     sports: { competitions, results, dives, records, goals, standards, journal: own(journal) },
-    recovery: { sleep: own(sleep), hydration, checkins: own(checkins), restDays: own(restDays), mobility },
+    recovery: { sleep: sleep.map((r) => openSleep(userId, r)), hydration, checkins: checkins.map((r) => openCheckin(userId, r)), restDays: own(restDays), mobility },
     assistant: { conversations: own(conversations), messages: own(messages), memories: own(memories) },
     instructorLinks: shareLinks,
     // Central de notificações (últimos 90 dias).

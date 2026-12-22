@@ -69,7 +69,7 @@ export async function seed(user: Pick<TestUser, "id">, out: Record<string, strin
   out.ticket = (await db.insert(t.supportTickets).values({ userId: uid, kind: "duvida", subject: sealFor(uid)("Assunto reservado") }).returning())[0]!.id;
   await db.insert(t.supportMessages).values({ ticketId: out.ticket, author: "pessoa", authorId: uid, body: sealFor(uid)("Mensagem reservada") });
   out.memory = (await db.insert(t.aiMemories).values({ userId: uid, content: sealFor(uid)("Memória reservada") }).returning())[0]!.id;
-  out.notification = (await db.insert(t.notifications).values({ userId: uid, category: "sistema", title: "Aviso reservado", body: "Só de quem recebeu", url: "/hoje", dedupeKey: `aviso-${uid}` }).returning())[0]!.id;
+  out.notification = (await db.insert(t.notifications).values({ userId: uid, category: "sistema", title: "Aviso reservado", body: "Só de quem recebeu", url: "/evolucao", dedupeKey: `aviso-${uid}` }).returning())[0]!.id;
   const token = newShareToken();
   out.link = (await db.insert(t.shareLinks).values({ userId: uid, tokenHash: hashShareToken(token), label: "Personal", expiresAt: new Date(Date.now() + 86_400_000) }).returning())[0]!.id;
   const [session] = await db.select().from(t.sessions).where(eq(t.sessions.userId, uid)).limit(1);
