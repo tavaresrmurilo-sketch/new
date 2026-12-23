@@ -76,7 +76,8 @@ export default defineConfig({
           // Dados cifrados no banco, como em produção depois da ativação (chave só de testes).
           DATA_ENCRYPTION_KEY: "ZTJlLWNoYXZlLWRlLWRhZG9zLXNvLXRlc3RlLTAwMDE=",
           DATA_ENCRYPTION_KEYS_OLD: "",
-          DATA_ENCRYPTION: "ativa",
+          // E2E_DATA_ENCRYPTION vazia testa com a criptografia desligada (o estado logo depois da primeira publicação).
+          DATA_ENCRYPTION: process.env.E2E_DATA_ENCRYPTION ?? "ativa",
           // Cadastro aberto ao público (sem código de convite), como em produção.
           SIGNUP_MODE: "aberto",
           SIGNUP_CODE: "",

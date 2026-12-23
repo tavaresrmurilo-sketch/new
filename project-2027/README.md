@@ -376,6 +376,7 @@ Modelo comentado: [`.env.example`](./.env.example).
 | `ADMIN_SETUP_TOKEN` | para o painel | Token (24+ caracteres) que prova o controle do servidor: ativa o primeiro administrador em `/admin/ativar` e recupera o acesso de quem perdeu os aparelhos e os códigos. Só funciona junto com o login de uma conta administradora. Guarde em segredo. |
 | `E2E_OUTBOX_SECRET` | só testes | Libera `/api/test/outbox`, que mostra só e-mails para domínios de teste (example.com). Sem ela, a rota não existe. |
 | `E2E_DATABASE_URL` | só testes | Banco descartável dos testes ponta a ponta (nome terminando em `_test`). |
+| `E2E_DATA_ENCRYPTION` | só testes | Modo da criptografia nos testes ponta a ponta (padrão `ativa`; vazia testa com ela desligada). |
 
 ## Desenvolvimento e testes
 
