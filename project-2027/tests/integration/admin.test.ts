@@ -76,6 +76,8 @@ describe("permissões administrativas", () => {
     const curious = await createUser();
     const attempts = () => db.select().from(adminAuditLog).where(and(eq(adminAuditLog.action, REFUSED_ACCESS), eq(adminAuditLog.targetUserId, curious.id)));
     actAs(curious);
+    // Várias ao mesmo tempo, como a página e a moldura do painel fazem, e depois em sequência.
+    await Promise.all(Array.from({ length: 12 }, () => expectNotFound(requireAdmin())));
     for (let i = 0; i < 3; i++) await expectNotFound(requireAdmin());
     expect(await attempts()).toMatchObject([{ adminId: null, adminEmail: null }]);
     await db.update(adminAuditLog).set({ createdAt: new Date(Date.now() - 61 * 60_000) }).where(eq(adminAuditLog.targetUserId, curious.id));
@@ -110,8 +112,7 @@ describe("permissões administrativas", () => {
     const views = () => db.select().from(adminAuditLog).where(and(eq(adminAuditLog.adminId, admin.id), inArray(adminAuditLog.action, ["viu_conta", "viu_contas"])));
     for (let i = 0; i < 3; i++) await logAdminView(viewer, "viu_conta", person.id);
     await logAdminView(viewer, "viu_conta", admin.id);
-    await logAdminView(viewer, "viu_contas");
-    await logAdminView(viewer, "viu_contas");
+    await Promise.all(Array.from({ length: 8 }, () => logAdminView(viewer, "viu_contas")));
     const rows = await views();
     expect(rows.map((r) => `${r.action} ${r.targetUserId ?? "-"}`).sort()).toEqual([`viu_conta ${admin.id}`, `viu_conta ${person.id}`, "viu_contas -"].sort());
     expect(rows.every((r) => r.adminEmail === viewer.email)).toBe(true);

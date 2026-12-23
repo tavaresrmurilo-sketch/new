@@ -1,5 +1,6 @@
 import "server-only";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
+import { oneAtATime } from "@/lib/auth/rate-limit";
 import { db } from "@/lib/db";
 import { adminAuditLog } from "@/lib/db/schema";
 import { logError } from "@/lib/errors";
@@ -24,14 +25,26 @@ export const REFUSED_ACCESS = "acesso_recusado";
 /** O mesmo registro (quem, o quê e em qual conta) entra no máximo uma vez por hora. */
 async function logOncePerHour(admin: Pick<AdminUser, "id" | "email"> | null, action: string, targetUserId: string | null): Promise<void> {
   const adminId = admin?.id ?? null;
-  await db.execute(sql`
-    insert into ${adminAuditLog} (admin_id, admin_email, action, target_user_id)
-    select ${adminId}::uuid, ${admin?.email ?? null}::text, ${action}::text, ${targetUserId}::uuid
-    where not exists (
-      select 1 from ${adminAuditLog}
-      where ${adminAuditLog.createdAt} > now() - interval '1 hour' and ${adminAuditLog.action} = ${action}
-        and ${adminAuditLog.adminId} is not distinct from ${adminId}::uuid and ${adminAuditLog.targetUserId} is not distinct from ${targetUserId}::uuid
-    )`);
+  const logged = async (tx: Pick<typeof db, "select">) => {
+    const rows = await tx
+      .select({ id: adminAuditLog.id })
+      .from(adminAuditLog)
+      .where(
+        and(
+          gt(adminAuditLog.createdAt, sql`now() - interval '1 hour'`),
+          eq(adminAuditLog.action, action),
+          adminId ? eq(adminAuditLog.adminId, adminId) : isNull(adminAuditLog.adminId),
+          targetUserId ? eq(adminAuditLog.targetUserId, targetUserId) : isNull(adminAuditLog.targetUserId),
+        ),
+      )
+      .limit(1);
+    return rows.length > 0;
+  };
+  if (await logged(db)) return;
+  // A página e a moldura do painel conferem o acesso ao mesmo tempo: sem a trava, sairiam dois registros.
+  await oneAtATime([`auditoria:${adminId}:${action}:${targetUserId}`], async (tx) => {
+    if (!(await logged(tx))) await tx.insert(adminAuditLog).values({ adminId, adminEmail: admin?.email ?? null, action, targetUserId });
+  });
 }
 
 /**

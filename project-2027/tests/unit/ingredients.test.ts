@@ -62,4 +62,18 @@ describe("alternativas de origem vegetal", () => {
     expect(textMentions("frango ao molho de soja", ["frango"], { skipPlantBased: true })).toBe(true);
     expect(textMentions("pães", ["pao"])).toBe(true);
   });
+
+  it("a resposta não depende de quantas vezes nem em que ordem as listas foram usadas", async () => {
+    const { textMentions, PLANT_QUALIFIERS } = await import("@/lib/nutrition/ingredients");
+    const milk = ["leite", "queijo"];
+    const texts = ["leite", "Leites", "queijo vegano", "leite de coco e queijo minas", "queijo de castanha", "papel-manteiga", ""];
+    const answers = () => texts.map((t) => [textMentions(t, milk), textMentions(t, milk, { skipPlantBased: true }), detectAllergensInText(t)]);
+    const first = answers();
+    expect(first.map(([cites, animal]) => [cites, animal])).toEqual([[true, true], [true, true], [true, false], [true, true], [true, false], [false, false], [false, false]]);
+    // Outra lista no meio e as mesmas palavras em outra lista: nada muda.
+    expect(textMentions("ovos com leite", ["ovo"])).toBe(true);
+    expect(textMentions("queijo", [...milk])).toBe(true);
+    for (const q of PLANT_QUALIFIERS) expect(textMentions(`leite ${q}`, milk, { skipPlantBased: true }), q).toBe(false);
+    expect(answers()).toEqual(first);
+  });
 });
