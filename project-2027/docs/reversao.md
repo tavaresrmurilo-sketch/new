@@ -69,7 +69,7 @@ Volte se, depois de publicar, acontecer algum destes:
 - textos começando com `p27c1.` em qualquer tela;
 - aviso grave em Administração › Sistema sem outra causa.
 
-**Ensaio de 23/12/2026** (banco e servidores locais, uma conta com um ano de histórico e outra de adolescente): a versão `025947b` deu lugar à nova, a criptografia foi ligada, desfeita, ligada de novo com uso normal pela tela e desfeita outra vez, e a `025947b` voltou ao ar. Depois da primeira volta, as 60 tabelas de dados ficaram idênticas às de antes. A exportação de cada conta saiu igual em todas as versões. O que foi escrito com a proteção ligada continuou legível na versão antiga.
+**Ensaio de 23/12/2026** (banco e servidores locais, uma conta com um ano de histórico e outra de adolescente): a versão `025947b` deu lugar à nova, a criptografia foi ligada, desfeita, ligada de novo com uso normal pela tela e desfeita outra vez, e a `025947b` voltou ao ar. Depois da primeira volta, as 60 tabelas de dados ficaram idênticas às de antes. A exportação de cada conta saiu igual em todas as versões. O que foi escrito com a proteção ligada continuou legível na versão antiga. A volta imediata, segunda linha da tabela, também foi ensaiada: com a criptografia desligada, os dados cifrados apareceram certos, o que se escreveu nesse estado entrou em texto comum e foi cifrado quando ela voltou a ser ligada.
 
 ## 6. Depois da reversão
 
