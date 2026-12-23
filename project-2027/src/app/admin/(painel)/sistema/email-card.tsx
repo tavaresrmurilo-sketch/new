@@ -3,7 +3,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ActionButton } from "@/components/ui/confirm-button";
 import { DELIVERY_LABEL, isFreeMailbox, type DeliveryState } from "@/lib/email/delivery-state";
 import { EMAIL_FAILURE_HELP, type EmailFailureCode } from "@/lib/email/errors";
-import type { RecentEmail } from "@/lib/email/send";
+import { newcomerDailyLimit, type RecentEmail } from "@/lib/email/send";
 import { brevoKeyKind, emailConfig, emailDailyLimit, emailFromVariable } from "@/lib/env";
 import { sendAdminTestEmail, testEmailConnection } from "../../actions";
 
@@ -16,6 +16,7 @@ const KIND_LABEL: Record<string, string> = {
   responsavel: "Autorização do responsável",
   familia: "Convite do painel da família",
   codigo: "Código de acesso",
+  codigo_novo: "Código de acesso (e-mail sem conta)",
   comunicado: "Comunicado",
   teste: "Teste do painel",
 };
@@ -49,7 +50,9 @@ export function EmailCard({ recent }: { recent: RecentEmail[] }) {
             </div>
             <div>
               <dt className="text-xs text-dim">Limite diário do app</dt>
-              <dd className="text-fg">{emailDailyLimit()} e-mails (plano gratuito da Brevo: 300)</dd>
+              <dd className="text-fg">
+                {emailDailyLimit()} e-mails, até {newcomerDailyLimit()} deles para endereços sem conta (plano gratuito da Brevo: 300)
+              </dd>
             </div>
           </dl>
         ) : (

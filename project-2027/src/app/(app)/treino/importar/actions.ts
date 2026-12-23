@@ -5,6 +5,7 @@ import { z } from "zod";
 import { trackFeature } from "@/lib/activity";
 import { done, fail, revalidateApp, type ActionResult } from "@/lib/actions";
 import { assistantMode } from "@/lib/ai/engine";
+import { aiErrorMessage } from "@/lib/ai/errors";
 import { readSheetImage } from "@/lib/ai/workout-sheet";
 import { countAction } from "@/lib/action-quota";
 import { getActionContext } from "@/lib/context";
@@ -14,6 +15,7 @@ import { PLANS_FULL } from "@/lib/limits";
 import { createPlanFor, exerciseResolver, PLAN_COLORS, roomForPlans, syncGymDaysFor } from "@/lib/training/plan-mutations";
 import type { ParsedSheet } from "@/lib/training/sheet-parser";
 import { parseSchemeInput, summarizeScheme } from "@/lib/training/set-scheme";
+import { safeErrorMessage } from "@/lib/safe-log";
 import { zTime } from "@/lib/validation";
 
 /** Leitura da imagem com IA: só com o provedor configurado e com a permissão da pessoa (Ajustes › Assistente). */
@@ -26,7 +28,8 @@ export async function readSheetWithAI(dataUrl: string): Promise<ActionResult<{ s
     if (result.sheets.length === 0) return fail(result.note || "Nenhum exercício reconhecido nesta imagem.");
     return done(undefined, result);
   } catch (error) {
-    return fail(error instanceof Error ? error.message : "A IA não conseguiu ler a imagem.");
+    console.error("[ficha-ia]", safeErrorMessage(error));
+    return fail(aiErrorMessage(error, "A IA não conseguiu ler a imagem."));
   }
 }
 

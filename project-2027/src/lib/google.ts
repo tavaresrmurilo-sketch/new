@@ -7,6 +7,7 @@ import { googleAccounts, type CalendarEvent } from "@/lib/db/schema";
 import { appUrl, googleConfig } from "@/lib/env";
 import { CALENDAR_SCOPE, classifyCalendarError, missingCalendarScope, tokenErrorMessage, type CalendarFailure } from "@/lib/google-errors";
 import { toRRule } from "@/lib/recurrence";
+import { safeErrorMessage } from "@/lib/safe-log";
 
 /**
  * Integração opcional com o Google Agenda (OAuth 2.0, escopo calendar.events).
@@ -137,9 +138,9 @@ async function accessToken(userId: string): Promise<string | null> {
       .where(eq(googleAccounts.userId, userId));
     return token.access_token;
   } catch (error) {
-    const message = error instanceof Error ? error.message : "erro";
-    console.error("[google] falha ao renovar o acesso", message);
-    await db.update(googleAccounts).set({ lastError: tokenErrorMessage(message) }).where(eq(googleAccounts.userId, userId));
+    const reason = safeErrorMessage(error);
+    console.error("[google] falha ao renovar o acesso", reason);
+    await db.update(googleAccounts).set({ lastError: tokenErrorMessage(reason) }).where(eq(googleAccounts.userId, userId));
     return null;
   }
 }
@@ -187,9 +188,9 @@ export async function checkCalendarAccess(userId: string): Promise<CalendarAcces
       .set({ accessTokenEnc: encrypt(renewed.access_token), accessTokenExpiresAt: new Date(Date.now() + (renewed.expires_in - 60) * 1000) })
       .where(eq(googleAccounts.userId, userId));
   } catch (error) {
-    const message = error instanceof Error ? error.message : "erro";
-    await db.update(googleAccounts).set({ lastError: tokenErrorMessage(message) }).where(eq(googleAccounts.userId, userId));
-    return { refresh: message, read: "nao_testado" };
+    const reason = safeErrorMessage(error);
+    await db.update(googleAccounts).set({ lastError: tokenErrorMessage(reason) }).where(eq(googleAccounts.userId, userId));
+    return { refresh: reason, read: "nao_testado" };
   }
   try {
     const params = new URLSearchParams({ maxResults: "1", timeMin: new Date().toISOString(), fields: "kind" });

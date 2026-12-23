@@ -5,15 +5,17 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ActionButton } from "@/components/ui/confirm-button";
 import { PageHeader } from "@/components/ui/page-header";
 import { INCIDENT_LABEL, openIncidents, resolvedIncidents, type IncidentKind } from "@/lib/admin/incidents";
-import { apiUsageSummary, costEstimate, dbStats, NEON_FREE_STORAGE_BYTES, notificationStats, recentCronRuns, recentErrors, servicesStatus, usageByDay } from "@/lib/admin/system";
+import { apiUsageSummary, costEstimate, dbStats, notificationStats, recentCronRuns, recentErrors, servicesStatus, usageByDay } from "@/lib/admin/system";
 import { NOTIFICATION_CATEGORIES, type NotificationCategory } from "@/lib/notification-categories";
 import { formatDayMonth } from "@/lib/dates";
+import { databaseStorageBytes } from "@/lib/env";
 import { allFlags } from "@/lib/flags";
 import { aiAdminStatus } from "@/lib/ai/diagnostic";
 import { recentEmails } from "@/lib/email/send";
 import { toggleFlag } from "../../actions";
 import { AiCard } from "./ai-card";
 import { EmailCard } from "./email-card";
+import { logAdminView } from "@/lib/admin/audit";
 import { requireAdmin } from "@/lib/admin/auth";
 
 export const metadata: Metadata = { title: "Sistema" };
@@ -28,12 +30,12 @@ const STATE: Record<string, { tone: "ok" | "warn" | "danger" | "neutral"; label:
   desligado: { tone: "neutral", label: "Não configurado" },
 };
 
-const SERVICE_LABEL: Record<string, string> = { ia: "IA", email: "E-mail", push: "Notificações", google: "Google", openfoodfacts: "Open Food Facts" };
+const SERVICE_LABEL: Record<string, string> = { ia: "IA", email: "E-mail", push: "Notificações", google: "Google", openfoodfacts: "Open Food Facts", banco: "Banco de dados" };
 const mb = (b: number) => `${(b / 1024 / 1024).toFixed(1)} MB`;
 
 export default async function AdminSystemPage() {
   // A checagem fica na própria página (o layout pode não rodar de novo numa navegação).
-  await requireAdmin();
+  await logAdminView(await requireAdmin(), "viu_sistema");
   const [services, stats, usage, aiDaily, cron, errors, flags, costs, incidentsOpen, incidentsDone, notifStats, emails, aiStatus, aiNeurons] = await Promise.all([
     servicesStatus(),
     dbStats(),
@@ -50,6 +52,7 @@ export default async function AdminSystemPage() {
     aiAdminStatus(),
     usageByDay("ia", "neuronios", 14),
   ]);
+  const storage = databaseStorageBytes();
   const minutes = (a: Date, b: Date) => Math.max(1, Math.round((b.getTime() - a.getTime()) / 60_000));
   const fmt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
   return (
@@ -61,8 +64,8 @@ export default async function AdminSystemPage() {
         <CardHeader label="Monitoramento" title={incidentsOpen.length === 0 ? "Nenhum incidente aberto" : `${incidentsOpen.length} ${incidentsOpen.length === 1 ? "incidente aberto" : "incidentes abertos"}`} />
         <CardBody>
           <p className="mb-3 text-xs text-muted">
-            A cada execução dos agendadores, o app confere erros do servidor, atraso dos lembretes, falhas de notificação, espaço do banco e e-mails. Um incidente abre sozinho, avisa os administradores
-            (central de notificações e celular) e fecha quando o sinal volta ao normal.
+            A cada execução dos agendadores, o app confere erros do servidor, atraso dos lembretes, falhas de notificação, espaço e horas de uso do banco, e-mails, cópias de segurança e tentativas de
+            entrar no painel. Um incidente abre sozinho, avisa os administradores (central de notificações e celular) e fecha quando o sinal volta ao normal.
           </p>
           {incidentsOpen.length > 0 && (
             <ul className="mb-3 space-y-2">
@@ -118,10 +121,10 @@ export default async function AdminSystemPage() {
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card>
-          <CardHeader label="Banco de dados" title={`${mb(stats.sizeBytes)} de 512 MB do plano gratuito`} />
+          <CardHeader label="Banco de dados" title={`${mb(stats.sizeBytes)} de ${Math.round(storage / 1024 / 1024)} MB do plano`} />
           <CardBody>
-            <div className="mb-4 h-2 rounded-full bg-surface-3" role="img" aria-label={`Armazenamento: ${Math.round((stats.sizeBytes / NEON_FREE_STORAGE_BYTES) * 100)}% do limite`}>
-              <div className="h-2 rounded-full bg-accent" style={{ width: `${Math.min(100, Math.max(2, (stats.sizeBytes / NEON_FREE_STORAGE_BYTES) * 100))}%` }} />
+            <div className="mb-4 h-2 rounded-full bg-surface-3" role="img" aria-label={`Armazenamento: ${Math.round((stats.sizeBytes / storage) * 100)}% do limite`}>
+              <div className="h-2 rounded-full bg-accent" style={{ width: `${Math.min(100, Math.max(2, (stats.sizeBytes / storage) * 100))}%` }} />
             </div>
             <p className="mb-3 text-xs text-muted">
               Latência: {stats.latencyMs} ms · Conexões abertas: {stats.connections}

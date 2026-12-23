@@ -5,6 +5,7 @@ import { requireUser, type SessionUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { actionQuota } from "@/lib/db/schema";
 import { logError } from "@/lib/errors";
+import { storageBrake } from "@/lib/flags";
 import { DAILY_LIMIT_DIGEST, LIMITS } from "@/lib/limits";
 
 export class DailyLimitError extends Error {
@@ -29,14 +30,26 @@ export async function takeAction(userId: string, weight = 1): Promise<boolean> {
     })
     .returning({ count: actionQuota.count });
   const total = row?.count ?? 0;
-  if (total <= LIMITS.actionsPerDay) return true;
+  const limit = (await storageBrake()) ? LIMITS.actionsPerDayOnBrake : LIMITS.actionsPerDay;
+  if (total <= limit) return true;
   // Um aviso no painel por conta e por dia, sem dizer qual conta.
-  if (total - weight <= LIMITS.actionsPerDay) await logError("limite", new Error("Uma conta passou do limite diário de alterações."));
+  if (total - weight <= limit) await logError("limite", new Error("Uma conta passou do limite diário de alterações."));
   return false;
 }
 
 export async function countAction(userId: string, weight = 1): Promise<void> {
   if (!(await takeAction(userId, weight))) throw new DailyLimitError();
+}
+
+/** Quanto um texto gasta do teto diário além da própria ação: 1 a cada 1.000 bytes. */
+export function textWeight(...texts: Array<string | null | undefined>): number {
+  return Math.floor(texts.reduce((bytes, text) => bytes + Buffer.byteLength(text ?? ""), 0) / 1000);
+}
+
+/** Textos longos gastam mais do teto diário: sem isso, uma única conta encheria o banco com eles. */
+export async function countText(userId: string, ...texts: Array<string | null | undefined>): Promise<void> {
+  const weight = textWeight(...texts);
+  if (weight > 0) await countAction(userId, weight);
 }
 
 /** Quem está logado, nas ações fora do app principal (configuração inicial e painel da família). */

@@ -11,6 +11,7 @@ import { db } from "@/lib/db";
 import { oauthAccounts, users } from "@/lib/db/schema";
 import { emailAvailable } from "@/lib/email/send";
 import { internalPath } from "@/lib/internal-path";
+import { safeErrorMessage } from "@/lib/safe-log";
 
 export const dynamic = "force-dynamic";
 
@@ -37,7 +38,7 @@ export async function GET(request: NextRequest) {
     identity = await exchangeGoogleLoginCode(code, verifier);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    console.error("[google-login] falha", reason);
+    console.error("[google-login] falha", safeErrorMessage(error));
     return go(reason === "invalid_client" || reason === "unauthorized_client" ? "/entrar?google=configuracao" : "/entrar?google=erro");
   }
 

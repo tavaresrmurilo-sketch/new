@@ -2,6 +2,7 @@
 
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
+import { countText } from "@/lib/action-quota";
 import { trackFeature } from "@/lib/activity";
 import { done, fail, parse, revalidateApp, type ActionResult } from "@/lib/actions";
 import { getActionContext } from "@/lib/context";
@@ -91,6 +92,7 @@ export async function saveCheckin(formData: FormData): Promise<ActionResult> {
   if (!parsed.ok) return fail(parsed.error);
   if (parsed.data.date > today) return fail("Data inválida.");
   const { date, painNotes, notes, ...answers } = parsed.data;
+  await countText(user.id, painNotes, notes);
   const pain = checkbox(formData, "pain");
   const seal = sealFor(user.id);
   const values = { date, ...checkinColumns(user.id, { ...answers, pain }), painNotes: seal(pain ? painNotes : null), notes: seal(notes) };

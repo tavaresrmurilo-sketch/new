@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { apiUsage } from "@/lib/db/schema";
 import { safeErrorMessage } from "@/lib/safe-log";
 
-export type UsageService = "ia" | "email" | "push" | "google" | "openfoodfacts";
+export type UsageService = "ia" | "email" | "push" | "google" | "openfoodfacts" | "banco";
 
 /** Soma consumo de um serviço externo no dia (requisições, tokens, envios). Nunca lança erro. */
 export async function recordApiUsage(service: UsageService, metric: string, value = 1, now = new Date()): Promise<void> {

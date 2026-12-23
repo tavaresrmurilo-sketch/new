@@ -2,6 +2,7 @@
 
 import { and, eq, max } from "drizzle-orm";
 import { z } from "zod";
+import { countText } from "@/lib/action-quota";
 import { trackFeature } from "@/lib/activity";
 import { done, fail, parse, revalidateApp, type ActionResult } from "@/lib/actions";
 import { getActionContext } from "@/lib/context";
@@ -81,6 +82,7 @@ export async function createEvent(formData: FormData): Promise<ActionResult> {
   const { user, tz } = await getActionContext();
   const values = eventValues(formData);
   if (!values.ok) return fail(values.error);
+  await countText(user.id, values.data.notes);
   const [row] = await db.insert(events).values({ userId: user.id, ...values.data }).returning({ id: events.id });
   const warning = values.data.syncGoogle ? await syncToGoogle(user.id, row.id, tz) : null;
   await trackFeature(user.id, "compromisso");
@@ -94,6 +96,7 @@ export async function updateEvent(formData: FormData): Promise<ActionResult> {
   if (!id.ok) return fail(id.error);
   const values = eventValues(formData);
   if (!values.ok) return fail(values.error);
+  await countText(user.id, values.data.notes);
   const updated = await db
     .update(events)
     .set({ ...values.data, updatedAt: new Date() })
@@ -143,6 +146,7 @@ export async function createTask(formData: FormData): Promise<ActionResult> {
   const parsed = parse(taskSchema, formToObject(formData));
   if (!parsed.ok) return fail(parsed.error);
   if (parsed.data.repeat !== "none" && !parsed.data.dueDate) return fail("Tarefas que se repetem precisam de uma data.");
+  await countText(user.id, parsed.data.notes);
   await db.insert(tasks).values({ userId: user.id, ...parsed.data, dueTime: parsed.data.dueDate ? parsed.data.dueTime : null });
   await trackFeature(user.id, "tarefa");
   revalidateApp();
@@ -156,6 +160,7 @@ export async function updateTask(formData: FormData): Promise<ActionResult> {
   const parsed = parse(taskSchema, formToObject(formData));
   if (!parsed.ok) return fail(parsed.error);
   if (parsed.data.repeat !== "none" && !parsed.data.dueDate) return fail("Tarefas que se repetem precisam de uma data.");
+  await countText(user.id, parsed.data.notes);
   const updated = await db
     .update(tasks)
     .set({ ...parsed.data, dueTime: parsed.data.dueDate ? parsed.data.dueTime : null })
@@ -183,6 +188,7 @@ export async function toggleTask(id: string, completed: boolean): Promise<Action
   if (completed && task.repeat !== "none" && task.dueDate) {
     let due = nextDue(task.dueDate, task.repeat);
     while (due < today) due = nextDue(due, task.repeat);
+    await countText(user.id, task.notes);
     await db.insert(tasks).values({
       userId: user.id,
       title: task.title,

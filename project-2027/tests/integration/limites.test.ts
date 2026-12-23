@@ -1,6 +1,7 @@
 import { count, eq, inArray, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createTask } from "@/app/(app)/agenda/actions";
+import { registerAction } from "@/app/(auth)/actions";
 import { createShareLink } from "@/app/(app)/ajustes/actions";
 import { createRecipe } from "@/app/(app)/nutricao/actions";
 import { searchFoodsAction } from "@/app/(app)/nutricao/diary-actions";
@@ -16,12 +17,13 @@ import { createSession } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import * as t from "@/lib/db/schema";
 import { logError } from "@/lib/errors";
+import { isEnabled, setStorageBrake, storageBrake } from "@/lib/flags";
 import { DAILY_LIMIT_DIGEST, LIMITS, PLAN_ITEMS_FULL, PLANS_FULL, WORKOUTS_FULL } from "@/lib/limits";
 import { saveSubscription } from "@/lib/push";
 import { addPersonMessage, createTicket } from "@/lib/support";
 import { SUPPORT_LIMITS } from "@/lib/support-options";
 import { openSessionForPlan } from "@/lib/training/session-writes";
-import { actAs, burst, createUser, expectRedirect, form, today, type TestUser } from "./helpers";
+import { actAs, burst, createUser, expectRedirect, form, freshIp, signOut, signupForm, today, type TestUser } from "./helpers";
 import { request } from "./request";
 
 /** Tetos contra abusos: uma conta (ou um link do profissional) não enche o banco nem multiplica envios. */
@@ -75,6 +77,43 @@ describe("teto diário de alterações", () => {
     await setUsed(A.id, LIMITS.actionsPerDay + 50, utcDay(new Date(Date.now() - 86_400_000)));
     expect(await takeAction(A.id)).toBe(true);
     expect((await used(A.id))!).toMatchObject({ count: 1, date: utcDay() });
+  });
+
+  it("textos longos pesam mais: uma conta não enche o banco com eles", async () => {
+    actAs(A);
+    await setUsed(A.id, 0);
+    const notes = "a".repeat(2000);
+    const longTask = () => createTask(form({ title: "Anotar", notes, priority: "2", category: "pessoal", repeat: "none" }));
+    expect(await longTask()).toMatchObject({ ok: true });
+    expect((await used(A.id))!.count).toBe(3);
+    // Sem espaço para o peso do texto, nada é gravado.
+    await setUsed(A.id, LIMITS.actionsPerDay - 2);
+    const before = await tasksOf(A.id);
+    await expect(longTask()).rejects.toMatchObject({ digest: DAILY_LIMIT_DIGEST });
+    expect(await tasksOf(A.id)).toBe(before);
+    await setUsed(A.id, 0);
+  });
+
+  it("banco quase cheio: o teto cai e ninguém cria conta nova; ao liberar espaço, tudo volta", async () => {
+    const register = () => registerAction(signupForm());
+    try {
+      await setStorageBrake(true);
+      expect(await storageBrake()).toBe(true);
+      expect(await isEnabled("cadastro")).toBe(false);
+      expect(await isEnabled("assistente")).toBe(true);
+      signOut();
+      request.ip = freshIp();
+      expect(await register()).toMatchObject({ ok: false, error: expect.stringMatching(/cadastros/) });
+      await setUsed(A.id, LIMITS.actionsPerDayOnBrake - 1);
+      expect([await takeAction(A.id), await takeAction(A.id)]).toEqual([true, false]);
+    } finally {
+      await setStorageBrake(false);
+    }
+    expect(await isEnabled("cadastro")).toBe(true);
+    expect(await takeAction(A.id)).toBe(true);
+    request.ip = freshIp();
+    await expectRedirect(register(), /./);
+    await setUsed(A.id, 0);
   });
 
   it("o salvamento do treino ao fechar o app também respeita o teto", async () => {

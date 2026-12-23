@@ -4,10 +4,10 @@ import { ArrowLeft, Mail, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
-import { ActionForm, SubmitButton } from "@/components/ui/action-form";
+import { ActionForm, SubmitButton, type FormResult } from "@/components/ui/action-form";
 import { Checkbox, Field, Input } from "@/components/ui/field";
 import { ADULT_AGE, ageOn, MIN_AGE } from "@/lib/profile-options";
-import { completeSignupAction, requestCodeAction, verifyCodeAction } from "./acesso-actions";
+import { completeSignupAction, requestCodeAction, verifyCodeAction, type CodeRequested } from "./acesso-actions";
 
 const noSubscribe = () => () => {};
 const deviceTimezone = () => Intl.DateTimeFormat().resolvedOptions().timeZone ?? "";
@@ -40,6 +40,7 @@ export function EmailCodeForm({ intent, formToken, next, referralCode }: { inten
   const [step, setStep] = useState<"email" | "codigo">("email");
   const [email, setEmail] = useState("");
   const [masked, setMasked] = useState("");
+  const [onlyAccounts, setOnlyAccounts] = useState(false);
   const [cooldown, setCooldown] = useState(0);
 
   useEffect(() => {
@@ -48,13 +49,15 @@ export function EmailCodeForm({ intent, formToken, next, referralCode }: { inten
     return () => clearInterval(t);
   }, [cooldown]);
 
-  const onSent = (result: { ok: boolean; data?: unknown }) => {
-    const data = result.data as { email?: string; masked?: string } | undefined;
-    if (!data?.email) return;
+  const onSent = (result: FormResult) => {
+    const data = result.ok ? (result.data as CodeRequested | undefined) : undefined;
+    if (!data) return;
     setEmail(data.email);
-    setMasked(data.masked ?? data.email);
+    setMasked(data.masked);
+    setOnlyAccounts(Boolean(data.onlyAccounts));
     setCooldown(RESEND_SECONDS);
     setStep("codigo");
+    return data;
   };
 
   if (step === "email") {
@@ -81,7 +84,16 @@ export function EmailCodeForm({ intent, formToken, next, referralCode }: { inten
       <div>
         <h2 className="text-lg font-semibold text-fg">Digite o código</h2>
         <p className="mt-1 text-sm leading-relaxed text-muted" role="status">
-          Enviamos um código para <strong className="text-fg">{masked}</strong>. Ele vale por 10 minutos. Confira também o spam.
+          {onlyAccounts ? (
+            <>
+              Se <strong className="text-fg">{masked}</strong> já tem conta, o código chega em instantes e vale por 10 minutos. Os cadastros por e-mail chegaram ao limite de hoje: para criar uma conta,
+              volte amanhã.
+            </>
+          ) : (
+            <>
+              Enviamos um código para <strong className="text-fg">{masked}</strong>. Ele vale por 10 minutos. Confira também o spam.
+            </>
+          )}
         </p>
       </div>
       <ActionForm action={verifyCodeAction} onSubmitStart={clearNotices} keepOpen className="space-y-4" id="form-codigo">
@@ -123,8 +135,7 @@ export function EmailCodeForm({ intent, formToken, next, referralCode }: { inten
         <ActionForm
           action={requestCodeAction}
           onSuccess={(r) => {
-            onSent(r);
-            toast.success("Enviamos um novo código.");
+            toast.success(onSent(r)?.onlyAccounts ? "Pedido recebido." : "Enviamos um novo código.");
           }}
           onSubmitStart={clearNotices}
           keepOpen

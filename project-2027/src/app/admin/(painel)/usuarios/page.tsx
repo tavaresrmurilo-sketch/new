@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
+import { logAdminView } from "@/lib/admin/audit";
 import { requireAdmin } from "@/lib/admin/auth";
 
 export const metadata: Metadata = { title: "Usuários" };
@@ -15,7 +16,7 @@ const PAGE_SIZE = 25;
 
 export default async function AdminUsersPage({ searchParams }: PageProps<"/admin/usuarios">) {
   // A checagem fica na própria página (o layout pode não rodar de novo numa navegação).
-  await requireAdmin();
+  await logAdminView(await requireAdmin(), "viu_contas");
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 80) : "";
   const page = Math.max(1, Number(typeof sp.p === "string" ? sp.p : 1) || 1);

@@ -3,10 +3,12 @@
 import { and, count, eq, gte } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { countText } from "@/lib/action-quota";
 import { trackFeature } from "@/lib/activity";
 import { isEnabled } from "@/lib/flags";
 import { done, fail, parse, revalidateApp, type ActionResult } from "@/lib/actions";
 import { assistantMode } from "@/lib/ai/engine";
+import { aiErrorMessage } from "@/lib/ai/errors";
 import { generateRecipeDrafts } from "@/lib/ai/nutrition";
 import { validateAiRecipe } from "@/lib/ai/recipe-validation";
 import { getActionContext } from "@/lib/context";
@@ -354,6 +356,7 @@ export async function createRecipe(formData: FormData): Promise<ActionResult> {
   const steps = parseSteps(parsed.data.steps);
   if (ingredients.length === 0) return fail("Liste pelo menos um ingrediente.");
   if (steps.length === 0) return fail("Descreva pelo menos um passo.");
+  await countText(user.id, parsed.data.ingredients, parsed.data.steps);
   const base = { ingredients, prepMinutes: parsed.data.prepMinutes };
   const [row] = await db
     .insert(recipes)
@@ -436,7 +439,7 @@ export async function generateAiRecipes(formData: FormData): Promise<ActionResul
     });
   } catch (err) {
     console.error("[receitas-ia]", safeErrorMessage(err));
-    return fail(err instanceof Error ? err.message : "Não foi possível gerar receitas agora.");
+    return fail(aiErrorMessage(err, "Não foi possível gerar receitas agora."));
   }
 
   const nutrition = { allergies: profile.allergies, dietaryPattern: profile.dietaryPattern, dislikes: profile.dislikes, likes: profile.likes };

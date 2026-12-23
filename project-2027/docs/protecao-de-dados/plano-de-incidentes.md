@@ -18,7 +18,7 @@ Inclui também a rotina de denúncias do ECA Digital (art. 28).
 ## 2. Como um incidente chega
 
 - **Pessoas:** central de suporte (inclusive a opção "Denúncia") e o contato do encarregado.
-- **Painel administrativo:** incidentes abertos automaticamente (por exemplo, falhas de e-mail em série), registro de erros (30 dias) e auditoria das ações (1 ano).
+- **Painel administrativo:** incidentes abertos automaticamente (por exemplo, falhas de e-mail em série ou várias tentativas recusadas de entrar no painel), registro de erros (30 dias) e auditoria (1 ano): ações, consultas a dados de pessoas e tentativas recusadas, com quem, quando e em qual conta.
 - **Fornecedores:** alertas da Vercel, Neon, Brevo, Cloudflare e Google; alertas de segurança do repositório.
 
 ## 3. Passo a passo
@@ -29,9 +29,9 @@ Inclui também a rotina de denúncias do ECA Digital (art. 28).
    - **Sessões:** revogar as de contas afetadas (painel › Usuários). Para encerrar as de todas, troque o `APP_SECRET`. Efeito colateral: os links de e-mail pendentes deixam de valer e as conexões do Google Agenda precisam ser refeitas, porque a chave que cifra os tokens vem dele. No painel, a chave do aplicativo autenticador e os códigos de recuperação deixam de valer; as passkeys continuam. Quem não tiver passkey entra com o `ADMIN_SETUP_TOKEN` e configura de novo.
    - **Acesso ao painel:** aparelho perdido ou passkey suspeita, revogue em Administração › Dispositivos (as outras sessões precisam se verificar de novo). Chave do autenticador fotografada ou compartilhada, renove em Administração › Segurança. Confira a atividade recente na mesma tela.
    - **Credenciais:** trocar as chaves expostas na Vercel (`CLOUDFLARE_API_TOKEN`, `BREVO_API_KEY`, `GOOGLE_CLIENT_SECRET`, senha do banco no Neon, `CRON_SECRET`, `E2E_OUTBOX_SECRET`) e publicar de novo. Se a `DATA_ENCRYPTION_KEY` vazar, siga [Trocar a chave de dados](../recuperacao-de-desastre.md#trocar-a-chave-de-dados): apagá-la ou substituí-la direto deixa os textos ilegíveis.
-   - **Abuso por uma conta:** se o painel avisar que uma conta passou do limite diário ou que o banco está perto do limite, rode no SQL Editor da Neon `select user_id, date, count from action_quota order by date desc, count desc limit 20;`. Abra a conta em `/admin/usuarios/` seguido do `user_id` e suspenda. Se forem muitas contas novas, desligue "Novos cadastros" em Administração › Sistema.
+   - **Abuso por uma conta:** se o painel avisar que uma conta passou do limite diário ou que o banco está perto do limite (com 90% do espaço usado, o app já pausa os cadastros e reduz o limite diário de cada conta), rode no SQL Editor da Neon `select user_id, date, count from action_quota order by date desc, count desc limit 20;`. Abra a conta em `/admin/usuarios/` seguido do `user_id` e suspenda. Se forem muitas contas novas, desligue "Novos cadastros" em Administração › Sistema.
    - **Versão:** voltar para a versão anterior na Vercel ("Instant Rollback") se a causa for uma publicação.
-   - **Evidências:** preservar registros e cópias antes de apagar qualquer coisa.
+   - **Evidências:** preserve registros e cópias antes de apagar qualquer coisa. Os registros do app têm prazo e somem sozinhos: defina `RETENTION_HOLD_UNTIL=AAAA-MM-DD` na Vercel e publique de novo. Até essa data, a limpeza diária não apaga erros, execuções agendadas, envios de e-mail nem a auditoria do painel. Crie também um snapshot do banco no Neon. Terminada a apuração, remova a variável e o snapshot.
 3. **Avaliar o risco.** Pela Resolução nº 15/2024, o incidente tende a ser de **risco ou dano relevante** quando pode afetar de forma significativa os direitos dos titulares e envolve ao menos um destes:
    - dados sensíveis;
    - dados de crianças, adolescentes ou idosos;

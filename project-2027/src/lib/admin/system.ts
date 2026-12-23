@@ -3,11 +3,13 @@ import { and, count, desc, eq, gte, sql } from "drizzle-orm";
 import { utcDay } from "@/lib/activity";
 import { db } from "@/lib/db";
 import { apiUsage, cronRuns, emailLog, errorLog, pushSubscriptions } from "@/lib/db/schema";
-import { aiConfig, aiDailyNeuronLimit, aiUserDailyNeuronLimit, emailConfig, emailDailyLimit, emailFromVariable, googleConfig, vapidConfig } from "@/lib/env";
+import { aiConfig, aiDailyNeuronLimit, aiUserDailyNeuronLimit, databaseStorageBytes, emailConfig, emailDailyLimit, emailFromVariable, googleConfig, vapidConfig } from "@/lib/env";
 import { isEnabled } from "@/lib/flags";
 import { PROVIDER_LABEL } from "@/lib/ai/engine";
 import { quotaToday } from "@/lib/ai/quota";
 import { googleUsage } from "@/lib/google-status";
+import { safeErrorMessage } from "@/lib/safe-log";
+import { computeUsage } from "./compute";
 import { addUtcDays } from "./metrics";
 
 /* --------------------------------- Banco ---------------------------------- */
@@ -18,9 +20,6 @@ export type DbStats = {
   connections: number;
   tables: Array<{ name: string; rows: number; bytes: number }>;
 };
-
-/** Plano gratuito da Neon: 0,5 GB de armazenamento por projeto (referência de dez/2026). */
-export const NEON_FREE_STORAGE_BYTES = 512 * 1024 * 1024;
 
 export async function dbStats(): Promise<DbStats> {
   const started = Date.now();
@@ -108,7 +107,7 @@ export async function servicesStatus(now = new Date()): Promise<ServiceStatus[]>
     const ms = Date.now() - started;
     out.push({ key: "banco", name: "Banco de dados (Neon)", state: ms < 1500 ? "ok" : "aviso", detail: `Respondeu em ${ms} ms.` });
   } catch (error) {
-    out.push({ key: "banco", name: "Banco de dados (Neon)", state: "erro", detail: error instanceof Error ? error.message.slice(0, 120) : "Falha" });
+    out.push({ key: "banco", name: "Banco de dados (Neon)", state: "erro", detail: safeErrorMessage(error).slice(0, 120) });
   }
 
   // Agendador (lembretes a cada 15 min pelo cron-job.org)
@@ -210,8 +209,9 @@ export type CostLine = { service: string; plan: string; usage: string; limit: st
 export async function costEstimate(now = new Date()): Promise<CostLine[]> {
   const today = utcDay(now);
   const monthStart = `${today.slice(0, 8)}01`;
-  const [stats, usage, [emailsToday], cronMonth] = await Promise.all([
+  const [stats, compute, usage, [emailsToday], cronMonth] = await Promise.all([
     dbStats(),
+    computeUsage(now),
     db
       .select({ service: apiUsage.service, metric: apiUsage.metric, value: sql<number>`sum(${apiUsage.value})::int` })
       .from(apiUsage)
@@ -225,16 +225,17 @@ export async function costEstimate(now = new Date()): Promise<CostLine[]> {
   ]);
   const used = (service: string, metric: string) => usage.find((u) => u.service === service && u.metric === metric)?.value ?? 0;
   const mail = emailConfig();
+  const storage = databaseStorageBytes();
   return [
     { service: "Vercel (hospedagem)", plan: "Hobby (gratuito)", usage: "Ver no painel da Vercel → Usage", limit: "Limites do plano Hobby", share: null, monthly: "R$ 0" },
     {
       service: "Neon (banco de dados)",
       plan: "Free",
-      usage: `${(stats.sizeBytes / 1024 / 1024).toFixed(1)} MB armazenados`,
-      limit: "0,5 GB de armazenamento",
-      share: stats.sizeBytes / NEON_FREE_STORAGE_BYTES,
+      usage: `${(stats.sizeBytes / 1024 / 1024).toFixed(1)} MB armazenados · cerca de ${Math.round(compute.hours)} horas de processamento no mês`,
+      limit: `${Math.round(storage / 1024 / 1024)} MB e ${compute.limit} horas de processamento por mês`,
+      share: Math.max(stats.sizeBytes / storage, compute.share),
       monthly: "R$ 0",
-      note: "O tempo de processamento (CU-horas) aparece no painel da Neon.",
+      note: "As horas de processamento são uma estimativa mínima, medida a cada 15 minutos. O valor exato está no painel da Neon.",
     },
     {
       service: mail ? `E-mails (${mail.provider === "brevo" ? "Brevo" : "Resend"})` : "E-mails",

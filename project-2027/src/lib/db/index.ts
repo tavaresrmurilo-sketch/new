@@ -3,6 +3,7 @@ import { attachDatabasePool } from "@vercel/functions";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { databaseUrl } from "@/lib/env";
+import { safeErrorMessage } from "@/lib/safe-log";
 import { poolOptions } from "./pool";
 import * as schema from "./schema";
 
@@ -18,7 +19,7 @@ function createDb(): Db {
   const pool = new Pool(poolOptions(databaseUrl()));
   // Conexão ociosa derrubada pelo servidor (ex.: Neon suspenso): o pool descarta o cliente.
   // Sem este ouvinte, o evento "error" derrubaria o processo.
-  pool.on("error", (err) => console.error("[db] conexão ociosa encerrada:", err.message));
+  pool.on("error", (err) => console.error("[db] conexão ociosa encerrada:", safeErrorMessage(err)));
   if (process.env.VERCEL) attachDatabasePool(pool);
   return drizzle({ client: pool, schema });
 }

@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { trackFeature } from "@/lib/activity";
 import { done, fail, parse, revalidateApp, type ActionResult } from "@/lib/actions";
+import { aiErrorMessage } from "@/lib/ai/errors";
 import { identifyFoodsInPhoto } from "@/lib/ai/food-photo";
 import { takeSlot } from "@/lib/auth/rate-limit";
 import { getActionContext, getContext } from "@/lib/context";
@@ -17,6 +18,7 @@ import { cleanBarcode, type Product } from "@/lib/nutrition/off";
 import { photoBlocker } from "@/lib/nutrition/photo-access";
 import { MEAL_SLOTS } from "@/lib/nutrition/slots";
 import { isMinorOrUnknown } from "@/lib/profile-options";
+import { safeErrorMessage } from "@/lib/safe-log";
 import { formToObject, isUuid, zDate } from "@/lib/validation";
 
 /**
@@ -231,7 +233,8 @@ export async function identifyPhotoAction(dataUrl: string): Promise<ActionResult
     });
     return done(undefined, { items, note });
   } catch (err) {
-    return fail(err instanceof Error ? err.message : "Não foi possível analisar a foto.");
+    console.error("[foto-ia]", safeErrorMessage(err));
+    return fail(aiErrorMessage(err, "Não foi possível analisar a foto."));
   }
 }
 

@@ -3,6 +3,7 @@
 import { and, asc, eq, inArray, isNull, max, or, sql } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { countText } from "@/lib/action-quota";
 import { trackFeature } from "@/lib/activity";
 import { done, fail, parse, revalidateApp, type ActionResult } from "@/lib/actions";
 import { getActionContext } from "@/lib/context";
@@ -287,6 +288,7 @@ export async function finishSession(formData: FormData): Promise<ActionResult> {
     .where(eq(workoutSets.sessionId, session.id));
   const done = sets.filter((x) => x.completed);
   if (done.length === 0) return fail("Marque pelo menos uma série como feita ou descarte o treino.");
+  await countText(userId, parsed.data.notes);
   // Recordes: comparação com todos os outros treinos concluídos (calculada uma vez e guardada).
   const previous = await getPreviousBests(userId, [...new Set(done.map((x) => x.exerciseId))], session.id);
   const records = detectRecords(sets, previous);
@@ -427,6 +429,7 @@ export async function createPlan(formData: FormData): Promise<ActionResult> {
   const parsed = parse(planSchema, formToObject(formData, ["weekdays"]));
   if (!parsed.ok) return fail(parsed.error);
   if (!(await roomForPlans(userId))) return fail(PLANS_FULL);
+  await countText(userId, parsed.data.notes);
   const id = await createPlanFor(userId, a, parsed.data);
   await syncGymDaysFor(userId);
   revalidateApp();
@@ -439,6 +442,7 @@ export async function updatePlan(formData: FormData): Promise<ActionResult> {
   if (!id.ok) return fail(id.error);
   const parsed = parse(planSchema, formToObject(formData, ["weekdays"]));
   if (!parsed.ok) return fail(parsed.error);
+  await countText(userId, parsed.data.notes);
   if (!(await updatePlanFor(userId, a, id.data, parsed.data))) return fail("Ficha não encontrada.");
   await syncGymDaysFor(userId);
   revalidateApp();
@@ -567,6 +571,7 @@ export async function createExercise(formData: FormData): Promise<ActionResult> 
   const { userId } = await actor();
   const parsed = parse(exerciseSchema, formToObject(formData));
   if (!parsed.ok) return fail(parsed.error);
+  await countText(userId, parsed.data.instructions, parsed.data.safetyTips);
   await db.insert(exercises).values({ userId, ...parsed.data, equipment: parsed.data.equipment || "Peso corporal" });
   revalidateApp();
   return done("Exercício criado.");

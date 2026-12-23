@@ -1,21 +1,25 @@
 import "server-only";
 import { and, count, desc, eq, gte, isNotNull, isNull, sql } from "drizzle-orm";
 import { copiesStatus, DATABASE_COPY_MAX_AGE_DAYS, type CopiesStatus } from "@/lib/admin/backups";
-import { lastCronRun, NEON_FREE_STORAGE_BYTES } from "@/lib/admin/system";
+import { REFUSED_ACCESS } from "@/lib/admin/audit";
+import { computeUsage, type ComputeUsage } from "@/lib/admin/compute";
+import { lastCronRun } from "@/lib/admin/system";
 import { currentKeyId } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
-import { apiUsage, emailLog, errorLog, incidents, users } from "@/lib/db/schema";
-import { cronSecret, emailConfig } from "@/lib/env";
+import { adminAuditLog, apiUsage, emailLog, errorLog, incidents, users } from "@/lib/db/schema";
+import { cronSecret, databaseStorageBytes, emailConfig } from "@/lib/env";
+import { setStorageBrake, storageBrake } from "@/lib/flags";
 import { notify } from "@/lib/notifications";
 
 /**
  * Monitoramento de incidentes: a cada execução dos agendadores, confere sinais simples de
- * problema (erros do servidor, agendador parado, falhas de notificação, armazenamento perto do
- * limite gratuito, falhas de e-mail e cópias de segurança atrasadas). Cada tipo tem no máximo um incidente aberto; ele fecha
- * sozinho quando o sinal volta ao normal. Ao abrir, avisa os administradores.
+ * problema (erros do servidor, agendador parado, falhas de notificação, banco perto dos limites do
+ * plano, falhas de e-mail, cópias de segurança atrasadas e tentativas de entrar no painel). Cada tipo tem
+ * no máximo um incidente aberto; ele fecha sozinho quando o sinal volta ao normal. Ao abrir, avisa os
+ * administradores.
  */
 
-export type IncidentKind = "erros" | "agendador" | "push" | "armazenamento" | "email" | "copias";
+export type IncidentKind = "erros" | "agendador" | "push" | "armazenamento" | "processamento" | "email" | "copias" | "painel";
 export type Finding = { kind: IncidentKind; severity: "aviso" | "grave"; title: string; detail: string };
 
 export const INCIDENT_LABEL: Record<IncidentKind, string> = {
@@ -23,9 +27,16 @@ export const INCIDENT_LABEL: Record<IncidentKind, string> = {
   agendador: "Agendador de lembretes",
   push: "Entrega de notificações",
   armazenamento: "Armazenamento do banco",
+  processamento: "Horas de uso do banco",
   email: "Envio de e-mails",
   copias: "Cópias de segurança",
+  painel: "Acesso ao painel",
 };
+
+/** Freio de espaço: liga com 90% do banco usado e só solta abaixo de 85%, para não ficar ligando e desligando. */
+export function brakeFor(usedShare: number, on: boolean): boolean {
+  return usedShare >= (on ? 0.85 : 0.9);
+}
 
 /** Regras de decisão (puras, para testar sem banco). */
 export function evaluateSignals(s: {
@@ -36,10 +47,16 @@ export function evaluateSignals(s: {
   pushSent24h: number;
   pushFailed24h: number;
   dbBytes: number;
+  storageBrake: boolean;
+  compute: ComputeUsage;
   emailConfigured: boolean;
   emailErrors24h: number;
   /** null: ainda não dá para criar cópias (falta a chave de dados no servidor). */
   copies: Pick<CopiesStatus, "keys" | "databaseAgeDays"> | null;
+  /** Contas sem permissão que tentaram abrir o painel (cada conta conta uma vez por hora). */
+  adminRefused24h: number;
+  /** Verificações de identidade de administradores que falharam. */
+  adminFailed24h: number;
 }): Finding[] {
   const out: Finding[] = [];
   if (s.errorsLastHour >= 10) {
@@ -56,12 +73,28 @@ export function evaluateSignals(s: {
   if (s.pushFailed24h >= 10 && s.pushFailed24h > s.pushSent24h) {
     out.push({ kind: "push", severity: "aviso", title: "Notificações falhando", detail: `${s.pushFailed24h} falhas e ${s.pushSent24h} entregas nas últimas 24 h.` });
   }
-  const ratio = s.dbBytes / NEON_FREE_STORAGE_BYTES;
+  const storage = databaseStorageBytes();
+  const ratio = s.dbBytes / storage;
   if (ratio >= 0.8) {
-    out.push({ kind: "armazenamento", severity: ratio >= 0.95 ? "grave" : "aviso", title: "Banco perto do limite gratuito", detail: `${Math.round(ratio * 100)}% dos 512 MB do plano gratuito da Neon.` });
+    const brake = s.storageBrake ? " Até baixar de 85%, contas novas ficam pausadas e cada conta pode fazer menos alterações por dia." : "";
+    out.push({
+      kind: "armazenamento",
+      severity: ratio >= 0.95 ? "grave" : "aviso",
+      title: "Banco perto do limite de espaço",
+      detail: `${Math.round(ratio * 100)}% dos ${Math.round(storage / 1024 / 1024)} MB do plano da Neon.${brake}`,
+    });
+  }
+  if (s.compute.share >= 0.8 || s.compute.projected >= 1) {
+    const pace = s.compute.projected >= 1 ? " No ritmo atual, elas acabam antes do fim do mês." : "";
+    out.push({
+      kind: "processamento",
+      severity: s.compute.share >= 0.95 ? "grave" : "aviso",
+      title: "Banco perto do limite de horas do mês",
+      detail: `Cerca de ${Math.round(s.compute.hours)} das ${s.compute.limit} horas de processamento do plano da Neon já foram usadas.${pace} Sem elas, o app para até o mês virar.`,
+    });
   }
   if (s.emailConfigured && s.emailErrors24h >= 5) {
-    out.push({ kind: "email", severity: "aviso", title: "E-mails falhando", detail: `${s.emailErrors24h} e-mails com erro ou não entregues nas últimas 24 h (veja Sistema → E-mails).` });
+    out.push({ kind: "email", severity: "aviso", title: "E-mails falhando", detail: `${s.emailErrors24h} e-mails com erro, barrados pelo limite do dia ou não entregues nas últimas 24 h (veja Sistema → E-mails).` });
   }
   if (s.copies) {
     const missing = [
@@ -74,6 +107,14 @@ export function evaluateSignals(s: {
     ].filter(Boolean);
     if (missing.length > 0) out.push({ kind: "copias", severity: "aviso", title: "Cópias de segurança pendentes", detail: `${missing.join(" ")} Resolva em Administração › Cópias.` });
   }
+  if (s.adminRefused24h >= 3 || s.adminFailed24h >= 5) {
+    out.push({
+      kind: "painel",
+      severity: s.adminRefused24h >= 10 || s.adminFailed24h >= 15 ? "grave" : "aviso",
+      title: "Tentativas de entrar no painel",
+      detail: `Nas últimas 24 h, todas recusadas: ${s.adminRefused24h} de contas sem permissão e ${s.adminFailed24h} em que a verificação de identidade falhou. Veja em Administração › Auditoria.`,
+    });
+  }
   return out;
 }
 
@@ -82,7 +123,7 @@ async function readSignals(now: Date) {
   const dayAgo = new Date(now.getTime() - 86_400_000);
   const today = now.toISOString().slice(0, 10);
   const yesterday = new Date(now.getTime() - 86_400_000).toISOString().slice(0, 10);
-  const [errors, run, pushRows, size, mail, copies] = await Promise.all([
+  const [errors, run, pushRows, size, mail, copies, admin, compute, brake] = await Promise.all([
     db.select({ n: count() }).from(errorLog).where(gte(errorLog.createdAt, hourAgo)),
     lastCronRun("lembretes"),
     db
@@ -96,7 +137,18 @@ async function readSignals(now: Date) {
       .from(emailLog)
       .where(and(gte(emailLog.createdAt, dayAgo), sql`${emailLog.provider} <> 'teste'`, sql`(${emailLog.status} in ('erro', 'limite') or ${emailLog.delivery} = 'falhou')`)),
     currentKeyId() ? copiesStatus(now) : null,
+    db
+      .select({
+        // O layout e a página conferem a permissão ao mesmo tempo: a mesma tentativa pode ter dois registros.
+        refused: sql<number>`(count(distinct (${adminAuditLog.targetUserId}, date_trunc('hour', ${adminAuditLog.createdAt}))) filter (where ${adminAuditLog.action} = ${REFUSED_ACCESS}))::int`,
+        failed: sql<number>`(count(*) filter (where ${adminAuditLog.action} = 'falhou_verificacao'))::int`,
+      })
+      .from(adminAuditLog)
+      .where(gte(adminAuditLog.createdAt, dayAgo)),
+    computeUsage(now),
+    storageBrake(),
   ]);
+  const dbBytes = Number(size.rows[0]?.bytes ?? 0);
   const push = Object.fromEntries(pushRows.map((r) => [r.metric, Number(r.total)])) as Record<string, number>;
   return {
     errorsLastHour: errors[0]?.n ?? 0,
@@ -105,16 +157,22 @@ async function readSignals(now: Date) {
     schedulerExpected: Boolean(cronSecret()),
     pushSent24h: push.enviadas ?? 0,
     pushFailed24h: push.falhas ?? 0,
-    dbBytes: Number(size.rows[0]?.bytes ?? 0),
+    dbBytes,
+    storageBrake: brakeFor(dbBytes / databaseStorageBytes(), brake),
+    compute,
     emailConfigured: emailConfig() !== null,
     emailErrors24h: mail[0]?.n ?? 0,
     copies,
+    adminRefused24h: admin[0]?.refused ?? 0,
+    adminFailed24h: admin[0]?.failed ?? 0,
   };
 }
 
 /** Abre, atualiza e resolve incidentes; avisa os administradores quando um novo abre. */
 export async function checkIncidents(now = new Date()): Promise<{ opened: number; resolved: number }> {
-  const findings = evaluateSignals(await readSignals(now));
+  const signals = await readSignals(now);
+  await setStorageBrake(signals.storageBrake);
+  const findings = evaluateSignals(signals);
   const open = await db.select().from(incidents).where(isNull(incidents.resolvedAt));
   let opened = 0;
   let resolved = 0;

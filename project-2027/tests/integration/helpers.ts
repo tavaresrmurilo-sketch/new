@@ -8,7 +8,7 @@ import { SESSION_COOKIE } from "@/lib/auth/session";
 import { issueFormToken } from "@/lib/auth/form-token";
 import { appSecret } from "@/lib/env";
 import { zonedNow } from "@/lib/dates";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { newTotpSecret } from "@/lib/auth/totp";
 import { encrypt } from "@/lib/crypto";
 import { db } from "@/lib/db";
@@ -142,7 +142,7 @@ export async function lastCode(to: string): Promise<string> {
   const [row] = await db
     .select({ body: emailLog.testBody })
     .from(emailLog)
-    .where(and(eq(emailLog.testTo, to.toLowerCase()), eq(emailLog.kind, "codigo")))
+    .where(and(eq(emailLog.testTo, to.toLowerCase()), inArray(emailLog.kind, ["codigo", "codigo_novo"])))
     .orderBy(desc(emailLog.id))
     .limit(1);
   const code = /Código: (\d{6})/.exec((JSON.parse(row?.body ?? "{}") as { text?: string }).text ?? "")?.[1];

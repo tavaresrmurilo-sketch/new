@@ -31,7 +31,8 @@ import { isAutomatedTestSignup, isTestAccountEmail } from "@/lib/auth/test-accou
 import { randomToken } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { oauthAccounts, users } from "@/lib/db/schema";
-import { emailAvailable, sendEmail } from "@/lib/email/send";
+import { afterResponse } from "@/lib/after-response";
+import { emailAvailable, newcomersPaused, sendEmail } from "@/lib/email/send";
 import { loginCodeEmail } from "@/lib/email/templates";
 import { appSecret } from "@/lib/env";
 import { isEnabled } from "@/lib/flags";
@@ -49,8 +50,10 @@ import { zEmail } from "@/lib/validation";
 
 const GENERIC_BLOCK = "Não foi possível enviar o código agora. Recarregue a página e tente novamente.";
 
+export type CodeRequested = { email: string; masked: string; /** Hoje o código só vai para e-mails que já têm conta. */ onlyAccounts?: boolean };
+
 /** Passo 1: envia o código de 6 dígitos (vale 10 minutos). */
-export async function requestCodeAction(formData: FormData): Promise<ActionResult<{ email: string; masked: string }>> {
+export async function requestCodeAction(formData: FormData): Promise<ActionResult<CodeRequested>> {
   if (!emailAvailable()) return fail("O acesso por código não está disponível no momento. Entre com o Google ou com a sua senha.");
   const ip = await clientIp();
   const honeypot = formData.get("website");
@@ -68,7 +71,15 @@ export async function requestCodeAction(formData: FormData): Promise<ActionResul
   const automated = await isAutomatedTestSignup(email);
   const issued = await issueCode(emailKey(email), automated ? `teste:${randomToken(8)}` : ip);
   if (!issued.ok) return fail(sendProblem(issued));
-  const sent = await sendEmail({ kind: "codigo", to: email, ...loginCodeEmail(issued.code) });
+  const [account] = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
+  const send = () => sendEmail({ kind: account ? "codigo" : "codigo_novo", to: email, ...loginCodeEmail(issued.code) });
+  // A parte do dia reservada a endereços novos acabou: o código só sai para quem já tem conta. A resposta é a
+  // mesma para todos e vem antes do envio, então nem o texto nem o tempo revelam se há conta.
+  if (await newcomersPaused()) {
+    afterResponse("codigo-de-acesso", send);
+    return done(undefined, { email, masked: maskEmail(email), onlyAccounts: true });
+  }
+  const sent = await send();
   if (!sent.ok) {
     await discardCode(issued.id);
     return fail(

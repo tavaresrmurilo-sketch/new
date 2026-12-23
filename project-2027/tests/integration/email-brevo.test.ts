@@ -13,7 +13,7 @@ import { hashPassword } from "@/lib/auth/password";
 import { db } from "@/lib/db";
 import { emailLog, emailTokens, incidents, users } from "@/lib/db/schema";
 import { DELIVERY_LOOKUPS_PER_RUN, syncEmailDeliveries } from "@/lib/email/provider-status";
-import { RETRY_DELAY_MS, sendEmail } from "@/lib/email/send";
+import { newcomerDailyLimit, RETRY_DELAY_MS, sendEmail } from "@/lib/email/send";
 import { actAs, createUser, form, formToken, freshIp, signOut, type TestUser, makeAdmin } from "./helpers";
 import { request, settled } from "./request";
 
@@ -247,6 +247,48 @@ describe("telas quando o envio falha", () => {
     expect(sends()[0]!.body?.subject).toMatch(/^\d{6} é o seu código do PROJECT 2027$/);
   });
 
+  it("a parte do dia para endereços novos acaba sem travar quem já tem conta; a resposta não diz quem tem", async () => {
+    const user = await realUser({ verified: true });
+    const ask = (email: string) => {
+      signOut();
+      request.ip = freshIp();
+      return requestCodeAction(form({ email, formToken: formToken(), website: "" }));
+    };
+    const fill = (n: number, kind: "codigo" | "codigo_novo") => db.insert(emailLog).values(Array.from({ length: n }, () => ({ kind, toHash: "x", provider: "brevo", status: "enviado" })));
+    await db.delete(emailLog).where(gt(emailLog.id, firstLogId));
+    expect(newcomerDailyLimit()).toBe(150);
+
+    await fill(149, "codigo_novo");
+    // O último e-mail da parte dos endereços novos ainda sai.
+    expect(await ask(realEmail("novo"))).toMatchObject({ ok: true, data: { masked: expect.any(String) } });
+    expect(await lastLog()).toMatchObject({ kind: "codigo_novo", status: "enviado" });
+
+    calls = [];
+    const unknown = realEmail("novo");
+    const refused = await ask(unknown);
+    await settled();
+    expect(sends()).toEqual([]);
+    expect(await lastLog()).toMatchObject({ kind: "codigo_novo", status: "limite" });
+    const known = await ask(user.email);
+    await settled();
+    expect(sends()).toHaveLength(1);
+    expect(await lastLog()).toMatchObject({ kind: "codigo", status: "enviado" });
+    // Mesma resposta para os dois, fora o próprio e-mail.
+    const shape = (r: typeof known, email: string) => JSON.stringify(r).replaceAll(email, "E").replace(/"masked":"[^"]+"/, '"masked":"M"');
+    expect(shape(refused, unknown)).toBe(shape(known, user.email));
+    expect(known).toMatchObject({ ok: true, data: { onlyAccounts: true } });
+
+    // Os envios barrados não gastam o total do dia; com o total no fim, a resposta volta a ser uma só para todos.
+    await fill(98, "codigo");
+    expect(await ask(user.email.replace("@", "+outro@"))).toMatchObject({ ok: true, data: { onlyAccounts: true } });
+    await settled();
+    await fill(1, "codigo");
+    const message = { ok: false, error: expect.stringMatching(/atingiu o limite de hoje/) };
+    expect(await ask(realEmail("novo"))).toMatchObject(message);
+    expect(await ask((await realUser()).email)).toMatchObject(message);
+    await db.delete(emailLog).where(gt(emailLog.id, firstLogId));
+  });
+
   it("login de conta não confirmada: diz a verdade sobre o envio do novo link", async () => {
     const user = await realUser();
     signOut();
@@ -342,7 +384,7 @@ describe("entrega consultada na Brevo e diagnóstico", () => {
     await db.insert(emailLog).values(Array.from({ length: 5 }, (_, i) => ({ kind: "verificacao", toHash: `h-dev-${i}`, provider: "brevo", status: "enviado", delivery: "falhou" })));
     await checkIncidents();
     const [open] = await db.select().from(incidents).where(and(eq(incidents.kind, "email"), isNull(incidents.resolvedAt)));
-    expect(open).toMatchObject({ title: "E-mails falhando", detail: expect.stringMatching(/^5 e-mails com erro ou não entregues/) });
+    expect(open).toMatchObject({ title: "E-mails falhando", detail: expect.stringMatching(/^5 e-mails com erro, barrados pelo limite do dia ou não entregues/) });
     await db.delete(emailLog).where(gt(emailLog.id, firstLogId));
     await checkIncidents();
     expect(await db.select().from(incidents).where(and(eq(incidents.kind, "email"), isNull(incidents.resolvedAt)))).toEqual([]);

@@ -231,7 +231,7 @@ export default function PrivacyPage() {
           <li>Criar ou trocar a senha e excluir a conta pedem uma confirmação de que é você: a senha atual, um login recente ou um código enviado ao seu e-mail.</li>
           <li>
             A equipe de administração acessa apenas dados de cadastro (nome, e-mail, datas, plano e situação da conta), para suporte e segurança, com permissão
-            conferida no servidor, verificação em duas etapas e todas as ações registradas. O painel não mostra treinos, refeições, sono, hidratação, anotações nem conversas. Quando você abre uma solicitação na central de ajuda, a equipe vê o que você escreveu nela (e, se você permitir, o tipo de aparelho e de navegador), para poder responder.
+            conferida no servidor e verificação em duas etapas. Cada ação e cada consulta a esses dados fica registrada, assim como as tentativas recusadas de abrir o painel. O painel não mostra treinos, refeições, sono, hidratação, anotações nem conversas. Quando você abre uma solicitação na central de ajuda, a equipe vê o que você escreveu nela (e, se você permitir, o tipo de aparelho e de navegador), para poder responder.
           </li>
         </ul>
       </LegalSection>
@@ -246,7 +246,8 @@ export default function PrivacyPage() {
           <li>Links e códigos de acesso enviados por e-mail: apagados 1 dia depois de usados ou vencidos. Registro de e-mails enviados (sem o endereço em texto): até 90 dias.</li>
           <li>Cadastros que exigem confirmação de e-mail e não são confirmados em 7 dias são apagados.</li>
           <li>Painel da família: minutos de uso por dia até 90 dias; histórico da supervisão até 1 ano; vínculos e permissões enquanto as contas existirem. A exclusão pedida pelo responsável acontece 7 dias depois do pedido.</li>
-          <li>Métricas de uso (dias de uso e funcionalidades usadas): até 400 dias. Registro de erros do servidor: 30 dias. Registro de ações administrativas: 1 ano.</li>
+          <li>Métricas de uso (dias de uso e funcionalidades usadas): até 400 dias. Registro de erros do servidor: 30 dias. Registro de ações, consultas e tentativas recusadas no painel administrativo: 1 ano.</li>
+          <li>Durante a apuração de um incidente de segurança ou por obrigação legal, os registros técnicos (erros, envios de e-mail e painel administrativo) podem ser guardados por mais tempo, só para esse fim.</li>
           <li>
             Histórico de recuperação do provedor de banco de dados: no plano atual, guarda as últimas 6 horas. O que você apaga some dele nesse prazo.
           </li>

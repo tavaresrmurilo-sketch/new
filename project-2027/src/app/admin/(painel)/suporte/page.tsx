@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/lib/cn";
 import { adminListTickets, ratingSummary, supportOverview } from "@/lib/support";
 import { isSupportKind, isSupportStatus, SUPPORT_KINDS, SUPPORT_STATUS, type SupportKind, type SupportStatus } from "@/lib/support-options";
+import { logAdminView } from "@/lib/admin/audit";
 import { requireAdmin } from "@/lib/admin/auth";
 
 export const metadata: Metadata = { title: "Suporte" };
@@ -26,7 +27,7 @@ function Chip({ href, active, children }: { href: string; active: boolean; child
 
 export default async function AdminSupportPage({ searchParams }: PageProps<"/admin/suporte">) {
   // A checagem fica na própria página (o layout pode não rodar de novo numa navegação).
-  await requireAdmin();
+  await logAdminView(await requireAdmin(), "viu_solicitacoes");
   const sp = await searchParams;
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const status: SupportStatus | null = isSupportStatus(one(sp.status)) ? (one(sp.status) as SupportStatus) : null;

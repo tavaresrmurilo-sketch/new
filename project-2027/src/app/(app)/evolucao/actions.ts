@@ -2,6 +2,7 @@
 
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
+import { countText } from "@/lib/action-quota";
 import { done, fail, parse, revalidateApp, type ActionResult } from "@/lib/actions";
 import { getActionContext } from "@/lib/context";
 import { sealFor } from "@/lib/data-crypto";
@@ -67,6 +68,7 @@ export async function createGoal(formData: FormData): Promise<ActionResult> {
   const userId = await uid();
   const parsed = parse(goalSchema, formToObject(formData));
   if (!parsed.ok) return fail(parsed.error);
+  await countText(userId, parsed.data.description);
   await db.insert(goals).values({ userId, ...parsed.data });
   revalidateApp();
   return done("Meta criada. Bora!");
@@ -78,6 +80,7 @@ export async function updateGoal(formData: FormData): Promise<ActionResult> {
   if (!id.ok) return fail(id.error);
   const parsed = parse(goalSchema, formToObject(formData));
   if (!parsed.ok) return fail(parsed.error);
+  await countText(userId, parsed.data.description);
   const updated = await db
     .update(goals)
     .set(parsed.data)
@@ -136,6 +139,7 @@ export async function saveJournal(formData: FormData): Promise<ActionResult> {
   const userId = await uid();
   const parsed = parse(journalSchema, formToObject(formData));
   if (!parsed.ok) return fail(parsed.error);
+  await countText(userId, parsed.data.content);
   const id = formData.get("id");
   const seal = sealFor(userId);
   const values = {

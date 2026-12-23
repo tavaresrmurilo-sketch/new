@@ -184,7 +184,7 @@ Sem um serviço de e-mail, o app funciona, mas não confirma e-mails, não ofere
 - **"Esqueci minha senha"** com link de uso único (1 hora), que desconecta todos os aparelhos e avisa por e-mail;
 - **autorização do responsável** (13 a 17 anos): o responsável recebe um link para autorizar; se recusar, a conta e os dados são excluídos; se autorizar, pode criar o acesso próprio ao **painel da família**;
 - **convite para o painel da família**, enviado pelo adolescente em Ajustes › Família ao e-mail do responsável (link de 7 dias, uso único);
-- limites: no máximo 3 e-mails por hora para o mesmo endereço e teto diário (`EMAIL_DAILY_LIMIT`, padrão 250).
+- limites: no máximo 3 e-mails por hora para o mesmo endereço e teto diário (`EMAIL_DAILY_LIMIT`, padrão 250). Até 60% do teto vão para endereços que ainda não têm conta; o resto fica reservado a quem já usa o app.
 
 **Brevo (gratuito, 300 e-mails por dia, sem domínio próprio):**
 
@@ -274,7 +274,9 @@ O que o painel mostra (só números agregados e dados de cadastro, nunca dados d
   - tamanho e tabelas do banco;
   - consumo de APIs;
   - custos estimados frente aos limites gratuitos;
-  - **monitoramento de incidentes**: a cada execução dos agendadores, o app confere erros do servidor (10 ou mais por hora), atraso dos lembretes (mais de 40 min sem rodar), falhas de notificação, espaço do banco (80% do limite gratuito) e e-mails com erro; um incidente abre sozinho, avisa os administradores pela central de notificações e pelo celular, aparece em destaque na visão geral e fecha quando o sinal volta ao normal;
+  - **monitoramento de incidentes**: a cada execução dos agendadores, o app confere erros do servidor (10 ou mais por hora), atraso dos lembretes (mais de 40 min sem rodar), falhas de notificação, espaço e horas de uso do banco (80% do limite do plano), e-mails com erro ou barrados pelo teto, cópias de segurança atrasadas e tentativas recusadas de entrar no painel; um incidente abre sozinho, avisa os administradores pela central de notificações e pelo celular, aparece em destaque na visão geral e fecha quando o sinal volta ao normal;
+  - **freio de espaço:** com 90% do banco ocupado, os novos cadastros param e o limite diário de alterações por conta cai de 2.000 para 300; abaixo de 85%, tudo volta sozinho;
+  - **horas de uso do banco:** estimativa mínima, somada a cada execução dos lembretes (o valor exato está no painel da Neon);
   - **central de notificações** (7 dias): avisos por categoria, quanto chegou ao celular e quanto foi lido (só números);
   - execuções agendadas e histórico de erros;
   - **feature flags** para ligar e desligar o assistente, as receitas com IA, os comunicados, o link do profissional, o Google Agenda e os novos cadastros, sem novo deploy.
@@ -328,7 +330,7 @@ Proteções do código:
 
 Em caso de ataque, `SIGNUP_MODE=convite` (exige `SIGNUP_CODE`) ou `SIGNUP_MODE=fechado` interrompem novos cadastros sem afetar quem já usa o app (que continua entrando pelo código).
 
-**Capacidade de e-mails:** cada código é um e-mail. No plano gratuito da Brevo (300 por dia; o app limita a 250 com `EMAIL_DAILY_LIMIT`), o limite pode ser atingido num dia de muitos acessos. Nesse caso a tela avisa e sugere entrar com o Google ou com a senha. Acompanhe em Administração › Sistema › E-mails.
+**Capacidade de e-mails:** cada código é um e-mail. No plano gratuito da Brevo (300 por dia; o app limita a 250 com `EMAIL_DAILY_LIMIT`), o limite pode ser atingido num dia de muitos acessos. Primeiro acaba a parte dos endereços sem conta (150 de 250): os cadastros por e-mail param até o dia seguinte e quem já tem conta continua recebendo o código. Se o total acabar, a tela avisa e sugere entrar com o Google ou com a senha. Acompanhe em Administração › Sistema › E-mails.
 
 **Contas sem os dados mínimos** (antigas ou criadas por link) passam uma vez por uma tela curta com data de nascimento, aceites e, se quiserem, peso e altura. O histórico, os planos e o início da jornada continuam os mesmos.
 
@@ -347,6 +349,8 @@ Modelo comentado: [`.env.example`](./.env.example).
 | `SIGNUP_MODE` | não | `aberto` (padrão: qualquer pessoa cria conta), `convite` (exige `SIGNUP_CODE`) ou `fechado`. |
 | `SIGNUP_CODE` | só com `convite` | Código exigido no cadastro quando `SIGNUP_MODE=convite`. |
 | `SIGNUP_HOURLY_LIMIT` | não | Máximo de contas novas por hora em todo o app (padrão 200). |
+| `DATABASE_STORAGE_MB`, `DATABASE_COMPUTE_HOURS` | não | Limites do plano do banco usados nos avisos e no freio de espaço (padrão: 512 MB e 100 CU-horas por mês, do plano gratuito da Neon). Ajuste ao mudar de plano. |
+| `RETENTION_HOLD_UNTIL` | não | `AAAA-MM-DD`: até esse dia, a limpeza diária não apaga registros de erros, execuções, envios de e-mail e auditoria. Para a [apuração de um incidente](docs/protecao-de-dados/plano-de-incidentes.md). |
 | `PRIVACY_CONTROLLER` | recomendada | Quem é o controlador dos dados (nome ou razão social e CPF/CNPJ), exibido na Política de Privacidade. |
 | `PRIVACY_CONTACT` | recomendada | Contato do encarregado de dados (e-mail ou página), exibido na Política de Privacidade. |
 | `AI_PAID_TIER` | não | `true` quando a chave de IA é de plano pago (ajusta o aviso de privacidade do assistente). |
@@ -450,15 +454,15 @@ Tecnologias: Next.js 16 (App Router, Server Actions), React 19, TypeScript, Tail
 - Cabeçalhos de segurança: Content-Security-Policy com nonce, HSTS, `X-Frame-Options: DENY`, `Referrer-Policy`.
 - **Ajustes → Seus dados:** exportação completa em JSON e exclusão definitiva da conta.
 - Segredos só em variáveis de ambiente; `.env*` fica fora do Git.
-- Registros de erro (Vercel e painel) passam por `src/lib/safe-log.ts`: sem valores das consultas ao banco, e-mails nem tokens.
+- Registros de erro (Vercel e painel) passam por `src/lib/safe-log.ts`: sem valores das consultas ao banco, e-mails nem tokens. Nas telas, um erro técnico vira uma mensagem comum; só os textos escritos para a pessoa aparecem.
 - Ataques simulados em `tests/e2e/seguranca-ataques.spec.ts` (painel, CSRF, XSS, SQL injection, força bruta, roubo de sessão): rodam só no servidor local, nunca contra o app publicado.
 - Banco no Neon: conexão TLS com certificado verificado e criptografia em repouso do provedor. A Neon guarda as últimas 6 horas (plano gratuito; `docs/reversao.md`); para além disso, valem as cópias cifradas de Administração › Cópias (`docs/recuperacao-de-desastre.md`).
 - Dependências de produção sem vulnerabilidades conhecidas (`npm audit --omit=dev`, dezembro de 2026).
 - Isolamento entre contas testado em todas as áreas novas (notificações, suporte, relatórios, refeições, planos): uma conta nunca lê, altera nem abre o que é de outra.
 - Painel da família: toda ação confere no servidor se o vínculo é daquele responsável e está ativo (e se o adolescente ainda é menor); o responsável de uma família não lê nem muda nada de outra, e o próprio adolescente não usa as ações do painel. Pedir a exclusão da conta do adolescente exige a senha do responsável, e o pedido perde efeito se ele deixar de acompanhar a conta. O tempo de uso guarda só o total de minutos por dia (90 dias), sem telas, horários ou conteúdo.
-- Cada página e ação administrativa confere o papel no servidor e exige a verificação em duas etapas; as ações entram na auditoria (inclusive respostas de suporte, cupons, benefícios, recursos dos planos e novidades).
+- Cada página e ação administrativa confere o papel no servidor e exige a verificação em duas etapas; as ações entram na auditoria (inclusive respostas de suporte, cupons, benefícios, recursos dos planos e novidades), assim como a abertura de cada página com dados de pessoas e as tentativas recusadas (uma vez por hora). A página só carrega os dados depois do registro.
 - Limites contra abuso também no suporte (5 solicitações por dia) e nos cupons (10 tentativas por hora).
-- Tetos por conta, bem acima do uso normal, para uma conta não esgotar os recursos gratuitos do app: 2.000 alterações por dia, 100 fichas com até 60 exercícios cada, 20 treinos por dia, 10 aparelhos com notificação, 20 aparelhos conectados e 300 alterações por hora em cada link do profissional (`src/lib/limits.ts`).
+- Tetos por conta, bem acima do uso normal, para uma conta não esgotar os recursos gratuitos do app: 2.000 alterações por dia (textos longos contam a mais, 1 a cada 1.000 bytes), 100 fichas com até 60 exercícios cada, 20 treinos por dia, 10 aparelhos com notificação, 20 aparelhos conectados e 300 alterações por hora em cada link do profissional (`src/lib/limits.ts`).
 - Contas de teste (domínios reservados como example.com) ficam marcadas e fora de todas as métricas e avaliações.
 - Nenhum dado de saúde vai para provedores externos sem consentimento: IA só com consentimento em Ajustes › Assistente; notificações no celular levam só o texto do lembrete (a resposta do suporte nem isso).
 - Envio de e-mails pela Brevo ativo em produção (veja [E-mails](#e-mails-confirmação-de-conta-nova-senha-e-autorização-do-responsável)): confirmação de cadastro, aviso de conta existente, nova senha, aviso de senha alterada e autorização do responsável.

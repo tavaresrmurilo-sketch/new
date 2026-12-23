@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { getSession, type SessionUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
+import { logRefusedAccess } from "./audit";
 import { adminSecurity, type AdminSecurity } from "./mfa";
 
 export type AdminUser = SessionUser & { role: "admin" };
@@ -35,7 +36,10 @@ export async function checkAdmin(options: Pick<AdminOptions, "mfa" | "recente"> 
   const session = await getSession();
   if (!session) return { ok: false, reason: "sem_sessao" };
   const [row] = await db.select({ role: users.role, suspendedAt: users.suspendedAt }).from(users).where(eq(users.id, session.user.id)).limit(1);
-  if (!row || row.role !== "admin" || row.suspendedAt) return { ok: false, reason: "sem_permissao" };
+  if (!row || row.role !== "admin" || row.suspendedAt) {
+    await logRefusedAccess(session.user.id);
+    return { ok: false, reason: "sem_permissao" };
+  }
   const security = await adminSecurity(session.user.id, session.sessionId);
   const { mfa = "exigida", recente = false } = options;
   if (mfa !== "pendente") {

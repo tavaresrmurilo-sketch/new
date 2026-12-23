@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getSession } from "@/lib/auth/session";
 import { familyGate } from "@/lib/family/service";
 import { connectGoogleAccount } from "@/lib/google";
+import { safeErrorMessage } from "@/lib/safe-log";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +39,7 @@ export async function GET(request: NextRequest) {
     return back("conectado");
   } catch (error) {
     const reason = error instanceof Error ? error.message : "";
-    console.error("[google] falha ao conectar", reason);
+    console.error("[google] falha ao conectar", safeErrorMessage(error));
     if (reason === "google_scope_missing") return back("sem_agenda");
     if (reason === "google_no_refresh_token") return back("sem_permissao");
     if (reason === "invalid_client" || reason === "unauthorized_client") return back("configuracao");

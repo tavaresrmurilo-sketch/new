@@ -1518,7 +1518,7 @@ export const incidents = pgTable(
   "incidents",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    /** erros | agendador | push | armazenamento | email */
+    /** Ver IncidentKind em admin/incidents.ts. */
     kind: text("kind").notNull(),
     /** aviso | grave */
     severity: text("severity").notNull(),

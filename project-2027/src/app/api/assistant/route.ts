@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { takeAction, textWeight } from "@/lib/action-quota";
 import { getProfile, getSession } from "@/lib/auth/session";
 import { trackFeature } from "@/lib/activity";
 import { isEnabled } from "@/lib/flags";
@@ -48,6 +49,9 @@ export async function POST(request: Request) {
   if (!(await isEnabled("assistente"))) return NextResponse.json({ error: "O assistente está temporariamente desativado." }, { status: 503 });
   if (!(await takeMessage(userId))) {
     return NextResponse.json({ error: "Muitas mensagens em pouco tempo. Aguarde alguns minutos." }, { status: 429 });
+  }
+  if (!(await takeAction(userId, 1 + textWeight(message)))) {
+    return NextResponse.json({ error: "Você chegou ao limite diário de alterações. Tente de novo amanhã." }, { status: 429 });
   }
   await trackFeature(userId, "assistente");
 

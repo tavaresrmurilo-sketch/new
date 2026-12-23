@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { and, count, desc, gte, ne } from "drizzle-orm";
+import { and, count, desc, gte, inArray, ne, sql } from "drizzle-orm";
 import { anonymize } from "@/lib/auth/rate-limit";
 import { db } from "@/lib/db";
 import { emailLog } from "@/lib/db/schema";
@@ -9,7 +9,8 @@ import { emailConfig, emailDailyLimit, type EmailConfig } from "@/lib/env";
 import { recordApiUsage } from "@/lib/usage";
 import { redactSensitive } from "@/lib/safe-log";
 
-export type EmailKind = "verificacao" | "nova_senha" | "senha_alterada" | "responsavel" | "familia" | "codigo" | "comunicado" | "seguranca" | "teste";
+/** "codigo_novo": o código de acesso para um e-mail que ainda não tem conta. */
+export type EmailKind = "verificacao" | "nova_senha" | "senha_alterada" | "responsavel" | "familia" | "codigo" | "codigo_novo" | "comunicado" | "seguranca" | "teste";
 
 export type EmailMessage = {
   kind: EmailKind;
@@ -37,14 +38,30 @@ export function isTestRecipient(email: string): boolean {
   return /^(example\.(com|org|net)|.+\.(test|example|invalid))$/.test(domain);
 }
 
-async function sentToday(): Promise<number> {
+/**
+ * E-mails que qualquer visitante faz sair, para endereços que o app ainda não conhece. Juntos, usam no
+ * máximo 60% do limite do dia: pedidos em massa não gastam o que quem já tem conta precisa para entrar.
+ */
+const NEWCOMER_KINDS: EmailKind[] = ["codigo_novo", "verificacao", "responsavel", "familia"];
+export function newcomerDailyLimit(): number {
+  return Math.floor(emailDailyLimit() * 0.6);
+}
+
+/** Envios de hoje (os barrados pelo próprio limite não contam). */
+async function sentToday(): Promise<{ all: number; newcomers: number }> {
   const start = new Date();
   start.setUTCHours(0, 0, 0, 0);
   const [row] = await db
-    .select({ n: count() })
+    .select({ all: count(), newcomers: sql<number>`count(*) filter (where ${inArray(emailLog.kind, NEWCOMER_KINDS)})::int` })
     .from(emailLog)
-    .where(and(gte(emailLog.createdAt, start), ne(emailLog.provider, "teste")));
-  return row?.n ?? 0;
+    .where(and(gte(emailLog.createdAt, start), ne(emailLog.provider, "teste"), ne(emailLog.status, "limite")));
+  return row ?? { all: 0, newcomers: 0 };
+}
+
+/** Hoje só saem e-mails para quem já tem conta? (A parte dos endereços novos acabou; o limite total, não.) */
+export async function newcomersPaused(): Promise<boolean> {
+  const { all, newcomers } = await sentToday();
+  return newcomers >= newcomerDailyLimit() && all < emailDailyLimit();
 }
 
 type Attempt = { ok: true; messageId: string | null } | { ok: false; failure: EmailFailure };
@@ -148,7 +165,8 @@ export async function sendEmail(msg: EmailMessage): Promise<SendResult> {
     return { ok: true, messageId: null };
   }
 
-  if ((await sentToday()) >= emailDailyLimit()) {
+  const { all, newcomers } = await sentToday();
+  if (all >= emailDailyLimit() || (NEWCOMER_KINDS.includes(msg.kind) && newcomers >= newcomerDailyLimit())) {
     await db.insert(emailLog).values({ kind: msg.kind, toHash, provider: cfg.provider, status: "limite", errorCode: "limite_diario" });
     console.warn("[email] limite diário atingido");
     return { ok: false, reason: "daily_limit" };

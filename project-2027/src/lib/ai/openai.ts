@@ -1,7 +1,9 @@
 import "server-only";
 import type { AssistantActionView } from "@/lib/db/schema";
 import type { AiConfig } from "@/lib/env";
+import { safeErrorMessage } from "@/lib/safe-log";
 import { AiTurnError } from "./anthropic";
+import { AiMessageError } from "./errors";
 import { buildContextBlock, SYSTEM_PROMPT } from "./prompt";
 import { addToolCallDelta, finishedToolCalls, isRetryableStatus, sseData, trimHistory, type ToolCallDelta, type ToolCallSlot } from "./openai-stream";
 import { Redactor, REDACTION_NOTE } from "./privacy";
@@ -262,8 +264,7 @@ export async function pingOpenAi(config: AiConfig, userId: string | null = null)
     const e = errorFor(res.status, await res.text().catch(() => ""), false);
     return { ok: false, error: e.kind === "auth" ? "Chave recusada pela API." : e.message };
   } catch (err) {
-    if (err instanceof AiQuotaError) return { ok: false, error: err.message };
-    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    return { ok: false, error: safeErrorMessage(err) };
   }
 }
 
@@ -303,9 +304,9 @@ export async function requestJson(
   }
   if (!res.ok) {
     await res.body?.cancel().catch(() => undefined);
-    if (res.status === 401 || res.status === 403) throw new Error("A chave da API foi recusada.");
-    if (res.status === 429) throw new Error("Limite de uso da IA atingido. Tente mais tarde.");
-    throw new Error(`A IA respondeu com erro ${res.status}.`);
+    if (res.status === 401 || res.status === 403) throw new AiMessageError("A chave da API foi recusada.");
+    if (res.status === 429) throw new AiMessageError("Limite de uso da IA atingido. Tente mais tarde.");
+    throw new AiMessageError(`A IA respondeu com erro ${res.status}.`);
   }
   let body: { choices?: Array<{ message?: { content?: string | null }; finish_reason?: string | null }>; usage?: UsageNumbers };
   try {
@@ -313,14 +314,14 @@ export async function requestJson(
   } catch {
     // Sem o consumo informado, a reserva fica como consumo (nunca mede a menos).
     await meter?.settle(undefined);
-    throw new Error("A IA não devolveu o resultado no formato esperado.");
+    throw new AiMessageError("A IA não devolveu o resultado no formato esperado.");
   }
   await meter?.settle(body.usage);
   const text = body.choices?.[0]?.message?.content ?? "";
-  if (body.choices?.[0]?.finish_reason === "length") throw new Error("A resposta da IA passou do limite de tamanho e veio cortada.");
+  if (body.choices?.[0]?.finish_reason === "length") throw new AiMessageError("A resposta da IA passou do limite de tamanho e veio cortada.");
   try {
     return JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
   } catch {
-    throw new Error("A IA não devolveu o resultado no formato esperado.");
+    throw new AiMessageError("A IA não devolveu o resultado no formato esperado.");
   }
 }

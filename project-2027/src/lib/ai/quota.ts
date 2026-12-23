@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { aiUsage, apiUsage } from "@/lib/db/schema";
 import { aiDailyNeuronLimit, aiUserDailyNeuronLimit } from "@/lib/env";
 import { recordApiUsage } from "@/lib/usage";
+import { AiMessageError } from "./errors";
 import { estimateInputTokens, neuronsFor, outputBudget } from "./quota-math";
 import { safeErrorMessage } from "@/lib/safe-log";
 
@@ -20,7 +21,7 @@ import { safeErrorMessage } from "@/lib/safe-log";
 
 export type AiFeature = "assistente" | "receitas" | "foto" | "ficha" | "diagnostico";
 
-export class AiQuotaError extends Error {
+export class AiQuotaError extends AiMessageError {
   constructor(
     readonly scope: "usuario" | "global",
     message: string,

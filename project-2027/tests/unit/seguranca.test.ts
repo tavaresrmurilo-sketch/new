@@ -83,6 +83,15 @@ describe("cada tela, rota e ação confere o acesso por conta própria", () => {
     for (const file of pages) expect(read(file), file).toMatch(/await requireAdmin\(/);
   });
 
+  it("abrir uma página do painel com dados de pessoas fica registrado; as outras não têm esses dados", () => {
+    const WITHOUT_PEOPLE = ["comunicados", "copias", "dispositivos", "planos", "versoes"].map((name) => `src/app/admin/(painel)/${name}/page.tsx`);
+    const pages = globSync("src/app/admin/(painel)/**/page.tsx");
+    const silent = pages.filter((file) => !/await logAdminView\(/.test(read(file)));
+    expect(silent.sort()).toEqual([...WITHOUT_PEOPLE, "src/app/admin/(painel)/page.tsx"].sort());
+    // Nenhuma delas lê e-mail, nome ou outro campo pessoal da tabela de contas.
+    for (const file of silent) expect(read(file), file).not.toMatch(/users\.(?:email|name|birthDate|guardian)|from\(users\)/);
+  });
+
   it("todas as ações do painel exigem um administrador na primeira linha", () => {
     const files = globSync("src/app/admin/**/*actions.ts");
     expect(files.length).toBeGreaterThanOrEqual(3);
@@ -129,6 +138,15 @@ describe("cada tela, rota e ação confere o acesso por conta própria", () => {
     const files = globSync(["src/app/(app)/**/*actions.ts", "src/app/familia/**/*actions.ts", "src/app/onboarding/**/*actions.ts"]);
     expect(files.length).toBeGreaterThan(14);
     expect(files.flatMap((file) => without(/requireActionUser\(|getActionContext\(/, file)).sort()).toEqual(OWN_LIMIT);
+  });
+
+  it("ações que acumulam textos longos contam o tamanho deles no teto diário", () => {
+    // Gostos alimentares: trocam o texto da própria conta, não acumulam.
+    const REPLACED = ["src/app/(app)/ajustes/actions.ts", "src/app/onboarding/actions.ts"];
+    const LONG_TEXT = /zOptionalText\((?:\)|[1-9][\d_]{3,}\))|z\.string\((?:(?!z\.)[^\n])*?\.max\([1-9][\d_]{3,}/;
+    const long = globSync(["src/app/(app)/**/*actions.ts", "src/app/onboarding/**/*actions.ts"]).filter((file) => LONG_TEXT.test(read(file)));
+    expect(long).toHaveLength(7);
+    expect(long.filter((file) => !read(file).includes("countText(")).sort()).toEqual(REPLACED);
   });
 
   it("todas as rotas têm dono: sessão, administrador, segredo do servidor ou, de propósito, públicas", () => {

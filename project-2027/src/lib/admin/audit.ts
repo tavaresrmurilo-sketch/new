@@ -1,7 +1,8 @@
 import "server-only";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { adminAuditLog } from "@/lib/db/schema";
+import { logError } from "@/lib/errors";
 import type { AdminUser } from "./auth";
 import { noticeAdmins } from "./notices";
 
@@ -12,6 +13,38 @@ import { noticeAdmins } from "./notices";
 export async function logAdminAction(admin: Pick<AdminUser, "id" | "email">, action: string, targetUserId: string | null, details: Record<string, unknown> = {}): Promise<void> {
   await db.insert(adminAuditLog).values({ adminId: admin.id, adminEmail: admin.email, action, targetUserId, details });
   await noticeAdmins(admin.id, action);
+}
+
+/** Páginas do painel com dados de outras pessoas: abrir uma delas fica registrado. */
+export const ADMIN_VIEWS = ["viu_contas", "viu_conta", "viu_solicitacoes", "viu_solicitacao", "viu_indicacoes", "viu_sistema", "viu_auditoria"] as const;
+export type AdminView = (typeof ADMIN_VIEWS)[number];
+/** Alguém entrou com uma conta sem permissão e tentou abrir o painel. A conta é a de quem tentou. */
+export const REFUSED_ACCESS = "acesso_recusado";
+
+/** O mesmo registro (quem, o quê e em qual conta) entra no máximo uma vez por hora. */
+async function logOncePerHour(admin: Pick<AdminUser, "id" | "email"> | null, action: string, targetUserId: string | null): Promise<void> {
+  const adminId = admin?.id ?? null;
+  await db.execute(sql`
+    insert into ${adminAuditLog} (admin_id, admin_email, action, target_user_id)
+    select ${adminId}::uuid, ${admin?.email ?? null}::text, ${action}::text, ${targetUserId}::uuid
+    where not exists (
+      select 1 from ${adminAuditLog}
+      where ${adminAuditLog.createdAt} > now() - interval '1 hour' and ${adminAuditLog.action} = ${action}
+        and ${adminAuditLog.adminId} is not distinct from ${adminId}::uuid and ${adminAuditLog.targetUserId} is not distinct from ${targetUserId}::uuid
+    )`);
+}
+
+/**
+ * Registra a leitura de uma página do painel com dados de outras pessoas. Vem antes de carregar os
+ * dados: se o registro falhar, a página não abre.
+ */
+export function logAdminView(admin: Pick<AdminUser, "id" | "email">, view: AdminView, targetUserId: string | null = null): Promise<void> {
+  return logOncePerHour(admin, view, targetUserId);
+}
+
+/** Registra a tentativa recusada. Uma falha aqui não muda a resposta: a pessoa continua recebendo 404. */
+export async function logRefusedAccess(userId: string): Promise<void> {
+  await logOncePerHour(null, REFUSED_ACCESS, userId).catch((error) => logError("painel", error));
 }
 
 /** Eventos de segurança do acesso ao painel, com o texto mostrado à pessoa. */
