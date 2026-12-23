@@ -3,12 +3,14 @@
 import { Camera, ClipboardPaste, FileText, Loader2, PencilLine, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
+import { shrinkImage } from "@/lib/client/images";
 import { recognizeImage } from "@/lib/client/ocr";
+import { readPdfText } from "@/lib/client/pdf-text";
 import { cn } from "@/lib/cn";
 import { WEEKDAY_OPTIONS } from "@/lib/labels";
 import { matchExercise, type MatchCandidate } from "@/lib/training/exercise-match";
 import { parseWorkoutText, type ParsedSheet } from "@/lib/training/sheet-parser";
-import { extractPdfText, readSheetWithAI, saveImportedSheets, type ImportPayload } from "./actions";
+import { readSheetWithAI, saveImportedSheets, type ImportPayload } from "./actions";
 
 type DraftExercise = { key: string; name: string; sets: string; reps: string; loads: string; rest: string; notes: string; guessed: boolean };
 type DraftSheet = { key: string; name: string; focus: string; weekdays: number[]; time: string; exercises: DraftExercise[] };
@@ -74,15 +76,6 @@ function toPayload(draft: DraftSheet[]): ImportPayload {
 
 const fieldClass = "h-11 w-full min-w-0 rounded-xl border border-line bg-surface-2 px-3 text-base text-fg placeholder:text-dim focus:border-accent focus:outline-none";
 
-function readAsDataUrl(file: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error("Não foi possível abrir a imagem."));
-    reader.readAsDataURL(file);
-  });
-}
-
 /**
  * Importação de fichas: texto colado, foto ou captura de tela (lida no próprio aparelho), PDF ou
  * cadastro do zero. Tudo cai na mesma revisão: nada é salvo antes de a pessoa conferir.
@@ -112,7 +105,9 @@ export function SheetImporter({ library, ai }: { library: MatchCandidate[]; ai: 
     try {
       if (useAi && ai.available) {
         setBusy({ label: "Enviando para a IA ler a ficha…", progress: 0.3 });
-        const dataUrl = await readAsDataUrl(file);
+        const dataUrl = await shrinkImage(file, 1600).catch(() => {
+          throw new Error("Não foi possível abrir a imagem.");
+        });
         const result = await readSheetWithAI(dataUrl);
         if (!result.ok) throw new Error(result.error);
         setText("");
@@ -134,12 +129,9 @@ export function SheetImporter({ library, ai }: { library: MatchCandidate[]; ai: 
   async function onPdf(file: File) {
     setBusy({ label: "Lendo o PDF…", progress: 0.5 });
     try {
-      const fd = new FormData();
-      fd.set("arquivo", file);
-      const result = await extractPdfText(fd);
-      if (!result.ok) throw new Error(result.error);
-      setText(result.data!.text);
-      read(result.data!.text);
+      const content = await readPdfText(file);
+      setText(content);
+      read(content);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Não foi possível ler o PDF.");
     } finally {
@@ -260,7 +252,7 @@ export function SheetImporter({ library, ai }: { library: MatchCandidate[]; ai: 
           <label htmlFor="ficha-pdf" className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-accent px-4 text-[15px] font-semibold text-white">
             <FileText className="size-5" aria-hidden /> Escolher PDF (até 4 MB)
           </label>
-          <p className="text-xs text-dim">O texto do PDF é lido no servidor do app e o arquivo não é guardado. PDF escaneado (só imagem)? Use a opção de foto.</p>
+          <p className="text-xs text-dim">O PDF é lido no próprio aparelho e não é enviado ao app. PDF escaneado (só imagem)? Use a opção de foto.</p>
         </div>
       )}
 

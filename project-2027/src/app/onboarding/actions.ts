@@ -5,9 +5,10 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { waterGoalRange } from "@/lib/hydration";
 import { fail, type ActionResult } from "@/lib/actions";
-import { requireUser } from "@/lib/auth/session";
+import { requireActionUser } from "@/lib/action-quota";
 import { createStarterProfile, parseBody } from "@/lib/auth/signup";
 import { minutesToTime, timeToMinutes, zonedNow } from "@/lib/dates";
+import { sealFor } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
 import { habits, profiles, users, workoutPlans } from "@/lib/db/schema";
 import { ALLERGEN_LABEL, DIET_LABEL } from "@/lib/nutrition/ingredients";
@@ -46,7 +47,7 @@ function shiftTime(time: string, minutes: number): string {
 }
 
 export async function completeOnboarding(formData: FormData): Promise<ActionResult> {
-  const session = await requireUser();
+  const session = await requireActionUser();
   const parsed = schema.safeParse(formToObject(formData, ["goals", "activities", "gymDays", "allergies"]));
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Dados inválidos.");
   const data = parsed.data;
@@ -93,7 +94,7 @@ export async function completeOnboarding(formData: FormData): Promise<ActionResu
     experienceLevel: data.experienceLevel,
     trainingPlace: data.trainingPlace,
     activities: data.activities,
-    limitations: data.limitations,
+    limitations: sealFor(session.id)(data.limitations),
     gymDays: data.gymDays,
     gymTime: data.gymTime,
     gymDurationMin: data.gymDurationMin,
@@ -142,7 +143,7 @@ export async function completeOnboarding(formData: FormData): Promise<ActionResu
  * peso e altura. Nada de objetivos, dietas ou treinos obrigatórios.
  */
 export async function completeQuickSetup(formData: FormData): Promise<ActionResult> {
-  const session = await requireUser();
+  const session = await requireActionUser();
   if (session.kind === "responsavel") redirect("/familia");
   const rawTz = formData.get("timezone");
   const timezone = typeof rawTz === "string" && isValidTimezone(rawTz) ? rawTz : "America/Sao_Paulo";

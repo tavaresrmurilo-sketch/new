@@ -12,7 +12,6 @@ import {
   loginAction,
   registerAction,
   requestResetAction,
-  resendPendingVerification,
   resetPasswordAction,
 } from "./actions";
 
@@ -139,16 +138,6 @@ export function ConfirmEmailForm({ token }: { token: string }) {
       <input type="hidden" name="token" value={token} />
       <SubmitButton size="lg" className="w-full">
         Confirmar meu e-mail
-      </SubmitButton>
-    </ActionForm>
-  );
-}
-
-export function ResendPendingForm() {
-  return (
-    <ActionForm action={async () => resendPendingVerification()}>
-      <SubmitButton variant="secondary" className="w-full">
-        Reenviar o link
       </SubmitButton>
     </ActionForm>
   );
@@ -291,12 +280,10 @@ function AgeAndConsents({ emailMode }: { emailMode: boolean }) {
 export function RegisterForm({
   needsCode,
   formToken,
-  emailMode = false,
   referralCode,
 }: {
   needsCode: boolean;
   formToken: string;
-  emailMode?: boolean;
   /** Código de quem convidou (link de convite aberto neste navegador), já preenchido. */
   referralCode?: string;
 }) {
@@ -325,7 +312,7 @@ export function RegisterForm({
           <Input id="code" name="code" required autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
         </Field>
       )}
-      <AgeAndConsents emailMode={emailMode} />
+      <AgeAndConsents emailMode={false} />
       <Field label="Código de indicação (opcional)" htmlFor="referralCode" hint={referralCode ? "Você chegou por um convite. Obrigado!" : "Se alguém te convidou, digite o código de 8 letras e números."}>
         <Input
           id="referralCode"

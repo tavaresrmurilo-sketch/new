@@ -1,13 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { buildGoogleLoginUrl, GOOGLE_LOGIN_COOKIE, googleLoginAvailable, pkcePair } from "@/lib/auth/google-login";
 import { randomToken } from "@/lib/crypto";
+import { internalPath } from "@/lib/internal-path";
 
 export const dynamic = "force-dynamic";
-
-function safeNext(next: string | null): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return "/hoje";
-  return next.slice(0, 300);
-}
 
 /** Inicia o login com Google (OpenID Connect com PKCE). */
 export async function GET(request: NextRequest) {
@@ -17,7 +13,7 @@ export async function GET(request: NextRequest) {
   const url = buildGoogleLoginUrl(state, challenge);
   if (!url) return NextResponse.redirect(new URL("/entrar?google=indisponivel", request.url));
   const response = NextResponse.redirect(url);
-  const next = encodeURIComponent(safeNext(request.nextUrl.searchParams.get("next")));
+  const next = encodeURIComponent(internalPath(request.nextUrl.searchParams.get("next")) ?? "/hoje");
   response.cookies.set(GOOGLE_LOGIN_COOKIE, `${state}.${verifier}.${next}`, {
     httpOnly: true,
     secure: request.nextUrl.protocol === "https:" || process.env.NODE_ENV === "production",

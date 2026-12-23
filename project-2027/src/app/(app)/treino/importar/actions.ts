@@ -1,46 +1,26 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { extractText, getDocumentProxy } from "unpdf";
 import { z } from "zod";
 import { trackFeature } from "@/lib/activity";
 import { done, fail, revalidateApp, type ActionResult } from "@/lib/actions";
 import { assistantMode } from "@/lib/ai/engine";
+import { aiErrorMessage } from "@/lib/ai/errors";
 import { readSheetImage } from "@/lib/ai/workout-sheet";
-import { getContext } from "@/lib/context";
+import { countAction } from "@/lib/action-quota";
+import { getActionContext } from "@/lib/context";
 import { db } from "@/lib/db";
 import { workoutPlanExercises } from "@/lib/db/schema";
-import { createPlanFor, exerciseResolver, PLAN_COLORS, syncGymDaysFor } from "@/lib/training/plan-mutations";
+import { PLANS_FULL } from "@/lib/limits";
+import { createPlanFor, exerciseResolver, PLAN_COLORS, roomForPlans, syncGymDaysFor } from "@/lib/training/plan-mutations";
 import type { ParsedSheet } from "@/lib/training/sheet-parser";
 import { parseSchemeInput, summarizeScheme } from "@/lib/training/set-scheme";
+import { safeErrorMessage } from "@/lib/safe-log";
 import { zTime } from "@/lib/validation";
-
-const MAX_PDF_BYTES = 4 * 1024 * 1024;
-
-/** Texto de uma ficha em PDF (lido no servidor, sem guardar o arquivo nem enviar a terceiros). */
-export async function extractPdfText(formData: FormData): Promise<ActionResult<{ text: string }>> {
-  await getContext();
-  const file = formData.get("arquivo");
-  if (!(file instanceof File) || file.size === 0) return fail("Escolha um arquivo PDF.");
-  if (file.size > MAX_PDF_BYTES) return fail("O PDF pode ter até 4 MB.");
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  if (!(bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46)) return fail("O arquivo não é um PDF.");
-  try {
-    const pdf = await getDocumentProxy(bytes);
-    const { text } = await extractText(pdf, { mergePages: true });
-    const content = (Array.isArray(text) ? text.join("\n") : text).replace(/[ \t]+\n/g, "\n").trim();
-    if (content.replace(/\s/g, "").length < 10) {
-      return fail("Este PDF parece ser uma imagem escaneada. Tire uma captura de tela (ou foto) da ficha e use a opção de imagem.");
-    }
-    return done(undefined, { text: content.slice(0, 20_000) });
-  } catch {
-    return fail("Não foi possível ler este PDF. Tente uma captura de tela da ficha.");
-  }
-}
 
 /** Leitura da imagem com IA: só com o provedor configurado e com a permissão da pessoa (Ajustes › Assistente). */
 export async function readSheetWithAI(dataUrl: string): Promise<ActionResult<{ sheets: ParsedSheet[]; note: string }>> {
-  const { user, profile, age } = await getContext();
+  const { user, profile, age } = await getActionContext();
   const mode = await assistantMode(profile, age);
   if (mode.mode !== "ia") return fail("A leitura com IA não está disponível para esta conta. Use a leitura no aparelho, que não precisa de IA.");
   try {
@@ -48,7 +28,8 @@ export async function readSheetWithAI(dataUrl: string): Promise<ActionResult<{ s
     if (result.sheets.length === 0) return fail(result.note || "Nenhum exercício reconhecido nesta imagem.");
     return done(undefined, result);
   } catch (error) {
-    return fail(error instanceof Error ? error.message : "A IA não conseguiu ler a imagem.");
+    console.error("[ficha-ia]", safeErrorMessage(error));
+    return fail(aiErrorMessage(error, "A IA não conseguiu ler a imagem."));
   }
 }
 
@@ -84,9 +65,11 @@ export type ImportPayload = z.input<typeof importSchema>;
  * como na ficha (ligado à biblioteca só para a demonstração) e nada é gerado ou substituído.
  */
 export async function saveImportedSheets(input: ImportPayload): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   const parsed = importSchema.safeParse(input);
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Confira as fichas antes de salvar.");
+  if (!(await roomForPlans(user.id, parsed.data.sheets.length))) return fail(PLANS_FULL);
+  await countAction(user.id, parsed.data.sheets.reduce((n, sheet) => n + sheet.exercises.length, 0));
   const actor = { kind: "atleta" as const, name: user.name };
   const resolver = await exerciseResolver(user.id);
   const created: string[] = [];

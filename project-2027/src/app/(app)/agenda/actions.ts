@@ -2,9 +2,10 @@
 
 import { and, eq, max } from "drizzle-orm";
 import { z } from "zod";
+import { countText } from "@/lib/action-quota";
 import { trackFeature } from "@/lib/activity";
 import { done, fail, parse, revalidateApp, type ActionResult } from "@/lib/actions";
-import { getContext } from "@/lib/context";
+import { getActionContext } from "@/lib/context";
 import { addDays, addMonths, isValidDate } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { events, habitLogs, habits, profiles, tasks, type MealTimes } from "@/lib/db/schema";
@@ -78,9 +79,10 @@ function withGoogleWarning(message: string, warning: string | null): string {
 }
 
 export async function createEvent(formData: FormData): Promise<ActionResult> {
-  const { user, tz } = await getContext();
+  const { user, tz } = await getActionContext();
   const values = eventValues(formData);
   if (!values.ok) return fail(values.error);
+  await countText(user.id, values.data.notes);
   const [row] = await db.insert(events).values({ userId: user.id, ...values.data }).returning({ id: events.id });
   const warning = values.data.syncGoogle ? await syncToGoogle(user.id, row.id, tz) : null;
   await trackFeature(user.id, "compromisso");
@@ -89,11 +91,12 @@ export async function createEvent(formData: FormData): Promise<ActionResult> {
 }
 
 export async function updateEvent(formData: FormData): Promise<ActionResult> {
-  const { user, tz } = await getContext();
+  const { user, tz } = await getActionContext();
   const id = parse(zUuid, formData.get("id"));
   if (!id.ok) return fail(id.error);
   const values = eventValues(formData);
   if (!values.ok) return fail(values.error);
+  await countText(user.id, values.data.notes);
   const updated = await db
     .update(events)
     .set({ ...values.data, updatedAt: new Date() })
@@ -106,7 +109,7 @@ export async function updateEvent(formData: FormData): Promise<ActionResult> {
 }
 
 export async function deleteEvent(id: string, occurrence?: string): Promise<ActionResult> {
-  const { user, tz } = await getContext();
+  const { user, tz } = await getActionContext();
   const parsedId = parse(zUuid, id);
   if (!parsedId.ok) return fail(parsedId.error);
   const [event] = await db.select().from(events).where(and(eq(events.id, parsedId.data), eq(events.userId, user.id))).limit(1);
@@ -139,10 +142,11 @@ const taskSchema = z.object({
 });
 
 export async function createTask(formData: FormData): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   const parsed = parse(taskSchema, formToObject(formData));
   if (!parsed.ok) return fail(parsed.error);
   if (parsed.data.repeat !== "none" && !parsed.data.dueDate) return fail("Tarefas que se repetem precisam de uma data.");
+  await countText(user.id, parsed.data.notes);
   await db.insert(tasks).values({ userId: user.id, ...parsed.data, dueTime: parsed.data.dueDate ? parsed.data.dueTime : null });
   await trackFeature(user.id, "tarefa");
   revalidateApp();
@@ -150,12 +154,13 @@ export async function createTask(formData: FormData): Promise<ActionResult> {
 }
 
 export async function updateTask(formData: FormData): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   const id = parse(zUuid, formData.get("id"));
   if (!id.ok) return fail(id.error);
   const parsed = parse(taskSchema, formToObject(formData));
   if (!parsed.ok) return fail(parsed.error);
   if (parsed.data.repeat !== "none" && !parsed.data.dueDate) return fail("Tarefas que se repetem precisam de uma data.");
+  await countText(user.id, parsed.data.notes);
   const updated = await db
     .update(tasks)
     .set({ ...parsed.data, dueTime: parsed.data.dueDate ? parsed.data.dueTime : null })
@@ -174,7 +179,7 @@ function nextDue(date: string, repeat: string): string {
 
 /** Conclui (ou reabre) uma tarefa. Tarefas recorrentes geram a próxima ocorrência. */
 export async function toggleTask(id: string, completed: boolean): Promise<ActionResult> {
-  const { user, today } = await getContext();
+  const { user, today } = await getActionContext();
   const parsedId = parse(zUuid, id);
   if (!parsedId.ok) return fail(parsedId.error);
   const [task] = await db.select().from(tasks).where(and(eq(tasks.id, parsedId.data), eq(tasks.userId, user.id))).limit(1);
@@ -183,6 +188,7 @@ export async function toggleTask(id: string, completed: boolean): Promise<Action
   if (completed && task.repeat !== "none" && task.dueDate) {
     let due = nextDue(task.dueDate, task.repeat);
     while (due < today) due = nextDue(due, task.repeat);
+    await countText(user.id, task.notes);
     await db.insert(tasks).values({
       userId: user.id,
       title: task.title,
@@ -202,7 +208,7 @@ export async function toggleTask(id: string, completed: boolean): Promise<Action
 }
 
 export async function deleteTask(id: string): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   const parsedId = parse(zUuid, id);
   if (!parsedId.ok) return fail(parsedId.error);
   await db.delete(tasks).where(and(eq(tasks.id, parsedId.data), eq(tasks.userId, user.id)));
@@ -219,7 +225,7 @@ const habitSchema = z.object({
 });
 
 export async function createHabit(formData: FormData): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   const parsed = parse(habitSchema, formToObject(formData, ["targetDays"]));
   if (!parsed.ok) return fail(parsed.error);
   const [row] = await db.select({ top: max(habits.sortOrder) }).from(habits).where(eq(habits.userId, user.id));
@@ -229,7 +235,7 @@ export async function createHabit(formData: FormData): Promise<ActionResult> {
 }
 
 export async function updateHabit(formData: FormData): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   const id = parse(zUuid, formData.get("id"));
   if (!id.ok) return fail(id.error);
   const parsed = parse(habitSchema, formToObject(formData, ["targetDays"]));
@@ -240,7 +246,7 @@ export async function updateHabit(formData: FormData): Promise<ActionResult> {
 }
 
 export async function archiveHabit(id: string): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   const parsedId = parse(zUuid, id);
   if (!parsedId.ok) return fail(parsedId.error);
   await db.update(habits).set({ archivedAt: new Date() }).where(and(eq(habits.id, parsedId.data), eq(habits.userId, user.id)));
@@ -249,7 +255,7 @@ export async function archiveHabit(id: string): Promise<ActionResult> {
 }
 
 export async function toggleHabit(id: string, date: string, doneValue: boolean): Promise<ActionResult> {
-  const { user, today } = await getContext();
+  const { user, today } = await getActionContext();
   const parsedId = parse(zUuid, id);
   if (!parsedId.ok || !isValidDate(date)) return fail("Dados inválidos.");
   if (date > today) return fail("Não dá para marcar um dia que ainda não chegou.");
@@ -276,7 +282,7 @@ const routineSchema = z.object({
 });
 
 export async function updateRoutine(formData: FormData): Promise<ActionResult> {
-  const { user, profile } = await getContext();
+  const { user, profile } = await getActionContext();
   const parsed = parse(routineSchema, formToObject(formData, ["gymDays"]));
   if (!parsed.ok) return fail(parsed.error);
   const mealTimes = { ...profile.mealTimes } as MealTimes;

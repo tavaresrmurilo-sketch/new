@@ -1,12 +1,15 @@
 import "server-only";
 import { eq } from "drizzle-orm";
-import { anonymize, isRateLimited, recordAttempt } from "@/lib/auth/rate-limit";
+import { headers } from "next/headers";
+import { anonymize, takeSlot } from "@/lib/auth/rate-limit";
 import { discardEmailToken, issueEmailToken, retireOtherTokens, type TokenPurpose } from "@/lib/auth/email-tokens";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { sendEmail, type EmailKind, type SendResult } from "@/lib/email/send";
-import { existingAccountEmail, familyInviteEmail, guardianEmail, passwordChangedEmail, passwordResetEmail, testEmail, type RenderedEmail, verificationEmail } from "@/lib/email/templates";
+import { accessNoticeEmail, familyInviteEmail, guardianEmail, passwordChangedEmail, passwordResetEmail, testEmail, type RenderedEmail, verificationEmail } from "@/lib/email/templates";
 import { appUrl } from "@/lib/env";
+import { describeDevice } from "@/lib/support-options";
+import { maskEmail } from "./pending-email";
 
 export type AccountSendResult = SendResult | { ok: false; reason: "rate_limited" };
 
@@ -16,11 +19,8 @@ export function publicUrl(path: string): string {
 }
 
 /** No máximo 3 e-mails por hora para o mesmo endereço (evita usar o app para lotar caixas alheias). */
-async function allowSendTo(email: string): Promise<boolean> {
-  const key = `email-to:${anonymize(`email:${email.toLowerCase()}`)}`;
-  if (await isRateLimited(key, 3, 60, { success: true })) return false;
-  await recordAttempt(key, true);
-  return true;
+function allowSendTo(email: string): Promise<boolean> {
+  return takeSlot(`email-to:${anonymize(`email:${email.toLowerCase()}`)}`, 3, 60);
 }
 
 /**
@@ -56,13 +56,6 @@ export async function sendVerification(user: { id: string; email: string; name: 
   });
 }
 
-/** Cadastro com e-mail já existente: avisa o dono do e-mail (sem revelar nada na tela do cadastro). */
-export async function sendExistingAccountNotice(email: string): Promise<AccountSendResult> {
-  if (!(await allowSendTo(email))) return { ok: false, reason: "rate_limited" };
-  const mail = existingAccountEmail(publicUrl("/entrar"), publicUrl("/recuperar-senha"));
-  return sendEmail({ kind: "conta_existente", to: email, ...mail });
-}
-
 /** Pedido de nova senha. A resposta na tela é sempre a mesma, exista ou não a conta. */
 export async function requestPasswordReset(email: string): Promise<AccountSendResult | null> {
   const normalized = email.trim().toLowerCase();
@@ -79,10 +72,31 @@ export async function requestPasswordReset(email: string): Promise<AccountSendRe
   });
 }
 
-export async function sendPasswordChangedNotice(user: { email: string; name: string }, timezone = "America/Sao_Paulo"): Promise<SendResult> {
-  const when = new Intl.DateTimeFormat("pt-BR", { timeZone: timezone, dateStyle: "short", timeStyle: "short" }).format(new Date());
-  const mail = passwordChangedEmail(user.name, when, publicUrl("/recuperar-senha"));
-  return sendEmail({ kind: "senha_alterada", to: user.email, ...mail });
+/** "22/12/2026, 14:05", no horário de Brasília, para os avisos por e-mail. */
+export function noticeTime(at = new Date()): string {
+  return new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(at);
+}
+
+/** Aparelho e navegador de quem fez o pedido, como a pessoa reconhece: "iPhone (iOS 26.1) · Safari". */
+export async function requestDevice(): Promise<string> {
+  return describeDevice((await headers()).get("user-agent")) ?? "navegador desconhecido";
+}
+
+export async function sendPasswordChangedNotice(user: { email: string; name: string }): Promise<SendResult> {
+  return sendEmail({ kind: "senha_alterada", to: user.email, ...passwordChangedEmail(user.name, noticeTime(), publicUrl("/recuperar-senha")) });
+}
+
+/** Um Google de outro endereço passou a abrir a conta: a dona da conta precisa saber. */
+export async function sendGoogleLinkedNotice(user: { email: string }, googleEmail: string, device: string): Promise<SendResult> {
+  const mail = accessNoticeEmail({
+    subject: "Uma conta Google foi vinculada à sua conta",
+    did: `A conta Google ${maskEmail(googleEmail)} passou a entrar na sua conta do PROJECT 2027`,
+    when: noticeTime(),
+    device,
+    button: { label: "Não fui eu: criar nova senha", url: publicUrl("/recuperar-senha") },
+    ifNot: "Se não foi você, crie uma nova senha pelo botão: isso desvincula esse Google e desconecta todos os aparelhos.",
+  });
+  return sendEmail({ kind: "seguranca", to: user.email, ...mail });
 }
 
 export async function sendGuardianRequest(user: { id: string; name: string }, guardian: string): Promise<AccountSendResult> {

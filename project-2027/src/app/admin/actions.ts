@@ -11,11 +11,12 @@ import { sendFailureMessage, sendTestEmail, sendVerification } from "@/lib/auth/
 import { EMAIL_FAILURE_HELP } from "@/lib/email/errors";
 import { checkEmailProvider, providerCheckProblems } from "@/lib/email/provider-status";
 import { maskEmail } from "@/lib/auth/pending-email";
-import { isRateLimited, recordAttempt } from "@/lib/auth/rate-limit";
-import { getSession } from "@/lib/auth/session";
+import { startAttempt, takeSlot } from "@/lib/auth/rate-limit";
+import { endAllSessions, getSession, renewSessionToken } from "@/lib/auth/session";
 import { db } from "@/lib/db";
-import { announcements, profiles, pushSubscriptions, sessions, users } from "@/lib/db/schema";
+import { announcements, profiles, pushSubscriptions, users } from "@/lib/db/schema";
 import { emailAvailable } from "@/lib/email/send";
+import { dropDeletionRequestsBy } from "@/lib/family/service";
 import { FLAGS, setFlag, type FlagKey } from "@/lib/flags";
 import { disconnectGoogle } from "@/lib/google";
 import { runAiDiagnostic, type DiagnosticKind } from "@/lib/ai/diagnostic";
@@ -44,22 +45,23 @@ function refresh() {
 export async function claimFirstAdmin(formData: FormData): Promise<ActionResult> {
   const session = await getSession();
   if (!session) redirect("/entrar?next=/admin/ativar");
-  const key = `admin-claim:${session.user.id}`;
-  if (await isRateLimited(key, 5, 15)) return fail("Muitas tentativas. Aguarde 15 minutos.");
   if (!serverTokenConfigured()) return fail("A ativação não está configurada no servidor.");
   if ((await adminCount()) > 0) return fail("Já existe um administrador. Peça a ele para conceder o acesso.");
-  if (!serverTokenMatches(formData.get("token"))) {
-    await recordAttempt(key, false);
-    return fail("Token incorreto.");
-  }
+  const attempt = await startAttempt([{ key: `admin-claim:${session.user.id}`, limit: 5, minutes: 15 }]);
+  if (!attempt) return fail("Muitas tentativas. Aguarde 15 minutos.");
+  if (!serverTokenMatches(formData.get("token"))) return fail("Token incorreto.");
+  await attempt.succeeded();
   await db.update(users).set({ role: "admin" }).where(eq(users.id, session.user.id));
   await logAdminAction({ id: session.user.id, email: session.user.email }, "ativou_primeiro_admin", session.user.id);
   // O token do servidor acabou de provar a identidade: segue para cadastrar a passkey ou o autenticador.
   await markSessionVerified(session.user.id, session.sessionId);
+  await renewSessionToken(session.sessionId);
   redirect("/admin");
 }
 
 /* ---------------------------------- Contas ---------------------------------- */
+
+const accountPath = (id: unknown) => (typeof id === "string" && isUuid(id) ? `/admin/usuarios/${id}` : "/admin/usuarios");
 
 async function targetUser(id: string) {
   const parsed = parse(zUuid, id);
@@ -76,7 +78,9 @@ export async function setUserSuspended(id: string, suspend: boolean): Promise<Ac
   if (suspend && target.role === "admin") return fail("Retire o papel de administrador antes de suspender esta conta.");
   if (suspend) {
     await db.update(users).set({ suspendedAt: new Date(), suspendedReason: "Suspensa pela administração" }).where(eq(users.id, target.id));
-    await db.delete(sessions).where(eq(sessions.userId, target.id));
+    await endAllSessions(target.id);
+    // Se for um responsável, a exclusão que ele pediu para um adolescente não pode seguir sem ninguém para desistir dela.
+    await dropDeletionRequestsBy(target.id);
   } else {
     await db.update(users).set({ suspendedAt: null, suspendedReason: null }).where(eq(users.id, target.id));
   }
@@ -89,10 +93,10 @@ export async function revokeUserSessions(id: string): Promise<ActionResult> {
   const admin = await requireAdmin();
   const target = await targetUser(id);
   if (!target) return fail("Conta não encontrada.");
-  const removed = await db.delete(sessions).where(eq(sessions.userId, target.id)).returning({ id: sessions.id });
-  await logAdminAction(admin, "encerrou_sessoes", target.id, { sessoes: removed.length });
+  const removed = await endAllSessions(target.id);
+  await logAdminAction(admin, "encerrou_sessoes", target.id, { sessoes: removed });
   refresh();
-  return done(`${removed.length} ${removed.length === 1 ? "sessão encerrada" : "sessões encerradas"}.`);
+  return done(`${removed} ${removed === 1 ? "sessão encerrada" : "sessões encerradas"}.`);
 }
 
 export async function setUserPlan(id: string, plan: string): Promise<ActionResult> {
@@ -122,7 +126,7 @@ export async function grantPremiumDays(formData: FormData): Promise<ActionResult
 }
 
 export async function setUserRole(id: string, role: "admin" | "user"): Promise<ActionResult<{ activationCode?: string }>> {
-  const admin = await requireAdmin();
+  const admin = await requireAdmin({ recente: true, voltar: accountPath(id) });
   const target = await targetUser(id);
   if (!target) return fail("Conta não encontrada.");
   if (role !== "admin" && role !== "user") return fail("Papel inválido.");
@@ -158,8 +162,7 @@ export async function resendUserVerification(id: string): Promise<ActionResult> 
 /** Confere chave, bloqueio de IP, plano e remetente na Brevo, sem enviar nada. */
 export async function testEmailConnection(): Promise<ActionResult> {
   const admin = await requireAdmin();
-  if (await isRateLimited(`admin-email-check:${admin.id}`, 10, 10, { success: true })) return fail("Muitas verificações seguidas. Aguarde alguns minutos.");
-  await recordAttempt(`admin-email-check:${admin.id}`, true);
+  if (!(await takeSlot(`admin-email-check:${admin.id}`, 10, 10))) return fail("Muitas verificações seguidas. Aguarde alguns minutos.");
   const check = await checkEmailProvider();
   const problems = providerCheckProblems(check);
   if (!check.configured) return fail(problems[0] ?? "O envio de e-mails não está configurado.");
@@ -185,7 +188,7 @@ export async function sendAdminTestEmail(): Promise<ActionResult> {
 const deleteSchema = z.object({ id: zUuid, confirm: z.string().trim().max(200) });
 
 export async function deleteUserAccount(formData: FormData): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireAdmin({ recente: true, voltar: accountPath(formData.get("id")) });
   const parsed = parse(deleteSchema, { id: formData.get("id"), confirm: formData.get("confirm") });
   if (!parsed.ok) return fail(parsed.error);
   const target = await targetUser(parsed.data.id);
@@ -195,6 +198,7 @@ export async function deleteUserAccount(formData: FormData): Promise<ActionResul
   if (parsed.data.confirm.toLowerCase() !== target.email) return fail("Digite o e-mail da conta para confirmar.");
   // Revoga também no Google (as chaves guardadas aqui somem com a conta).
   await disconnectGoogle(target.id).catch(() => {});
+  await dropDeletionRequestsBy(target.id);
   await db.delete(users).where(eq(users.id, target.id));
   await logAdminAction(admin, "excluiu_conta", target.id, { email: maskEmail(target.email) });
   refresh();
@@ -394,11 +398,9 @@ export async function runAiDiagnosticAction(kind: DiagnosticKind): Promise<Actio
   const admin = await requireAdmin();
   const rule = DIAGNOSTIC_RULES[kind];
   if (!rule) return fail("Tipo de diagnóstico desconhecido.");
-  const key = `ia-diagnostico:${kind}`;
-  if (await isRateLimited(key, rule.max, rule.minutes, { success: true })) {
+  if (!(await takeSlot(`ia-diagnostico:${kind}`, rule.max, rule.minutes))) {
     return fail(kind === "completo" ? "O teste completo pode rodar 3 vezes por dia (ele usa a cota gratuita). Tente amanhã." : "Muitos diagnósticos seguidos. Aguarde um pouco.");
   }
-  await recordAttempt(key, true);
   const result = await runAiDiagnostic(kind, "painel");
   await logAdminAction(admin, "diagnostico_ia", null, { tipo: kind, ok: result.ok, neuronios: result.neurons });
   refresh();
@@ -415,7 +417,7 @@ export async function runAiDiagnosticAction(kind: DiagnosticKind): Promise<Actio
  * na auditoria do painel.
  */
 export async function enableExternalAi(formData: FormData): Promise<ActionResult> {
-  const admin = await requireAdmin();
+  const admin = await requireAdmin({ recente: true, voltar: "/admin/sistema" });
   const required = ["termos", "licenca", "privacidade", "menores", "diagnostico", "plano", "protecao_dados"] as const;
   if (required.some((k) => formData.get(k) !== "on")) return fail("Confirme todos os requisitos para liberar a IA externa.");
   const last = await runAiDiagnostic("conexao", "painel");

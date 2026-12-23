@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, ne, or } from "drizzle-orm";
 import { addDays, formatDuration, minutesToTime, timeToMinutes, weekdayOf } from "@/lib/dates";
+import { openRows } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
 import { batchedByRange } from "./batch";
 import {
@@ -44,7 +45,7 @@ export async function getEventsBetween(userId: string, start: string, end: strin
     .select()
     .from(events)
     .where(and(eq(events.userId, userId), lte(events.date, end), or(gte(events.date, start), ne(events.recurrence, "none"))))
-    .orderBy(asc(events.date), asc(events.startTime));
+    .orderBy(asc(events.date), asc(events.startTime), asc(events.createdAt));
   return rows.filter((e) => e.recurrence === "none" || !e.recurrenceUntil || e.recurrenceUntil >= start);
 }
 
@@ -64,16 +65,19 @@ export async function getActivePlans(userId: string): Promise<WorkoutPlan[]> {
     .select()
     .from(workoutPlans)
     .where(and(eq(workoutPlans.userId, userId), eq(workoutPlans.isActive, true)))
-    .orderBy(asc(workoutPlans.sortOrder));
+    .orderBy(asc(workoutPlans.sortOrder), asc(workoutPlans.createdAt));
 }
 
 const restDaysByRange = batchedByRange(
-  (userId: string, start: string, end: string) =>
-    db
-      .select()
-      .from(restDays)
-      .where(and(eq(restDays.userId, userId), gte(restDays.date, start), lte(restDays.date, end)))
-      .orderBy(asc(restDays.date)),
+  async (userId: string, start: string, end: string) =>
+    openRows(
+      userId,
+      await db
+        .select()
+        .from(restDays)
+        .where(and(eq(restDays.userId, userId), gte(restDays.date, start), lte(restDays.date, end)))
+        .orderBy(asc(restDays.date)),
+    ),
   (row) => row.date,
 );
 
@@ -123,7 +127,9 @@ export async function getAgendaRange(
     db
       .select()
       .from(tasks)
-      .where(and(eq(tasks.userId, userId), isNull(tasks.completedAt), isNotNull(tasks.dueDate), gte(tasks.dueDate, start), lte(tasks.dueDate, end))),
+      .where(and(eq(tasks.userId, userId), isNull(tasks.completedAt), isNotNull(tasks.dueDate), gte(tasks.dueDate, start), lte(tasks.dueDate, end)))
+      // Sem ordem definida, a conversão dos textos cifrados (que regrava as linhas) embaralharia a lista.
+      .orderBy(asc(tasks.createdAt)),
     includeMeals
       ? db.select().from(meals).where(and(eq(meals.userId, userId), gte(meals.date, start), lte(meals.date, end)))
       : Promise.resolve([]),

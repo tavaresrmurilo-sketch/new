@@ -4,7 +4,7 @@ import { maskEmail } from "@/lib/auth/pending-email";
 import { deliveryFromEvents, isFreeMailbox } from "@/lib/email/delivery-state";
 import { classifyBrevoError, classifyNetworkError, classifyResendError, failureLogText, isDuplicateOfAcceptedSend, sanitizeProviderMessage } from "@/lib/email/errors";
 import { isTestRecipient } from "@/lib/email/send";
-import { existingAccountEmail, firstName, guardianEmail, passwordChangedEmail, passwordResetEmail, testEmail, verificationEmail } from "@/lib/email/templates";
+import { accessNoticeEmail, confirmationCodeEmail, firstName, guardianEmail, passwordChangedEmail, passwordResetEmail, testEmail, verificationEmail } from "@/lib/email/templates";
 import { brevoKeyKind, emailConfig, emailFromVariable } from "@/lib/env";
 
 const saved = { ...process.env };
@@ -203,7 +203,15 @@ describe("aparência dos e-mails (identidade do app)", () => {
     process.env.APP_URL = "https://app.test";
     const mails = [
       verificationEmail("Ana", "https://app.test/v?token=1"),
-      existingAccountEmail("https://app.test/entrar", "https://app.test/recuperar-senha"),
+      confirmationCodeEmail("123456", "https://app.test/ajustes#seguranca"),
+      accessNoticeEmail({
+        subject: "Aparelho novo autorizado no painel",
+        did: "Ana autorizou um aparelho novo a entrar no painel",
+        when: "22/12/2026, 14:05",
+        device: "iPhone (iOS 26.1) · Safari",
+        button: { label: "Não reconheço: ver aparelhos", url: "https://app.test/admin/dispositivos" },
+        ifNot: "Se ninguém da equipe fez isso, revogue os aparelhos.",
+      }),
       passwordResetEmail("Bia", "https://app.test/r?token=2"),
       passwordChangedEmail("Caio", "17/12/2026 10:00", "https://app.test/recuperar-senha"),
       guardianEmail("Duda", "https://app.test/responsavel?token=3"),
@@ -215,8 +223,10 @@ describe("aparência dos e-mails (identidade do app)", () => {
       expect(m.text.length).toBeGreaterThan(80);
       expect(m.html).not.toMatch(/undefined|null/);
     }
-    expect(mails[1]!.html).toContain('href="https://app.test/recuperar-senha"');
-    expect(mails[1]!.text).toContain("Esqueceu a senha? Criar uma nova senha: https://app.test/recuperar-senha");
+    // O código de confirmação não se confunde com o de acesso, e o aviso diz o que, quando e onde.
+    expect(mails[1]!.subject).toBe("123456 é o código para confirmar a mudança na sua conta");
+    expect(mails[1]!.text).toMatch(/não serve para entrar na conta/);
+    expect(mails[2]!.text).toContain("Ana autorizou um aparelho novo a entrar no painel em 22/12/2026, 14:05, em iPhone (iOS 26.1) · Safari.");
   });
 });
 

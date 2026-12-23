@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { db } from "@/lib/db";
 import { adminAuditLog } from "@/lib/db/schema";
+import { logAdminView } from "@/lib/admin/audit";
 import { requireAdmin } from "@/lib/admin/auth";
 
 export const metadata: Metadata = { title: "Auditoria" };
@@ -14,7 +15,7 @@ const PAGE_SIZE = 50;
 
 export default async function AdminAuditPage({ searchParams }: PageProps<"/admin/auditoria">) {
   // A checagem fica na própria página (o layout pode não rodar de novo numa navegação).
-  await requireAdmin();
+  await logAdminView(await requireAdmin(), "viu_auditoria");
   const sp = await searchParams;
   const page = Math.max(1, Number(typeof sp.p === "string" ? sp.p : 1) || 1);
   const [rows, [total]] = await Promise.all([
@@ -25,7 +26,7 @@ export default async function AdminAuditPage({ searchParams }: PageProps<"/admin
   const fmt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "medium", timeZone: "America/Sao_Paulo" });
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Administração" title="Auditoria" subtitle="Toda ação administrativa fica registrada: quem fez, quando e em qual conta." />
+      <PageHeader eyebrow="Administração" title="Auditoria" subtitle="Toda ação, consulta a dados de pessoas e tentativa recusada fica registrada: quem, quando e em qual conta." />
       <Card className="overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] text-sm">

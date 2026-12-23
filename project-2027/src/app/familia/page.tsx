@@ -1,15 +1,18 @@
 import { ChevronRight, Download, HeartHandshake, TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { logoutEverywhere } from "@/app/(app)/ajustes/actions";
+import { DeleteAccountForm, PasswordForm } from "@/app/(app)/ajustes/_components/security-forms";
 import { Badge } from "@/components/ui/badge";
-import { buttonClasses } from "@/components/ui/button";
+import { Button, buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { ActionButton, ConfirmButton } from "@/components/ui/confirm-button";
+import { ActionButton } from "@/components/ui/confirm-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader, SectionTitle } from "@/components/ui/page-header";
-import { requireUser } from "@/lib/auth/session";
+import { needsEmailCode } from "@/lib/auth/identity";
+import { getSession, requireUser } from "@/lib/auth/session";
 import { linkedTeens } from "@/lib/family/service";
-import { deleteGuardianAccountAction, startUsingAppAction } from "./actions";
+import { startUsingAppAction } from "./actions";
 import { PrivacyNote } from "./_components/privacy-note";
 
 export const metadata: Metadata = { title: "Início" };
@@ -18,7 +21,8 @@ const dateOnly = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone
 
 export default async function FamilyHomePage() {
   const user = await requireUser();
-  const teens = await linkedTeens(user.id);
+  const [teens, session] = await Promise.all([linkedTeens(user.id), getSession()]);
+  const needsCode = session ? needsEmailCode(session) : false;
   return (
     <div>
       <PageHeader
@@ -78,6 +82,17 @@ export default async function FamilyHomePage() {
               </ActionButton>
             </div>
             <div className="border-t border-line pt-5">
+              <p className="text-sm font-semibold text-fg">Senha e aparelhos</p>
+              <div className="mt-3 max-w-xl">
+                <PasswordForm passwordSet={user.passwordSet} needsCode={needsCode} />
+              </div>
+              <form action={logoutEverywhere} className="mt-3">
+                <Button type="submit" variant="ghost" size="sm">
+                  Sair de todos os aparelhos
+                </Button>
+              </form>
+            </div>
+            <div className="border-t border-line pt-5">
               <p className="text-sm font-semibold text-fg">Seus dados</p>
               <p className="mt-1 text-[13px] leading-relaxed text-muted">Baixe uma cópia dos dados da sua conta (JSON).</p>
               <a href="/api/export" download className={buttonClasses("secondary", "sm", "mt-3")}>
@@ -86,12 +101,11 @@ export default async function FamilyHomePage() {
             </div>
             <div className="border-t border-line pt-5">
               <p className="text-sm font-semibold text-fg">Excluir minha conta de responsável</p>
-              <p className="mt-1 text-[13px] leading-relaxed text-muted">
-                Apaga o seu acesso e encerra os vínculos. A conta do adolescente continua, com as permissões como estão agora.
-              </p>
-              <ConfirmButton action={deleteGuardianAccountAction} variant="danger" size="sm" className="mt-3" confirmLabel="Toque de novo para excluir">
-                Excluir minha conta
-              </ConfirmButton>
+              <div className="mt-1 max-w-xl">
+                <DeleteAccountForm passwordSet={user.passwordSet} needsCode={needsCode} confirmMessage="Excluir a sua conta de responsável? Isso não pode ser desfeito.">
+                  Apaga o seu acesso e encerra os vínculos. A conta do adolescente continua, com as permissões como estão agora.
+                </DeleteAccountForm>
+              </div>
             </div>
           </Card>
         </>

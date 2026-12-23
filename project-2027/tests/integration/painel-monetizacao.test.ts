@@ -6,8 +6,8 @@ import { checkIncidents } from "@/lib/admin/incidents";
 import { markRunningRelease, publicNews } from "@/lib/admin/releases";
 import { db } from "@/lib/db";
 import { appReleases, coupons, errorLog, featureFlags, incidents, notifications, planEntitlements, subscriptionEvents, users } from "@/lib/db/schema";
-import { expirePremium, monetizationMetrics, planMatrix, planStatus } from "@/lib/monetization";
-import { actAs, createUser, form, type TestUser, makeAdmin } from "./helpers";
+import { expirePremium, monetizationMetrics, planMatrix, planStatus, redeemCoupon, startTrial } from "@/lib/monetization";
+import { actAs, burst, createUser, form, type TestUser, makeAdmin } from "./helpers";
 
 vi.mock("web-push", () => ({ setVapidDetails: () => {}, sendNotification: async () => ({ statusCode: 201 }) }));
 
@@ -73,6 +73,17 @@ describe("monetização sem cobrança", () => {
     expect(await redeemCouponAction(form({ code: "ENCERRADO" }))).toMatchObject({ ok: false, error: "Cupom inválido ou encerrado." });
   });
 
+  it("pedidos simultâneos não rendem mais de um teste gratuito nem passam do limite do cupom", async () => {
+    const [caio, duda] = [await createUser(), await createUser()];
+    const trials = await burst(12, () => startTrial(caio.id));
+    expect(trials.filter((r) => r.ok)).toHaveLength(1);
+    expect(await db.$count(subscriptionEvents, and(eq(subscriptionEvents.userId, caio.id), eq(subscriptionEvents.event, "teste_iniciado")))).toBe(1);
+    actAs(admin);
+    expect(await adminCreateCoupon(form({ code: "UMAVAGA", description: "Rajada", premiumDays: "5", maxRedemptions: "1" }))).toMatchObject({ ok: true });
+    const redeemed = await burst(12, (i) => redeemCoupon((i % 2 ? caio : duda).id, "UMAVAGA"));
+    expect(redeemed.filter((r) => r.ok)).toHaveLength(1);
+  });
+
   it("benefício com prazo vence sozinho e volta para o Free; o histórico fica registrado", async () => {
     actAs(admin);
     expect(await grantPremiumDays(form({ id: bia.id, days: "3" }))).toMatchObject({ ok: true });
@@ -120,7 +131,8 @@ describe("painel: incidentes e versões", () => {
     expect(await db.select().from(incidents).where(and(eq(incidents.kind, "erros"), isNull(incidents.resolvedAt)))).toHaveLength(1);
     await db.delete(errorLog).where(eq(errorLog.source, "teste"));
     expect((await checkIncidents()).resolved).toBeGreaterThanOrEqual(1);
-    expect(await db.select().from(incidents).where(isNull(incidents.resolvedAt))).toEqual([]);
+    // O lembrete de cópias de segurança só fecha quando elas existem (ver copias.test.ts).
+    expect((await db.select().from(incidents).where(isNull(incidents.resolvedAt))).filter((i) => i.kind !== "copias")).toEqual([]);
   });
 
   it("versão registrada no build: marcada no ar e com novidades visíveis só depois de escritas", async () => {

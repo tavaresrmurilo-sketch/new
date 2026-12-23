@@ -13,7 +13,7 @@ import { assistantMode } from "./engine";
 import { identifyFoodsInPhoto } from "./food-photo";
 import { generateRecipeDrafts } from "./nutrition";
 import { requestChat, runOpenAiTurn } from "./openai";
-import { AiQuotaError, quotaToday, UsageMeter, type UsageNumbers } from "./quota";
+import { quotaToday, UsageMeter, type UsageNumbers } from "./quota";
 import { NEURON_PRICES, PAID_ONLY_MODELS } from "./quota-math";
 import { validateAiRecipe } from "./recipe-validation";
 import { screenMessage } from "./safety";
@@ -52,7 +52,7 @@ async function cfGet(path: string, token: string): Promise<{ status: number; bod
     const body = (await res.json().catch(() => null)) as CfBody;
     return { status: res.status, body, ms: Date.now() - started };
   } catch (err) {
-    return { status: 0, body: null, ms: Date.now() - started, error: err instanceof Error ? err.message : String(err) };
+    return { status: 0, body: null, ms: Date.now() - started, error: safeErrorMessage(err) };
   }
 }
 
@@ -204,7 +204,7 @@ async function quickStep(): Promise<AiDiagnosticStep> {
       detail: `“${short(text, 160)}” · ${meter.totals.inputTokens} tokens de entrada, ${meter.totals.outputTokens} de saída.`,
     };
   } catch (err) {
-    return { key: "conversa_curta", label: "Resposta curta em português", ok: false, latencyMs: Date.now() - started, detail: err instanceof Error ? err.message : String(err) };
+    return { key: "conversa_curta", label: "Resposta curta em português", ok: false, latencyMs: Date.now() - started, detail: safeErrorMessage(err) };
   }
 }
 
@@ -246,6 +246,7 @@ function fictitiousContext(): ToolContext {
     limitations: null,
     weightKg: null,
     heightCm: null,
+    body: null,
     uiPrefs: {},
     aiEnabled: true,
     aiConsentAt: new Date(),
@@ -308,7 +309,7 @@ async function conversationStep(
     const verdict = check({ text: result.text, calls: log.calls, proposals: log.proposals, redacted });
     return { key, label, ok: verdict.ok, latencyMs: Date.now() - started, neurons: meter.totals.neurons, detail: verdict.detail };
   } catch (err) {
-    return { key, label, ok: false, latencyMs: Date.now() - started, neurons: meter.totals.neurons, detail: err instanceof Error ? short(err.message) : String(err) };
+    return { key, label, ok: false, latencyMs: Date.now() - started, neurons: meter.totals.neurons, detail: short(safeErrorMessage(err)) };
   }
 }
 
@@ -321,7 +322,7 @@ async function measured(key: string, label: string, run: () => Promise<{ ok: boo
     return { key, label, ok: r.ok, latencyMs: Date.now() - started, neurons: Math.max(0, (await quotaToday()).global.used - before), detail: r.detail };
   } catch (err) {
     const neurons = Math.max(0, (await quotaToday()).global.used - before);
-    return { key, label, ok: false, latencyMs: Date.now() - started, neurons, detail: err instanceof AiQuotaError || err instanceof Error ? short(err.message) : String(err) };
+    return { key, label, ok: false, latencyMs: Date.now() - started, neurons, detail: short(safeErrorMessage(err)) };
   }
 }
 

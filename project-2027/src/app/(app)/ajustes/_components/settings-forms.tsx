@@ -1,7 +1,5 @@
 "use client";
 
-import { Eye, EyeOff } from "lucide-react";
-import { useState } from "react";
 import { FoodPicker } from "@/components/features/food-picker";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Checkbox, ChipGroup, Field, Input, Segmented, Select, Textarea, Toggle } from "@/components/ui/field";
@@ -14,8 +12,6 @@ import { ACTIVITIES, goalsForAge, LEVELS, MAX_GOALS, PLACES } from "@/lib/profil
 import { THEME_OPTIONS, type ThemeChoice } from "@/lib/theme";
 import { EQUIPMENT_OPTIONS } from "@/lib/training/equipment";
 import {
-  changePassword,
-  deleteAccount,
   redeemCouponAction,
   resendGuardianEmail,
   setThemeAction,
@@ -238,43 +234,6 @@ export function FoodForm({
   );
 }
 
-function PasswordInput({ id, name, label, autoComplete }: { id: string; name: string; label: string; autoComplete: string }) {
-  const [visible, setVisible] = useState(false);
-  return (
-    <Field label={label} htmlFor={id}>
-      <div className="relative">
-        <Input id={id} name={name} type={visible ? "text" : "password"} required maxLength={128} autoComplete={autoComplete} className="pr-12" />
-        <button
-          type="button"
-          onClick={() => setVisible((v) => !v)}
-          className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-dim hover:text-fg"
-          aria-label={visible ? "Ocultar senha" : "Mostrar senha"}
-        >
-          {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-        </button>
-      </div>
-    </Field>
-  );
-}
-
-export function PasswordForm({ passwordSet = true }: { passwordSet?: boolean }) {
-  return (
-    <ActionForm action={changePassword} resetOnSuccess className="space-y-4">
-      {passwordSet ? (
-        <PasswordInput id="pw-current" name="current" label="Senha atual" autoComplete="current-password" />
-      ) : (
-        <p className="text-sm leading-relaxed text-muted">Sua conta foi criada com o Google. Crie uma senha para também poder entrar com e-mail e senha.</p>
-      )}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <PasswordInput id="pw-next" name="next" label="Nova senha" autoComplete="new-password" />
-        <PasswordInput id="pw-confirm" name="confirm" label="Confirmar nova senha" autoComplete="new-password" />
-      </div>
-      <p className="text-xs text-dim">Mínimo de 8 caracteres, com letras e números. Os outros aparelhos serão desconectados.</p>
-      <SubmitButton>{passwordSet ? "Alterar senha" : "Criar senha"}</SubmitButton>
-    </ActionForm>
-  );
-}
-
 export function GuardianEmailForm({ current }: { current: string | null }) {
   return (
     <ActionForm action={resendGuardianEmail} className="space-y-3">
@@ -287,30 +246,6 @@ export function GuardianEmailForm({ current }: { current: string | null }) {
     </ActionForm>
   );
 }
-
-export function DeleteAccountForm({ passwordSet = true }: { passwordSet?: boolean }) {
-  return (
-    <ActionForm action={deleteAccount} className="space-y-4" confirmMessage="Excluir a conta e todos os dados? Isso não pode ser desfeito.">
-      <p className="text-sm leading-relaxed text-muted">
-        Apaga permanentemente perfil, treinos, refeições, hidratação, sono, hábitos, agenda e conversas com o assistente. Baixe uma cópia dos seus dados antes, se quiser guardar.
-      </p>
-      <Field label="Digite EXCLUIR para confirmar" htmlFor="del-confirm">
-        <Input id="del-confirm" name="confirmation" required autoComplete="off" autoCapitalize="characters" />
-      </Field>
-      {passwordSet ? (
-        <PasswordInput id="del-password" name="password" label="Sua senha" autoComplete="current-password" />
-      ) : (
-        <Field label="Digite o e-mail da conta" htmlFor="del-email">
-          <Input id="del-email" name="email" type="email" inputMode="email" required autoComplete="off" />
-        </Field>
-      )}
-      <SubmitButton variant="danger" className="w-full">
-        Excluir minha conta
-      </SubmitButton>
-    </ActionForm>
-  );
-}
-
 
 export function AssistantForm({
   aiEnabled,

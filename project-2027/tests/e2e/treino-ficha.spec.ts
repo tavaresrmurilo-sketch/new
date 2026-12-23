@@ -139,19 +139,26 @@ test.describe("Ficha do instrutor", () => {
     await page.getByRole("button", { name: "Voltar" }).click();
   });
 
-  test("importar PDF: o texto do arquivo vira a mesma revisão", async ({ page, browser }) => {
+  test("importar PDF: lido no próprio aparelho (até 4 MB), sem enviar o arquivo; vira a mesma revisão", async ({ page, browser }) => {
     test.setTimeout(120_000);
     const render = await browser.newPage();
     await render.setContent(`<body style="font:14px Arial"><h2>TREINO Z - Costas</h2><p>Puxada frontal 4x10 50kg desc 60s</p><p>Remada baixa na polia 3x12 45kg</p></body>`);
-    const pdf = await render.pdf({ format: "A4" });
+    const small = await render.pdf({ format: "A4" });
     await render.close();
+    // Um PDF real de academia passa fácil de 1 MB por causa das imagens: completa até uns 3 MB.
+    const pdf = Buffer.concat([small, Buffer.from(`\n%${"x".repeat(3_000_000)}\n`)]);
 
     await startImport(page);
     await page.getByRole("button", { name: /Arquivo PDF/ }).click();
     const chooser = page.waitForEvent("filechooser");
     await page.getByText("Escolher PDF (até 4 MB)").click();
+    const sent: string[] = [];
+    page.on("request", (r) => {
+      if (r.method() !== "GET" && Number(r.headers()["content-length"] ?? r.postDataBuffer()?.length ?? 0) > 10_000) sent.push(r.url());
+    });
     await (await chooser).setFiles({ name: "ficha.pdf", mimeType: "application/pdf", buffer: pdf });
     await expect(page.getByText(/Confira antes de salvar/)).toBeVisible({ timeout: 60_000 });
+    expect(sent, "o arquivo não sai do aparelho").toEqual([]);
     const sheet = page.getByRole("region", { name: "Ficha Treino Z" });
     await expect(sheet.getByLabel("Exercício 1 da Treino Z")).toHaveValue("Puxada frontal");
     await expect(sheet.getByLabel("Carga de Puxada frontal")).toHaveValue("50");

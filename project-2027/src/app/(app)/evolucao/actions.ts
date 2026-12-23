@@ -2,8 +2,10 @@
 
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
+import { countText } from "@/lib/action-quota";
 import { done, fail, parse, revalidateApp, type ActionResult } from "@/lib/actions";
-import { getContext } from "@/lib/context";
+import { getActionContext } from "@/lib/context";
+import { sealFor } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
 import { goals, journalEntries, personalRecords } from "@/lib/db/schema";
 import { GOAL_CATEGORIES, PR_CATEGORIES } from "@/lib/labels";
@@ -15,7 +17,7 @@ import { formToObject, splitList, zDate, zOptionalDate, zOptionalNumber, zOption
  */
 
 async function uid() {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   return user.id;
 }
 
@@ -66,6 +68,7 @@ export async function createGoal(formData: FormData): Promise<ActionResult> {
   const userId = await uid();
   const parsed = parse(goalSchema, formToObject(formData));
   if (!parsed.ok) return fail(parsed.error);
+  await countText(userId, parsed.data.description);
   await db.insert(goals).values({ userId, ...parsed.data });
   revalidateApp();
   return done("Meta criada. Bora!");
@@ -77,6 +80,7 @@ export async function updateGoal(formData: FormData): Promise<ActionResult> {
   if (!id.ok) return fail(id.error);
   const parsed = parse(goalSchema, formToObject(formData));
   if (!parsed.ok) return fail(parsed.error);
+  await countText(userId, parsed.data.description);
   const updated = await db
     .update(goals)
     .set(parsed.data)
@@ -135,14 +139,16 @@ export async function saveJournal(formData: FormData): Promise<ActionResult> {
   const userId = await uid();
   const parsed = parse(journalSchema, formToObject(formData));
   if (!parsed.ok) return fail(parsed.error);
+  await countText(userId, parsed.data.content);
   const id = formData.get("id");
+  const seal = sealFor(userId);
   const values = {
     date: parsed.data.date,
-    title: parsed.data.title,
-    content: parsed.data.content,
+    title: seal(parsed.data.title),
+    content: seal(parsed.data.content),
     mood: parsed.data.mood === null ? null : Math.round(parsed.data.mood),
     energy: parsed.data.energy === null ? null : Math.round(parsed.data.energy),
-    tags: splitList(parsed.data.tags, 8).map((t) => t.toLowerCase().replace(/^#/, "").slice(0, 24)),
+    tags: seal(splitList(parsed.data.tags, 8).map((t) => t.toLowerCase().replace(/^#/, "").slice(0, 24))),
   };
   if (typeof id === "string" && id) {
     const idParsed = parse(zUuid, id);

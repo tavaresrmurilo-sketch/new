@@ -9,11 +9,13 @@ import { Button, buttonClasses, LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ActionButton, ConfirmButton } from "@/components/ui/confirm-button";
 import { PageHeader } from "@/components/ui/page-header";
-import { getSession } from "@/lib/auth/session";
+import { needsEmailCode, RECENT_LOGIN_MINUTES } from "@/lib/auth/identity";
+import { getSession, liveSession } from "@/lib/auth/session";
 import { getContext } from "@/lib/context";
 import { db } from "@/lib/db";
 import { notificationLog, oauthAccounts, sessions, users } from "@/lib/db/schema";
-import { and, desc, eq, gt } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
+import { bodyOf } from "@/lib/health-numbers";
 import { countSubscriptions, vapidPublicKey } from "@/lib/push";
 import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
@@ -32,17 +34,16 @@ import {
   AssistantForm,
   BasicsForm,
   CouponRedeemForm,
-  DeleteAccountForm,
   FoodForm,
   GoalsForm,
   GoogleForm,
   GuardianEmailForm,
   MilestoneForm,
   NotificationPrefsForm,
-  PasswordForm,
   RoutineForm,
   ThemeForm,
 } from "./_components/settings-forms";
+import { DeleteAccountForm, PasswordForm } from "./_components/security-forms";
 import { googleLoginAvailable } from "@/lib/auth/google-login";
 import { emailAvailable } from "@/lib/email/send";
 import { ADULT_AGE } from "@/lib/profile-options";
@@ -50,6 +51,7 @@ import { getGoogleAccount, googleAvailable } from "@/lib/google";
 import { listActiveShareLinks, MAX_ACTIVE_LINKS } from "@/lib/share-links";
 import { formatMinutes, maskGuardianEmail, MAX_GUARDIANS } from "@/lib/family/rules";
 import { FAMILY_EVENT_LABEL, familyEventDetail, guardianLinkCount, teenFamilyView } from "@/lib/family/service";
+import { pick } from "@/lib/validation";
 
 export const metadata: Metadata = { title: "Ajustes" };
 
@@ -148,22 +150,25 @@ const GOOGLE_STATUS: Record<string, { tone: "ok" | "warn"; text: string }> = {
 
 export default async function SettingsPage({ searchParams }: PageProps<"/ajustes">) {
   const sp = await searchParams;
-  const googleStatus = typeof sp.google === "string" ? GOOGLE_STATUS[sp.google] : undefined;
+  const googleStatus = pick(GOOGLE_STATUS, sp.google);
   const googleLoginStatus =
     sp.google_login === "vinculado"
       ? { tone: "ok" as const, text: "Conta Google vinculada. Agora você pode entrar com o Google." }
       : sp.google_login === "em_uso"
         ? { tone: "warn" as const, text: "Esta conta Google já está vinculada a outra conta do PROJECT 2027." }
-        : undefined;
+        : sp.google_login === "confirmar"
+          ? { tone: "warn" as const, text: `Para vincular um Google com outro e-mail, confirme que é você: saia, entre de novo e vincule em até ${RECENT_LOGIN_MINUTES} minutos.` }
+          : undefined;
   const { user, profile, age, today } = await getContext();
   const aiMode = await assistantMode(profile, age);
   const aiCfg = aiConfig();
   const aiQuota = aiMode.mode === "ia" && aiCfg?.provider === "cloudflare" ? await quotaToday(user.id) : null;
   const current = await getSession();
+  const needsCode = current !== null && needsEmailCode(current) && emailAvailable();
   const devices = await db
     .select({ id: sessions.id, userAgent: sessions.userAgent, lastSeenAt: sessions.lastSeenAt, createdAt: sessions.createdAt, method: sessions.method })
     .from(sessions)
-    .where(and(eq(sessions.userId, user.id), gt(sessions.expiresAt, new Date())))
+    .where(and(eq(sessions.userId, user.id), liveSession()))
     .orderBy(desc(sessions.lastSeenAt));
   const when = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: profile.timezone });
   // Plano para as pessoas: só com a funcionalidade "monetizacao" ligada no painel (padrão: escondido).
@@ -226,7 +231,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
 
       <div className="space-y-4">
         <Section id="perfil" title="Perfil">
-          <BasicsForm defaults={{ name: user.name, email: user.email, birthDate: user.birthDate, timezone: profile.timezone, weightKg: profile.weightKg, heightCm: profile.heightCm }} minor={minor} />
+          <BasicsForm defaults={{ name: user.name, email: user.email, birthDate: user.birthDate, timezone: profile.timezone, ...bodyOf(user.id, profile) }} minor={minor} />
           {(mailOn || account?.emailVerifiedAt) && (
             <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-line pt-5">
               {account?.emailVerifiedAt ? (
@@ -389,7 +394,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
         <Section id="objetivos" title="Objetivos e atividade física" description="Personalizam o painel, as sugestões de refeição, os planos de treino e o assistente.">
           <GoalsForm
             age={age}
-            defaults={{ goals: profile.goals, experienceLevel: profile.experienceLevel, trainingPlace: profile.trainingPlace, activities: profile.activities, limitations: profile.limitations, equipment: profile.equipment }}
+            defaults={{ goals: profile.goals, experienceLevel: profile.experienceLevel, trainingPlace: profile.trainingPlace, activities: profile.activities, limitations: profile.limitations?.open(user.id) ?? null, equipment: profile.equipment }}
           />
         </Section>
 
@@ -651,7 +656,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
         </Section>
 
         <Section id="seguranca" title="Segurança">
-          <PasswordForm passwordSet={user.passwordSet} />
+          <PasswordForm passwordSet={user.passwordSet} needsCode={needsCode} />
           {(googleLoginAvailable() || googleLink) && (
             <div className="mt-8 border-t border-line pt-6">
               <h3 className="text-[15px] font-semibold text-fg">Entrar com Google</h3>
@@ -660,7 +665,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
                   <p className="text-sm text-muted">
                     Vinculado a <strong className="text-fg">{googleLink.email}</strong> desde {dateOnly.format(googleLink.createdAt)}
                   </p>
-                  {user.passwordSet && (
+                  {(user.passwordSet || mailOn) && (
                     <ConfirmButton action={unlinkGoogleLogin} size="sm" confirmLabel="Desvincular?">
                       Desvincular
                     </ConfirmButton>
@@ -757,7 +762,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
           <details className="group mt-6 rounded-2xl border border-danger/30 bg-danger/5">
             <summary className="cursor-pointer list-none px-4 py-3 text-sm font-semibold text-danger marker:content-none">Excluir conta</summary>
             <div className="border-t border-danger/20 px-4 pb-4 pt-3">
-              <DeleteAccountForm passwordSet={user.passwordSet} />
+              <DeleteAccountForm passwordSet={user.passwordSet} needsCode={needsCode} />
             </div>
           </details>
         </Section>

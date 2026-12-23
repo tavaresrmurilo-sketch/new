@@ -6,6 +6,7 @@ import { aiConfig, type AiConfig } from "@/lib/env";
 import type { ParsedSheet } from "@/lib/training/sheet-parser";
 import { cleanLoad, cleanReps, MAX_SETS } from "@/lib/training/set-scheme";
 import { recordApiUsage } from "@/lib/usage";
+import { AiMessageError } from "./errors";
 import { parseImageDataUrl } from "./food-photo";
 import { imageDataUrl, stripImageMetadata } from "./image-metadata";
 import { requestJson } from "./openai";
@@ -81,7 +82,7 @@ async function viaAnthropic(config: AiConfig, image: { mediaType: "image/jpeg" |
     ],
     output_config: { format: zodOutputFormat(SheetOutput), effort: config.effort },
   });
-  if (message.stop_reason === "refusal") throw new Error("A IA recusou a imagem.");
+  if (message.stop_reason === "refusal") throw new AiMessageError("A IA recusou a imagem.");
   return message.parsed_output;
 }
 
@@ -119,21 +120,21 @@ async function viaOpenAi(config: AiConfig, dataUrl: string, userId: string | nul
 
 export async function readSheetImage(dataUrl: string, userId: string | null): Promise<{ sheets: ParsedSheet[]; note: string }> {
   const image = parseImageDataUrl(dataUrl);
-  if (!image) throw new Error("Imagem inválida. Use JPG, PNG ou WebP.");
+  if (!image) throw new AiMessageError("Imagem inválida. Use JPG, PNG ou WebP.");
   // Sem metadados (localização do GPS, aparelho, data) no que vai para o provedor.
   const clean = imageDataUrl(image.mediaType, stripImageMetadata(image.mediaType, image.data));
   const config = aiConfig();
-  if (!config) throw new Error("A IA não está configurada.");
+  if (!config) throw new AiMessageError("A IA não está configurada.");
   await recordApiUsage("ia", "fichas");
   try {
     const raw = config.provider === "anthropic" ? await viaAnthropic(config, { ...image, data: clean.split(",")[1]! }) : await viaOpenAi(config, clean, userId);
     const parsed = SheetOutput.safeParse(raw);
-    if (!parsed.success) throw new Error("A IA não devolveu a ficha no formato esperado.");
+    if (!parsed.success) throw new AiMessageError("A IA não devolveu a ficha no formato esperado.");
     return { sheets: toParsed(parsed.data), note: parsed.data.note.slice(0, 200) };
   } catch (err) {
-    if (err instanceof Anthropic.AuthenticationError) throw new Error("A chave da API foi recusada.");
-    if (err instanceof Anthropic.RateLimitError) throw new Error("Limite de uso da IA atingido. Tente mais tarde.");
-    if (err instanceof Anthropic.APIError) throw new Error("A IA está indisponível no momento.");
+    if (err instanceof Anthropic.AuthenticationError) throw new AiMessageError("A chave da API foi recusada.");
+    if (err instanceof Anthropic.RateLimitError) throw new AiMessageError("Limite de uso da IA atingido. Tente mais tarde.");
+    if (err instanceof Anthropic.APIError) throw new AiMessageError("A IA está indisponível no momento.");
     throw err;
   }
 }

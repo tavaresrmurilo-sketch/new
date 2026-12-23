@@ -44,7 +44,24 @@ async function load(): Promise<Map<string, boolean>> {
 /** Valor atual da flag (cache de 30 s por instância). */
 export async function isEnabled(key: FlagKey): Promise<boolean> {
   const values = await load();
+  if (key === "cadastro" && values.get(STORAGE_BRAKE)) return false;
   return values.get(key) ?? FLAGS[key].default;
+}
+
+/**
+ * Freio de espaço: o monitoramento liga sozinho quando o banco passa de 90% do plano gratuito e solta
+ * abaixo de 85% (ver admin/incidents.ts). Enquanto está ligado, ninguém cria conta nova e o teto diário de
+ * alterações por conta cai: um abuso não chega a lotar o banco e parar o app para todos.
+ */
+const STORAGE_BRAKE = "freio_de_espaco";
+
+export async function storageBrake(): Promise<boolean> {
+  return (await load()).get(STORAGE_BRAKE) ?? false;
+}
+
+export async function setStorageBrake(enabled: boolean): Promise<void> {
+  cache = null;
+  if ((await storageBrake()) !== enabled) await save(STORAGE_BRAKE, enabled, null);
 }
 
 export async function allFlags(): Promise<Array<{ key: FlagKey; label: string; description: string; enabled: boolean; isDefault: boolean }>> {
@@ -58,12 +75,16 @@ export async function allFlags(): Promise<Array<{ key: FlagKey; label: string; d
   }));
 }
 
-export async function setFlag(key: FlagKey, enabled: boolean, adminId: string): Promise<void> {
+async function save(key: string, enabled: boolean, updatedBy: string | null): Promise<void> {
   await db
     .insert(featureFlags)
-    .values({ key, enabled, updatedBy: adminId, updatedAt: new Date() })
-    .onConflictDoUpdate({ target: featureFlags.key, set: { enabled, updatedBy: adminId, updatedAt: new Date() } });
+    .values({ key, enabled, updatedBy, updatedAt: new Date() })
+    .onConflictDoUpdate({ target: featureFlags.key, set: { enabled, updatedBy, updatedAt: new Date() } });
   cache = null;
+}
+
+export function setFlag(key: FlagKey, enabled: boolean, adminId: string): Promise<void> {
+  return save(key, enabled, adminId);
 }
 
 export function resetFlagCache(): void {

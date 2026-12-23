@@ -2,6 +2,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createSupportTicket, replySupportTicket, resolveSupportTicket, saveAppRating } from "@/app/(app)/ajuda/actions";
 import { adminChangeTicketStatus, adminReplyTicket } from "@/app/admin/actions";
+import { openRows } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
 import { appRatings, hydrationLogs, notifications, profiles, pushSubscriptions, supportMessages, supportTickets, users } from "@/lib/db/schema";
 import { HELP_ARTICLES } from "@/lib/help/content";
@@ -91,7 +92,7 @@ describe("central de suporte", () => {
     actAs(bia);
     expect(await replySupportTicket(mine!.id, form({ body: "Intrometido" }))).toMatchObject({ ok: false, error: "Solicitação não encontrada." });
     expect(await resolveSupportTicket(mine!.id)).toMatchObject({ ok: false });
-    expect((await db.select().from(supportMessages).where(eq(supportMessages.ticketId, mine!.id))).some((m) => m.body === "Intrometido")).toBe(false);
+    expect(openRows(ana.id, await db.select().from(supportMessages).where(eq(supportMessages.ticketId, mine!.id))).some((m) => m.body === "Intrometido")).toBe(false);
     // Pessoa comum não usa as ações da equipe.
     await expect(adminReplyTicket(form({ id: mine!.id, body: "Resposta falsa" }))).rejects.toThrow();
   });

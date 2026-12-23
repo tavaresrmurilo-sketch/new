@@ -141,21 +141,6 @@ export function verificationEmail(name: string, url: string): RenderedEmail {
   );
 }
 
-export function existingAccountEmail(loginUrl: string, resetUrl: string): RenderedEmail {
-  return render(
-    "Tentativa de cadastro com seu e-mail",
-    "Alguém tentou criar uma conta com este e-mail. Nenhuma conta nova foi criada.",
-    "Este e-mail já tem uma conta",
-    [
-      { kind: "p", text: "Alguém (talvez você) tentou criar uma conta no PROJECT 2027 com este endereço, mas ele já está cadastrado. Nenhuma conta nova foi criada." },
-      { kind: "button", label: "Entrar na minha conta", url: loginUrl },
-      { kind: "link", before: "Esqueceu a senha?", label: "Criar uma nova senha", url: resetUrl },
-      { kind: "note", text: "Se não foi você, ignore este e-mail. Sua conta continua protegida." },
-    ],
-    FOOTER,
-  );
-}
-
 export function passwordResetEmail(name: string, url: string): RenderedEmail {
   return render(
     "Crie uma nova senha para o PROJECT 2027",
@@ -179,6 +164,39 @@ export function passwordChangedEmail(name: string, when: string, resetUrl: strin
       { kind: "p", text: `A senha da sua conta no PROJECT 2027 foi alterada em ${when}. Por segurança, os outros aparelhos foram desconectados.` },
       { kind: "p", text: "Foi você? Então está tudo certo." },
       { kind: "button", label: "Não fui eu: criar nova senha", url: resetUrl },
+    ],
+    FOOTER,
+  );
+}
+
+/** Código para confirmar uma mudança delicada (criar a senha, excluir a conta) numa conta sem senha. */
+export function confirmationCodeEmail(code: string, url: string): RenderedEmail {
+  return render(
+    `${code} é o código para confirmar a mudança na sua conta`,
+    "Use este código para criar uma senha ou excluir a conta. Ele vale por 10 minutos.",
+    "Confirme que é você",
+    [
+      { kind: "p", text: "Digite este código em Ajustes para criar uma senha ou excluir a sua conta no PROJECT 2027:" },
+      { kind: "code", code },
+      { kind: "small", text: "Ele vale por 10 minutos, só pode ser usado uma vez e não serve para entrar na conta. A equipe do PROJECT 2027 nunca vai pedir este código." },
+      { kind: "note", text: "Não foi você? Alguém está usando a sua conta em um aparelho. Entre em Ajustes › Segurança e toque em “Sair de todos os aparelhos”." },
+      { kind: "button", label: "Ver aparelhos conectados", url },
+    ],
+    FOOTER,
+  );
+}
+
+/** Aviso de mudança no acesso à conta (para a pessoa) ou ao painel (para os administradores). */
+export function accessNoticeEmail(o: { subject: string; did: string; when: string; device: string; button: { label: string; url: string }; ifNot: string }): RenderedEmail {
+  return render(
+    o.subject,
+    `${o.did} em ${o.when}.`,
+    o.subject,
+    [
+      { kind: "p", text: `${o.did} em ${o.when}, em ${o.device}.` },
+      { kind: "p", text: "Foi você ou alguém que você conhece? Então está tudo certo." },
+      { kind: "button", ...o.button },
+      { kind: "note", text: o.ifNot },
     ],
     FOOTER,
   );

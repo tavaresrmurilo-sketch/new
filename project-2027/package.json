@@ -20,7 +20,9 @@
     "vapid": "tsx scripts/generate-vapid.ts",
     "secret": "node -e \"console.log(require('crypto').randomBytes(32).toString('base64'))\"",
     "icons": "tsx scripts/generate-icons.ts",
-    "test:integracao": "vitest run --config vitest.integration.config.mts"
+    "test:integracao": "vitest run --config vitest.integration.config.mts",
+    "chaves:abrir": "tsx scripts/abrir-chaves.ts",
+    "banco:restaurar": "tsx scripts/restaurar-banco.ts"
   },
   "engines": {
     "node": ">=20.9.0"
@@ -37,7 +39,7 @@
     "drizzle-orm": "0.45.4",
     "framer-motion": "15.0.1",
     "lucide-react": "1.88.0",
-    "next": "16.5.0",
+    "next": "16.5.3",
     "pdf-lib": "1.17.1",
     "pg": "8.23.1",
     "qrcode": "^1.5.4",
@@ -66,7 +68,7 @@
     "@types/ws": "8.18.2",
     "drizzle-kit": "0.31.11",
     "eslint": "9.39.5",
-    "eslint-config-next": "16.5.0",
+    "eslint-config-next": "16.5.3",
     "sharp": "0.35.6",
     "tailwindcss": "4.3.5",
     "tsx": "4.23.15",

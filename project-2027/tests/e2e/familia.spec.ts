@@ -154,6 +154,10 @@ test.describe("Painel da família", () => {
       // 8) Pedido de exclusão: confirmação por escrito, aviso ao adolescente e cancelamento.
       await guardian.goto(panelUrl);
       await guardian.fill("#confirm-delete", "EXCLUIR");
+      await guardian.fill("#teen-del-password", "senha-errada-2027");
+      await serverAction(guardian, () => guardian.getByRole("button", { name: "Agendar exclusão" }).click());
+      await expect(toast(guardian, "Senha atual incorreta.")).toBeVisible();
+      await guardian.fill("#teen-del-password", guardianPassword);
       await serverAction(guardian, () => guardian.getByRole("button", { name: "Agendar exclusão" }).click());
       await expect(guardian.getByText(/Exclusão já agendada para/)).toBeVisible();
       await expect(guardian.getByRole("button", { name: "Cancelar exclusão" })).toBeVisible();
@@ -164,6 +168,12 @@ test.describe("Painel da família", () => {
       await expect(toast(guardian, "Exclusão cancelada.")).toBeVisible();
       await teen.reload();
       await expect(notices.getByText(/Seu responsável pediu a exclusão da conta/)).toHaveCount(0);
+
+      // 9) Senha e aparelhos do responsável, no próprio painel.
+      await guardian.goto("/familia");
+      await expect(guardian.getByRole("button", { name: "Alterar senha" })).toBeVisible();
+      await expect(guardian.getByRole("button", { name: "Sair de todos os aparelhos" })).toBeVisible();
+      await shot(guardian, "7-responsavel-senha-aparelhos-exclusao");
 
       expect(errors, "erros não tratados nas páginas").toEqual([]);
     } finally {
@@ -191,8 +201,10 @@ test.describe("Painel da família", () => {
       if (guardianCreated) {
         await cleanup("conta do responsável", async () => {
           await guardian.goto("/familia");
+          await guardian.fill("#del-confirm", "EXCLUIR");
+          await guardian.fill("#del-password", guardianPassword);
+          guardian.once("dialog", (dialog) => dialog.accept());
           await guardian.getByRole("button", { name: "Excluir minha conta" }).click();
-          await guardian.getByRole("button", { name: "Toque de novo para excluir" }).click();
           await guardian.waitForURL(/conta=excluida/, { timeout: 20_000 });
         });
       }

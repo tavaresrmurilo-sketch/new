@@ -16,6 +16,7 @@ const ITEMS = [
   { href: "/admin/auditoria", label: "Auditoria" },
   { href: "/admin/dispositivos", label: "Dispositivos" },
   { href: "/admin/seguranca", label: "Segurança" },
+  { href: "/admin/copias", label: "Cópias" },
 ];
 
 export function AdminNav() {

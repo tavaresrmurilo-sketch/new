@@ -8,10 +8,11 @@ import { sendGuardianRequest } from "@/lib/auth/account-email";
 import { isDisposableEmail } from "@/lib/auth/disposable-domains";
 import { checkFormToken } from "@/lib/auth/form-token";
 import { GOOGLE_SIGNUP_COOKIE, openPendingSignup } from "@/lib/auth/google-login";
-import { canSendCode, discardLoginCode, issueLoginCode, verifyLoginCode } from "@/lib/auth/login-code";
+import { proveEmail } from "@/lib/auth/email-proof";
+import { codeProblem, discardCode, emailKey, issueCode, sendProblem, verifyCode } from "@/lib/auth/login-code";
 import { forgetPendingEmail, maskEmail } from "@/lib/auth/pending-email";
 import { hashPassword } from "@/lib/auth/password";
-import { clientIp, recordAttempt } from "@/lib/auth/rate-limit";
+import { clientIp } from "@/lib/auth/rate-limit";
 import { registrationState } from "@/lib/auth/registration";
 import { createSession } from "@/lib/auth/session";
 import {
@@ -30,12 +31,14 @@ import { isAutomatedTestSignup, isTestAccountEmail } from "@/lib/auth/test-accou
 import { randomToken } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { oauthAccounts, users } from "@/lib/db/schema";
-import { emailAvailable, sendEmail } from "@/lib/email/send";
+import { afterResponse } from "@/lib/after-response";
+import { emailAvailable, newcomersPaused, sendEmail } from "@/lib/email/send";
 import { loginCodeEmail } from "@/lib/email/templates";
 import { appSecret } from "@/lib/env";
 import { isEnabled } from "@/lib/flags";
 import { normalizeReferralCode } from "@/lib/referral-rules";
 import { attachReferral, findReferrer } from "@/lib/referrals";
+import { internalPath } from "@/lib/internal-path";
 import { zEmail } from "@/lib/validation";
 
 /**
@@ -45,15 +48,12 @@ import { zEmail } from "@/lib/validation";
  * altura opcionais e os aceites).
  */
 
-function safeNext(next: unknown): string {
-  if (typeof next !== "string" || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return "/hoje";
-  return next.slice(0, 300);
-}
-
 const GENERIC_BLOCK = "Não foi possível enviar o código agora. Recarregue a página e tente novamente.";
 
+export type CodeRequested = { email: string; masked: string; /** Hoje o código só vai para e-mails que já têm conta. */ onlyAccounts?: boolean };
+
 /** Passo 1: envia o código de 6 dígitos (vale 10 minutos). */
-export async function requestCodeAction(formData: FormData): Promise<ActionResult<{ email: string; masked: string }>> {
+export async function requestCodeAction(formData: FormData): Promise<ActionResult<CodeRequested>> {
   if (!emailAvailable()) return fail("O acesso por código não está disponível no momento. Entre com o Google ou com a sua senha.");
   const ip = await clientIp();
   const honeypot = formData.get("website");
@@ -69,17 +69,19 @@ export async function requestCodeAction(formData: FormData): Promise<ActionResul
 
   // Testes automáticos autenticados (e-mail de teste + segredo) não esbarram no limite por rede.
   const automated = await isAutomatedTestSignup(email);
-  const rateIp = automated ? `teste:${randomToken(8)}` : ip;
-  const check = await canSendCode(email, rateIp);
-  if (!check.ok) {
-    if (check.reason === "aguarde") return fail(`Aguarde ${check.waitSeconds ?? 45} segundos para pedir outro código.`);
-    if (check.reason === "limite_rede") return fail("Muitos pedidos a partir desta rede. Tente novamente mais tarde.");
-    return fail("Muitos códigos pedidos para este e-mail. Use o último que chegou ou tente de novo mais tarde.");
+  const issued = await issueCode(emailKey(email), automated ? `teste:${randomToken(8)}` : ip);
+  if (!issued.ok) return fail(sendProblem(issued));
+  const [account] = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
+  const send = () => sendEmail({ kind: account ? "codigo" : "codigo_novo", to: email, ...loginCodeEmail(issued.code) });
+  // A parte do dia reservada a endereços novos acabou: o código só sai para quem já tem conta. A resposta é a
+  // mesma para todos e vem antes do envio, então nem o texto nem o tempo revelam se há conta.
+  if (await newcomersPaused()) {
+    afterResponse("codigo-de-acesso", send);
+    return done(undefined, { email, masked: maskEmail(email), onlyAccounts: true });
   }
-  const issued = await issueLoginCode(email, rateIp);
-  const sent = await sendEmail({ kind: "codigo", to: email, ...loginCodeEmail(issued.code) });
+  const sent = await send();
   if (!sent.ok) {
-    await discardLoginCode(issued.id);
+    await discardCode(issued.id);
     return fail(
       sent.reason === "daily_limit"
         ? "O envio de códigos atingiu o limite de hoje. Entre com o Google ou com a sua senha, ou tente amanhã."
@@ -94,23 +96,19 @@ export async function verifyCodeAction(formData: FormData): Promise<ActionResult
   const parsed = zEmail.safeParse(formData.get("email"));
   if (!parsed.success) return fail("Informe o e-mail de novo.");
   const email = parsed.data;
-  const ip = await clientIp();
-  const result = await verifyLoginCode(email, formData.get("code"), ip);
-  if (!result.ok) {
-    if (result.reason === "invalido") return fail(`Código incorreto. ${result.remaining === 1 ? "Resta 1 tentativa" : `Restam ${result.remaining} tentativas`} com este código.`);
-    if (result.reason === "bloqueado") return fail("Este código foi bloqueado depois de várias tentativas. Peça um novo.");
-    if (result.reason === "limite") return fail("Muitas tentativas erradas. Aguarde um pouco e peça um novo código.");
-    return fail("Este código expirou ou já foi usado. Peça um novo.");
-  }
+  const result = await verifyCode(emailKey(email), formData.get("code"), await clientIp());
+  if (!result.ok) return fail(codeProblem(result));
 
   const [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
   if (user) {
     if (user.suspendedAt) return fail("Esta conta está suspensa. Fale com o suporte pelo contato da Política de Privacidade.");
-    // O código prova que a pessoa controla o e-mail: a conta fica confirmada.
-    if (!user.emailVerifiedAt) await db.update(users).set({ emailVerifiedAt: new Date() }).where(eq(users.id, user.id));
+    // O código prova que a pessoa controla o e-mail: a conta fica confirmada (ver email-proof.ts).
+    const proof = await proveEmail(user);
     await forgetPendingEmail();
-    await createSession(user.id, "codigo");
-    redirect(safeNext(formData.get("next")));
+    if (proof !== "recomecar") {
+      await createSession(user.id, "codigo");
+      redirect(proof === "acesso_renovado" ? "/hoje?acesso=renovado" : (internalPath(formData.get("next")) ?? "/hoje"));
+    }
   }
 
   // E-mail sem conta: depois do código, já dá para dizer a verdade (é o dono do e-mail).
@@ -177,7 +175,6 @@ export async function completeSignupAction(formData: FormData): Promise<ActionRe
 
   await createStarterProfile(user.id, { birthDate: gate.birthDate, timezone, body });
   if (google) await db.insert(oauthAccounts).values({ userId: user.id, provider: "google", subject: google.sub, email, lastLoginAt: now }).onConflictDoNothing();
-  if (!gate.automatedTest) await recordAttempt(`signup-ok-ip:${ip}`, true);
   if (gate.guardianEmail) await sendGuardianRequest({ id: user.id, name }, gate.guardianEmail);
   if (referrer) await attachReferral({ referredId: user.id, referredEmail: email, code: referralCode, ipHash: ip, isTest: isTestAccountEmail(email) });
   jar.delete(GOOGLE_SIGNUP_COOKIE);

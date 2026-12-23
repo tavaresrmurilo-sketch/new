@@ -42,6 +42,10 @@ export default defineConfig({
         env: {
           DATABASE_URL: E2E.databaseUrl,
           APP_SECRET: "e2e-only-secret-e2e-only-secret-0123456789",
+          // Como em produção depois da conversão: conversas e diário cifrados.
+          DATA_ENCRYPTION_KEY: "ZTJlLWNoYXZlLWRlLWRhZG9zLXNvLXRlc3RlLTAwMDE=",
+          DATA_ENCRYPTION_KEYS_OLD: "",
+          DATA_ENCRYPTION: "ativa",
           SIGNUP_MODE: "aberto",
           SIGNUP_CODE: "",
           EMAIL_PROVIDER: "brevo",

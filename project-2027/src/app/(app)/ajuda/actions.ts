@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { trackFeature } from "@/lib/activity";
 import { done, fail, parse, type ActionResult } from "@/lib/actions";
-import { getContext } from "@/lib/context";
+import { getActionContext } from "@/lib/context";
 import { appVersion } from "@/lib/env";
 import { addPersonMessage, createTicket, resolveTicket, saveRating } from "@/lib/support";
 import { describeDevice, isSupportArea, SUPPORT_KINDS, SUPPORT_LIMITS, type SupportKind } from "@/lib/support-options";
@@ -24,7 +24,7 @@ const ticketSchema = z.object({
 });
 
 export async function createSupportTicket(formData: FormData): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   const parsed = parse(ticketSchema, { kind: formData.get("kind"), subject: formData.get("subject"), body: formData.get("body"), area: formData.get("area") });
   if (!parsed.ok) return fail(parsed.error);
   // Aparelho e navegador só com a permissão da pessoa (ajudam a reproduzir problemas).
@@ -50,7 +50,7 @@ const messageSchema = z
   .max(SUPPORT_LIMITS.bodyMax, { error: `Mensagem com até ${SUPPORT_LIMITS.bodyMax} caracteres.` });
 
 export async function replySupportTicket(ticketId: string, formData: FormData): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   if (!isUuid(ticketId)) return fail("Solicitação não encontrada.");
   const parsed = parse(messageSchema, formData.get("body"));
   if (!parsed.ok) return fail(parsed.error);
@@ -61,7 +61,7 @@ export async function replySupportTicket(ticketId: string, formData: FormData): 
 }
 
 export async function resolveSupportTicket(ticketId: string): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   if (!isUuid(ticketId)) return fail("Solicitação não encontrada.");
   const result = await resolveTicket(user.id, ticketId);
   if (!result.ok) return fail(result.error);
@@ -75,7 +75,7 @@ const ratingSchema = z.object({
 });
 
 export async function saveAppRating(formData: FormData): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   const parsed = parse(ratingSchema, { score: formData.get("score"), comment: formData.get("comment") });
   if (!parsed.ok) return fail(parsed.error);
   await saveRating(user.id, parsed.data.score, parsed.data.comment || null);

@@ -127,6 +127,34 @@ test.describe("Ataques simulados (ambiente de testes)", () => {
     await context.close();
   });
 
+  test("link de login adulterado: depois de entrar, a pessoa continua no app", async ({ browser }) => {
+    const context = await browser.newContext(LOGGED_OUT);
+    const email = `retorno.${Date.now()}@example.com`;
+    const page = await newAccount(context, email);
+    await page.goto("/ajustes#seguranca");
+    await page.fill("#pw-next", "conta-2027-abc");
+    await page.fill("#pw-confirm", "conta-2027-abc");
+    await page.getByRole("button", { name: "Criar senha" }).click();
+    await expect(page.locator("[data-sonner-toast]").getByText(/Senha (criada|definida|alterada|salva)/i)).toBeVisible();
+    await context.close();
+
+    // Textos que o navegador entende como outro site; o último é uma tela do app e continua valendo.
+    for (const [next, expected] of [["/%09/externo.example/entrar", "/hoje"], ["/.//externo.example", "/hoje"], ["/%5Cexterno.example", "/hoje"], ["//externo.example", "/hoje"], ["/agenda", "/agenda"]] as const) {
+      const visit = await browser.newContext(LOGGED_OUT);
+      const tab = await visit.newPage();
+      await tab.route((url) => url.hostname.endsWith("externo.example"), (route) => route.fulfill({ contentType: "text/html", body: "site externo" }));
+      await tab.goto(`/entrar?next=${next}`);
+      await tab.locator("summary", { hasText: "Prefere entrar com a sua senha?" }).click();
+      await tab.fill("#senha-email", email);
+      await tab.fill("#senha-password", "conta-2027-abc");
+      await tab.locator("details").getByRole("button", { name: "Entrar", exact: true }).click();
+      await tab.waitForURL((url) => url.pathname !== "/entrar" || url.origin !== E2E.baseURL);
+      expect(new URL(tab.url()).origin, next).toBe(E2E.baseURL);
+      expect(new URL(tab.url()).pathname, next).toBe(expected);
+      await visit.close();
+    }
+  });
+
   test("roubo de sessão: cookie protegido do JavaScript e inútil depois de sair", async ({ browser }) => {
     const context = await browser.newContext(LOGGED_OUT);
     const page = await newAccount(context, `sessao.${Date.now()}@example.com`);

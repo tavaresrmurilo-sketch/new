@@ -1,17 +1,20 @@
 "use server";
 
+import { eq } from "drizzle-orm";
 import { done, fail, parse, revalidateApp, type ActionResult } from "@/lib/actions";
-import { requireUser } from "@/lib/auth/session";
+import { requireActionUser } from "@/lib/action-quota";
 import { db } from "@/lib/db";
-import { announcementDismissals } from "@/lib/db/schema";
+import { announcementDismissals, announcements } from "@/lib/db/schema";
 import { zUuid } from "@/lib/validation";
 
 /** Dispensa um comunicado para a pessoa logada. */
 export async function dismissAnnouncement(id: string): Promise<ActionResult> {
-  const user = await requireUser();
+  const user = await requireActionUser();
   const parsed = parse(zUuid, id);
   if (!parsed.ok) return fail(parsed.error);
-  await db.insert(announcementDismissals).values({ userId: user.id, announcementId: parsed.data }).onConflictDoNothing();
+  const [announcement] = await db.select({ id: announcements.id }).from(announcements).where(eq(announcements.id, parsed.data)).limit(1);
+  if (!announcement) return fail("Comunicado não encontrado.");
+  await db.insert(announcementDismissals).values({ userId: user.id, announcementId: announcement.id }).onConflictDoNothing();
   revalidateApp();
   return done();
 }

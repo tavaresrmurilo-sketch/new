@@ -20,6 +20,8 @@ import {
 import type { WaterContainer } from "@/lib/hydration";
 import type { WorkoutRecord } from "@/lib/training/records";
 import type { SetSchemeEntry } from "@/lib/training/set-scheme";
+// Caminho relativo: o drizzle-kit e o scripts/migrate.ts carregam este arquivo fora do Next.
+import { protectedText, protectedTextArray, sealedJson, sealedText, sealedTextArray, type Opened } from "../data-crypto";
 
 /* -------------------------------------------------------------------------- */
 /* Tipos compartilhados das colunas JSON                                        */
@@ -36,6 +38,11 @@ export type MealSlot =
   | "ceia";
 
 export type MealTimes = Record<MealSlot, { time: string; enabled: boolean }>;
+
+/** Números de saúde que, com a criptografia ativa, ficam juntos num campo lacrado (ver lib/data/health-numbers). */
+export type BodyNumbers = { weightKg: number | null; heightCm: number | null };
+export type SleepNumbers = { bedtime: string; wakeTime: string; durationMin: number; quality: number };
+export type CheckinNumbers = { energy: number; soreness: number; mood: number; stress: number; pain: boolean };
 
 /** Preferências de interface guardadas no perfil (sincronizam entre aparelhos). */
 export type UiPrefs = {
@@ -141,7 +148,7 @@ export const users = pgTable("users", {
   /** false nas contas criadas pelo Google que ainda não definiram uma senha própria. */
   passwordSet: boolean("password_set").notNull().default(true),
   /** Menores de 18: e-mail do responsável que confirma a autorização pelo link enviado. */
-  guardianEmail: text("guardian_email"),
+  guardianEmail: protectedText("users", "guardian_email"),
   guardianConfirmedAt: timestamp("guardian_confirmed_at", { withTimezone: true }),
   /** "user" ou "admin". Só um administrador (ou a ativação inicial com token do servidor) muda isso. */
   role: text("role").notNull().default("user"),
@@ -179,7 +186,7 @@ export const sessions = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).defaultNow().notNull(),
     userAgent: text("user_agent"),
-    /** Como entrou: "senha", "google" ou "link" (link de e-mail). */
+    /** Como entrou: "senha", "google", "codigo" ou "link" (link de e-mail). */
     method: text("method").notNull().default("senha"),
     /** Quando esta sessão passou pela verificação em duas etapas (exigida no painel administrativo). */
     mfaVerifiedAt: timestamp("mfa_verified_at", { withTimezone: true }),
@@ -288,7 +295,7 @@ export const emailTokens = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     purpose: text("purpose").notNull(),
     tokenHash: text("token_hash").notNull().unique(),
-    email: text("email").notNull(),
+    email: protectedText("email_tokens", "email").notNull(),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     usedAt: timestamp("used_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -306,7 +313,7 @@ export const oauthAccounts = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     provider: text("provider").notNull(),
     subject: text("subject").notNull(),
-    email: text("email"),
+    email: protectedText("oauth_accounts", "email"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
   },
@@ -374,6 +381,18 @@ export const authAttempts = pgTable(
   (t) => [index("auth_attempts_key_idx").on(t.key, t.createdAt)],
 );
 
+/**
+ * Alterações feitas por cada conta no dia atual, só para o teto contra abusos (action-quota.ts): uma
+ * linha por conta, com a soma. Não guarda o que foi feito nem os dias anteriores.
+ */
+export const actionQuota = pgTable("action_quota", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  date: date("date", { mode: "string" }).notNull(),
+  count: integer("count").notNull().default(0),
+});
+
 /* -------------------------------------------------------------------------- */
 /* Perfil e preferências                                                       */
 /* -------------------------------------------------------------------------- */
@@ -402,7 +421,7 @@ export const profiles = pgTable("profiles", {
     .notNull()
     .default(sql`'[{"label":"Copo","ml":200},{"label":"Caneca","ml":300},{"label":"Garrafa","ml":500}]'::jsonb`),
   dietaryPattern: text("dietary_pattern").notNull().default("onivoro"),
-  allergies: text("allergies").array().notNull().default(sql`'{}'::text[]`),
+  allergies: protectedTextArray("profiles", "allergies").notNull().default(sql`'{}'::text[]`),
   dislikes: text("dislikes").array().notNull().default(sql`'{}'::text[]`),
   likes: text("likes").array().notNull().default(sql`'{}'::text[]`),
   notificationPrefs: jsonb("notification_prefs").$type<NotificationPrefs>().notNull(),
@@ -414,10 +433,12 @@ export const profiles = pgTable("profiles", {
   /** Equipamentos disponíveis (ver lib/training/equipment). Vazio = padrão do local de treino. */
   equipment: text("equipment").array().notNull().default(sql`'{}'::text[]`),
   /** Limitações ou cuidados informados pela pessoa (texto livre, opcional). */
-  limitations: text("limitations"),
+  limitations: sealedText("profiles", "limitations"),
   /** Peso (kg) e altura (cm), opcionais. Para menores, nunca usados em metas ou comparações. */
   weightKg: real("weight_kg"),
   heightCm: smallint("height_cm"),
+  /** Peso e altura lacrados, com a criptografia ativa (as duas colunas acima ficam vazias). Ver lib/data/health-numbers. */
+  body: sealedJson<BodyNumbers>("profiles", "body_sealed"),
   /** Preferências de interface: cartões da tela Hoje e avisos dispensados. */
   uiPrefs: jsonb("ui_prefs").$type<UiPrefs>().notNull().default(sql`'{}'::jsonb`),
   aiEnabled: boolean("ai_enabled").notNull().default(true),
@@ -440,8 +461,8 @@ export const tasks = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    title: text("title").notNull(),
-    notes: text("notes"),
+    title: protectedText("tasks", "title").notNull(),
+    notes: protectedText("tasks", "notes"),
     dueDate: date("due_date", { mode: "string" }),
     dueTime: text("due_time"),
     priority: smallint("priority").notNull().default(2),
@@ -461,14 +482,14 @@ export const events = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    title: text("title").notNull(),
+    title: protectedText("events", "title").notNull(),
     category: text("category").notNull().default("pessoal"),
     date: date("date", { mode: "string" }).notNull(),
     startTime: text("start_time"),
     endTime: text("end_time"),
     allDay: boolean("all_day").notNull().default(false),
-    location: text("location"),
-    notes: text("notes"),
+    location: protectedText("events", "location"),
+    notes: protectedText("events", "notes"),
     recurrence: text("recurrence").notNull().default("none"),
     recurrenceDays: integer("recurrence_days").array().notNull().default(sql`'{}'::integer[]`),
     recurrenceUntil: date("recurrence_until", { mode: "string" }),
@@ -490,7 +511,7 @@ export const habits = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    name: text("name").notNull(),
+    name: protectedText("habits", "name").notNull(),
     icon: text("icon").notNull().default("check"),
     color: text("color").notNull().default("blue"),
     targetDays: integer("target_days").array().notNull().default(sql`'{0,1,2,3,4,5,6}'::integer[]`),
@@ -556,7 +577,7 @@ export const workoutPlans = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     focus: text("focus").notNull().default(""),
-    notes: text("notes").notNull().default(""),
+    notes: protectedText("workout_plans", "notes").notNull().default(""),
     weekdays: integer("weekdays").array().notNull().default(sql`'{}'::integer[]`),
     /** Horário do treino desta ficha ("HH:MM"), usado no lembrete; vazio = horário do perfil. */
     reminderTime: text("reminder_time"),
@@ -592,7 +613,7 @@ export const workoutPlanExercises = pgTable(
      */
     setScheme: jsonb("set_scheme").$type<SetSchemeEntry[]>(),
     restSeconds: integer("rest_seconds").notNull().default(90),
-    notes: text("notes").notNull().default(""),
+    notes: protectedText("workout_plan_exercises", "notes").notNull().default(""),
   },
   (t) => [index("wpe_plan_idx").on(t.planId)],
 );
@@ -611,7 +632,7 @@ export const workoutSessions = pgTable(
     startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
     finishedAt: timestamp("finished_at", { withTimezone: true }),
     perceivedEffort: smallint("perceived_effort"),
-    notes: text("notes"),
+    notes: protectedText("workout_sessions", "notes"),
     /** Duração calculada ao concluir: do início até a última série feita (ou até concluir). */
     durationSec: integer("duration_sec"),
     /** Recordes pessoais batidos neste treino (lib/training/records). */
@@ -743,7 +764,7 @@ export const meals = pgTable(
     slot: text("slot").notNull(),
     title: text("title").notNull(),
     recipeId: uuid("recipe_id").references(() => recipes.id, { onDelete: "set null" }),
-    notes: text("notes"),
+    notes: protectedText("meals", "notes"),
     status: text("status").notNull().default("planejada"),
     createdBy: text("created_by").notNull().default("usuario"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -768,7 +789,7 @@ export const personalRecords = pgTable(
     unit: text("unit").notNull().default("kg"),
     betterDirection: text("better_direction").notNull().default("maior"),
     date: date("date", { mode: "string" }).notNull(),
-    notes: text("notes"),
+    notes: protectedText("personal_records", "notes"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("prs_user_idx").on(t.userId, t.name)],
@@ -787,7 +808,7 @@ export const competitions = pgTable(
     endDate: date("end_date", { mode: "string" }),
     level: text("level").notNull().default("estadual"),
     status: text("status").notNull().default("planejada"),
-    notes: text("notes"),
+    notes: protectedText("competitions", "notes"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("competitions_user_idx").on(t.userId, t.startDate)],
@@ -808,7 +829,7 @@ export const competitionResults = pgTable(
     placement: integer("placement"),
     totalScore: real("total_score"),
     medal: text("medal"),
-    notes: text("notes"),
+    notes: protectedText("competition_results", "notes"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("results_competition_idx").on(t.competitionId), index("results_user_idx").on(t.userId)],
@@ -829,7 +850,7 @@ export const diveScores = pgTable(
     difficulty: real("difficulty").notNull(),
     judgeScores: real("judge_scores").array().notNull().default(sql`'{}'::real[]`),
     totalScore: real("total_score").notNull(),
-    notes: text("notes"),
+    notes: protectedText("dive_scores", "notes"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("dive_scores_user_idx").on(t.userId, t.date)],
@@ -842,8 +863,8 @@ export const goals = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    title: text("title").notNull(),
-    description: text("description"),
+    title: protectedText("goals", "title").notNull(),
+    description: protectedText("goals", "description"),
     category: text("category").notNull().default("saude"),
     targetValue: real("target_value"),
     currentValue: real("current_value"),
@@ -870,7 +891,7 @@ export const qualifyingStandards = pgTable(
     validFrom: date("valid_from", { mode: "string" }),
     deadline: date("deadline", { mode: "string" }),
     source: text("source"),
-    notes: text("notes"),
+    notes: protectedText("qualifying_standards", "notes"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("standards_user_idx").on(t.userId)],
@@ -884,11 +905,11 @@ export const journalEntries = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     date: date("date", { mode: "string" }).notNull(),
-    title: text("title"),
-    content: text("content").notNull(),
+    title: sealedText("journal_entries", "title"),
+    content: sealedText("journal_entries", "content").notNull(),
     mood: smallint("mood"),
     energy: smallint("energy"),
-    tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
+    tags: sealedTextArray("journal_entries", "tags").notNull().default(sql`'{}'::text[]`),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
@@ -912,7 +933,9 @@ export const sleepLogs = pgTable(
     wakeTime: text("wake_time").notNull(),
     durationMin: integer("duration_min").notNull(),
     quality: smallint("quality").notNull().default(3),
-    notes: text("notes"),
+    /** Horários, duração e qualidade lacrados, com a criptografia ativa (as colunas acima ficam zeradas). */
+    details: sealedJson<SleepNumbers>("sleep_logs", "details_sealed"),
+    notes: sealedText("sleep_logs", "notes"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex("sleep_user_date_idx").on(t.userId, t.date)],
@@ -991,8 +1014,10 @@ export const wellnessCheckins = pgTable(
     mood: smallint("mood").notNull(),
     stress: smallint("stress").notNull(),
     pain: boolean("pain").notNull().default(false),
-    painNotes: text("pain_notes"),
-    notes: text("notes"),
+    /** Respostas lacradas, com a criptografia ativa (as colunas acima ficam zeradas). */
+    answers: sealedJson<CheckinNumbers>("wellness_checkins", "answers_sealed"),
+    painNotes: sealedText("wellness_checkins", "pain_notes"),
+    notes: sealedText("wellness_checkins", "notes"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex("checkin_user_date_idx").on(t.userId, t.date)],
@@ -1007,7 +1032,7 @@ export const restDays = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     date: date("date", { mode: "string" }).notNull(),
     type: text("type").notNull().default("total"),
-    notes: text("notes"),
+    notes: sealedText("rest_days", "notes"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex("rest_user_date_idx").on(t.userId, t.date)],
@@ -1043,6 +1068,11 @@ export const pushSubscriptions = pgTable(
     p256dh: text("p256dh").notNull(),
     auth: text("auth").notNull(),
     userAgent: text("user_agent"),
+    /**
+     * Sessão deste aparelho: sair da conta nele desliga as notificações. Sem chave estrangeira, porque
+     * o fim natural da sessão (30 dias sem uso) não desliga nada e as sessões não vão para as cópias.
+     */
+    sessionId: uuid("session_id"),
     failureCount: integer("failure_count").notNull().default(0),
     lastSuccessAt: timestamp("last_success_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -1077,8 +1107,8 @@ export const notifications = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     /** treino | alimentacao | hidratacao | sono | habitos | agenda | resumos | convites | comunicados | sistema */
     category: text("category").notNull(),
-    title: text("title").notNull(),
-    body: text("body").notNull(),
+    title: protectedText("notifications", "title").notNull(),
+    body: protectedText("notifications", "body").notNull(),
     /** Tela do app aberta ao tocar (sempre um caminho interno). */
     url: text("url").notNull(),
     /** Etiqueta do aviso: um aviso novo com a mesma etiqueta substitui o anterior ainda não lido. */
@@ -1105,8 +1135,8 @@ export const snoozedReminders = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    title: text("title").notNull(),
-    body: text("body").notNull(),
+    title: protectedText("snoozed_reminders", "title").notNull(),
+    body: protectedText("snoozed_reminders", "body").notNull(),
     url: text("url").notNull(),
     tag: text("tag"),
     /** Lembrete do dia que foi adiado pela tela "Lembretes de hoje" (para desfazer). */
@@ -1129,7 +1159,7 @@ export const aiMemories = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    content: text("content").notNull(),
+    content: sealedText("ai_memories", "content").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("ai_memories_user_idx").on(t.userId)],
@@ -1142,7 +1172,7 @@ export const aiConversations = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    title: text("title").notNull().default("Nova conversa"),
+    title: sealedText("ai_conversations", "title").notNull().default(sql`'Nova conversa'`),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
@@ -1160,8 +1190,8 @@ export const aiMessages = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     role: text("role").notNull(),
-    content: text("content").notNull(),
-    actions: jsonb("actions").$type<AssistantActionView[]>().notNull().default(sql`'[]'::jsonb`),
+    content: sealedText("ai_messages", "content").notNull(),
+    actions: sealedJson<AssistantActionView[]>("ai_messages", "actions").notNull().default(sql`'[]'::jsonb`),
     engine: text("engine"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
@@ -1177,10 +1207,10 @@ export const aiPendingActions = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     conversationId: uuid("conversation_id").references(() => aiConversations.id, { onDelete: "cascade" }),
     type: text("type").notNull(),
-    payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
-    summary: text("summary").notNull(),
+    payload: sealedJson<Record<string, unknown>>("ai_pending_actions", "payload").notNull(),
+    summary: sealedText("ai_pending_actions", "summary").notNull(),
     status: text("status").notNull().default("pendente"),
-    result: text("result"),
+    result: sealedText("ai_pending_actions", "result"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     resolvedAt: timestamp("resolved_at", { withTimezone: true }),
   },
@@ -1195,7 +1225,7 @@ export const googleAccounts = pgTable("google_accounts", {
   userId: uuid("user_id")
     .primaryKey()
     .references(() => users.id, { onDelete: "cascade" }),
-  email: text("email"),
+  email: protectedText("google_accounts", "email"),
   refreshTokenEnc: text("refresh_token_enc").notNull(),
   accessTokenEnc: text("access_token_enc"),
   accessTokenExpiresAt: timestamp("access_token_expires_at", { withTimezone: true }),
@@ -1276,10 +1306,11 @@ export type CompetitionResult = typeof competitionResults.$inferSelect;
 export type DiveScore = typeof diveScores.$inferSelect;
 export type Goal = typeof goals.$inferSelect;
 export type QualifyingStandard = typeof qualifyingStandards.$inferSelect;
-export type JournalEntry = typeof journalEntries.$inferSelect;
-export type SleepLog = typeof sleepLogs.$inferSelect;
-export type WellnessCheckin = typeof wellnessCheckins.$inferSelect;
-export type RestDay = typeof restDays.$inferSelect;
+/** Já abertos para a pessoa dona (as consultas em lib/data abrem as linhas). */
+export type JournalEntry = Opened<typeof journalEntries.$inferSelect>;
+export type SleepLog = Opened<typeof sleepLogs.$inferSelect>;
+export type WellnessCheckin = Opened<typeof wellnessCheckins.$inferSelect>;
+export type RestDay = Opened<typeof restDays.$inferSelect>;
 
 /* -------------------------------------------------------------------------- */
 /* Administração, métricas e operação                                          */
@@ -1418,7 +1449,7 @@ export const supportTickets = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     /** duvida | problema | sugestao | elogio */
     kind: text("kind").notNull(),
-    subject: text("subject").notNull(),
+    subject: sealedText("support_tickets", "subject").notNull(),
     /** aberto (aguardando a equipe) | respondido (aguardando a pessoa) | resolvido */
     status: text("status").notNull().default("aberto"),
     /** Área do app em que a dúvida ou o problema aconteceu (opcional). */
@@ -1444,7 +1475,8 @@ export const supportMessages = pgTable(
     author: text("author").notNull(),
     /** Quem da equipe respondeu (some se a conta da equipe for excluída). */
     authorId: uuid("author_id").references(() => users.id, { onDelete: "set null" }),
-    body: text("body").notNull(),
+    /** Lacrado para a pessoa que abriu a solicitação, também nas respostas da equipe. */
+    body: sealedText("support_messages", "body").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("support_messages_ticket_idx").on(t.ticketId, t.createdAt)],
@@ -1456,7 +1488,7 @@ export const appRatings = pgTable("app_ratings", {
     .primaryKey()
     .references(() => users.id, { onDelete: "cascade" }),
   score: smallint("score").notNull(),
-  comment: text("comment"),
+  comment: protectedText("app_ratings", "comment"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
@@ -1486,7 +1518,7 @@ export const incidents = pgTable(
   "incidents",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    /** erros | agendador | push | armazenamento | email */
+    /** Ver IncidentKind em admin/incidents.ts. */
     kind: text("kind").notNull(),
     /** aviso | grave */
     severity: text("severity").notNull(),
@@ -1728,6 +1760,19 @@ export const cronRuns = pgTable(
 );
 
 /** Trava curta por tarefa agendada: duas chamadas ao mesmo tempo não rodam em dobro. */
+/**
+ * Chaves de criptografia já usadas nos dados (só o identificador, nunca a chave). Uma publicação em
+ * produção é barrada se faltar no servidor alguma chave que ainda abre dados (scripts/migrate.ts).
+ */
+export const dataKeys = pgTable("data_keys", {
+  kid: text("kid").primaryKey(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  /** Quando a cópia de segurança desta chave foi conferida no painel. */
+  backupVerifiedAt: timestamp("backup_verified_at", { withTimezone: true }),
+  /** Quando deixou de haver dados cifrados com ela. */
+  retiredAt: timestamp("retired_at", { withTimezone: true }),
+});
+
 export const cronLocks = pgTable("cron_locks", {
   job: text("job").primaryKey(),
   lockedUntil: timestamp("locked_until", { withTimezone: true }).notNull(),

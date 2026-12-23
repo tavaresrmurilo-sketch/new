@@ -12,7 +12,8 @@ import { ResumeRefresh } from "@/components/shell/resume-refresh";
 import { Sidebar } from "@/components/shell/sidebar";
 import { UsageTracker } from "@/components/shell/usage-tracker";
 import { recordActivity } from "@/lib/activity";
-import { requireProfile } from "@/lib/auth/session";
+import { anonymize } from "@/lib/auth/rate-limit";
+import { getSession, requireProfile } from "@/lib/auth/session";
 import { isEnabled } from "@/lib/flags";
 import { countUnread } from "@/lib/notifications";
 import { isSupervised, todayUsage } from "@/lib/family/service";
@@ -23,6 +24,7 @@ import { logoutAction } from "../(auth)/actions";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { user } = await requireProfile();
+  const session = await getSession();
   // Tempo de uso: só para menores (o total do dia aparece no painel da família).
   const minor = isMinorOrUnknown(ageOn(user.birthDate, zonedNow("America/Sao_Paulo").date));
   const [, unread, usage, supervised] = await Promise.all([
@@ -59,7 +61,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </div>
       {(await isEnabled("assistente")) && <AssistantFab />}
       <BottomNav logout={logoutAction} unread={unread} />
-      <PushSync publicKey={vapidConfig()?.publicKey ?? null} />
+      <PushSync publicKey={vapidConfig()?.publicKey ?? null} session={anonymize(`sessao:${session?.sessionId ?? ""}`)} />
       <OfflineSync />
       <ResumeRefresh />
     </div>

@@ -1,20 +1,23 @@
 import "server-only";
-import { and, count, eq, gte, inArray, isNotNull, isNull, lt, lte, sql } from "drizzle-orm";
+import { and, count, eq, gte, inArray, isNotNull, isNull, lt, lte, notExists, sql } from "drizzle-orm";
 import { getEventsBetween, getDayAgenda } from "@/lib/data/agenda";
 import { getHabitsWithLogs } from "@/lib/data/habits";
 import { getHydrationTotal, getReadiness } from "@/lib/data/recovery";
 import { addDays, zonedNow } from "@/lib/dates";
 import { db } from "@/lib/db";
-import { adminAuditLog, aiDiagnostics, aiUsage, authAttempts, cronRuns, dailyActivity, emailLog, errorLog, familyEvents, featureUsage, foodProducts, mobilityLogs, notificationLog, profiles, pushSubscriptions, sessions, snoozedReminders, type MealSlot, type Profile, usageMinutes, users, workoutSessions } from "@/lib/db/schema";
+import { adminAuditLog, aiDiagnostics, aiUsage, cronRuns, dailyActivity, emailLog, errorLog, familyEvents, featureUsage, foodProducts, mobilityLogs, notificationLog, profiles, pushSubscriptions, snoozedReminders, type MealSlot, type Profile, usageMinutes, users, workoutSessions } from "@/lib/db/schema";
 import { endLinksAtAdulthood, purgeScheduledDeletions } from "@/lib/family/service";
 import { purgeEmailTokens } from "@/lib/auth/email-tokens";
 import { purgePasskeys } from "@/lib/admin/passkeys";
 import { purgeLoginCodes } from "@/lib/auth/login-code";
+import { purgeAttempts } from "@/lib/auth/rate-limit";
+import { purgeSessions } from "@/lib/auth/session";
 import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
 import { ageGroupOf, ageOn, sleepRange } from "@/lib/profile-options";
 import { notify, purgeOldNotifications } from "@/lib/notifications";
 import { purgeOldTickets } from "@/lib/support";
 import { applyDailyCap, computeReminders, selectDue, summaryMinutes, withinAwakeWindow, type Reminder, type ReminderItem } from "@/lib/reminders";
+import { recordsOnHold } from "@/lib/env";
 import { safeErrorMessage } from "@/lib/safe-log";
 
 type Recipient = { profile: Profile; birthDate: string | null };
@@ -202,35 +205,43 @@ export async function runMorningDigest(now = new Date()): Promise<number> {
   return sent;
 }
 
-/** Limpeza diária de registros temporários. */
 /** Nome usado pelas contas dos testes ponta a ponta (tests/e2e/env.ts). */
 export const E2E_ACCOUNT_NAME = "Alex Teste";
 
+/** Erros e execuções agendadas por 30 dias; envios de e-mail por 90 dias; auditoria do painel por 1 ano. */
+async function purgeOperationRecords(now: Date): Promise<void> {
+  const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000);
+  await Promise.all([
+    db.delete(errorLog).where(lt(errorLog.createdAt, daysAgo(30))),
+    db.delete(cronRuns).where(lt(cronRuns.startedAt, daysAgo(30))),
+    db.delete(emailLog).where(lt(emailLog.createdAt, daysAgo(90))),
+    db.delete(adminAuditLog).where(lt(adminAuditLog.createdAt, daysAgo(365))),
+  ]);
+}
+
+/** Limpeza diária de registros temporários. */
 export async function dailyCleanup(now = new Date()): Promise<void> {
   const dayAgo = new Date(now.getTime() - 86_400_000);
   const weekAgo = new Date(now.getTime() - 7 * 86_400_000);
-  const twoDaysAgo = new Date(now.getTime() - 2 * 86_400_000);
   const quarterAgo = new Date(now.getTime() - 90 * 86_400_000);
   await Promise.all([
     db.delete(notificationLog).where(lt(notificationLog.sentAt, weekAgo)),
     // Central de notificações: histórico de 90 dias. Suporte: resolvidas há mais de 1 ano.
     purgeOldNotifications(now),
     purgeOldTickets(now),
-    db.delete(sessions).where(lt(sessions.expiresAt, now)),
-    db.delete(authAttempts).where(and(lt(authAttempts.createdAt, twoDaysAgo))),
+    purgeSessions(now),
+    purgeAttempts(now),
     purgeEmailTokens(now),
     purgeLoginCodes(now),
     purgePasskeys(now),
-    // Caixa de saída de testes some em 1 dia; o registro de envios, em 90 dias.
+    // Caixa de saída de testes: 1 dia.
     db.delete(emailLog).where(and(eq(emailLog.provider, "teste"), lt(emailLog.createdAt, dayAgo))),
-    db.delete(emailLog).where(lt(emailLog.createdAt, quarterAgo)),
+    // Registros de operação: ficam enquanto houver um incidente em apuração (RETENTION_HOLD_UNTIL).
+    recordsOnHold(now) ? null : purgeOperationRecords(now),
     // IA externa: consumo por pessoa e diagnósticos por 90 dias (só números e resultados de teste).
     db.delete(aiUsage).where(lt(aiUsage.date, quarterAgo.toISOString().slice(0, 10))),
     db.delete(aiDiagnostics).where(lt(aiDiagnostics.createdAt, quarterAgo)),
-    // Operação: erros e execuções agendadas por 30 dias; auditoria por 1 ano; métricas por 400 dias.
-    db.delete(errorLog).where(lt(errorLog.createdAt, new Date(now.getTime() - 30 * 86_400_000))),
-    db.delete(cronRuns).where(lt(cronRuns.startedAt, new Date(now.getTime() - 30 * 86_400_000))),
-    db.delete(adminAuditLog).where(lt(adminAuditLog.createdAt, new Date(now.getTime() - 365 * 86_400_000))),
+    // Métricas por 400 dias.
     db.delete(dailyActivity).where(lt(dailyActivity.date, new Date(now.getTime() - 400 * 86_400_000).toISOString().slice(0, 10))),
     db.delete(featureUsage).where(lt(featureUsage.date, new Date(now.getTime() - 400 * 86_400_000).toISOString().slice(0, 10))),
     // Cache público do código de barras: "não encontrado" por 7 dias; produtos por 120 dias.
@@ -242,8 +253,18 @@ export async function dailyCleanup(now = new Date()): Promise<void> {
     endLinksAtAdulthood(now),
     db.delete(usageMinutes).where(lt(usageMinutes.date, quarterAgo.toISOString().slice(0, 10))),
     db.delete(familyEvents).where(lt(familyEvents.createdAt, new Date(now.getTime() - 365 * 86_400_000))),
-    // Cadastros que exigiam confirmação e não foram confirmados em 7 dias liberam o e-mail.
-    db.delete(users).where(and(eq(users.verificationRequired, true), isNull(users.emailVerifiedAt), lt(users.createdAt, weekAgo))),
+    // Cadastros que exigiam confirmação e não foram confirmados em 7 dias liberam o e-mail (quem já usa
+    // a conta tem perfil e nunca entra aqui).
+    db
+      .delete(users)
+      .where(
+        and(
+          eq(users.verificationRequired, true),
+          isNull(users.emailVerifiedAt),
+          lt(users.createdAt, weekAgo),
+          notExists(db.select({ one: sql`1` }).from(profiles).where(eq(profiles.userId, users.id))),
+        ),
+      ),
     // Contas dos testes automáticos contra produção (marcadas como teste, e-mail
     // "e2e.<código>@example.com" ou "push.<código>@example.com" e nome de teste): o próprio teste
     // exclui a conta no fim; isto só remove as que uma execução interrompida deixou, depois de 6 horas.

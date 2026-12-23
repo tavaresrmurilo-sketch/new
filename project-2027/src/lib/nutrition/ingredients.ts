@@ -308,17 +308,6 @@ export const PLANT_QUALIFIERS = [
 ].map(normalizeText);
 const PLANT_QUALIFIERS_SINGULAR = PLANT_QUALIFIERS.map(singularPhrase);
 
-function positions(haystack: string, phrase: string): number[] {
-  const out: number[] = [];
-  const needle = ` ${phrase} `;
-  for (let i = haystack.indexOf(needle); i !== -1; i = haystack.indexOf(needle, i + 1)) out.push(i);
-  return out;
-}
-
-/**
- * Indica se o texto cita alguma das palavras (também no plural ou singular). Com
- * `skipPlantBased`, ignora citações seguidas de qualificador vegetal ("carne de soja").
- */
 /** Expressões que citam um alimento sem ser comida (ex.: "papel-manteiga"). */
 const NON_FOOD_PHRASES = ["papel manteiga"];
 
@@ -328,35 +317,69 @@ function stripNonFood(normalized: string): string {
   return out.trim();
 }
 
-export function textMentions(text: string, words: string[], options: { skipPlantBased?: boolean } = {}): boolean {
+/** Texto pronto para a busca, com espaços nas pontas: como está escrito e com as palavras no singular. */
+type Haystack = { plain: string; singular: string };
+
+function toHaystack(text: string): Haystack {
   const base = stripNonFood(normalizeText(text));
-  const plain = ` ${base} `;
-  const singularized = ` ${singularPhrase(base)} `;
-  for (const word of words) {
-    const w = normalizeText(word);
-    const checks: Array<[string, string, string[]]> = [
-      [plain, w, PLANT_QUALIFIERS],
-      [plain, `${w}s`, PLANT_QUALIFIERS],
-      [singularized, singularPhrase(w), PLANT_QUALIFIERS_SINGULAR],
-    ];
-    for (const [haystack, phrase, qualifiers] of checks) {
-      for (const index of positions(haystack, phrase)) {
-        if (!options.skipPlantBased) return true;
-        const after = haystack.slice(index + phrase.length + 2);
-        if (!qualifiers.some((q) => after.startsWith(`${q} `))) return true;
-      }
-    }
+  return { plain: ` ${base} `, singular: ` ${singularPhrase(base)} ` };
+}
+
+/** Palavra procurada, entre espaços: como na lista, no plural e no singular. */
+type Needle = { plain: string; plural: string; singular: string };
+
+/**
+ * As listas de palavras são fixas, e as telas de alimentação comparam milhares de nomes com elas a
+ * cada visita: cada lista é preparada uma vez só. Nenhum texto de pessoa fica guardado aqui.
+ */
+const needlesByList = new WeakMap<string[], Needle[]>();
+
+function toNeedles(words: string[]): Needle[] {
+  let needles = needlesByList.get(words);
+  if (!needles) {
+    needles = words.map((word) => {
+      const w = normalizeText(word);
+      return { plain: ` ${w} `, plural: ` ${w}s `, singular: ` ${singularPhrase(w)} ` };
+    });
+    needlesByList.set(words, needles);
+  }
+  return needles;
+}
+
+/** Procura a palavra; com `qualifiers`, não conta a citação seguida de um deles ("carne de soja"). */
+function cites(haystack: string, needle: string, qualifiers: string[] | null): boolean {
+  for (let i = haystack.indexOf(needle); i !== -1; i = haystack.indexOf(needle, i + 1)) {
+    if (!qualifiers) return true;
+    const after = haystack.slice(i + needle.length);
+    if (!qualifiers.some((q) => after.startsWith(`${q} `))) return true;
   }
   return false;
 }
 
+function haystackMentions(haystack: Haystack, words: string[], skipPlantBased: boolean): boolean {
+  const qualifiers = skipPlantBased ? PLANT_QUALIFIERS : null;
+  const singularQualifiers = skipPlantBased ? PLANT_QUALIFIERS_SINGULAR : null;
+  return toNeedles(words).some(
+    (n) => cites(haystack.plain, n.plain, qualifiers) || cites(haystack.plain, n.plural, qualifiers) || cites(haystack.singular, n.singular, singularQualifiers),
+  );
+}
+
+/**
+ * Indica se o texto cita alguma das palavras (também no plural ou singular). Com
+ * `skipPlantBased`, ignora citações seguidas de qualificador vegetal ("carne de soja").
+ */
+export function textMentions(text: string, words: string[], options: { skipPlantBased?: boolean } = {}): boolean {
+  return haystackMentions(toHaystack(text), words, Boolean(options.skipPlantBased));
+}
+
 export function detectAllergensInText(text: string): Allergen[] {
   const normalized = ` ${normalizeText(text)} `;
+  const haystack = toHaystack(text);
   const found: Allergen[] = [];
   for (const [allergen, words] of Object.entries(ALLERGEN_KEYWORDS) as Array<[Allergen, string[]]>) {
     // "Leite de coco", "queijo vegano" etc. não são laticínios.
     const plantAware = allergen === "leite" || allergen === "lactose";
-    if (textMentions(text, words, { skipPlantBased: plantAware })) {
+    if (haystackMentions(haystack, words, plantAware)) {
       // "sem lactose" / "sem gluten" anulam a detecção correspondente. Leite sem lactose
       // continua tendo proteína do leite, por isso não anula o alérgeno "leite" (APLV).
       if (allergen === "lactose" && normalized.includes(" sem lactose ")) continue;

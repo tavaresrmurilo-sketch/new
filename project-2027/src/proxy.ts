@@ -13,7 +13,6 @@ const PUBLIC_PREFIXES = [
   "/recuperar-senha",
   "/redefinir-senha",
   "/verificar-email",
-  "/confirme-seu-email",
   "/responsavel",
   "/convite",
 ];

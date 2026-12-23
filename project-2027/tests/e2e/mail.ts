@@ -22,15 +22,19 @@ export async function linkFromInbox(request: APIRequestContext, to: string, path
   throw new Error(`Nenhum e-mail com ${path} para ${to}`);
 }
 
-/** Código de acesso (6 dígitos) do e-mail mais recente enviado a `to` na caixa de saída de testes. */
-export async function codeFromInbox(request: APIRequestContext, to: string, timeoutMs = 20_000, notThis?: string): Promise<string> {
+/**
+ * Código (6 dígitos) do e-mail mais recente enviado a `to` na caixa de saída de testes. `subject`
+ * escolhe o tipo de código (o de entrar na conta e o de confirmar uma mudança são e-mails diferentes).
+ */
+export async function codeFromInbox(request: APIRequestContext, to: string, timeoutMs = 20_000, notThis?: string, subject?: RegExp): Promise<string> {
   if (!E2E.outboxSecret) throw new Error("Defina E2E_OUTBOX_SECRET para ler os e-mails de teste do servidor.");
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const res = await request.get(`/api/test/outbox?to=${encodeURIComponent(to)}`, { headers: { authorization: `Bearer ${E2E.outboxSecret}` } });
     if (res.ok()) {
-      const { emails } = (await res.json()) as { emails: Array<{ text?: string }> };
+      const { emails } = (await res.json()) as { emails: Array<{ subject?: string; text?: string }> };
       for (const email of emails) {
+        if (subject && !subject.test(email.subject ?? "")) continue;
         const code = /Código: (\d{6})/.exec(email.text ?? "")?.[1];
         if (code && code !== notThis) return code;
       }

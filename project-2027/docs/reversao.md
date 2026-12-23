@@ -1,6 +1,6 @@
 # Procedimento de reversão de atualizações
 
-Como desfazer uma publicação do PROJECT 2027 com segurança, sem perder dados. Vale para a versão 1.0 em diante.
+Como desfazer uma publicação do PROJECT 2027 com segurança, sem perder dados. Vale para a versão 1.0 em diante. Se a infraestrutura se perdeu (banco, hospedagem ou chaves), o guia é outro: [`recuperacao-de-desastre.md`](recuperacao-de-desastre.md).
 
 ## Por que a reversão é segura
 
@@ -41,10 +41,37 @@ Observação: no plano gratuito (Hobby), a Vercel pode limitar a volta à public
   3. Apague a branch de conferência: ela guarda dados pessoais.
 - Esse caminho foi testado em 22/12/2026: branch separada do dia 18/12, com esquema idêntico, as 24 migrações da época, nenhuma linha órfã e uma conta de teste já excluída de volta. A branch foi apagada em seguida.
 - **Voltar para antes das passkeys (migração `0025`):** pode reverter sem mexer no banco. A versão anterior ignora as tabelas novas; o painel volta a pedir o aplicativo autenticador. As chaves antigas continuam recusadas (de propósito) e os códigos de recuperação continuam valendo.
+- **Voltar para antes da proteção dos dados (migrações `0026` e `0029`):** depende do estado da criptografia. Veja o passo a passo abaixo.
 - Antes de uma migração arriscada, crie uma branch manual: ela não vence em 6 horas (apague depois de validar).
 - Registre o ocorrido. Se houve risco a dados pessoais, siga `docs/protecao-de-dados/plano-de-incidentes.md`.
 
-## 5. Depois da reversão
+## 5. Proteção dos dados: qual volta usar
+
+A versão com proteção dos dados é publicada com a criptografia **desligada**; ela só é ligada depois da cópia conferida das chaves. Cada momento tem a sua volta:
+
+| Momento | O que fazer |
+|---|---|
+| Publicada, criptografia desligada | Volte direto (passo 2). O banco não precisa de nada: a versão anterior funciona com as colunas novas. |
+| Criptografia ligada, problema só com ela | Volte para a publicação imediatamente anterior (passo 2): é a mesma versão com a criptografia desligada, que lê os dois formatos. |
+| Criptografia ligada, voltar para uma versão sem proteção | Desfaça antes, como abaixo. Uma versão sem proteção **não sabe ler** dados cifrados. |
+
+Para desfazer a criptografia:
+
+1. Na Vercel, mude `DATA_ENCRYPTION` para `desfazer` e publique. **Não remova a `DATA_ENCRYPTION_KEY`.**
+2. Espere a tarefa diária ou chame `/api/cron/daily` com o `CRON_SECRET`. Repita até a resposta mostrar `"pending":0,"failed":0`.
+3. Confira em Administração › Cópias: **0 dados cifrados**. Os textos voltam ao normal, e peso, altura, sono e check-ins voltam às colunas de sempre.
+4. Só então volte a versão (passo 2 ou 3).
+
+Volte se, depois de publicar, acontecer algum destes:
+
+- `/api/health` com erro por mais de 5 minutos;
+- pessoas sem conseguir entrar, ou páginas principais com erro;
+- textos começando com `p27c1.` em qualquer tela;
+- aviso grave em Administração › Sistema sem outra causa.
+
+**Ensaio de 23/12/2026** (banco e servidores locais, uma conta com um ano de histórico e outra de adolescente): a versão `025947b` deu lugar à nova, a criptografia foi ligada, desfeita, ligada de novo com uso normal pela tela e desfeita outra vez, e a `025947b` voltou ao ar. Depois da primeira volta, as 60 tabelas de dados ficaram idênticas às de antes. A exportação de cada conta saiu igual em todas as versões. O que foi escrito com a proteção ligada continuou legível na versão antiga. A volta imediata, segunda linha da tabela, também foi ensaiada: com a criptografia desligada, os dados cifrados apareceram certos, o que se escreveu nesse estado entrou em texto comum e foi cifrado quando ela voltou a ser ligada.
+
+## 6. Depois da reversão
 
 - Rode os testes contra produção (`npm run test:e2e:remoto`, ver README) ou confira manualmente: entrar com código, Hoje, Treino, Alimentação, Ajustes.
 - Corrija o problema num novo PR e publique de novo.

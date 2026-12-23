@@ -1,4 +1,4 @@
-import { desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dismissAnnouncement } from "@/app/(app)/announcement-actions";
 import { updateBasics } from "@/app/(app)/ajustes/actions";
@@ -17,7 +17,9 @@ import {
 import { POST as assistantPost } from "@/app/api/assistant/route";
 import { recordActivity, trackFeature } from "@/lib/activity";
 import { confirmMfaSetupAction } from "@/app/admin/mfa-actions";
+import { logAdminView, REFUSED_ACCESS } from "@/lib/admin/audit";
 import { requireAdmin } from "@/lib/admin/auth";
+import { checkIncidents } from "@/lib/admin/incidents";
 import { startTotpSetup } from "@/lib/admin/mfa";
 import { totpAt, totpStep } from "@/lib/auth/totp";
 import { activeByDay, overview, retentionCohorts, signupsByDay, topFeatures } from "@/lib/admin/metrics";
@@ -26,7 +28,7 @@ import { activeAnnouncementsFor } from "@/lib/announcements";
 import { getSession } from "@/lib/auth/session";
 import { runCronJob } from "@/lib/cron-lock";
 import { db } from "@/lib/db";
-import { adminAuditLog, announcements, cronRuns, errorLog, sessions, users } from "@/lib/db/schema";
+import { adminAuditLog, announcements, cronRuns, errorLog, incidents, sessions, users } from "@/lib/db/schema";
 import { logError } from "@/lib/errors";
 import { resetFlagCache } from "@/lib/flags";
 import { recordApiUsage } from "@/lib/usage";
@@ -70,6 +72,24 @@ describe("permissões administrativas", () => {
     expect(row).toEqual({ role: "user", plan: "free" });
   });
 
+  it("a tentativa recusada fica registrada com a conta de quem tentou, uma vez por hora", async () => {
+    const curious = await createUser();
+    const attempts = () => db.select().from(adminAuditLog).where(and(eq(adminAuditLog.action, REFUSED_ACCESS), eq(adminAuditLog.targetUserId, curious.id)));
+    actAs(curious);
+    // Várias ao mesmo tempo, como a página e a moldura do painel fazem, e depois em sequência.
+    await Promise.all(Array.from({ length: 12 }, () => expectNotFound(requireAdmin())));
+    for (let i = 0; i < 3; i++) await expectNotFound(requireAdmin());
+    expect(await attempts()).toMatchObject([{ adminId: null, adminEmail: null }]);
+    await db.update(adminAuditLog).set({ createdAt: new Date(Date.now() - 61 * 60_000) }).where(eq(adminAuditLog.targetUserId, curious.id));
+    await expectNotFound(requireAdmin());
+    expect(await attempts()).toHaveLength(2);
+    // Sem sessão não há conta a registrar.
+    signOut();
+    const before = (await db.select({ id: adminAuditLog.id }).from(adminAuditLog)).length;
+    await expectRedirect(requireAdmin(), "/entrar?next=/admin");
+    expect((await db.select({ id: adminAuditLog.id }).from(adminAuditLog)).length).toBe(before);
+  });
+
   it("ativação inicial: exige o token do servidor e só vale enquanto não há administrador", async () => {
     actAs(admin);
     expect(await claimFirstAdmin(form({ token: "errado" }))).toMatchObject({ ok: false, error: "Token incorreto." });
@@ -84,6 +104,32 @@ describe("permissões administrativas", () => {
     expect(await claimFirstAdmin(form({ token: TOKEN }))).toMatchObject({ ok: false, error: expect.stringMatching(/Já existe um administrador/) });
     const [log] = await db.select().from(adminAuditLog).where(eq(adminAuditLog.action, "ativou_primeiro_admin"));
     expect(log?.adminId).toBe(admin.id);
+  });
+
+  it("consultas a dados de pessoas: quem viu, o quê e de quem, uma vez por hora", async () => {
+    actAs(admin);
+    const viewer = await requireAdmin();
+    const views = () => db.select().from(adminAuditLog).where(and(eq(adminAuditLog.adminId, admin.id), inArray(adminAuditLog.action, ["viu_conta", "viu_contas"])));
+    for (let i = 0; i < 3; i++) await logAdminView(viewer, "viu_conta", person.id);
+    await logAdminView(viewer, "viu_conta", admin.id);
+    await Promise.all(Array.from({ length: 8 }, () => logAdminView(viewer, "viu_contas")));
+    const rows = await views();
+    expect(rows.map((r) => `${r.action} ${r.targetUserId ?? "-"}`).sort()).toEqual([`viu_conta ${admin.id}`, `viu_conta ${person.id}`, "viu_contas -"].sort());
+    expect(rows.every((r) => r.adminEmail === viewer.email)).toBe(true);
+  });
+
+  it("várias tentativas de entrar no painel abrem um incidente", async () => {
+    await db.delete(incidents).where(eq(incidents.kind, "painel"));
+    for (let i = 0; i < 3; i++) {
+      actAs(await createUser());
+      await expectNotFound(requireAdmin());
+    }
+    await checkIncidents();
+    const [open] = await db.select().from(incidents).where(and(eq(incidents.kind, "painel"), isNull(incidents.resolvedAt)));
+    expect(open?.detail).toMatch(/todas recusadas: \d+ de contas sem permissão/);
+    await db.delete(adminAuditLog).where(eq(adminAuditLog.action, REFUSED_ACCESS));
+    await checkIncidents();
+    expect(await db.select().from(incidents).where(and(eq(incidents.kind, "painel"), isNull(incidents.resolvedAt)))).toEqual([]);
   });
 
   it("suspender encerra as sessões e bloqueia o login; reativar devolve o acesso", async () => {

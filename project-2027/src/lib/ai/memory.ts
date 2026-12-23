@@ -1,5 +1,6 @@
 import "server-only";
 import { and, asc, count, eq } from "drizzle-orm";
+import { openRows, sealFor } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
 import { aiMemories } from "@/lib/db/schema";
 
@@ -26,7 +27,8 @@ export function cleanMemory(text: string): string {
 }
 
 export async function getMemories(userId: string) {
-  return db.select().from(aiMemories).where(eq(aiMemories.userId, userId)).orderBy(asc(aiMemories.createdAt)).limit(MAX_MEMORIES);
+  const rows = await db.select().from(aiMemories).where(eq(aiMemories.userId, userId)).orderBy(asc(aiMemories.createdAt)).limit(MAX_MEMORIES);
+  return openRows(userId, rows);
 }
 
 /** Guarda uma lembrança (sem repetir). "full" quando já há o máximo. */
@@ -37,7 +39,7 @@ export async function addMemory(userId: string, text: string): Promise<"ok" | "d
   if (existing.some((m) => memoryKey(m.content) === memoryKey(content))) return "duplicate";
   const [row] = await db.select({ n: count() }).from(aiMemories).where(eq(aiMemories.userId, userId));
   if ((row?.n ?? 0) >= MAX_MEMORIES) return "full";
-  await db.insert(aiMemories).values({ userId, content });
+  await db.insert(aiMemories).values({ userId, content: sealFor(userId)(content) });
   return "ok";
 }
 

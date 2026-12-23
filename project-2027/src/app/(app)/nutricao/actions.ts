@@ -3,13 +3,15 @@
 import { and, count, eq, gte } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { countText } from "@/lib/action-quota";
 import { trackFeature } from "@/lib/activity";
 import { isEnabled } from "@/lib/flags";
 import { done, fail, parse, revalidateApp, type ActionResult } from "@/lib/actions";
 import { assistantMode } from "@/lib/ai/engine";
+import { aiErrorMessage } from "@/lib/ai/errors";
 import { generateRecipeDrafts } from "@/lib/ai/nutrition";
 import { validateAiRecipe } from "@/lib/ai/recipe-validation";
-import { getContext } from "@/lib/context";
+import { getActionContext } from "@/lib/context";
 import { getPantry, getRecipe } from "@/lib/data/nutrition";
 import { addDays } from "@/lib/dates";
 import { db } from "@/lib/db";
@@ -39,7 +41,7 @@ const zLocation = z.enum(["geladeira", "despensa", "freezer"]).default("geladeir
 /* -------------------------------- Geladeira -------------------------------- */
 
 export async function addPantryItems(formData: FormData): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   const names = splitList(String(formData.get("items") ?? ""), 30);
   if (names.length === 0) return fail("Digite pelo menos um alimento.");
   const location = parse(zLocation, formData.get("location") || undefined);
@@ -51,7 +53,7 @@ export async function addPantryItems(formData: FormData): Promise<ActionResult> 
 }
 
 export async function addPantryItem(name: string): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   const clean = cleanItemName(String(name ?? ""));
   if (!clean) return fail("Nome inválido.");
   await addToPantry(user.id, [clean]);
@@ -68,7 +70,7 @@ const pantryUpdateSchema = z.object({
 });
 
 export async function updatePantryItem(formData: FormData): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   const parsed = parse(pantryUpdateSchema, formToObject(formData));
   if (!parsed.ok) return fail(parsed.error);
   const name = cleanItemName(parsed.data.name);
@@ -98,7 +100,7 @@ export async function updatePantryItem(formData: FormData): Promise<ActionResult
 }
 
 export async function deletePantryItem(id: string): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   const parsed = parse(zUuid, id);
   if (!parsed.ok) return fail(parsed.error);
   await db.delete(pantryItems).where(and(eq(pantryItems.id, parsed.data), eq(pantryItems.userId, user.id)));
@@ -108,7 +110,7 @@ export async function deletePantryItem(id: string): Promise<ActionResult> {
 
 /** Acabou: tira da geladeira e já coloca na lista de compras. */
 export async function pantryToShopping(id: string): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   const parsed = parse(zUuid, id);
   if (!parsed.ok) return fail(parsed.error);
   const [item] = await db
@@ -124,7 +126,7 @@ export async function pantryToShopping(id: string): Promise<ActionResult> {
 /* ----------------------------- Lista de compras ---------------------------- */
 
 export async function addShoppingItems(formData: FormData): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   const names = splitList(String(formData.get("items") ?? ""), 30);
   if (names.length === 0) return fail("Digite pelo menos um item.");
   const added = await addToShopping(user.id, names.map((name) => ({ name })));
@@ -134,7 +136,7 @@ export async function addShoppingItems(formData: FormData): Promise<ActionResult
 }
 
 export async function toggleShoppingItem(id: string, checked: boolean): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   const parsed = parse(zUuid, id);
   if (!parsed.ok) return fail(parsed.error);
   await db
@@ -146,7 +148,7 @@ export async function toggleShoppingItem(id: string, checked: boolean): Promise<
 }
 
 export async function deleteShoppingItem(id: string): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   const parsed = parse(zUuid, id);
   if (!parsed.ok) return fail(parsed.error);
   await db.delete(shoppingItems).where(and(eq(shoppingItems.id, parsed.data), eq(shoppingItems.userId, user.id)));
@@ -155,14 +157,14 @@ export async function deleteShoppingItem(id: string): Promise<ActionResult> {
 }
 
 export async function clearCheckedShopping(): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   await db.delete(shoppingItems).where(and(eq(shoppingItems.userId, user.id), eq(shoppingItems.checked, true)));
   revalidateApp();
   return done("Itens marcados removidos.");
 }
 
 export async function boughtToPantry(): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   const moved = await moveCheckedToPantry(user.id);
   revalidateApp();
   if (moved === 0) return fail("Marque os itens que você comprou.");
@@ -170,7 +172,7 @@ export async function boughtToPantry(): Promise<ActionResult> {
 }
 
 export async function generateShoppingFromPlan(): Promise<ActionResult> {
-  const { user, profile, today } = await getContext();
+  const { user, profile, today } = await getActionContext();
   const result = await shoppingFromPlan(user.id, profile, today);
   revalidateApp();
   if (result.recipes === 0) return fail("Nenhuma refeição com receita planejada nos próximos 7 dias.");
@@ -183,7 +185,7 @@ export async function generateShoppingFromPlan(): Promise<ActionResult> {
  * já monta a lista de compras com o que falta em casa.
  */
 export async function planWeek(withShopping = false): Promise<ActionResult> {
-  const { user, profile, today, now } = await getContext();
+  const { user, profile, today, now } = await getActionContext();
   const result = await autoPlanDays(user.id, profile, today, { days: 7, nowMinutes: now.minutes });
   let shoppingNote = "";
   if (withShopping === true && result.planned > 0) {
@@ -203,7 +205,7 @@ export async function planWeek(withShopping = false): Promise<ActionResult> {
 
 /** Planejamento do mês: preenche os horários vazios dos próximos 28 dias, com as mesmas regras da semana. */
 export async function planMonth(): Promise<ActionResult> {
-  const { user, profile, today, now } = await getContext();
+  const { user, profile, today, now } = await getActionContext();
   const result = await autoPlanDays(user.id, profile, today, { days: 28, nowMinutes: now.minutes });
   await trackFeature(user.id, "plano_mes");
   revalidateApp();
@@ -220,7 +222,7 @@ export async function planMonth(): Promise<ActionResult> {
  * em que ela combina. As mesmas proteções de alergia e padrão alimentar do planejamento valem aqui.
  */
 export async function cookedRecipe(recipeId: string): Promise<ActionResult> {
-  const { user, profile, today, now } = await getContext();
+  const { user, profile, today, now } = await getActionContext();
   if (!isUuid(recipeId)) return fail("Receita não encontrada.");
   const recipe = await getRecipe(user.id, recipeId);
   if (!recipe) return fail("Receita não encontrada.");
@@ -237,13 +239,13 @@ export async function cookedRecipe(recipeId: string): Promise<ActionResult> {
 
 /** Conta quando a pessoa compartilha a lista (o texto sai só do aparelho dela). */
 export async function trackShoppingShare(): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   await trackFeature(user.id, "lista_compartilhada");
   return done();
 }
 
 export async function addMissingToShopping(recipeId: string): Promise<ActionResult> {
-  const { user, profile } = await getContext();
+  const { user, profile } = await getActionContext();
   const parsed = parse(zUuid, recipeId);
   if (!parsed.ok) return fail(parsed.error);
   const result = await addRecipeMissingToShopping(user.id, profile, parsed.data);
@@ -265,7 +267,7 @@ const planSchema = z.object({
 });
 
 export async function planMeal(formData: FormData): Promise<ActionResult> {
-  const { user, profile, today } = await getContext();
+  const { user, profile, today } = await getActionContext();
   const parsed = parse(planSchema, formToObject(formData));
   if (!parsed.ok) return fail(parsed.error);
   const { date } = parsed.data;
@@ -285,7 +287,7 @@ export async function planMeal(formData: FormData): Promise<ActionResult> {
 }
 
 export async function setMealStatus(id: string, status: "planejada" | "feita" | "pulada"): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   const parsed = parse(z.object({ id: zUuid, status: z.enum(["planejada", "feita", "pulada"]) }), { id, status });
   if (!parsed.ok) return fail(parsed.error);
   await db
@@ -298,7 +300,7 @@ export async function setMealStatus(id: string, status: "planejada" | "feita" | 
 
 /** Troca a receita de uma refeição planejada (pela escolhida ou pela próxima opção da lista). */
 export async function swapMeal(mealId: string, recipeId?: string): Promise<ActionResult> {
-  const { user, profile } = await getContext();
+  const { user, profile } = await getActionContext();
   const parsed = parse(z.object({ mealId: zUuid, recipeId: zUuid.optional() }), { mealId, recipeId });
   if (!parsed.ok) return fail(parsed.error);
   const result = await swapPlannedMeal(user.id, profile, parsed.data.mealId, parsed.data.recipeId);
@@ -308,7 +310,7 @@ export async function swapMeal(mealId: string, recipeId?: string): Promise<Actio
 }
 
 export async function deleteMeal(id: string): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   const parsed = parse(zUuid, id);
   if (!parsed.ok) return fail(parsed.error);
   await db.delete(meals).where(and(eq(meals.id, parsed.data), eq(meals.userId, user.id)));
@@ -319,7 +321,7 @@ export async function deleteMeal(id: string): Promise<ActionResult> {
 /* --------------------------------- Receitas -------------------------------- */
 
 export async function toggleFavorite(recipeId: string, favorite: boolean): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   const parsed = parse(zUuid, recipeId);
   if (!parsed.ok) return fail(parsed.error);
   if (favorite) {
@@ -334,7 +336,7 @@ export async function toggleFavorite(recipeId: string, favorite: boolean): Promi
 const recipeSchema = z.object({
   title: z.string().trim().min(3, { error: "Dê um nome à receita." }).max(80),
   description: zOptionalText(300),
-  slots: z.array(zSlot).min(1, { error: "Escolha pelo menos uma refeição." }),
+  slots: z.array(zSlot).min(1, { error: "Escolha pelo menos uma refeição." }).max(MEAL_SLOTS.length),
   prepMinutes: z.coerce.number().int().min(1, { error: "Tempo de preparo inválido." }).max(240, { error: "Tempo máximo: 240 min." }),
   servings: z.coerce.number().int().min(1).max(12).default(1),
   ingredients: z.string().trim().min(2, { error: "Liste os ingredientes." }).max(3000),
@@ -343,7 +345,7 @@ const recipeSchema = z.object({
 });
 
 export async function createRecipe(formData: FormData): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   const parsed = parse(recipeSchema, formToObject(formData, ["slots"]));
   if (!parsed.ok) return fail(parsed.error);
   const ingredients = parsed.data.ingredients
@@ -354,6 +356,7 @@ export async function createRecipe(formData: FormData): Promise<ActionResult> {
   const steps = parseSteps(parsed.data.steps);
   if (ingredients.length === 0) return fail("Liste pelo menos um ingrediente.");
   if (steps.length === 0) return fail("Descreva pelo menos um passo.");
+  await countText(user.id, parsed.data.ingredients, parsed.data.steps);
   const base = { ingredients, prepMinutes: parsed.data.prepMinutes };
   const [row] = await db
     .insert(recipes)
@@ -379,7 +382,7 @@ export async function createRecipe(formData: FormData): Promise<ActionResult> {
 }
 
 export async function deleteRecipe(id: string): Promise<ActionResult> {
-  const { user } = await getContext();
+  const { user } = await getActionContext();
   const parsed = parse(zUuid, id);
   if (!parsed.ok) return fail(parsed.error);
   const deleted = await db
@@ -393,7 +396,7 @@ export async function deleteRecipe(id: string): Promise<ActionResult> {
 
 /** Planeja direto uma receita sugerida (botão "Planejar" nas sugestões). */
 export async function planRecipeQuick(date: string, slot: string, recipeId: string): Promise<ActionResult> {
-  const { user, profile, today } = await getContext();
+  const { user, profile, today } = await getActionContext();
   const parsed = parse(z.object({ date: zDate, slot: zSlot, recipeId: zUuid }), { date, slot, recipeId });
   if (!parsed.ok) return fail(parsed.error);
   if (parsed.data.date < addDays(today, -30) || parsed.data.date > addDays(today, 60)) return fail("Data fora do período permitido.");
@@ -412,7 +415,7 @@ const aiRecipeSchema = z.object({
 });
 
 export async function generateAiRecipes(formData: FormData): Promise<ActionResult<{ recipes: Array<{ id: string; title: string }>; rejected: number }>> {
-  const { user, profile, age } = await getContext();
+  const { user, profile, age } = await getActionContext();
   if (!(await isEnabled("receitas_ia"))) return fail("As receitas com IA estão temporariamente desativadas.");
   if ((await assistantMode(profile, age)).mode !== "ia") return fail("A IA não está disponível. Veja Ajustes › Assistente.");
   const parsed = parse(aiRecipeSchema, formToObject(formData));
@@ -436,7 +439,7 @@ export async function generateAiRecipes(formData: FormData): Promise<ActionResul
     });
   } catch (err) {
     console.error("[receitas-ia]", safeErrorMessage(err));
-    return fail(err instanceof Error ? err.message : "Não foi possível gerar receitas agora.");
+    return fail(aiErrorMessage(err, "Não foi possível gerar receitas agora."));
   }
 
   const nutrition = { allergies: profile.allergies, dietaryPattern: profile.dietaryPattern, dislikes: profile.dislikes, likes: profile.likes };

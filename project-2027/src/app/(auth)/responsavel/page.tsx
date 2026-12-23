@@ -24,6 +24,11 @@ export default async function GuardianPage({ searchParams }: PageProps<"/respons
           <div className="mt-6 space-y-3 rounded-2xl border border-line bg-surface px-4 py-4 text-sm leading-relaxed text-muted">
             <p className="font-semibold text-fg">O que o app faz</p>
             <p>Organiza rotina, treinos, alimentação, hidratação, sono e hábitos, com lembretes no celular. É gratuito.</p>
+            <p className="font-semibold text-fg">Quais dados ficam guardados</p>
+            <p>
+              E-mail, data de nascimento e o que for registrado no app: treinos, refeições, sono, hidratação, hábitos, humor, dores, anotações e, se informados,
+              alergias, limitações físicas, peso e altura. São dados de saúde, usados só para o app funcionar. Ao autorizar, você concorda com esse uso.
+            </p>
             <p className="font-semibold text-fg">Proteções para menores de 18 anos</p>
             <ul className="list-disc space-y-1 pl-5">
               <li>Sem metas de emagrecimento, dietas restritivas ou contagem de calorias.</li>

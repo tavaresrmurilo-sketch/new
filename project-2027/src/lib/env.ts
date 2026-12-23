@@ -148,6 +148,31 @@ export function emailDailyLimit(): number {
   return Number.isInteger(n) && n > 0 ? Math.min(n, 100_000) : 250;
 }
 
+function planLimit(name: string, fallback: number): number {
+  const n = Number(read(name));
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
+/** Espaço do plano do banco, em bytes (DATABASE_STORAGE_MB; padrão: os 512 MB do plano gratuito da Neon). */
+export function databaseStorageBytes(): number {
+  return planLimit("DATABASE_STORAGE_MB", 512) * 1024 * 1024;
+}
+
+/** Horas de processamento por mês do plano do banco (DATABASE_COMPUTE_HOURS; padrão: 100 CU-horas do plano gratuito da Neon). */
+export function databaseComputeHours(): number {
+  return planLimit("DATABASE_COMPUTE_HOURS", 100);
+}
+
+/**
+ * Preservação de registros (RETENTION_HOLD_UNTIL=AAAA-MM-DD): até o fim desse dia (UTC), a limpeza diária não apaga
+ * os registros de operação. Serve para apurar um incidente. Um valor fora do formato também preserva.
+ */
+export function recordsOnHold(now = new Date()): boolean {
+  const until = read("RETENTION_HOLD_UNTIL");
+  if (!until) return false;
+  return !/^\d{4}-\d{2}-\d{2}$/.test(until) || now.toISOString().slice(0, 10) <= until;
+}
+
 /** Segredo que libera a leitura da caixa de saída de testes (só e-mails para domínios de teste). */
 export function e2eOutboxSecret(): string | undefined {
   const value = read("E2E_OUTBOX_SECRET");

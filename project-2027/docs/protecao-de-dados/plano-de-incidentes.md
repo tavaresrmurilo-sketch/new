@@ -18,7 +18,7 @@ Inclui também a rotina de denúncias do ECA Digital (art. 28).
 ## 2. Como um incidente chega
 
 - **Pessoas:** central de suporte (inclusive a opção "Denúncia") e o contato do encarregado.
-- **Painel administrativo:** incidentes abertos automaticamente (por exemplo, falhas de e-mail em série), registro de erros (30 dias) e auditoria das ações (1 ano).
+- **Painel administrativo:** incidentes abertos automaticamente (por exemplo, falhas de e-mail em série ou várias tentativas recusadas de entrar no painel), registro de erros (30 dias) e auditoria (1 ano): ações, consultas a dados de pessoas e tentativas recusadas, com quem, quando e em qual conta.
 - **Fornecedores:** alertas da Vercel, Neon, Brevo, Cloudflare e Google; alertas de segurança do repositório.
 
 ## 3. Passo a passo
@@ -28,9 +28,10 @@ Inclui também a rotina de denúncias do ECA Digital (art. 28).
    - **Funções:** desligar no painel (Administração › Sistema) a IA externa, o cadastro, o link do profissional ou o Google Agenda.
    - **Sessões:** revogar as de contas afetadas (painel › Usuários). Para encerrar as de todas, troque o `APP_SECRET`. Efeito colateral: os links de e-mail pendentes deixam de valer e as conexões do Google Agenda precisam ser refeitas, porque a chave que cifra os tokens vem dele. No painel, a chave do aplicativo autenticador e os códigos de recuperação deixam de valer; as passkeys continuam. Quem não tiver passkey entra com o `ADMIN_SETUP_TOKEN` e configura de novo.
    - **Acesso ao painel:** aparelho perdido ou passkey suspeita, revogue em Administração › Dispositivos (as outras sessões precisam se verificar de novo). Chave do autenticador fotografada ou compartilhada, renove em Administração › Segurança. Confira a atividade recente na mesma tela.
-   - **Credenciais:** trocar as chaves expostas na Vercel (`CLOUDFLARE_API_TOKEN`, `BREVO_API_KEY`, `GOOGLE_CLIENT_SECRET`, senha do banco no Neon, `CRON_SECRET`, `E2E_OUTBOX_SECRET`) e publicar de novo.
+   - **Credenciais:** trocar as chaves expostas na Vercel (`CLOUDFLARE_API_TOKEN`, `BREVO_API_KEY`, `GOOGLE_CLIENT_SECRET`, senha do banco no Neon, `CRON_SECRET`, `E2E_OUTBOX_SECRET`) e publicar de novo. Se a `DATA_ENCRYPTION_KEY` vazar, siga [Trocar a chave de dados](../recuperacao-de-desastre.md#trocar-a-chave-de-dados): apagá-la ou substituí-la direto deixa os textos ilegíveis.
+   - **Abuso por uma conta:** se o painel avisar que uma conta passou do limite diário ou que o banco está perto do limite (com 90% do espaço usado, o app já pausa os cadastros e reduz o limite diário de cada conta), rode no SQL Editor da Neon `select user_id, date, count from action_quota order by date desc, count desc limit 20;`. Abra a conta em `/admin/usuarios/` seguido do `user_id` e suspenda. Se forem muitas contas novas, desligue "Novos cadastros" em Administração › Sistema.
    - **Versão:** voltar para a versão anterior na Vercel ("Instant Rollback") se a causa for uma publicação.
-   - **Evidências:** preservar registros e cópias antes de apagar qualquer coisa.
+   - **Evidências:** preserve registros e cópias antes de apagar qualquer coisa. Os registros do app têm prazo e somem sozinhos: defina `RETENTION_HOLD_UNTIL=AAAA-MM-DD` na Vercel e publique de novo. Até essa data, a limpeza diária não apaga erros, execuções agendadas, envios de e-mail nem a auditoria do painel. Crie também um snapshot do banco no Neon. Terminada a apuração, remova a variável e o snapshot.
 3. **Avaliar o risco.** Pela Resolução nº 15/2024, o incidente tende a ser de **risco ou dano relevante** quando pode afetar de forma significativa os direitos dos titulares e envolve ao menos um destes:
    - dados sensíveis;
    - dados de crianças, adolescentes ou idosos;
@@ -45,8 +46,8 @@ Inclui também a rotina de denúncias do ECA Digital (art. 28).
 
    Conteúdo mínimo (LGPD art. 48, § 1º): natureza dos dados afetados; titulares envolvidos; medidas técnicas e de segurança usadas; riscos; motivo da demora, se houver; medidas tomadas para reverter ou mitigar.
 
-   **[revisar]** Se o controlador se enquadrar como agente de pequeno porte (Resolução CD/ANPD nº 2/2022), confira se há prazo diferenciado. Isso pode não valer para tratamento de alto risco, como dados de saúde de adolescentes.
-5. **Corrigir e recuperar.** Elimine a causa; se preciso, restaure dados pelas cópias do Neon (o período disponível depende do plano); confirme que o app voltou ao normal.
+   **[revisar]** Para agentes de pequeno porte (Resolução CD/ANPD nº 2/2022), o regulamento conta esses prazos em dobro. O benefício pode não valer para tratamento de alto risco, como dados de saúde de adolescentes: até a assessoria jurídica confirmar o enquadramento, trabalhe com 3 dias úteis.
+5. **Corrigir e recuperar.** Elimine a causa; se preciso, restaure dados pelo histórico do Neon (6 horas no plano gratuito) ou pela cópia do banco ([guia de recuperação](../recuperacao-de-desastre.md)); confirme que o app voltou ao normal.
 6. **Guardar o registro por pelo menos 5 anos**, inclusive dos incidentes não comunicados, com a justificativa da avaliação.
 7. **Revisar.** Registre as lições aprendidas e atualize o RIPD e este plano.
 
@@ -72,7 +73,7 @@ Inclui também a rotina de denúncias do ECA Digital (art. 28).
    - Exemplos: Polícia Federal, Ministério Público, Conselho Tutelar.
    - **[revisar]** Quem fará a comunicação e por qual canal.
 4. Se envolver um link de profissional, revogue o link na hora.
-5. Se envolver o painel da família (por exemplo, supervisão abusiva), avalie encerrar o vínculo pelo painel administrativo com a assessoria jurídica. Avise o adolescente de forma adequada à idade.
+5. Se envolver o painel da família (por exemplo, supervisão abusiva), avalie com a assessoria jurídica suspender a conta do responsável em Administração › Usuários: ela perde o acesso na hora, e a exclusão que tiver pedido é cancelada. Avise o adolescente de forma adequada à idade.
 6. Registre a denúncia e o encaminhamento.
 
 Ponto de atenção: o app **não tem conversa entre usuários nem conteúdo publicado por terceiros**, o que reduz os casos possíveis. Ainda assim, o canal precisa ser acompanhado.

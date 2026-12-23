@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { trackFeature } from "@/lib/activity";
+import { takeSlot } from "@/lib/auth/rate-limit";
 import { getSession } from "@/lib/auth/session";
 import { getPeriodReport } from "@/lib/data/reports";
 import { db } from "@/lib/db";
@@ -19,6 +20,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Entre na sua conta para baixar o relatório." }, { status: 401 });
+  if (!(await takeSlot(`pdf:${session.user.id}`, 30, 60))) return NextResponse.json({ error: "Muitos relatórios seguidos. Aguarde alguns minutos." }, { status: 429 });
   const [row] = await db.select({ profile: profiles, birthDate: users.birthDate }).from(profiles).innerJoin(users, eq(users.id, profiles.userId)).where(eq(profiles.userId, session.user.id)).limit(1);
   if (!row) return NextResponse.json({ error: "Conclua a configuração inicial primeiro." }, { status: 409 });
   const { profile } = row;

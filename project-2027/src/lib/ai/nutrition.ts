@@ -8,6 +8,7 @@ import { aiConfig, type AiConfig } from "@/lib/env";
 import { ALLERGEN_LABEL, DIET_LABEL, type Allergen, type DietaryPattern } from "@/lib/nutrition/ingredients";
 import { MEAL_SLOTS, SLOT_LABEL } from "@/lib/nutrition/slots";
 import { GOAL_LABEL } from "@/lib/profile-options";
+import { AiMessageError } from "./errors";
 import { requestJson } from "./openai";
 import { Redactor } from "./privacy";
 import type { RawAiRecipe } from "./recipe-validation";
@@ -78,8 +79,8 @@ async function viaAnthropic(config: AiConfig, profile: Profile, req: RecipeReque
     messages: [{ role: "user", content: describe(profile, req) }],
     output_config: { format: zodOutputFormat(RecipesOutput), effort: config.effort },
   });
-  if (message.stop_reason === "refusal") throw new Error("A IA recusou o pedido.");
-  if (!message.parsed_output) throw new Error("A IA não devolveu receitas no formato esperado.");
+  if (message.stop_reason === "refusal") throw new AiMessageError("A IA recusou o pedido.");
+  if (!message.parsed_output) throw new AiMessageError("A IA não devolveu receitas no formato esperado.");
   return message.parsed_output.recipes;
 }
 
@@ -104,7 +105,7 @@ async function viaOpenAi(config: AiConfig, profile: Profile, req: RecipeRequest,
     ],
   });
   const parsed = RecipesOutput.safeParse(data);
-  if (!parsed.success) throw new Error("A IA não devolveu receitas no formato esperado.");
+  if (!parsed.success) throw new AiMessageError("A IA não devolveu receitas no formato esperado.");
   return parsed.data.recipes;
 }
 
@@ -112,13 +113,13 @@ async function viaOpenAi(config: AiConfig, profile: Profile, req: RecipeRequest,
 export async function generateRecipeDrafts(profile: Profile, req: RecipeRequest, opts: { userId?: string | null } = {}): Promise<RawAiRecipe[]> {
   await recordApiUsage("ia", "requisicoes");
   const config = aiConfig();
-  if (!config) throw new Error("A IA não está configurada.");
+  if (!config) throw new AiMessageError("A IA não está configurada.");
   try {
     return config.provider === "anthropic" ? await viaAnthropic(config, profile, req) : await viaOpenAi(config, profile, req, opts.userId === undefined ? profile.userId : opts.userId);
   } catch (err) {
-    if (err instanceof Anthropic.AuthenticationError) throw new Error("A chave da API foi recusada.");
-    if (err instanceof Anthropic.RateLimitError) throw new Error("Limite de uso da IA atingido. Tente mais tarde.");
-    if (err instanceof Anthropic.APIError) throw new Error("A IA está indisponível no momento.");
+    if (err instanceof Anthropic.AuthenticationError) throw new AiMessageError("A chave da API foi recusada.");
+    if (err instanceof Anthropic.RateLimitError) throw new AiMessageError("Limite de uso da IA atingido. Tente mais tarde.");
+    if (err instanceof Anthropic.APIError) throw new AiMessageError("A IA está indisponível no momento.");
     throw err;
   }
 }

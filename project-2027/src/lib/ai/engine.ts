@@ -1,6 +1,8 @@
 import "server-only";
 import { recordApiUsage } from "@/lib/usage";
-import { and, asc, count, desc, eq, gte, inArray, isNotNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
+import { takeSlot } from "@/lib/auth/rate-limit";
+import { openRows } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
 import { aiConversations, aiMessages, aiPendingActions, type AssistantActionView, type Profile } from "@/lib/db/schema";
 import { aiConfig, type AiProviderName } from "@/lib/env";
@@ -57,13 +59,13 @@ const STATUS_NOTE: Record<AssistantActionView["status"], string> = {
 
 /** Últimas mensagens da conversa no formato da API (alternando papéis, começando pela pessoa). */
 export async function loadHistory(userId: string, conversationId: string, limit = 20): Promise<ChatTurn[]> {
-  const rows = await db
+  const stored = await db
     .select({ role: aiMessages.role, content: aiMessages.content, actions: aiMessages.actions })
     .from(aiMessages)
     .where(and(eq(aiMessages.conversationId, conversationId), eq(aiMessages.userId, userId)))
     .orderBy(desc(aiMessages.createdAt))
     .limit(limit);
-  rows.reverse();
+  const rows = openRows(userId, stored).reverse();
   const ids = rows.flatMap((r) => (r.actions ?? []).map((a) => a.id));
   const statuses = await getActionStatuses(userId, ids);
   const turns: ChatTurn[] = [];
@@ -86,21 +88,18 @@ export async function loadHistory(userId: string, conversationId: string, limit 
   return turns;
 }
 
-export async function isAssistantRateLimited(userId: string): Promise<boolean> {
-  const since = new Date(Date.now() - 3_600_000);
-  const [row] = await db
-    .select({ total: count() })
-    .from(aiMessages)
-    .where(and(eq(aiMessages.userId, userId), eq(aiMessages.role, "user"), gte(aiMessages.createdAt, since)));
-  return (row?.total ?? 0) >= MESSAGES_PER_HOUR;
+/** Usa uma das mensagens da hora (apagar conversas não devolve). false = limite atingido. */
+export function takeMessage(userId: string): Promise<boolean> {
+  return takeSlot(`assistente:${userId}`, MESSAGES_PER_HOUR, 60);
 }
 
 export async function getConversationMessages(userId: string, conversationId: string) {
-  const rows = await db
+  const stored = await db
     .select()
     .from(aiMessages)
     .where(and(eq(aiMessages.conversationId, conversationId), eq(aiMessages.userId, userId)))
     .orderBy(asc(aiMessages.createdAt));
+  const rows = openRows(userId, stored);
   const ids = rows.flatMap((r) => (r.actions ?? []).map((a) => a.id));
   const statuses = await getActionStatuses(userId, ids);
   return rows.map((r) => ({
@@ -192,7 +191,7 @@ export async function runAssistantTurn(ctx: ToolContext, history: ChatTurn[], me
       .where(and(eq(aiPendingActions.userId, ctx.userId), isNotNull(aiPendingActions.conversationId), inArray(aiPendingActions.type, [...RECALL_ACTION_TYPES])))
       .orderBy(desc(aiPendingActions.createdAt))
       .limit(50);
-    out.onText(formatActionRecall(recall, actions, Date.now(), ACTION_TTL_MS));
+    out.onText(formatActionRecall(recall, openRows(ctx.userId, actions), Date.now(), ACTION_TTL_MS));
     return { text: streamed, actions: [], engine: "local" };
   }
 
@@ -228,10 +227,11 @@ export async function runAssistantTurn(ctx: ToolContext, history: ChatTurn[], me
 }
 
 export async function listConversations(userId: string, limit = 40) {
-  return db
+  const rows = await db
     .select({ id: aiConversations.id, title: aiConversations.title, updatedAt: aiConversations.updatedAt })
     .from(aiConversations)
     .where(eq(aiConversations.userId, userId))
     .orderBy(desc(aiConversations.updatedAt))
     .limit(limit);
+  return openRows(userId, rows);
 }

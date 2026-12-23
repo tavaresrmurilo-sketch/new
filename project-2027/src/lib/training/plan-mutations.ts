@@ -1,8 +1,9 @@
 import "server-only";
-import { and, asc, eq, gt, isNull, max, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, gt, isNull, max, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { exercises, profiles, workoutPlanExercises, workoutPlans, workoutSessions, workoutSets } from "@/lib/db/schema";
+import { LIMITS } from "@/lib/limits";
 import { isUuid, zOptionalNumber, zTime, zWeekdays } from "@/lib/validation";
 import { guessMeasure, guessMuscleGroup, matchExercise, normalizeExerciseName } from "./exercise-match";
 import { parseSchemeInput, schemeOf, summarizeScheme, type SetSchemeEntry } from "./set-scheme";
@@ -96,6 +97,17 @@ export function targetForMeasure(current: string, fromMeasure: string, toMeasure
   return toMeasure === "tempo" ? "30s" : "10";
 }
 
+/** Cabe mais uma ficha (ou mais `adding`) nesta conta? Conferido por quem cria, copia ou importa. */
+export async function roomForPlans(userId: string, adding = 1): Promise<boolean> {
+  const [row] = await db.select({ n: count() }).from(workoutPlans).where(eq(workoutPlans.userId, userId));
+  return (row?.n ?? 0) + adding <= LIMITS.plans;
+}
+
+async function roomForItem(planId: string): Promise<boolean> {
+  const [row] = await db.select({ n: count() }).from(workoutPlanExercises).where(eq(workoutPlanExercises.planId, planId));
+  return (row?.n ?? 0) < LIMITS.itemsPerPlan;
+}
+
 export async function createPlanFor(userId: string, actor: Actor, data: z.output<typeof planSchema>): Promise<string> {
   const [row] = await db.select({ top: max(workoutPlans.sortOrder) }).from(workoutPlans).where(eq(workoutPlans.userId, userId));
   const [plan] = await db
@@ -135,8 +147,9 @@ export async function addPlanItemFor(
   planId: string,
   exercise: string | { exerciseId?: unknown; name?: unknown },
   data: PlanItemData,
-): Promise<"ok" | "plan" | "exercise"> {
+): Promise<"ok" | "plan" | "exercise" | "full"> {
   if (!(await ownedPlan(userId, planId))) return "plan";
+  if (!(await roomForItem(planId))) return "full";
   const resolved =
     typeof exercise === "string"
       ? (await exerciseAllowed(userId, exercise))
@@ -185,11 +198,12 @@ export async function updatePlanItemFor(userId: string, actor: Actor, itemId: st
 }
 
 /** Duplica um exercício da ficha logo abaixo dele (mesmas séries, cargas, descanso e observações). */
-export async function duplicatePlanItemFor(userId: string, actor: Actor, itemId: string): Promise<boolean> {
+export async function duplicatePlanItemFor(userId: string, actor: Actor, itemId: string): Promise<"ok" | "item" | "full"> {
   const item = await ownedItem(userId, itemId);
-  if (!item) return false;
+  if (!item) return "item";
+  if (!(await roomForItem(item.planId))) return "full";
   const [full] = await db.select().from(workoutPlanExercises).where(eq(workoutPlanExercises.id, itemId)).limit(1);
-  if (!full) return false;
+  if (!full) return "item";
   await db.transaction(async (tx) => {
     await tx
       .update(workoutPlanExercises)
@@ -208,7 +222,7 @@ export async function duplicatePlanItemFor(userId: string, actor: Actor, itemId:
     });
   });
   await touch(item.planId, actor);
-  return true;
+  return "ok";
 }
 
 export async function removePlanItemFor(userId: string, actor: Actor, itemId: string): Promise<boolean> {

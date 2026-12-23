@@ -11,6 +11,7 @@ import { requireAdmin } from "@/lib/admin/auth";
 import { MFA_MAX_FAILURES_PER_DAY, startTotpSetup } from "@/lib/admin/mfa";
 import { totpAt, totpStep } from "@/lib/auth/totp";
 import { encrypt } from "@/lib/crypto";
+import { sealFor } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
 import * as t from "@/lib/db/schema";
 import { purgeScheduledDeletions } from "@/lib/family/service";
@@ -74,7 +75,7 @@ describe("isolamento nas áreas novas (IDOR)", () => {
     const { id } = await notify(ana.id, { category: "suporte", title: "Aviso da Ana", body: "Só dela", url: "/hoje", dedupeKey: `isolamento:${ana.id}` });
     const endpoint = `https://fcm.googleapis.com/fcm/send/ana-${Date.now()}`;
     await db.insert(t.pushSubscriptions).values({ userId: ana.id, endpoint, p256dh: "p", auth: "a" });
-    const [conv] = await db.insert(t.aiConversations).values({ userId: ana.id, title: "Conversa da Ana" }).returning();
+    const [conv] = await db.insert(t.aiConversations).values({ userId: ana.id, title: sealFor(ana.id)("Conversa da Ana") }).returning();
     actAs(bia);
     await setNotificationRead(id!, true);
     const [notice] = await db.select().from(t.notifications).where(eq(t.notifications.id, id!));
@@ -113,7 +114,9 @@ describe("exclusão revoga o acesso no Google", () => {
     actAs(admin);
     await expectRedirect(deleteUserAccount(form({ id: target.id, confirm: target.email })), "/admin/usuarios?excluida=1");
     expect(revoked).toContain("chave-da-conta-excluida");
-    await db.update(t.users).set({ deletionScheduledFor: new Date(Date.now() - 1000) }).where(eq(t.users.id, teen.id));
+    // Pedido de um responsável que acompanha a conta, com o prazo já vencido.
+    await db.insert(t.guardianLinks).values({ teenId: teen.id, guardianId: ana.id, status: "ativo" });
+    await db.update(t.users).set({ deletionScheduledFor: new Date(Date.now() - 1000), deletionRequestedBy: ana.id }).where(eq(t.users.id, teen.id));
     await purgeScheduledDeletions();
     expect(revoked).toContain("chave-do-adolescente");
     expect(await db.select().from(t.users).where(eq(t.users.id, teen.id))).toHaveLength(0);

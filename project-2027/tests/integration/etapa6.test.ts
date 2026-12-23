@@ -12,6 +12,7 @@ import { runTool } from "@/lib/ai/tools";
 import type { ToolContext } from "@/lib/ai/types";
 import { getProfile } from "@/lib/auth/session";
 import { addDays, zonedNow } from "@/lib/dates";
+import { sealFor } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
 import * as t from "@/lib/db/schema";
 import { THEME_COOKIE } from "@/lib/theme";
@@ -24,7 +25,7 @@ let teen: TestUser;
 
 async function ctxFor(user: TestUser, age: number | null = 30): Promise<ToolContext> {
   const profile = (await getProfile(user.id))!;
-  const [conv] = await db.insert(t.aiConversations).values({ userId: user.id, title: "Teste da etapa 6" }).returning({ id: t.aiConversations.id });
+  const [conv] = await db.insert(t.aiConversations).values({ userId: user.id, title: sealFor(user.id)("Teste da etapa 6") }).returning({ id: t.aiConversations.id });
   const now = zonedNow(TZ);
   return { userId: user.id, userName: "Pessoa Teste", profile, age, now, today: now.date, conversationId: conv!.id, memories: (await getMemories(user.id)).map((m) => m.content) };
 }

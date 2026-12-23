@@ -34,9 +34,9 @@ integral com nenhuma lei.
 | Permissões | Compartilhar com profissionais, Google Agenda e testes/cupons. Começam desligadas para menores (padrão protetivo). Desligar vale na hora: links de profissionais revogados e Google desconectado. |
 | Revogar | Cada link de profissional ou todos; desconectar o Google Agenda. |
 | Tempo de uso | Total de minutos por dia nos últimos 7 dias e um aviso diário opcional (15 min a 10 h). O aviso não bloqueia o app. |
-| Exclusão | Pedido com a palavra EXCLUIR; acontece 7 dias depois (tarefa diária). O adolescente é avisado (com notificação no celular) e pode baixar os dados; o responsável pode cancelar. |
+| Exclusão | Pedido com a palavra EXCLUIR e a senha do responsável; acontece 7 dias depois (tarefa diária). O adolescente é avisado (com notificação no celular) e pode baixar os dados; o responsável pode cancelar. Quem pediu não deixa de acompanhar nem exclui a própria conta antes de cancelar. Se a administração suspender ou excluir a conta de quem pediu, o pedido é cancelado e o adolescente é avisado. |
 | Histórico | Últimas ações da supervisão (vínculo, permissões, revogações, exclusão), com quem fez. |
-| Própria conta | Baixar os próprios dados, excluir a conta de responsável, passar a usar o app também. |
+| Própria conta | Trocar a senha, sair de todos os aparelhos, baixar os próprios dados, excluir a conta de responsável (com a senha), passar a usar o app também. |
 
 **Não mostra:** conversas com o assistente, diário, refeições, treinos, sono, peso, anotações,
 lembretes, e-mail ou data de nascimento do adolescente (só primeiro nome e idade).
@@ -80,7 +80,8 @@ nas contas existentes). A exportação (Ajustes › Seus dados) inclui a seção
   reutilizado, vencido, de outro e-mail e de responsável menor; limite de 2 responsáveis;
   bloqueios sem permissão (link de profissional, Google na ida e na volta, teste e cupom);
   desligar revoga e desconecta; isolamento entre famílias em todas as ações; o painel sem dados
-  pessoais; exclusão agendada, cancelada e executada; maioridade; tempo de uso; exportação.
+  pessoais; exclusão agendada, cancelada e executada, sempre com a senha do responsável; responsável
+  suspenso; maioridade; tempo de uso; exportação.
 - Teste ponta a ponta (`tests/e2e/familia.spec.ts`) com dois aparelhos (adolescente e
   responsável), inclusive no app publicado, excluindo as contas de teste no fim.
 
@@ -89,7 +90,7 @@ nas contas existentes). A exportação (Ajustes › Seus dados) inclui a seção
 | Dispositivo | O que o app faz | Observação |
 |---|---|---|
 | ECA Digital art. 7º (padrão mais protetivo) | Permissões que compartilham dados ou envolvem dinheiro começam desligadas; IA externa e convites sempre desligados para menores. | — |
-| Art. 16 (informação a pais, independente de compra) | Política de Privacidade pública com seção para pais e responsáveis; e-mails de autorização e convite explicam o que o painel faz. | O parágrafo único pede mapa de riscos e relatório de impacto (RIPD): **pendente**. |
+| Art. 16 (informação a pais, independente de compra) | Política de Privacidade pública com seção para pais e responsáveis; e-mails de autorização e convite explicam o que o painel faz. | O parágrafo único pede mapa de riscos e relatório de impacto: há uma [minuta](protecao-de-dados/ripd.md), **pendente de aprovação**. |
 | Art. 17, I e II (ferramentas e informação) | Painel da família e informações na Política e nos e-mails. | Regulamento da autoridade (§ 1º) ainda pode trazer padrões mínimos. |
 | Art. 17, III (aviso visível de supervisão) | Aviso "Supervisão da família ativa" no app e Ajustes › Família com o que foi aplicado. | — |
 | Art. 17, IV e § 4º, IV (limitar e monitorar o tempo) | Minutos por dia para o responsável e o adolescente; aviso diário configurável. | O "limite" é um **aviso que não bloqueia**, por respeito à autonomia. Se a revisão entender que é preciso bloquear, é uma mudança a decidir. |
@@ -114,5 +115,8 @@ nas contas existentes). A exportação (Ajustes › Seus dados) inclui a seção
   informado pelo adolescente. Um adolescente pode informar um e-mail próprio. Verificação mais
   forte (documento, pagamento simbólico, serviço de terceiros) teria custo e coleta adicional de
   dados; fica como decisão.
+- Se o responsável não responder ao pedido de autorização, a conta continua funcionando com todos os
+  compartilhamentos desligados. Definir um prazo depois do qual a conta é limitada ou excluída é
+  decisão do controlador, com a assessoria jurídica.
 - A idade do adolescente é a informada no cadastro (corrigível só pelo suporte).
 - O aviso de tempo não bloqueia o uso.

@@ -3,6 +3,7 @@ import { and, eq, lt } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { cronLocks, cronRuns } from "@/lib/db/schema";
 import { logError } from "@/lib/errors";
+import { safeErrorMessage } from "@/lib/safe-log";
 
 /**
  * Executa uma tarefa agendada com trava no banco: se o agendador chamar duas vezes ao mesmo
@@ -34,7 +35,7 @@ export async function runCronJob<T extends Record<string, unknown>>(
   } catch (error) {
     await db
       .update(cronRuns)
-      .set({ status: "erro", finishedAt: new Date(), durationMs: Date.now() - started, details: { erro: error instanceof Error ? error.message.slice(0, 300) : "erro" } })
+      .set({ status: "erro", finishedAt: new Date(), durationMs: Date.now() - started, details: { erro: safeErrorMessage(error).slice(0, 300) } })
       .where(eq(cronRuns.id, run.id));
     await logError(`cron:${job}`, error);
     throw error;

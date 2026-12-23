@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gt } from "drizzle-orm";
+import { and, count, desc, eq, notInArray } from "drizzle-orm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -6,7 +6,9 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ActionButton, ConfirmButton } from "@/components/ui/confirm-button";
 import { PageHeader } from "@/components/ui/page-header";
+import { ADMIN_VIEWS, logAdminView } from "@/lib/admin/audit";
 import { requireAdmin } from "@/lib/admin/auth";
+import { liveSession } from "@/lib/auth/session";
 import { activityDays } from "@/lib/admin/metrics";
 import { db } from "@/lib/db";
 import { adminAuditLog, guardianLinks, oauthAccounts, pushSubscriptions, sessions, subscriptionEvents, users } from "@/lib/db/schema";
@@ -32,14 +34,43 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/usuari
   const admin = await requireAdmin();
   const { id } = await params;
   if (!isUuid(id)) notFound();
-  const [u] = await db.select().from(users).where(eq(users.id, id)).limit(1);
+  // Só os campos da tela: senha e e-mail do responsável nem saem do banco.
+  const [u] = await db
+    .select({
+      id: users.id,
+      name: users.name,
+      email: users.email,
+      role: users.role,
+      kind: users.kind,
+      createdAt: users.createdAt,
+      birthDate: users.birthDate,
+      emailVerifiedAt: users.emailVerifiedAt,
+      passwordSet: users.passwordSet,
+      suspendedAt: users.suspendedAt,
+      deletionScheduledFor: users.deletionScheduledFor,
+      guardianConsentAt: users.guardianConsentAt,
+      guardianConfirmedAt: users.guardianConfirmedAt,
+      plan: users.plan,
+      planSource: users.planSource,
+      premiumUntil: users.premiumUntil,
+    })
+    .from(users)
+    .where(eq(users.id, id))
+    .limit(1);
   if (!u) notFound();
+  await logAdminView(admin, "viu_conta", u.id);
   const [[live], logins, [devices], days30, history] = await Promise.all([
-    db.select({ n: count() }).from(sessions).where(and(eq(sessions.userId, u.id), gt(sessions.expiresAt, new Date()))),
+    db.select({ n: count() }).from(sessions).where(and(eq(sessions.userId, u.id), liveSession())),
     db.select({ provider: oauthAccounts.provider, createdAt: oauthAccounts.createdAt }).from(oauthAccounts).where(eq(oauthAccounts.userId, u.id)),
     db.select({ n: count() }).from(pushSubscriptions).where(eq(pushSubscriptions.userId, u.id)),
     activityDays(u.id, 30),
-    db.select().from(adminAuditLog).where(eq(adminAuditLog.targetUserId, u.id)).orderBy(desc(adminAuditLog.createdAt)).limit(10),
+    db
+      .select()
+      .from(adminAuditLog)
+      // As consultas à conta ficam em Auditoria; aqui, só o que foi feito nela.
+      .where(and(eq(adminAuditLog.targetUserId, u.id), notInArray(adminAuditLog.action, [...ADMIN_VIEWS])))
+      .orderBy(desc(adminAuditLog.createdAt))
+      .limit(10),
   ]);
   const planHistory = await db.select().from(subscriptionEvents).where(eq(subscriptionEvents.userId, u.id)).orderBy(desc(subscriptionEvents.createdAt)).limit(20);
   // Painel da família: só contagens de vínculos ativos (quem acompanha e quem é acompanhado).

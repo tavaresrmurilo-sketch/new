@@ -1,7 +1,8 @@
 import "server-only";
 import { familyGate } from "@/lib/family/service";
 import { and, count, desc, eq, gte, isNotNull, lt, sql } from "drizzle-orm";
-import { db } from "@/lib/db";
+import { oneAtATime } from "@/lib/auth/rate-limit";
+import { db, type Db } from "@/lib/db";
 import { couponRedemptions, coupons, planEntitlements, subscriptionEvents, users } from "@/lib/db/schema";
 import { isEnabled } from "@/lib/flags";
 import { PLANS, type Entitlement, type PlanKey } from "@/lib/plans";
@@ -26,15 +27,15 @@ export function normalizeCouponCode(raw: unknown): string | null {
 }
 
 /** Dá Premium (com ou sem prazo) e registra no histórico. Um prazo mais longo nunca é encurtado. */
-export async function grantPremium(userId: string, opts: { days: number | null; source: "equipe" | "teste" | "cupom"; actorId?: string | null; couponId?: string | null; event: string }, now = new Date()): Promise<Date | null> {
-  const [current] = await db.select({ plan: users.plan, premiumUntil: users.premiumUntil }).from(users).where(eq(users.id, userId)).limit(1);
+export async function grantPremium(userId: string, opts: { days: number | null; source: "equipe" | "teste" | "cupom"; actorId?: string | null; couponId?: string | null; event: string }, now = new Date(), executor: Pick<Db, "select" | "update" | "insert"> = db): Promise<Date | null> {
+  const [current] = await executor.select({ plan: users.plan, premiumUntil: users.premiumUntil }).from(users).where(eq(users.id, userId)).limit(1);
   if (!current) return null;
   let until: Date | null = opts.days === null ? null : new Date(now.getTime() + opts.days * DAY_MS);
   // Premium sem prazo continua sem prazo; com prazo, fica o mais distante.
   if (current.plan === "premium" && current.premiumUntil === null && opts.source !== "equipe") until = null;
   else if (until && current.plan === "premium" && current.premiumUntil && current.premiumUntil > until) until = current.premiumUntil;
-  await db.update(users).set({ plan: "premium", premiumUntil: until, planSource: opts.source }).where(eq(users.id, userId));
-  await db.insert(subscriptionEvents).values({ userId, event: opts.event, plan: "premium", premiumUntil: until, couponId: opts.couponId ?? null, actorId: opts.actorId ?? null, createdAt: now });
+  await executor.update(users).set({ plan: "premium", premiumUntil: until, planSource: opts.source }).where(eq(users.id, userId));
+  await executor.insert(subscriptionEvents).values({ userId, event: opts.event, plan: "premium", premiumUntil: until, couponId: opts.couponId ?? null, actorId: opts.actorId ?? null, createdAt: now });
   return until;
 }
 
@@ -49,10 +50,12 @@ export async function startTrial(userId: string, now = new Date()): Promise<Resu
   // Menores: compras e benefícios pagos só com a autorização do responsável.
   const allowed = await familyGate(userId, "compras");
   if (!allowed.ok) return fail(allowed.error);
-  const [used] = await db.select({ n: count() }).from(subscriptionEvents).where(and(eq(subscriptionEvents.userId, userId), eq(subscriptionEvents.event, "teste_iniciado")));
-  if ((used?.n ?? 0) > 0) return fail("O teste gratuito já foi usado nesta conta.");
-  const until = await grantPremium(userId, { days: TRIAL_DAYS, source: "teste", event: "teste_iniciado" }, now);
-  return until ? { ok: true, data: { until } } : fail("Conta não encontrada.");
+  return oneAtATime([`teste-premium:${userId}`], async (tx) => {
+    const [used] = await tx.select({ n: count() }).from(subscriptionEvents).where(and(eq(subscriptionEvents.userId, userId), eq(subscriptionEvents.event, "teste_iniciado")));
+    if ((used?.n ?? 0) > 0) return fail("O teste gratuito já foi usado nesta conta.");
+    const until = await grantPremium(userId, { days: TRIAL_DAYS, source: "teste", event: "teste_iniciado" }, now, tx);
+    return until ? { ok: true as const, data: { until } } : fail("Conta não encontrada.");
+  });
 }
 
 /** Resgate de cupom (dias de Premium): validade, limite de usos e um uso por conta. */

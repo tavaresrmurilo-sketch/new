@@ -1,7 +1,7 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import type { z } from "zod";
-import { firstIssue } from "@/lib/validation";
+import { firstIssue, withoutNul } from "@/lib/validation";
 
 export type ActionResult<T = undefined> =
   | { ok: true; message?: string; data?: T }
@@ -26,6 +26,6 @@ export function parse<S extends z.ZodType>(
   schema: S,
   input: unknown,
 ): { ok: true; data: z.output<S> } | { ok: false; error: string } {
-  const result = schema.safeParse(input);
+  const result = schema.safeParse(withoutNul(input));
   return result.success ? { ok: true, data: result.data } : { ok: false, error: firstIssue(result.error) };
 }

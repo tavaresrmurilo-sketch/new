@@ -73,6 +73,15 @@ export default async function AdminSecurityPage() {
         <p className="text-sm text-muted">{left === 1 ? "Resta 1 código de recuperação." : `Restam ${left} códigos de recuperação.`}</p>
         <RegenerateRecoveryCodesForm />
       </section>
+      <section className={boxClass} aria-labelledby="sec-copies">
+        <h2 id="sec-copies" className="text-sm font-semibold text-fg">
+          Cópias de segurança
+        </h2>
+        <p className="text-sm text-muted">As chaves do servidor e o banco, cifrados, para guardar com você.</p>
+        <Link href="/admin/copias" className={buttonClasses("secondary", "md")}>
+          Abrir cópias
+        </Link>
+      </section>
       <Link href="/admin" className="block text-center text-sm font-semibold text-accent-bright underline underline-offset-2">
         Voltar ao painel
       </Link>
