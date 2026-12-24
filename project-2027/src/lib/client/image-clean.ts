@@ -195,22 +195,59 @@ export function sidewaysness(image: Gray): number {
 export type Box = { x0: number; y0: number; x1: number; y1: number };
 
 /**
- * Trechos da página ampliados, um embaixo do outro, numa imagem só: serve para o leitor olhar de novo,
- * de perto, os números de que teve dúvida. `rows` diz a altura de cada um na imagem nova.
+ * A célula inteira em volta de um trecho dela: para os lados, até um vão em branco de `gap` pontos; para
+ * cima e para baixo, as linhas de texto que passam por ele, sem cortar nenhuma ao meio.
  */
-export function enlarged(image: Gray, boxes: Box[], letter = 56): { image: Gray; rows: Array<{ y0: number; y1: number }> } {
+export function wholeCell({ data, width, height }: Gray, box: Box, gap: number): Box {
+  let { x0, x1, y0, y1 } = box;
+  for (let again = 0; again < 2; again++) {
+    const lines: Array<{ y0: number; y1: number }> = [];
+    for (let y = Math.max(0, Math.round(box.y0 - 1.5 * gap)); y < Math.min(height, box.y1 + 1.5 * gap); y++) {
+      let ink = 0;
+      for (let x = x0; x < x1 && ink < 2; x++) if (data[y * width + x]! < 120) ink++;
+      const last = lines.at(-1);
+      // Um respingo de um ponto entre duas linhas não as emenda; o vão entre o acento e a letra não as separa.
+      if (ink >= 2 && last && (y === last.y1 || (last.y1 - last.y0 < 0.35 * gap && y - last.y1 < 0.25 * gap))) last.y1 = y + 1;
+      else if (ink >= 2) lines.push({ y0: y, y1: y + 1 });
+    }
+    const own = lines.filter((l) => (l.y0 + l.y1) / 2 >= box.y0 && (l.y0 + l.y1) / 2 <= box.y1);
+    if (own.length > 0) [y0, y1] = [own[0]!.y0, own.at(-1)!.y1];
+    const inked = (x: number) => {
+      for (let y = y0; y < y1; y++) if (data[y * width + x]! < 120) return true;
+      return false;
+    };
+    const reach = (from: number, step: 1 | -1) => {
+      let edge = from;
+      for (let x = from + step; x >= 0 && x < width && Math.abs(x - edge) <= gap; x += step) if (inked(x)) edge = x;
+      return edge;
+    };
+    [x0, x1] = [reach(x0, -1), reach(x1 - 1, 1) + 1];
+  }
+  return { x0, x1, y0, y1 };
+}
+
+/** Onde cada trecho ficou na imagem ampliada: a altura dele nela (`y0` a `y1`), o aumento e o canto de onde veio. */
+export type CloseUp = { y0: number; y1: number; scale: number; left: number; from: { x: number; y: number } };
+
+/**
+ * Trechos da página ampliados, um embaixo do outro, numa imagem só: serve para o leitor olhar de novo,
+ * de perto, o que não leu bem. Sem `letters`, cada trecho é um número ou uma palavra; com ele (a altura
+ * comum das letras), pode ter várias linhas de texto.
+ */
+export function enlarged(image: Gray, boxes: Box[], letters?: number): { image: Gray; rows: CloseUp[] } {
   const gap = 36;
   const crops = boxes.map((b) => {
-    const pad = Math.round(0.35 * (b.y1 - b.y0)) + 3;
+    const tall = b.y1 - b.y0;
+    const pad = letters ? Math.round(0.2 * letters) : Math.round(0.35 * tall) + 3;
     const x0 = Math.max(0, b.x0 - pad);
     const y0 = Math.max(0, b.y0 - pad);
-    const scale = Math.min(4, Math.max(1.5, letter / Math.max(1, b.y1 - b.y0)));
+    const scale = letters ? Math.min(3, Math.max(1, 40 / letters)) : Math.min(4, Math.max(1.5, 56 / Math.max(1, tall)));
     return { x0, y0, scale, w: Math.round((Math.min(image.width, b.x1 + pad) - x0) * scale), h: Math.round((Math.min(image.height, b.y1 + pad) - y0) * scale) };
   });
   const width = Math.max(200, ...crops.map((c) => c.w)) + 2 * gap;
   const height = crops.reduce((t, c) => t + c.h + gap, gap);
   const out = new Uint8Array(width * height).fill(255);
-  const rows: Array<{ y0: number; y1: number }> = [];
+  const rows: CloseUp[] = [];
   let top = gap;
   for (const c of crops) {
     for (let y = 0; y < c.h; y++) {
@@ -225,7 +262,7 @@ export function enlarged(image: Gray, boxes: Box[], letter = 56): { image: Gray;
         out[(top + y) * width + gap + x] = (image.data[i]! * (1 - fx) + image.data[i + 1]! * fx) * (1 - fy) + (image.data[i + image.width]! * (1 - fx) + image.data[i + image.width + 1]! * fx) * fy;
       }
     }
-    rows.push({ y0: top, y1: top + c.h });
+    rows.push({ y0: top, y1: top + c.h, scale: c.scale, left: gap, from: { x: c.x0, y: c.y0 } });
     top += c.h + gap;
   }
   return { image: { data: out, width, height }, rows };

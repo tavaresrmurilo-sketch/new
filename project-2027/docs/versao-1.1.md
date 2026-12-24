@@ -31,6 +31,8 @@ novas ficam em um campo que já existia (`profiles.ui_prefs`).
   ser que a pessoa escolha outro horário. Horários já salvos só mudam quando a pessoa muda o do treino.
 - O assistente respondia o mês atual quando a pergunta era sobre outro período.
 - Diário com mais de 200 registros: os mais antigos agora aparecem em "Mostrar registros mais antigos".
+- Relatórios: recordes de tempo em minutos ("27 min 30 s", e não "1650 s") e a lista com os mais recentes
+  primeiro, dizendo quantos são no período.
 
 ## Menores de 18 anos
 

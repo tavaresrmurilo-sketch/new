@@ -40,24 +40,39 @@ function isFixedWidth(words: Word[]): boolean {
   return pairs.length >= 6 && pairs.filter((p) => p.change < 0.05 && p.space > 0.42).length >= 0.8 * pairs.length;
 }
 
+/** Linhas numeradas (1, 2, 3...) com o número encostado no nome: "1 Supino reto" é o "Supino reto". Muda `rows`. */
+function dropRowNumbers(rows: Array<{ size: number; words: Word[] }>): void {
+  const numbered = rows.filter(({ words: [first, second] }) => first && second && /^\d{1,2}$/.test(first.text.trim()) && /^\p{L}{3}/u.test(second.text.trim()));
+  const numbers = numbered.map((r) => Number(r.words[0]!.text));
+  // Cada treino pode recomeçar do 1; já "1, 1, 1" é a quantidade de séries, e fica.
+  const next = numbers.filter((n, i) => i > 0 && n === numbers[i - 1]! + 1).length;
+  const counting = numbers.length >= 3 && next >= numbers.length / 2 && numbers.every((n, i) => n === 1 || n === (numbers[i - 1] ?? 0) + 1);
+  if (counting && numbered.every((r) => Math.abs(r.words[0]!.x0 - numbered[0]!.words[0]!.x0) < 1.5 * r.size)) for (const r of numbered) r.words.shift();
+}
+
 function linesOf(words: Word[], gap: number): Line[] {
   // Entre letras de largura fixa há uma folga maior: "22," e "5kg" podem ser "22,5kg".
   const fixed = isFixedWidth(words);
   const wide = fixed ? 1.8 * gap : gap;
   const tight = fixed ? 0.4 : 0.12;
   const rows: Array<{ y: number; size: number; words: Word[] }> = [];
+  // Vizinha de parede na mesma altura: numa foto um pouco torta, "BARRA" e "W" não podem cair em linhas diferentes.
+  const beside = (a: Word, b: Word) => Math.abs(a.y - b.y) <= 0.1 * a.size && Math.max(a.x0, b.x0) - Math.min(a.x1, b.x1) < 0.6 * a.size;
   for (const w of words.filter((x) => x.text.trim() !== "").sort((a, b) => a.y - b.y || a.x0 - b.x0)) {
-    const row = rows.slice(-3).find((r) => Math.abs(r.y - w.y) <= 0.4 * Math.max(r.size, w.size));
+    const near = rows.slice(-3);
+    const row = near.find((r) => r.words.some((o) => beside(o, w))) ?? near.find((r) => Math.abs(r.y - w.y) <= 0.4 * Math.max(r.size, w.size));
     if (row) {
       row.words.push(w);
       row.size = Math.max(row.size, w.size);
     } else rows.push({ y: w.y, size: w.size, words: [w] });
   }
+  rows.sort((a, b) => a.y - b.y);
+  for (const row of rows) row.words.sort((a, b) => a.x0 - b.x0);
+  dropRowNumbers(rows);
   return rows
-    .sort((a, b) => a.y - b.y)
     .map((row) => {
       const cells: Cell[] = [];
-      for (const w of row.words.sort((a, b) => a.x0 - b.x0)) {
+      for (const w of row.words) {
         const last = cells[cells.length - 1];
         const space = last ? w.x0 - last.x1 : 0;
         // Marcador de lista ("•", "1.") faz parte do texto que vem depois, mesmo com um recuo grande.

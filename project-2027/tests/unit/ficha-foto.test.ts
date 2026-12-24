@@ -131,6 +131,7 @@ describe("texto que saiu do leitor de imagem", () => {
     expect(fixNumbers("4xl0")).toBe("4x10");
     expect(fixNumbers("3xI2")).toBe("3x12");
     expect(fixNumbers("2Okg")).toBe("20kg");
+    expect(fixNumbers("imin")).toBe("1min");
     expect(fixNumbers("Supino")).toBe("Supino");
   });
 
@@ -171,6 +172,88 @@ describe("texto que saiu do leitor de imagem", () => {
     );
     expect(looks).toBe(2);
     expect(result.words.map((w) => w.text)).toEqual(["Supino", "12"]);
+  });
+
+  describe("nome comprido que quebrou em duas linhas dentro da célula", () => {
+    /** Folha com texto em cima e, embaixo, uma célula de duas linhas com o número na altura do meio. */
+    function sheet(): Gray {
+      const g = page(700, 900);
+      g.data.fill(240, 500 * 700);
+      for (const [x0, x1, y] of [[50, 250, 560], [50, 190, 586], [400, 440, 573]] as const)
+        for (let x = x0; x + 9 < x1; x += 13) for (let dy = 0; dy < 18; dy++) for (let dx = 0; dx < 8; dx++) if (dx < 3 || dy > 15) g.data[(y + dy) * 700 + x + dx] = 30;
+      return g;
+    }
+    /** Linhas de tinta de uma imagem, de cima para baixo. */
+    function inkLines({ data, width, height }: Gray) {
+      const out: Array<{ x0: number; x1: number; y0: number; y1: number }> = [];
+      for (let y = 0; y < height; y++) {
+        const dark = Array.from({ length: width }, (_, x) => x).filter((x) => data[y * width + x]! < 120);
+        const last = out.at(-1);
+        if (dark.length === 0) continue;
+        if (last && y - last.y1 <= 2) Object.assign(last, { x0: Math.min(last.x0, dark[0]!), x1: Math.max(last.x1, dark.at(-1)! + 1), y1: y + 1 });
+        else out.push({ x0: dark[0]!, x1: dark.at(-1)! + 1, y0: y, y1: y + 1 });
+      }
+      return out;
+    }
+    const lineAt = (box: { x0: number; x1: number; y0: number; y1: number }, text: string, confidence: number) => {
+      const each = (box.x1 - box.x0) / text.length;
+      let at = 0;
+      const words = text.split(" ").map((w) => ({ text: w, confidence, bbox: { ...box, x0: box.x0 + each * at, x1: box.x0 + each * ((at += w.length + 1) - 1) } }));
+      return { baseline: { ...box, y0: box.y1 }, bbox: box, rowAttributes: { rowHeight: 1.3 * (box.y1 - box.y0) }, words };
+    };
+    const readings = async (second: [string, string], confidence: number, first = 0) => {
+      const sizes: number[] = [];
+      const result = await readPage(
+        sheet(),
+        async (image) => {
+          sizes.push(image.height);
+          const lines = inkLines(image);
+          if (sizes.length > 1) return [{ paragraphs: [{ lines: lines.map((box, i) => lineAt(box, second[i] ?? "4x10", confidence)) }] }];
+          // A primeira leitura junta as duas linhas numa palavra só, com o dobro da altura.
+          const top = lines.filter((l) => l.y0 < 500).map((box) => lineAt(box, "texto", 95));
+          const wrapped = lineAt({ x0: 50, x1: 250, y0: 560, y1: 604 }, "Soodmaleas", first);
+          wrapped.words.push({ text: "4x10", confidence: 95, bbox: { x0: 400, x1: 440, y0: 573, y1: 591 } });
+          return [{ paragraphs: [{ lines: [...top, wrapped] }] }];
+        },
+        vocabulary,
+      );
+      return { looks: sizes.length, words: result.words.filter((w) => w.y > 500) };
+    };
+
+    it("a célula é lida sozinha e as duas linhas entram no lugar da palavra sem sentido", async () => {
+      const { looks, words } = await readings(["Supino inclinado", "com halteres"], 94);
+      expect(looks).toBe(2);
+      expect(words.map((w) => w.text).sort()).toEqual(["4x10", "Supino", "com", "halteres", "inclinado"]);
+      const at = (text: string) => words.find((w) => w.text === text)!;
+      expect(at("com").y - at("Supino").y).toBeGreaterThan(15);
+      expect(at("com").y - at("Supino").y).toBeLessThan(40);
+      expect(Math.abs(at("Supino").x0 - 50)).toBeLessThan(12);
+      expect(at("4x10").x0).toBeGreaterThan(380);
+    });
+
+    it("se de perto a leitura é pior, fica a primeira, ainda marcada como duvidosa", async () => {
+      const { words } = await readings(["Sxxqno", "cqm"], 12, 40);
+      expect(words.map((w) => w.text).sort()).toEqual(["4x10", "Soodmaleas"]);
+      expect(words.find((w) => w.text === "Soodmaleas")!.confidence).toBeLessThan(50);
+    });
+  });
+
+  it("a primeira palavra esticada até a linha de baixo fica na altura da vizinha", () => {
+    const [row] = blocks("Elevação pélvica 4 12 60");
+    const [first, second] = row!.paragraphs[0]!.lines[0]!.words;
+    // O nome começa meia linha acima dos números, e a caixa da primeira palavra desce até eles.
+    Object.assign(first!.bbox, { y0: first!.bbox.y0 - 8 });
+    Object.assign(second!.bbox, { y0: second!.bbox.y0 - 8, y1: second!.bbox.y1 - 14 });
+    const placed = wordsFromOcr([row!], 1000, 1400, vocabulary).words;
+    expect(Math.abs(placed[0]!.y - placed[1]!.y)).toBeLessThan(2);
+    expect(placed[0]!.y).toBeLessThan(placed[2]!.y - 10);
+  });
+
+  it("linhas numeradas: o número encostado no nome não faz parte dele", () => {
+    expect(read("1 Supino reto 4x10 30kg", "2 Remada curvada 3x12 40kg", "3 Supino reto 3x15 45kg")).toEqual(["Supino reto 4x10 30kg", "Remada curvada 3x12 40kg", "Supino reto 3x15 45kg"]);
+    // Fora de ordem, ou sempre o mesmo, é a quantidade de séries: nada é tirado.
+    expect(read("4 Supino reto 30kg", "3 Remada curvada 40kg", "3 Supino reto 45kg")[0]).toBe("4 Supino reto 30kg");
+    expect(read("1 Supino reto 30kg", "1 Remada curvada 40kg", "1 Supino reto 45kg")[0]).toBe("1 Supino reto 30kg");
   });
 
   it("junta as palavras de cada linha, na ordem da página", () => {

@@ -29,7 +29,7 @@ export function fixNumbers(raw: string): string {
     .replace(/^[“”"'‘’«»`´_]+(?=[\p{L}\d])/u, "")
     .replace(/^(\()([^()]*)[,.;]$/, "$1$2)")
     .replace(/^[LlI|](?=1(?:min|'|:))/, "")
-    .replace(/^[.,]?[LlI|1][uil]?(?=min)/, "1")
+    .replace(/^[.,]?[LlIi|1][uil]?(?=min)/, "1")
     // Zero lido duas vezes: "6O0s" é 60s. E "8alo" é "8 a 10".
     .replace(/^([3-9])(?:[oO]0|0[oO]|[oO]{2})(?=s?$)/, "$10")
     .replace(/^(\d{1,2}|B)a[lI1|][oO0]$/, (_, from: string) => `${from === "B" ? 8 : from} a 10`)
@@ -110,7 +110,15 @@ export function wordsFromOcr(blocks: OcrBlock[], width: number, height: number, 
       const tail = /[gjpqyç,;()]/.test(text) ? 0.2 * size : 0;
       const foot = w.bbox.y1 - tail;
       const tall = foot - w.bbox.y0;
-      const y = /[\p{L}\p{N}]/u.test(text) && Math.abs(foot - base) > 0.35 * size && tall > 0.4 * size && tall < 0.85 * size ? foot : base;
+      const apart = (o: number, height: number) => Math.abs(o - base) > 0.35 * size && height > 0.4 * size && height < 0.85 * size;
+      let y = /[\p{L}\p{N}]/u.test(text) && apart(foot, tall) ? foot : base;
+      // A primeira palavra pode sair esticada até a linha de baixo: fica na altura da vizinha, que começa junto com ela.
+      if (y === base && tall >= 0.85 * size)
+        for (const [o, space] of [[before, w.bbox.x0 - (before?.bbox.x1 ?? 0)], [after, (after?.bbox.x0 ?? 0) - w.bbox.x1]] as const) {
+          if (!o || space > 0.6 * size || Math.abs(o.bbox.y0 - w.bbox.y0) > 0.15 * size) continue;
+          const level = o.bbox.y1 - (/[gjpqyç,;()]/.test(o.text) ? 0.2 * size : 0);
+          if (level < foot && apart(level, level - o.bbox.y0)) y = level;
+        }
       return [{ text, x0: w.bbox.x0, x1: w.bbox.x1, y: y - slope(y) * (middle - width / 2), size, confidence }];
     });
   });
