@@ -8,6 +8,7 @@ import {
   completionRate,
   favoriteDays,
   performanceIndex,
+  plateausOf,
   rangeOf,
   trainingByBucket,
   trendsOf,
@@ -157,5 +158,18 @@ describe("cargas e desempenho por exercício", () => {
     // Voltar à marca de antes volta a 100.
     expect(index([day("2026-11-02", "a", { e1rm: 100 }), day("2026-11-09", "a", { e1rm: 120 }), day("2026-11-16", "a", { e1rm: 100 })])[2]).toBe(100);
     expect(index([])).toEqual([null, null, null, null]);
+  });
+
+  it("parado: melhor marca há 3 semanas ou mais, com treinos depois dela, e o exercício ainda em uso", () => {
+    const today = "2026-12-23";
+    const marks = (values: Array<[string, number]>) => trendsOf(values.map(([date, e1rm]) => day(date, "supino", { e1rm })));
+    const stuck: Array<[string, number]> = [["2026-11-16", 50], ["2026-11-23", 55], ["2026-11-30", 54], ["2026-12-07", 55], ["2026-12-16", 53]];
+    expect(plateausOf(marks(stuck), today)).toEqual([{ exerciseId: "supino", name: "supino", since: "2026-11-23", sessions: 3 }]);
+    // Passou da marca no último treino; poucos treinos depois dela; marca recente; exercício que saiu da ficha.
+    expect(plateausOf(marks([...stuck, ["2026-12-21", 56]]), today)).toEqual([]);
+    expect(plateausOf(marks(stuck.filter(([d]) => d !== "2026-12-07")), today)).toEqual([]);
+    expect(plateausOf(marks([["2026-12-07", 55], ["2026-12-10", 50], ["2026-12-14", 50], ["2026-12-17", 50]]), today)).toEqual([]);
+    expect(plateausOf(marks(stuck), "2027-02-20")).toEqual([]);
+    expect(plateausOf([], today)).toEqual([]);
   });
 });

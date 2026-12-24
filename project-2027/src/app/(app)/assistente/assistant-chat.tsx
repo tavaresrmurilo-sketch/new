@@ -31,6 +31,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from
 import { toast } from "sonner";
 import { Markdown } from "@/components/assistant/markdown";
 import { Spinner } from "@/components/ui/spinner";
+import type { Suggestion, SuggestionIcon } from "@/lib/ai/labels";
 import { noSubscribe, recognitionCtor, speechErrorMessage, type Recognition } from "@/lib/client/speech";
 import { cn } from "@/lib/cn";
 import type { AssistantActionView } from "@/lib/db/schema";
@@ -47,7 +48,16 @@ export type ChatMessageView = {
   failed?: boolean;
 };
 
-const SUGGESTION_ICONS = [UtensilsCrossed, ChefHat, Dumbbell, CalendarDays, ListChecks, TrendingUp, CircleHelp, ClipboardList];
+const SUGGESTION_ICON: Record<SuggestionIcon, typeof ListChecks> = {
+  comida: UtensilsCrossed,
+  cozinha: ChefHat,
+  treino: Dumbbell,
+  agenda: CalendarDays,
+  tarefas: ListChecks,
+  evolucao: TrendingUp,
+  exercicio: CircleHelp,
+  ficha: ClipboardList,
+};
 
 const ACTION_ICON: Record<string, typeof ListChecks> = {
   tarefa: ListChecks,
@@ -257,7 +267,7 @@ type Props = {
   initialMessages: ChatMessageView[];
   /** Próximos passos sugeridos depois da última resposta. */
   initialNext: string[];
-  suggestions: string[];
+  suggestions: Suggestion[];
   initialQuery: string | null;
   modeLabel: string;
   basic: boolean;
@@ -456,19 +466,19 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
             </motion.div>
             <ul className="mt-8 grid gap-2.5 sm:grid-cols-2">
               {suggestions.map((s, i) => {
-                const Icon = SUGGESTION_ICONS[i] ?? Sparkles;
+                const Icon = SUGGESTION_ICON[s.icon];
                 return (
-                  <motion.li key={s} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 + i * 0.05, duration: 0.4 }}>
+                  <motion.li key={s.text} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 + i * 0.05, duration: 0.4 }}>
                     <button
                       type="button"
-                      onClick={() => send(s)}
+                      onClick={() => send(s.text)}
                       disabled={streaming}
                       className="group flex w-full items-center gap-3 rounded-2xl border border-line bg-surface p-4 text-left transition-colors hover:border-accent-line hover:bg-surface-2"
                     >
                       <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-surface-3 text-accent-bright transition-colors group-hover:bg-accent/20">
                         <Icon className="size-4.5" />
                       </span>
-                      <span className="text-[14px] font-medium leading-snug text-fg">{s}</span>
+                      <span className="text-[14px] font-medium leading-snug text-fg">{s.text}</span>
                     </button>
                   </motion.li>
                 );

@@ -16,8 +16,27 @@ function after(last: Ask, thread: Thread): string[] {
     case "proximo-treino":
       return ["Qual é meu treino de hoje?", "Como foi meu último treino?"];
     case "ultimo-treino":
-      return ["Qual é meu próximo treino?", "Como está minha evolução?"];
+      return ["Compara com o anterior", "Qual é meu próximo treino?", "Como está minha evolução?"];
     case "carga":
+      return ["Evoluí nesse exercício?", "Como faz?", "Quais são meus recordes?"];
+    case "evolucao-exercicio":
+      return ["E nos últimos 30 dias?", "Onde eu mais evoluí?", "Como faz?"];
+    case "desempenho":
+      return [last.focus === "parado" ? "Onde eu mais evoluí?" : "Onde estou parado?", "Quais são meus recordes?", "Qual músculo eu mais treino?"];
+    case "numeros":
+      return last.of === "exercicios" ? ["Evoluí no primeiro?", "Qual músculo eu mais treino?"] : [last.span?.text === "neste mês" ? "E no mês passado?" : "E neste mês?", "Quantas horas treinei?", "Que dia eu mais treino?"];
+    case "musculos":
+      return last.focus === "menos" ? ["Qual músculo eu mais treino?", "Qual é meu treino de hoje?"] : ["O que estou deixando de treinar?", "Qual é meu treino de hoje?"];
+    case "ultima-vez":
+      return last.exercise ? ["Evoluí nesse exercício?", "Qual é meu treino de hoje?"] : ["Qual é meu treino de hoje?", "Quantos treinos fiz neste mês?"];
+    case "comparar-treinos":
+      return ["Onde eu mais evoluí?", "Qual é meu próximo treino?"];
+    case "treinos-feitos":
+      return ["Compara meu último treino com o anterior", "Quantos treinos fiz neste mês?"];
+    case "recordes":
+      return ["Onde eu mais evoluí?", "Quantos treinos fiz neste mês?"];
+    case "dias-preferidos":
+      return [last.of === "dia" ? "Que horas eu costumo treinar?" : "Que dia eu mais treino?", "Qual é meu próximo treino?"];
     case "mes":
     case "peso":
       return ["Como foi meu último treino?", "Como está minha evolução?"];
@@ -50,7 +69,7 @@ function after(last: Ask, thread: Thread): string[] {
     case "semana":
       return ["E a semana passada?", "Como está minha evolução?"];
     case "evolucao":
-      return ["Como foi minha semana?", "Como foi meu último treino?"];
+      return ["Onde eu mais evoluí?", "Como foi minha semana?", "Como foi meu último treino?"];
     case "sono":
     case "agua":
     case "recuperacao":

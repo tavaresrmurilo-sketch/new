@@ -126,11 +126,11 @@ type ExplainOut = {
 
 /* --------------------------------- Apoio --------------------------------- */
 
-const br = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
+export const br = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
 export const fmt = (n: number, digits = 0) => n.toLocaleString("pt-BR", { maximumFractionDigits: digits, minimumFractionDigits: 0 });
-const hours = (min: number) => formatDuration(Math.round(min));
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-const list = (items: string[]) => (items.length > 1 ? `${items.slice(0, -1).join(", ")} e ${items.at(-1)}` : (items[0] ?? ""));
+export const hours = (min: number) => formatDuration(Math.round(min));
+export const plural = (n: number, one: string, many: string) => `${fmt(n)} ${n === 1 ? one : many}`;
+export const list = (items: string[]) => (items.length > 1 ? `${items.slice(0, -1).join(", ")} e ${items.at(-1)}` : (items[0] ?? ""));
 
 /** "hoje", "amanhã", "ontem", "sexta-feira (11/12)" ou "18/12". */
 export function when(date: string, today: string): string {
@@ -175,7 +175,7 @@ export async function workout(ctx: ToolContext, date: string): Promise<string> {
     const last = e.ultimaVez && e.ultimaVez.cargaKg !== null ? ` · última: ${fmt(e.ultimaVez.cargaKg, 1)} kg × ${e.ultimaVez.reps ?? "?"}` : "";
     lines.push(`${i + 1}. **${e.nome}** · ${e.series} × ${e.repeticoes}${target}${last} · descanso ${e.descansoSeg}s`);
   });
-  lines.push("", `Aqueça antes, priorize a técnica e aumente a carga aos poucos. Sentiu dor? Pare o exercício. ${date === ctx.today ? "[Começar o treino](/treino)" : ""}`.trim());
+  lines.push("", `Aqueça antes e priorize a técnica${isMinorOrUnknown(ctx.age) ? ", com a orientação de um professor" : " e aumente a carga aos poucos"}. Sentiu dor? Pare o exercício. ${date === ctx.today ? "[Começar o treino](/treino)" : ""}`.trim());
   return lines.join("\n");
 }
 
@@ -243,7 +243,7 @@ export async function exerciseLoad(ctx: ToolContext, name: string): Promise<stri
   if (target && planned?.id === match.id) lines.push(target);
   if (l) lines.push(`- **Última vez:** ${l.loadKg ? `${fmt(l.loadKg, 1)} kg` : "sem carga"}${l.reps ? ` × ${l.reps}` : ""} (${when(l.date, ctx.today)})`);
   if (best) lines.push(`- **Melhor marca:** ${fmt(best.bestLoad, 1)} kg × ${best.reps} (${br(best.date)})`);
-  lines.push("", `Veja o gráfico em [Treino › Evolução](/treino/evolucao). Aumente a carga só quando completar todas as repetições com boa técnica.`);
+  lines.push("", `Veja o gráfico em [Treino › Evolução](/treino/evolucao?e=${match.id}). ${isMinorOrUnknown(ctx.age) ? "Aumentar peso não é meta: a técnica vem primeiro." : "Aumente a carga só quando completar todas as repetições com boa técnica."}`);
   return lines.join("\n");
 }
 

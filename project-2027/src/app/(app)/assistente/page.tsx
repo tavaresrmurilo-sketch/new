@@ -3,8 +3,9 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { SheetButton } from "@/components/ui/sheet";
 import { assistantMode, getConversationMessages, listConversations, suggestionsAfter } from "@/lib/ai/engine";
-import { ASSISTANT_SUGGESTIONS } from "@/lib/ai/labels";
+import { firstSuggestions } from "@/lib/ai/labels";
 import { getContext } from "@/lib/context";
+import { getLoggedExercises } from "@/lib/data/training";
 import { isEnabled } from "@/lib/flags";
 import { relativeDayLabel, zonedNow } from "@/lib/dates";
 import { AssistantChat } from "./assistant-chat";
@@ -39,7 +40,7 @@ export default async function AssistantPage({ searchParams }: PageProps<"/assist
     messages.slice(-RECENT).map((m) => ({ role: m.role, content: m.content, proposals: m.actions })),
     { today, age },
   );
-  const mode = await assistantMode(profile, age);
+  const [mode, logged] = await Promise.all([assistantMode(profile, age), messages.length ? [] : getLoggedExercises(user.id)]);
   const modeLabel =
     mode.mode === "ia"
       ? "IA conectada"
@@ -71,7 +72,7 @@ export default async function AssistantPage({ searchParams }: PageProps<"/assist
           conversationId={c}
           initialMessages={messages}
           initialNext={next}
-          suggestions={ASSISTANT_SUGGESTIONS}
+          suggestions={firstSuggestions(logged.find((e) => e.sessions > 1)?.name ?? null)}
           initialQuery={!c && q ? q : null}
           modeLabel={modeLabel}
           basic={mode.mode !== "ia"}

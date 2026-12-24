@@ -18,6 +18,11 @@ function afterReply(thread: Thread, reply: string): Thread {
     const name = EXPLAINED_EXERCISE.exec(reply)?.[1];
     last = name ? { ...last, name, sure: true, or: undefined } : (last.or ?? last);
   }
+  // A evolução de um exercício: vale o nome que o app encontrou, para "e nos últimos 30 dias?".
+  if (last?.do === "evolucao-exercicio") {
+    const name = EXPLAINED_EXERCISE.exec(reply)?.[1];
+    last = name ? { ...last, exercise: name, sure: true, or: undefined } : last;
+  }
   const recipes = [...reply.matchAll(RECIPE_LINK)].map((m) => ({ title: m[1], id: m[2] }));
   if (recipes.length) seen = [...new Set([...seen, ...recipes.map((r) => r.id)])];
   if (recipes.length > 1 || (recipes.length === 1 && last?.do !== "ver-receita")) listed = { kind: "receitas", items: recipes };

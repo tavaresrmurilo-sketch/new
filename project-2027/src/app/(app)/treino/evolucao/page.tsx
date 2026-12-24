@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { BarSeries } from "@/components/charts/bar-series";
 import { LineSeries } from "@/components/charts/line-series";
 import { StatTile } from "@/components/charts/stat-tile";
+import { AskAssistant } from "@/components/features/ask-assistant";
 import { ParamSelect } from "@/components/features/param-select";
 import { FrequencyCard, LoadsCard, loadsWithin, PerformanceCard, RepsCard, VolumeCard } from "@/components/features/training-charts";
 import { LinkButton } from "@/components/ui/button";
@@ -125,6 +126,8 @@ export default async function StrengthProgressPage({ searchParams }: PageProps<"
           <VolumeCard className="min-w-0 lg:col-span-2" buckets={training} size={size} today={today} note={`${size === "semana" ? "Semana atual" : "Mês atual"} em destaque. Aumentos graduais de volume reduzem o risco de lesão.`} />
         </div>
       )}
+
+      {logged.length > 0 && <AskAssistant className="mt-6" questions={[...(selected ? [`Minha evolução: ${selected.name}`] : []), "Onde eu mais evoluí?", "Onde estou parado?", "O que estou deixando de treinar?"]} />}
 
       {recentRecords.length > 0 && (
         <Card className="mt-4">

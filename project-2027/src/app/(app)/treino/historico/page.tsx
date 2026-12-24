@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, PartyPopper, Trophy } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { StatTile } from "@/components/charts/stat-tile";
+import { AskAssistant } from "@/components/features/ask-assistant";
 import { buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/ui/confirm-button";
@@ -198,6 +199,8 @@ export default async function HistoryPage({ searchParams }: PageProps<"/treino/h
           })}
         </ul>
       )}
+
+      {sessions.length > 0 && <AskAssistant className="mt-6" questions={["Compara meu último treino com o anterior", "Quantos treinos fiz neste mês?", "Que dia eu mais treino?"]} />}
     </div>
   );
 }

@@ -185,6 +185,23 @@ export function changesWithin(trends: ExerciseTrend[]): Change[] {
   });
 }
 
+export type Plateau = { exerciseId: string; name: string; since: string; sessions: number };
+
+/**
+ * Exercícios parados: ainda treinados (nas últimas 4 semanas), com a melhor marca há 3 semanas ou
+ * mais e pelo menos 3 treinos depois dela sem passar disso.
+ */
+export function plateausOf(trends: ExerciseTrend[], today: string): Plateau[] {
+  return trends.flatMap((t) => {
+    const last = t.marks.at(-1);
+    if (!last || diffDays(last.date, today) > 28) return [];
+    const best = Math.max(...t.marks.map((m) => m.value));
+    const at = t.marks.findIndex((m) => m.value === best);
+    const after = t.marks.length - 1 - at;
+    return after >= 3 && diffDays(t.marks[at]!.date, last.date) >= 21 ? [{ exerciseId: t.exerciseId, name: t.name, since: t.marks[at]!.date, sessions: after }] : [];
+  });
+}
+
 /** A melhor marca de cada exercício neste período, comparada à do período anterior (na mesma medida). */
 export function changesBetween(current: ExerciseTrend[], previous: ExerciseTrend[]): Change[] {
   const before = new Map(previous.map((t) => [t.exerciseId, t]));

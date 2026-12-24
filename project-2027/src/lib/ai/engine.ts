@@ -203,8 +203,8 @@ export async function runAssistantTurn(ctx: ToolContext, history: ChatTurn[], me
   const config = aiConfig();
   if (mode.mode === "basico" || !config) return local();
 
-  // Memória e propostas abertas são resolvidas no app, inclusive com a cota esgotada.
-  const here = await answerHere(ctx, ask, thread, history.at(-1)?.content ?? "");
+  // Memória, propostas abertas e números dos treinos são resolvidos no app, inclusive com a cota esgotada.
+  const here = await answerHere(ctx, ask, thread, message, history.at(-1)?.content ?? "");
   if (here) return reply(here);
 
   const sent = trimHistory(history, config.provider === "cloudflare" ? CLOUDFLARE_LIMITS.history : PROVIDER_HISTORY);

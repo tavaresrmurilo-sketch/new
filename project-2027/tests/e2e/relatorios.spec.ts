@@ -86,6 +86,16 @@ test.describe("Relatórios semanais e mensais", () => {
     await expect(page.getByText("25 kg", { exact: true }).first()).toBeVisible();
     await snap(page, "evolucao-de-forca");
 
+    // A pergunta pronta abre o assistente, que responde com o que está registrado e leva de volta ao gráfico.
+    await page.getByRole("region", { name: "Perguntar ao assistente" }).getByRole("link", { name: `Minha evolução: ${NAME}` }).click();
+    await page.waitForURL(/\/assistente/);
+    const answer = page.locator("ol[aria-live] > li").last();
+    await expect(answer).toContainText("Só há um treino com ele até agora");
+    await expect(answer).toContainText("com até 25 kg");
+    await answer.getByRole("link", { name: "Ver o gráfico" }).click();
+    await page.waitForURL(/\/treino\/evolucao\?e=[0-9a-f-]{36}/);
+    await expect(page.getByLabel("Escolha o exercício").locator("option:checked")).toContainText(NAME);
+
     // Limpa: exclui o treino e a ficha.
     await page.goto("/treino/historico");
     await page.getByRole("button", { name: /^Excluir treino Treino R/ }).first().click();

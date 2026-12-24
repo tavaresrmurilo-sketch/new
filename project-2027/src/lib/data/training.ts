@@ -209,7 +209,7 @@ export async function getDoneSessions(userId: string): Promise<Array<{ id: strin
     .orderBy(asc(workoutSessions.date), asc(workoutSessions.startedAt));
 }
 
-/** Exercícios que já têm séries concluídas (para a tela de evolução). */
+/** Exercícios que já têm séries concluídas, dos mais feitos para os menos (no empate, o de mais séries). */
 export async function getLoggedExercises(userId: string): Promise<Array<{ id: string; name: string; muscleGroup: string; sessions: number }>> {
   const rows = await db
     .select({
@@ -223,7 +223,7 @@ export async function getLoggedExercises(userId: string): Promise<Array<{ id: st
     .innerJoin(exercises, eq(exercises.id, workoutSets.exerciseId))
     .where(and(eq(workoutSessions.userId, userId), eq(workoutSessions.status, "concluida"), eq(workoutSets.completed, true)))
     .groupBy(exercises.id, exercises.name, exercises.muscleGroup)
-    .orderBy(desc(sql`count(distinct ${workoutSessions.id})`), asc(exercises.name));
+    .orderBy(desc(sql`count(distinct ${workoutSessions.id})`), desc(sql`count(*)`), asc(exercises.name));
   return rows;
 }
 

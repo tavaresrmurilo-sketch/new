@@ -26,6 +26,7 @@ import { findTemplateSet, TEMPLATE_BY_KEY, TEMPLATE_SETS, assignWeekdays } from 
 import { cleanMemory, getMemories, MAX_MEMORIES, memoryKey } from "./memory";
 import { lastingText, matchBySubject, replacedMemory } from "./memory-match";
 import { createPendingAction } from "./pending";
+import { exerciseFacts, trainingFacts } from "./training-facts";
 import type { ToolContext, ToolOutcome } from "./types";
 import { safeErrorMessage } from "@/lib/safe-log";
 
@@ -342,6 +343,35 @@ const verEvolucao = tool({
       marcasPessoais: records.slice(0, 12).map((r) => ({ marca: r.name, valor: r.value, unidade: r.unit, melhorQuando: r.betterDirection, data: r.date })),
       forca: strength.slice(0, 8).map((s) => ({ exercicio: s.name, melhorCargaKg: s.bestLoad, reps: s.reps, data: s.date })),
     });
+  },
+});
+
+const verHistoricoDeTreinos = tool({
+  name: "ver_historico_de_treinos",
+  description:
+    "Treinos concluídos num período (padrão: últimos 84 dias; no máximo 2 anos): total de treinos, séries, repetições, volume e minutos, com o período anterior de mesmo tamanho; séries e última vez de cada grupo muscular; exercícios cuja marca subiu, caiu ou está parada; recordes e datas dos treinos. Use para perguntas como 'quantos treinos fiz este ano?', 'onde mais evoluí?', 'o que estou deixando de treinar?' e antes de sugerir mudanças na ficha.",
+  schema: z.object({
+    inicio: zDate.optional().describe("Primeiro dia (AAAA-MM-DD). Padrão: 84 dias atrás."),
+    fim: zDate.optional().describe("Último dia (AAAA-MM-DD). Padrão: hoje."),
+  }),
+  async run(ctx, input) {
+    const end = input.fim && input.fim < ctx.today ? input.fim : ctx.today;
+    const start = input.inicio ?? addDays(end, -83);
+    if (end < start) return error("A data final precisa ser igual ou posterior à inicial.");
+    const days = Math.min(731, diffDays(start, end) + 1);
+    const from = addDays(end, 1 - days);
+    const facts = await trainingFacts(ctx.userId, ctx.today, { start: from, end }, { start: addDays(from, -days), end: addDays(from, -1) });
+    return json({ ...facts, ...(isMinorOrUnknown(ctx.age) ? { idade: "Menor de 18 anos: não sugira aumentar carga; fale de técnica, descanso e orientação de um profissional." } : {}) });
+  },
+});
+
+const verEvolucaoDoExercicio = tool({
+  name: "ver_evolucao_do_exercicio",
+  description: "Evolução de um exercício que a pessoa já fez: primeira e última marca, maior carga, se está parado e as séries dos últimos treinos. Use para 'evoluí no supino?', 'quanto eu pegava no agachamento?' ou antes de falar da carga de um exercício.",
+  schema: z.object({ exercicio: z.string().trim().min(2).max(80).describe("Nome do exercício, como a pessoa disse.") }),
+  async run(ctx, input) {
+    const facts = await exerciseFacts(ctx.userId, ctx.today, input.exercicio);
+    return json({ ...facts, ...(isMinorOrUnknown(ctx.age) ? { idade: "Menor de 18 anos: não sugira aumentar carga." } : {}) });
   },
 });
 
@@ -877,6 +907,8 @@ export const ASSISTANT_TOOLS: AnyTool[] = [
   verGeladeira,
   verResumoSemanal,
   verEvolucao,
+  verHistoricoDeTreinos,
+  verEvolucaoDoExercicio,
   verRecuperacao,
   verDiarioAlimentar,
   buscarExercicios,

@@ -4,6 +4,7 @@ import { detectAllergensInText, resolveIngredientKey, type Allergen, type Dietar
 import { bestHelpArticle } from "@/lib/help/content";
 import { EXERCISE_LIBRARY, type MuscleGroup } from "@/lib/training/exercise-library";
 import { bestExerciseMatch } from "@/lib/training/exercise-search";
+import { aboutHistory, inSubject, MUSCLES, sameHistory, type HistoryAsk } from "./history-ask";
 import { combinedRoutineQuery, isMemoryListQuestion, localSocialReply, recallQuery } from "./recall";
 import { findTerm } from "./terms";
 import { findDate, findDelay, findTime, findTimeRange, normalizeMessage, parseWeekdays, type Span } from "./text-parse";
@@ -25,6 +26,8 @@ export type Ask =
   | { do: "treinei" }
   | { do: "ultimo-treino"; date: string | null }
   | { do: "carga"; exercise: string }
+  // Os treinos já feitos: evolução, totais, recordes, músculos (history-ask.ts)
+  | HistoryAsk
   | { do: "treino-e-agenda"; date: string }
   | { do: "exercicios-de"; group: MuscleGroup }
   /** `free`: a pessoa quer saber se tem tempo livre. */
@@ -276,7 +279,9 @@ const PICK_WORDS = set(
   "como faz faco fazer se preparo prepara preparar e a o os as do da de quero queria me explica explique explicar mostra mostre mostrar ensina ensine abre abrir ver passa passe manda receita exercicio opcao numero sobre fala fale mais eu detalha detalhe detalhes vou gostei escolho fico com esse essa prato qual quais ingredientes dica por favor executa executar execucao faria seria sao pode ser entao para que serve",
 );
 
-/** "como faz a primeira?", "me explica o terceiro", "quero a 2": um item da última lista. */
+const PROGRESS = /\b(?:evolu\w+|melhor(?:ei|ou)|progred\w+|progresso|historico|grafico)\b/;
+
+/** "como faz a primeira?", "me explica o terceiro", "evoluí no segundo?": um item da última lista. */
 function fromList({ u, thread }: Reading): Ask | null {
   const list = thread.listed;
   if (!list) return null;
@@ -284,11 +289,14 @@ function fromList({ u, thread }: Reading): Ask | null {
   if (!m) return null;
   // Dia da semana, não posição: "e na segunda?", "segunda-feira", "e a segunda?" depois de exercícios.
   if (WEEKDAY[m[1]] !== undefined && (list.kind === "exercicios" || !/\ba (?:receita |opcao )?$/.test(u.slice(0, m.index)) || / feira\b/.test(u))) return null;
-  if (!onlyWords(`${u.slice(0, m.index)} ${u.slice(m.index + m[0].length)}`, PICK_WORDS)) return null;
+  const around = `${u.slice(0, m.index)} ${u.slice(m.index + m[0].length)}`;
+  const progress = list.kind === "exercicios" && PROGRESS.test(around);
+  if (!onlyWords(progress ? around.replace(PROGRESS, " ").replace(/\b(?:n[oa]s?|eu|minha|meu)\b/g, " ") : around, PICK_WORDS)) return null;
   const size = list.items.length;
   const position = ORDINALS[m[1]] ?? Number(m[1]) - 1;
   const index = position < 0 ? size - 1 : position;
   if (index < 0 || index >= size) return { do: "fora-da-lista", size };
+  if (list.kind === "exercicios" && progress) return { do: "evolucao-exercicio", exercise: list.items[index], span: null, sure: true };
   if (list.kind === "exercicios") return { do: "exercicio", name: list.items[index], focus: /\bserve\b/.test(u) ? "serve" : "como", sure: true };
   return { do: "ver-receita", ...list.items[index] };
 }
@@ -312,6 +320,8 @@ function moreOptions({ u, thread }: Reading): Ask | null {
 /** "e amanhã?", "e a de sexta?", "e no jantar?", "e a semana passada?": muda só o dia ou a refeição. */
 function sameSubject({ u, thread, today }: Reading): Ask | null {
   const last = thread.last;
+  const history = sameHistory({ u, today, thread });
+  if (history) return history;
   const slot = slotIn(u);
   if (slot && last && (last.do === "refeicao" || last.do === "buscar-receita" || last.do === "receitas-com") && onlyWords(u.replace(/\b(?:cafe|lanche) da (?:manha|tarde)\b/g, " "), set(`${[...SMALL_WORDS].join(" ")} almoco almocar jantar janta ceia lanche pre pos treino comer posso o que quero ideia opcao`))) {
     return { do: "refeicao", slot, date: last.do === "refeicao" ? last.date : null, quick: false, more: false };
@@ -333,7 +343,8 @@ function sameSubject({ u, thread, today }: Reading): Ask | null {
 function sameItem({ u, thread }: Reading): Ask | null {
   const last = thread.last;
   if (wordsOf(u).length > 10) return null;
-  if (last?.do === "exercicio") {
+  const exercise = inSubject(last);
+  if (exercise) {
     const focus: ExerciseFocus | null = /\b(parecid\w*|outr[oa]s?|alternativ\w*|substitu\w*|trocar|variac\w*|sem (?:equipamento|aparelho|halter\w*|barra)|nao (?:tiver|tenho|tem)|em casa|no lugar)\b/.test(u)
       ? "alternativas"
       : /\b(serve|servem|beneficio\w*|trabalha|musculos?|pega)\b/.test(u)
@@ -344,7 +355,7 @@ function sameItem({ u, thread }: Reading): Ask | null {
             ? "como"
             : null;
     // Outro exercício citado é um pedido novo, não uma continuação.
-    if (focus && !bestExerciseMatch(EXERCISE_LIBRARY, u.replace(/\b(?:e|se|eu|nao|tiver|tenho|para|que|serve|tem|outro|parecido|equipamento|como|faz|faco|quais|os|cuidados|casa|em)\b/g, " "))) return { ...last, focus, or: undefined };
+    if (focus && !bestExerciseMatch(EXERCISE_LIBRARY, u.replace(/\b(?:e|se|eu|nao|tiver|tenho|para|que|serve|tem|outro|parecido|equipamento|como|faz|faco|quais|os|cuidados|casa|em)\b/g, " "))) return last?.do === "exercicio" ? { ...last, focus, or: undefined } : { do: "exercicio", name: exercise, focus, sure: true };
   }
   const recipe = last?.do === "ver-receita" ? last : null;
   if (recipe && /\b(?:adicion|coloc|poe|ponh|bot|inclu|acrescent|joga)\w*\b/.test(u) && /\blista\b|\bcompras?\b/.test(u) && /\b(?:falta\w*|ingredientes|tudo|isso|itens)\b/.test(u)) {
@@ -475,7 +486,7 @@ function remembered(r: Reading): Ask | null {
   if (/\bmeu nome\b|\bquantos anos (?:eu )?tenho\b|\b(?:qual|sabe) (?:e )?(?:a )?minha idade\b|^quem sou eu$/.test(u)) return { do: "perfil", what: "eu" };
   const mine = /\b(?:eu|meu|minha|meus|minhas|me)\b/.test(u);
   const m = /^(?:o que )?(?:voce )?(?:se )?(?:lembra|sabe|guardou|memorizou|tem guardado|anotou)\s+(.+)$/.exec(u);
-  if (m && mine && !/^(?:de|que) \w+[aei]r\b/.test(m[1])) return pastTalk(r) ?? { do: "recordar", query: m[1] };
+  if (m && mine && !/^(?:de|que) \w+[aei]r\b/.test(m[1])) return pastTalk(r) ?? pastTraining({ ...r, u: m[1] }) ?? { do: "recordar", query: m[1] };
   if (/\b(?:eu )?(?:prefiro|gosto(?: mais)?)\b/.test(u) && /^(?:qual|quais|quando|a que horas|que horario|em que|o que|onde|como)\b/.test(u)) return { do: "recordar", query: u };
   return null;
 }
@@ -647,24 +658,13 @@ function changing({ u, thread }: Reading): Ask | null {
 /* --------------------------------- Perguntas --------------------------------- */
 
 const PAIN = /\b(?:dor|dores|doi|doem|doendo|dolorid[oa]|machu[cq]\w*|lesao|lesionad[oa]|lesionei|torci|torcao|distensao|estiramento|inflamad[oa])\b/;
-const LOAD = /\b(?:peguei|pego|pegava|pegando|levant\w+|usei|uso|carga|cargas|kg|quilos|recorde|maxim[oa]|pr)\b.*?\b(?:no|na|do|da|de|em|com|nos)\s+(.+?)(?:\s+(?:da ultima vez|na ultima vez|ultima vez|por ultimo|mesmo|ontem|hoje|semana passada|no ultimo treino))*$/;
+const LOAD = /\b(?:peguei|pego|pegava|pegando|levant\w+|usei|uso|carga|cargas|kg|quilos|recorde|maxim[oa]|pr|(?:coloco|coloquei|boto|botei|ponho|pus)(?: de (?:peso|carga|kg|quilos))?)\b.*?\b(?:no|na|do|da|de|em|com|nos)\s+(.+?)(?:\s+(?:da ultima vez|na ultima vez|ultima vez|por ultimo|mesmo|ontem|hoje|semana passada|no ultimo treino))*$/;
 const EXPLAIN = /\b(?:como (?:eu )?(?:(?:e )?que (?:se )?)?(?:devo )?(?:faco|faz|fazer|se faz|executo|executar|realizo|realizar)|como e (?:o|a) (?:exercicio |movimento )?|qual (?:a|e a) (?:forma|execucao) (?:certa |correta )?(?:de|do|da)(?: fazer)?|explique|explica|explicar|me ensina|me ensine|ensina|ensine|para que serve|o que (?:e|significa|quer dizer)|nao sei (?:como )?(?:fazer|se faz|faz))\s+(?:o |a |um |uma |os |as )?(?:exercicio |movimento )?(?:de |do |da )?(.+)$/;
 const EXPLAIN_FILLER = /\b(?:corretamente|direito|certo|certinho|correto|correta|da forma (?:certa|correta)|do jeito (?:certo|correto)|com seguranca|sem me machucar|por favor|em casa|na academia)\b/g;
 const WHEN_IS = /^(?:e )?(?:a |em )?(?:que horas?|quando|que dia|qual (?:e )?(?:o )?(?:dia|horario|data)|onde)(?: (?:e|sera|vai ser|fica|comeca|eu tenho|tenho|eu vou|vou|esta marcad[oa]|vai ter|foi|mesmo|que|eu))*(?: (?:o|a|os|as|meu|minha|no|na|ao|do|da|aquele|aquela|esse|essa|de))* (.+)$/;
 const COOK = /\b(?:o que|que) (?:eu )?(?:(?:posso|da para|consigo|podemos|devo|vou) (?:fazer|preparar|cozinhar)|faco|preparo|cozinho)\b/;
 
 const EATING = /\b(?:comer|como|beber|bebo|tomar|tomo|lanche|lanchar|alimento\w*|refeic\w+|antes d[eo]|depois d[eo])\b/;
-const MUSCLES: Array<[RegExp, MuscleGroup]> = [
-  [/\b(?:gluteos?|bumbum|bunda)\b/, "gluteos"],
-  [/\b(?:pernas?|coxas?|quadriceps|posterior|panturrilhas?)\b/, "pernas"],
-  [/\b(?:abdomen|abdominal|abdominais|barriga|core|lombar)\b/, "core"],
-  [/\b(?:costas|dorsal|trapezio)\b/, "costas"],
-  [/\b(?:peito|peitoral)\b/, "peito"],
-  [/\b(?:ombros?)\b/, "ombros"],
-  [/\b(?:bracos?|biceps|triceps|antebracos?)\b/, "bracos"],
-  [/\b(?:cardio|aerobic\w+)\b/, "cardio"],
-  [/\b(?:along\w+|mobilidade)\b/, "mobilidade"],
-];
 
 function aboutTraining(r: Reading): Ask | null {
   const { u, today, original, thread } = r;
@@ -701,6 +701,11 @@ function aboutTraining(r: Reading): Ask | null {
   if (/\baquec\w*\b/.test(u) || (/\balongar\b/.test(u) && /\b(?:antes|depois|devo|preciso|como)\b/.test(u))) return { do: "orientar", about: "aquecer" };
   if (!EATING.test(u) && /\b(?:o que|que|qual)\b.*\b(?:tem|tenho|vou|devo|para|de|meu|o)\b.*\b(?:treinar|treino)\b/.test(u)) return { do: "treino", date: findDate(u, today)?.date ?? today };
   return null;
+}
+
+/** Os treinos já feitos. Dor e pedido de ficha nova têm resposta própria. */
+function pastTraining(r: Reading): Ask | null {
+  return PAIN.test(r.u) || PLAN_REQUEST.test(r.u) ? null : aboutHistory(r);
 }
 
 const NUTRIENT = /\b(?:quant[oa]s?|qual|quais|tem|valor|informac\w+)\b.*?\b(?:proteinas?|calorias?|kcal|carboidratos?|fibras?|gorduras?|calcio|sodio|nutrientes?|nutricional|nutricionais)\b.*?\b(?:n[oa]|d[oea]|tem|em|ha n[oa])\s+(.+)$/;
@@ -802,14 +807,14 @@ function aboutSelf({ u, today, question }: Reading): Ask | null {
   if (mine && /\bobjetivos?\b/.test(u)) return { do: "perfil", what: "objetivos" };
   if ((mine && /\b(?:alergias?|restric\w+|intoleranc\w+|padrao alimentar|preferencias alimentares)\b/.test(u)) || (question && /\b(?:sou|tenho) (?:alergic[oa]|alergia)\b/.test(u))) return { do: "perfil", what: "restricoes" };
   if (mine && /\b(?:nivel|equipamentos?|dias de treino|rotina de treino)\b/.test(u)) return { do: "perfil", what: "treino" };
-  if (/\b(?:meu peso|quanto (?:eu )?(?:peso|pesava|pesei|estou pesando)|(?:perdi|ganhei) peso|engordei|emagreci)\b/.test(u)) return { do: "peso" };
+  if (/\b(?:meu peso|quanto (?:eu )?(?:peso|pesava|pesei|estou pesando)|(?:perdi|ganhei) peso|(?:aumentei|subi|baixei|diminui|mudei) de peso|engordei|emagreci)\b/.test(u)) return { do: "peso" };
   if (/\bhabitos?\b/.test(u)) return { do: "habitos" };
   if (/\b(?:emagrec\w*|perder (?:peso|barriga|gordura)|secar a barriga)\b/.test(u)) return { do: "orientar", about: "emagrecer" };
   if (/\b(?:ganhar (?:massa|musculos?|peso)|hipertrofia|ficar (?:mais )?forte|engordar)\b/.test(u)) return { do: "orientar", about: "massa" };
   if (/\b(?:mes|mensal)\b/.test(u) && /\b(?:como|resumo|relatorio|balanco|meu|foi|evolu\w+)\b/.test(u)) return { do: "mes" };
   if (/\bsemana\b/.test(u) && (/\b(?:como|resumo|relatorio|balanco|evolu\w+|minha|foi)\b/.test(u) || /\bpassada\b/.test(u))) return { do: "semana", date: /\b(?:passada|anterior)\b/.test(u) ? addDays(today, -7) : today, focus: null };
   if (/\b(?:resumo|relatorio|balanco)\b/.test(u)) return { do: "semana", date: today, focus: null };
-  if (/\b(?:evolu\w+|progred\w+|progresso|melhorando|melhorei|constancia|sequencia|recordes?|metas?|marcas? pessoa\w+|conquistas?|resultados?)\b/.test(u)) return { do: "evolucao" };
+  if (/\b(?:evolu\w+|progred\w+|progresso|melhorando|melhorei|constancia|sequencia|recordes?|metas?|marcas? pessoa\w+|conquistas?|resultados?)\b/.test(u) && !/\b(?:sono|dorm\w+|agua|hidrat\w+)\b/.test(u)) return { do: "evolucao" };
   if (/\b(?:agua|hidrat\w*|copos?)\b|\bbebi\b/.test(u)) return !question && /\b(?:bebi|tomei|registr\w+|anot\w+|marc\w+|adicion\w+)\b/.test(u) ? { do: "orientar", about: "registrar-agua" } : { do: "agua" };
   if (/\b(?:cansad[oa]|cansaco|exaust[oa]|esgotad[oa]|sem energia|acabad[oa]|quebrad[oa]|mort[oa])\b|\bcom (?:muito |bastante )?sono\b|\bdormi (?:muito |bem )?(?:mal|pouco)\b|\bnao (?:dormi|consegui dormir|preguei o olho)\b|\binsonia\b/.test(u)) return { do: "recuperacao", pain: false, tired: true };
   if (/\b(?:sono|dormi|dormir|dormindo|insonia|acordei|noite passada)\b/.test(u)) return { do: "sono" };
@@ -821,6 +826,9 @@ function explaining({ u }: Reading): Ask | null {
   // "elevação lateral trabalha o quê?".
   const works = /^(?:e )?(?:o |a )?(.+?) (?:trabalha|pega|ativa|serve para|e bom para) (?:o que|que|onde|qual|quais)\b/.exec(u)?.[1];
   if (works && bestExerciseMatch(EXERCISE_LIBRARY, works)) return { do: "exercicio", name: works, focus: "serve", sure: true };
+  // "qual músculo o supino trabalha?".
+  const worked = /^(?:e )?(?:qual|quais|que) (?:e |sao )?(?:o |os )?musculos? (?:e |sao )?(?:que )?(?:o |a )?(.+?) (?:trabalha|pega|ativa|usa|fortalece)\b/.exec(u)?.[1];
+  if (worked && bestExerciseMatch(EXERCISE_LIBRARY, worked)) return { do: "exercicio", name: worked, focus: "serve", sure: true };
   const m = EXPLAIN.exec(u);
   if (!m) return null;
   const name = m[1].replace(EXPLAIN_FILLER, " ").replace(/\s+/g, " ").trim();
@@ -918,6 +926,7 @@ const RULES: Array<(r: Reading) => Ask | null> = [
   pastAction,
   unwell,
   appHelp,
+  pastTraining,
   resting,
   skipping,
   trainingSetup,
@@ -948,13 +957,13 @@ export function understand(message: string, today: string, thread: Thread = NEW_
   const u = plainWords(original);
   const question = /\?/.test(original) || /^(?:e )?(?:o que|qual|quais|quando|quanto|quantos|quanta|quantas|como|onde|que (?:horas|dia|horario)|a que horas|por que|sera que|posso|da para|voce (?:sabe|lembra)|tem)\b/.test(u);
   const reading: Reading = { original, n, u, question, today, thread };
-  let guess: Extract<Ask, { do: "exercicio" }> | null = null;
+  let guess: Extract<Ask, { do: "exercicio" | "evolucao-exercicio" }> | null = null;
   for (const rule of RULES) {
     const ask = rule(reading);
     if (!ask) continue;
     // Exercício fora da biblioteca: pode ser um criado pela pessoa. Se não for, vale a leitura seguinte.
-    if (ask.do === "exercicio" && !ask.sure) {
-      guess = ask;
+    if ((ask.do === "exercicio" || ask.do === "evolucao-exercicio") && !ask.sure) {
+      guess ??= ask;
       continue;
     }
     return guess ? { ...guess, or: ask } : ask;

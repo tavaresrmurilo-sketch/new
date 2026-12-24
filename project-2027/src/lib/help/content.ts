@@ -131,6 +131,24 @@ export const HELP_ARTICLES: HelpArticle[] = [
     keywords: "sessao treino ao vivo series descanso cronometro concluir carga",
   },
   {
+    slug: "evolucao-e-relatorios",
+    category: "treino",
+    title: "Ver a sua evolução e os relatórios",
+    summary: "Gráficos de cargas, repetições, frequência e desempenho, por exercício e por período.",
+    steps: [
+      "Em Treino › Evolução, escolha o período: 12 semanas, 6 meses, 1 ano ou tudo.",
+      "Escolha um exercício para ver a carga e as repetições treino a treino. Toque no gráfico para ler os valores.",
+      "Em Evolução › Relatório, veja a semana, o mês, 3 meses ou o ano, com treinos, água, sono e hábitos, e baixe em PDF se quiser.",
+      "Prefere perguntar? No Assistente, escreva “evoluí no supino?”, “quantos treinos fiz este mês?” ou “há quanto tempo não treino perna?”.",
+    ],
+    tips: [
+      "Só entram as séries que você marcou como feitas em treinos concluídos.",
+      "“1RM estimado” é um cálculo a partir da carga e das repetições: serve para comparar, não é um peso para tentar.",
+    ],
+    action: { href: "/treino/evolucao", label: "Ver a evolução" },
+    keywords: "evolucao progresso grafico relatorio pdf carga repeticoes frequencia desempenho recorde mes ano semana",
+  },
+  {
     slug: "lembrete-da-ficha",
     category: "treino",
     title: "Lembrete no horário de cada ficha",
@@ -325,7 +343,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
     steps: [
       "Abra Assistente (ou o botão redondo no canto da tela).",
       "Escreva ou dite a pergunta, como “Qual é meu treino de hoje?” ou “O que posso comer agora?”.",
-      "Continue a conversa sem repetir tudo: “e amanhã?”, “outra opção”, “como faz a primeira?”.",
+      "Pergunte também sobre os treinos que você já fez: “evoluí no supino?”, “onde estou parado?”, “quantos treinos fiz este mês?”.",
+      "Continue a conversa sem repetir tudo: “e amanhã?”, “e no agachamento?”, “outra opção”, “como faz a primeira?”.",
       "Quando ele sugerir criar ou mudar algo, confira e toque em confirmar. Para corrigir antes, diga “não, às 16h”.",
     ],
     tips: [
@@ -334,7 +353,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Se a resposta falhar, toque em “Tentar de novo”: sua mensagem não se perde.",
     ],
     action: { href: "/assistente", label: "Abrir o assistente" },
-    keywords: "assistente ia chat perguntar memoria voz",
+    keywords: "assistente ia chat perguntar memoria voz evolucao historico",
   },
 ];
 

@@ -46,14 +46,17 @@ import {
   workout,
   type RecipeOut,
 } from "./answers";
+import { onlyNumbers } from "./history-ask";
 import { lastingText, matchBySubject, replacedMemory } from "./memory-match";
 import { findPastActions, findPastConversations } from "./past";
 import { ACTION_TTL_MS, cancelPendingAction, openPendingAction, PAYLOADS } from "./pending";
 import { formatActionRecall, formatSavedMemories, safeText } from "./recall";
 import { findDate, findDelay, findRepeat, findTime, findTimeRange, normalizeMessage, parseWeekdays, type Repeat, type Span } from "./text-parse";
 import { readThread } from "./thread";
+import { compareWorkouts, exerciseProgress, lastTime, listWorkouts, muscleWork, performance, trainingHabits, trainingNumbers, trainingRecords, unknownExercise } from "./training-answers";
 import type { ChatTurn, ToolContext } from "./types";
 import { cutSpans, understand, type Ask, type Thread } from "./understand";
+import { plainWords } from "./words";
 
 /**
  * Modo básico do assistente: funciona sem chave de IA. `understand` descobre o que a pessoa pediu
@@ -375,7 +378,7 @@ async function changeElsewhere(ctx: ToolContext, ask: Extract<Ask, { do: "mexer-
   return say(`${known}Para sua segurança, por aqui eu ${NOT_HERE[ask.verb]} compromissos que já estão na agenda. Abra a [Agenda](/agenda) e toque no compromisso para editar ou excluir.${ask.verb === "mudar" ? " Se preferir, peça para eu marcar um novo e depois exclua o antigo." : ""}`);
 }
 
-const TOPICS = ["- **Treino:** treino de hoje, último treino, como fazer um exercício", "- **Comida:** o que comer agora, receitas com o que você tem, lista de compras", "- **Rotina:** agenda, tarefas, organizar o dia, lembretes", "- **Você:** semana, evolução, sono, água e o que pediu para eu lembrar"];
+const TOPICS = ["- **Treino:** treino de hoje, evolução das cargas, recordes, como fazer um exercício", "- **Comida:** o que comer agora, receitas com o que você tem, lista de compras", "- **Rotina:** agenda, tarefas, organizar o dia, lembretes", "- **Você:** semana, evolução, sono, água e o que pediu para eu lembrar"];
 
 function dontKnow(confused: boolean): string {
   return confused
@@ -398,6 +401,28 @@ export async function answer(ctx: ToolContext, ask: Ask, thread: Thread): Promis
       return say(await lastWorkout(ctx, ask.date));
     case "carga":
       return say(await exerciseLoad(ctx, ask.exercise));
+    case "evolucao-exercicio": {
+      const text = await exerciseProgress(ctx, ask);
+      if (text) return say(text);
+      // Nome que o app não conhece: a leitura seguinte só vale quando é de outro assunto.
+      return ask.or && !["evolucao", "treino", "nao-sei"].includes(ask.or.do) ? answer(ctx, ask.or, thread) : say(await unknownExercise(ctx, ask.exercise));
+    }
+    case "desempenho":
+      return say(await performance(ctx, ask));
+    case "numeros":
+      return say(await trainingNumbers(ctx, ask));
+    case "musculos":
+      return say(await muscleWork(ctx, ask));
+    case "ultima-vez":
+      return say((await lastTime(ctx, ask)) ?? (await unknownExercise(ctx, ask.exercise ?? "")));
+    case "comparar-treinos":
+      return say(await compareWorkouts(ctx));
+    case "treinos-feitos":
+      return say(await listWorkouts(ctx, ask));
+    case "recordes":
+      return say(await trainingRecords(ctx, ask));
+    case "dias-preferidos":
+      return say(await trainingHabits(ctx, ask));
     case "treino-e-agenda": {
       const [training, schedule] = await Promise.all([workout(ctx, ask.date), agenda(ctx, { start: ask.date, days: 1, part: null, free: false })]);
       return say(["**Seu treino**", training, "**Sua agenda**", schedule].join("\n\n"));
@@ -533,11 +558,12 @@ export async function runLocalTurn(ctx: ToolContext, message: string, history: r
 }
 
 /**
- * O que o app resolve sozinho também com a IA externa ligada: a memória da pessoa e as propostas
- * abertas. É mais rápido e mais certeiro, não gasta a cota e não envia nada para fora. Devolve
- * null quando a IA deve responder.
+ * O que o app resolve sozinho também com a IA externa ligada: a memória da pessoa, as propostas
+ * abertas e os números dos treinos já feitos. É mais rápido e mais certeiro, não gasta a cota e não
+ * envia nada para fora. Devolve null quando a IA deve responder.
  */
-export async function answerHere(ctx: ToolContext, ask: Ask, thread: Thread, lastReply: string): Promise<LocalReply | null> {
+export async function answerHere(ctx: ToolContext, ask: Ask, thread: Thread, message: string, lastReply: string): Promise<LocalReply | null> {
+  if (onlyNumbers(ask, plainWords(message))) return answer(ctx, ask, thread);
   switch (ask.do) {
     case "lembrancas":
     case "esquecer":
