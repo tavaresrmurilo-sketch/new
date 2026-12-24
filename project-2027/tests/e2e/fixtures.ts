@@ -58,7 +58,8 @@ export async function serverAction(page: Page, trigger: () => Promise<unknown>):
   const pending = new Set<Request>();
   const problems: string[] = [];
   let started = 0;
-  const isAction = (req: Request) => req.method() === "POST" && Boolean(req.headers()["next-action"]);
+  // Ações do servidor e o salvamento das séries do treino, que tem um caminho próprio e leve.
+  const isAction = (req: Request) => req.method() === "POST" && (Boolean(req.headers()["next-action"]) || new URL(req.url()).pathname === "/api/treino/series");
   const onRequest = (req: Request) => {
     if (!isAction(req)) return;
     pending.add(req);

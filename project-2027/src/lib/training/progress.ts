@@ -67,9 +67,10 @@ export function sessionDurationSec(startedAt: Date, completedAts: readonly Date[
   return Math.min(5 * 3600, Math.max(60, Math.round((end - start) / 1000)));
 }
 
+/** "57,5 kg". Múltiplos de 250 g aparecem inteiros (anilha de 1,25 kg); médias, com uma casa. */
 export function formatKg(value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return "—";
-  return `${value.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} kg`;
+  return `${value.toLocaleString("pt-BR", { maximumFractionDigits: Number.isInteger(value * 4) ? 2 : 1 })} kg`;
 }
 
 export type RecoveryInput = {

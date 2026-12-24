@@ -146,6 +146,36 @@ describe("treino ao vivo: sugestão, troca, duração e recordes", () => {
     // Melhores marcas sem contar o próprio treino.
     const bests = await getPreviousBests(A.id, [squat.id], s2);
     expect(bests.get(squat.id)?.maxLoad).toBe(40);
+
+    // Resumo do 2º treino: a "última vez" é o 1º, e não ele mesmo nem o que veio depois.
+    const before = await getRecentExerciseSessions(A.id, [squat.id], 1, done2!.startedAt);
+    expect(before.get(squat.id)?.map((s) => s.sets.map((x) => x.loadKg))).toEqual([[40, 40, 40]]);
+    expect((await getRecentExerciseSessions(A.id, [squat.id], 1, done1!.startedAt)).size).toBe(0);
+    expect((await getRecentExerciseSessions(A.id, [squat.id], 3)).get(squat.id)?.map((s) => s.sets[0]!.loadKg)).toEqual([41, 40]);
+  });
+
+  it("exercício repetido na ficha: a série extra entra no lugar certo", async () => {
+    actAs(A);
+    const squat = await exerciseBySlug("agachamento-goblet");
+    const plank = await exerciseBySlug("prancha-frontal");
+    const [plan] = await db.insert(t.workoutPlans).values({ userId: A.id, name: "Treino com repetição" }).returning();
+    await db.insert(t.workoutPlanExercises).values(
+      [squat.id, plank.id, squat.id].map((exerciseId, position) => ({ planId: plan!.id, exerciseId, position, sets: position === 0 ? 4 : 2, reps: "10", restSeconds: 60 })),
+    );
+    const sid = (await redirectOf(treino.startSession(plan!.id))).split("/").pop()!;
+    const sizes = async () => {
+      const count = [0, 0, 0];
+      for (const s of await sessionSets(sid)) count[s.position]!++;
+      return count;
+    };
+    expect(await sizes()).toEqual([4, 2, 2]);
+    expect(await treino.addSet(sid, squat.id, 2)).toMatchObject({ ok: true });
+    expect(await sizes()).toEqual([4, 2, 3]);
+    expect((await sessionSets(sid)).filter((s) => s.position === 2).map((s) => s.setNumber)).toEqual([1, 2, 3]);
+    // Posição de outro exercício, fora do treino ou que não é número: nada muda.
+    for (const position of [1, 9, -1, 1.5, 1e12, Number.NaN]) expect(await treino.addSet(sid, squat.id, position)).toMatchObject({ ok: false });
+    expect(await sizes()).toEqual([4, 2, 3]);
+    await redirectOf(treino.discardSession(sid));
   });
 
   it("não conclui treino sem nenhuma série feita, nem troca exercício em treino já concluído", async () => {

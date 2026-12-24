@@ -185,15 +185,16 @@ export async function setExerciseDone(input: { sessionId?: string | null; planId
   return done(undefined, { sessionId });
 }
 
-export async function addSet(sessionId: string, exerciseId: string): Promise<ActionResult> {
+/** Mais uma série do exercício. `position`: qual deles, quando a ficha repete o exercício. */
+export async function addSet(sessionId: string, exerciseId: string, position?: number): Promise<ActionResult> {
   const { userId } = await actor();
   const session = await ownedSession(userId, sessionId);
   if (!session) return fail("Treino não encontrado.");
-  if (!isUuid(exerciseId)) return fail("Exercício não está neste treino.");
+  if (!isUuid(exerciseId) || (position !== undefined && (!Number.isInteger(position) || position < 0 || position > 1000))) return fail("Exercício não está neste treino.");
   const existing = await db
     .select()
     .from(workoutSets)
-    .where(and(eq(workoutSets.sessionId, session.id), eq(workoutSets.exerciseId, exerciseId)))
+    .where(and(eq(workoutSets.sessionId, session.id), eq(workoutSets.exerciseId, exerciseId), position === undefined ? undefined : eq(workoutSets.position, position)))
     .orderBy(asc(workoutSets.setNumber));
   const last = existing[existing.length - 1];
   if (!last) return fail("Exercício não está neste treino.");

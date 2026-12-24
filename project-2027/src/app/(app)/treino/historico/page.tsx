@@ -10,8 +10,8 @@ import { PageHeader } from "@/components/ui/page-header";
 import { getContext } from "@/lib/context";
 import { getHistory, getPlansWithItems, getRecentSessions, getSessionDetail } from "@/lib/data/training";
 import { addMonths, capitalize, endOfMonth, formatDateShort, formatMonthYear, startOfMonth, weekdayShort, weekdayOf } from "@/lib/dates";
-import { formatSeconds, isTimedSet } from "@/lib/training/completion";
-import { formatKg } from "@/lib/training/progress";
+import { isTimedSet } from "@/lib/training/completion";
+import { setsText } from "@/lib/training/live";
 import { formatRecord, parseStoredRecords, RECORD_LABEL } from "@/lib/training/records";
 import { isUuid } from "@/lib/validation";
 import { deleteSession } from "../actions";
@@ -184,19 +184,12 @@ export default async function HistoryPage({ searchParams }: PageProps<"/treino/h
                         {s.exercises.map((ex, i) => (
                           <li key={`${ex.exerciseId}-${i}`} className="px-4 py-3">
                             <p className="text-sm font-medium text-fg">{ex.name}</p>
-                            <p className="num mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[15px] text-muted">
-                              {ex.sets.map((set) => (
-                                <span key={set.setNumber} className="tabular-nums">
-                                  {isTimedSet(ex.measure, set)
-                                    ? formatSeconds(set.durationSec)
-                                    : `${set.loadKg ? formatKg(set.loadKg).replace(" kg", "") : "PC"} × ${set.reps ?? "—"}`}
-                                </span>
-                              ))}
+                            <p className="num mt-1 text-[15px] tabular-nums text-muted">
+                              {setsText(ex.sets, ex.sets.some((set) => isTimedSet(ex.measure, set))) || `${ex.sets.length} ${ex.sets.length === 1 ? "série feita" : "séries feitas"}`}
                             </p>
                           </li>
                         ))}
                       </ul>
-                      <p className="mt-2 text-[11px] text-dim">PC = peso corporal (sem carga registrada).</p>
                     </details>
                   )}
                 </Card>

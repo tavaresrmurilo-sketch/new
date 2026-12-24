@@ -11,6 +11,19 @@ import { Spinner } from "./spinner";
 export type FormResult = { ok: true; message?: string; data?: unknown } | { ok: false; error: string };
 
 const PendingContext = createContext(false);
+/** Último erro do envio (null durante uma nova tentativa). `n` muda a cada tentativa. */
+const ErrorContext = createContext<{ n: number; error: string } | null>(null);
+
+/** Erro do envio, dentro do formulário e até a próxima tentativa. Usado com inlineErrors="aqui". */
+export function FormError() {
+  const problem = useContext(ErrorContext);
+  if (!problem) return null;
+  return (
+    <p key={problem.n} className="rounded-2xl border border-danger/30 bg-danger-soft px-4 py-3 text-sm leading-relaxed text-fg" role="alert">
+      {problem.error}
+    </p>
+  );
+}
 
 /**
  * Formulário ligado a uma Server Action. Mostra o retorno como aviso (toast),
@@ -39,8 +52,11 @@ export function ActionForm({
   keepOpen?: boolean;
   /** Chamado a cada envio, antes da ação (ex.: tirar da tela avisos da tentativa anterior). */
   onSubmitStart?: () => void;
-  /** Mostra o erro dentro do formulário, até a próxima tentativa (o aviso comum some em segundos). */
-  inlineErrors?: boolean;
+  /**
+   * Mostra o erro dentro do formulário, até a próxima tentativa (o aviso comum some em segundos):
+   * no fim dele ou, com "aqui", onde estiver o <FormError />.
+   */
+  inlineErrors?: boolean | "aqui";
 }) {
   const sheet = useSheet();
   const formRef = useRef<HTMLFormElement>(null);
@@ -76,6 +92,8 @@ export function ActionForm({
     }
   }, [state, resetOnSuccess, keepOpen, sheet, inlineErrors]);
 
+  const problem = inlineErrors && !pending && state.result?.ok === false ? { n: state.n, error: state.result.error } : null;
+
   return (
     <PendingContext.Provider value={pending}>
       <form
@@ -93,12 +111,10 @@ export function ActionForm({
           startTransition(() => dispatch(formData));
         }}
       >
-        {children}
-        {inlineErrors && !pending && state.result?.ok === false && (
-          <p key={state.n} className="rounded-2xl border border-danger/30 bg-danger-soft px-4 py-3 text-sm leading-relaxed text-fg" role="alert">
-            {state.result.error}
-          </p>
-        )}
+        <ErrorContext.Provider value={problem}>
+          {children}
+          {inlineErrors === true && <FormError />}
+        </ErrorContext.Provider>
       </form>
     </PendingContext.Provider>
   );

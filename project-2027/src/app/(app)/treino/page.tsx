@@ -13,14 +13,13 @@ import { ActiveSessionNotice } from "@/components/features/active-session";
 import { getActiveSession, getPlansWithItems, getRecentSessions, getSessionDetail, type SetView } from "@/lib/data/training";
 import { addDays, formatDateShort, formatDuration, relativeDayLabel, startOfWeek, weekdayOf, weekdayShort } from "@/lib/dates";
 import { describeScheme, schemeOf } from "@/lib/training/set-scheme";
-import { formatSeconds, isTimedExercise, isTimedSet } from "@/lib/training/completion";
+import { isTimedExercise, isTimedSet } from "@/lib/training/completion";
+import { setsText } from "@/lib/training/live";
 import { TreinoNav } from "./_components/treino-nav";
 import { planColor } from "./_components/plan-color";
 import { TodayChecklist, type ChecklistRow } from "./_components/today-checklist";
 
 export const metadata: Metadata = { title: "Treino" };
-
-const kg = (n: number) => `${n.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} kg`;
 
 /** Linhas da ficha do dia a partir do treino aberto: planejado (da ficha) e o que já foi feito. */
 function rowsFromSession(sets: SetView[]): ChecklistRow[] {
@@ -33,16 +32,14 @@ function rowsFromSession(sets: SetView[]): ChecklistRow[] {
       const timed = isTimedExercise(first.exercise.measure, first.targetReps);
       const scheme = describeScheme(list.map((s) => ({ reps: s.targetReps ?? "", loadKg: timed ? null : s.targetLoadKg })));
       const done = list.filter((s) => s.completed);
-      const realized = done
-        .map((s) => (timed || isTimedSet(s.exercise.measure, s) ? (s.durationSec ? formatSeconds(s.durationSec) : "feita") : `${s.loadKg ? `${kg(s.loadKg)} × ` : ""}${s.reps ?? "feita"}`))
-        .join(", ");
+      const realized = setsText(done, timed || done.some((s) => isTimedSet(s.exercise.measure, s)));
       return {
         position,
         name: first.exercise.name,
         planned: `${scheme}${first.restSeconds > 0 ? ` · descanso ${first.restSeconds} s` : ""}`,
         totalSets: list.length,
         doneSets: done.length,
-        realized: done.length > 0 ? `${done.length} de ${list.length} séries · ${realized}` : null,
+        realized: done.length > 0 ? `${done.length} de ${list.length} ${list.length === 1 ? "série" : "séries"}${realized ? ` · ${realized}` : ""}` : null,
       };
     });
 }
@@ -129,17 +126,17 @@ export default async function TrainingPage() {
               <TodayChecklist planId={activeDetail.planId} sessionId={activeDetail.id} rows={rows} />
             ) : day.gymDay && plan && !day.sessionDone ? (
               <>
-                <p className="mb-3 text-sm text-muted">
-                  {plan.reminderTime ?? profile.gymTime} · {formatDuration(profile.gymDurationMin)} · {plan.items.length} exercícios. Toque no número para marcar o exercício como feito.
+                <p className="text-sm text-muted">
+                  {plan.reminderTime ?? profile.gymTime} · {formatDuration(profile.gymDurationMin)} · {plan.items.length} exercícios{plan.focus ? ` · ${plan.focus}` : ""}
                 </p>
-                {plan.focus && <p className="-mt-2 mb-3 text-sm text-dim">{plan.focus}</p>}
-                <TodayChecklist planId={plan.id} sessionId={null} rows={rows} />
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <StartWorkoutButton planId={plan.id} label="Abrir treino com cronômetro" variant="secondary" size="lg" />
-                  <LinkButton href={`/treino/fichas/${plan.id}`} variant="ghost" size="lg">
-                    Editar ficha
+                <div className="mb-5 mt-3 flex gap-2">
+                  <StartWorkoutButton planId={plan.id} label="Começar treino" size="lg" className="flex-1" />
+                  <LinkButton href={`/treino/fichas/${plan.id}`} variant="secondary" size="lg">
+                    Ver ficha
                   </LinkButton>
                 </div>
+                <p className="mb-3 text-xs leading-relaxed text-dim">Já fez? Toque no número para marcar o exercício inteiro, com os valores da ficha.</p>
+                <TodayChecklist planId={plan.id} sessionId={null} rows={rows} />
               </>
             ) : day.gymDay && plan ? (
               <>

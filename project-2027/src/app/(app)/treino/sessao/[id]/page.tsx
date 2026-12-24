@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getContext } from "@/lib/context";
-import { getExerciseOptions, getExercisesByIds, getLastPerformance, getPlan, getSessionDetail } from "@/lib/data/training";
+import { getExerciseOptions, getExercisesByIds, getPlan, getPreviousBests, getRecentExerciseSessions, getSessionDetail } from "@/lib/data/training";
 import { availableEquipment } from "@/lib/training/equipment";
 import { MUSCLE_GROUP_LABEL } from "@/lib/training/exercise-library";
 import { detailsFrom, toExerciseOption } from "@/lib/training/options";
 import { forgottenReason, startedLabel, suggestedDurationSec } from "@/lib/training/session-clock";
 import { isUuid } from "@/lib/validation";
-import { SessionLogger, type LoggerExercise } from "./session-logger";
+import { SessionLogger } from "./session-logger";
+import type { LoggerExercise } from "./set-values";
 
 export const metadata: Metadata = { title: "Treino em andamento" };
 
@@ -23,9 +24,12 @@ export default async function SessionPage({ params, searchParams }: PageProps<"/
   const reason = forgottenReason(clock, now, session.date, today);
 
   const exerciseIds = [...new Set(session.sets.map((s) => s.exerciseId))];
-  const [details, last, plan, options] = await Promise.all([
+  const minor = ageGroup === "adolescente";
+  const [details, recent, bests, plan, options] = await Promise.all([
     getExercisesByIds(user.id, exerciseIds),
-    getLastPerformance(user.id, exerciseIds),
+    getRecentExerciseSessions(user.id, exerciseIds, 3),
+    // Aviso de recorde durante o treino só para adultos: um menor não é incentivado a buscar carga.
+    minor ? null : getPreviousBests(user.id, exerciseIds, session.id),
     session.planId ? getPlan(user.id, session.planId) : Promise.resolve(null),
     getExerciseOptions(user.id),
   ]);
@@ -43,7 +47,6 @@ export default async function SessionPage({ params, searchParams }: PageProps<"/
     let group = byKey.get(key);
     if (!group) {
       const d = detailMap.get(s.exerciseId);
-      const lastPerf = last.get(s.exerciseId);
       group = {
         key,
         exerciseId: s.exerciseId,
@@ -58,7 +61,8 @@ export default async function SessionPage({ params, searchParams }: PageProps<"/
           ? detailsFrom(d, detailMap)
           : { name: s.exercise.name, muscleGroup: s.exercise.muscleGroup, category: "forca", equipment: s.exercise.equipment, measure: s.exercise.measure, instructions: "", safetyTips: "", benefit: "", demo: null },
         notes: planNotes.get(s.exerciseId) ?? "",
-        last: lastPerf ? { loadKg: lastPerf.loadKg, reps: lastPerf.reps, date: lastPerf.date } : null,
+        recent: recent.get(s.exerciseId) ?? [],
+        best: bests?.get(s.exerciseId) ?? null,
         sets: [],
       };
       byKey.set(key, group);
@@ -77,6 +81,9 @@ export default async function SessionPage({ params, searchParams }: PageProps<"/
     });
   }
 
+  // Continua de onde parou: o exercício da última série marcada.
+  const latest = session.sets.reduce<(typeof session.sets)[number] | null>((a, b) => (b.completed && b.completedAt && (!a?.completedAt || b.completedAt > a.completedAt) ? b : a), null);
+
   return (
     <SessionLogger
       sessionId={session.id}
@@ -88,10 +95,11 @@ export default async function SessionPage({ params, searchParams }: PageProps<"/
       forgotten={reason ? { reason, suggestedMin: Math.round(suggestedDurationSec(clock) / 60) } : null}
       nowIso={new Date(now).toISOString()}
       exercises={groups}
+      lastExerciseKey={latest ? `${latest.position}:${latest.exerciseId}` : null}
       options={options.map(toExerciseOption)}
       equipment={[...equipment.tags]}
       equipmentInformed={equipment.informed}
-      minor={ageGroup === "adolescente"}
+      minor={minor}
       hasPlan={Boolean(session.planId)}
       openFinish={openFinish}
     />

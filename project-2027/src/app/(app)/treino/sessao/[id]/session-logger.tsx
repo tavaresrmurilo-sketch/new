@@ -1,22 +1,22 @@
 "use client";
 
-import { AnimatePresence, m } from "framer-motion";
-import { AlarmClockOff, Check, CheckCheck, Cloud, CloudUpload, Info, Minus, Pause, Play, Plus, Repeat2, Smartphone, SmartphoneNfc, Timer, Volume2, VolumeX } from "lucide-react";
-import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { m } from "framer-motion";
+import { AlarmClockOff, CheckCheck, Cloud, CloudUpload, Info, Minus, Pause, Play, Plus, Repeat2, Smartphone, SmartphoneNfc, Trophy } from "lucide-react";
+import { startTransition, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { ExerciseInfo } from "@/components/features/exercise-info";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { buttonClasses } from "@/components/ui/button";
 import { ActionButton, ConfirmButton } from "@/components/ui/confirm-button";
-import { Field, Input, Textarea } from "@/components/ui/field";
+import { Field, Input } from "@/components/ui/field";
 import { Sheet, SheetButton } from "@/components/ui/sheet";
 import { cn } from "@/lib/cn";
-import { ExerciseInfo } from "@/components/features/exercise-info";
-import { formatClock, haptic, playBeep, playTick, useNow, usePreference, useServerNow, useStoredString, useWakeLock, useWakeLockSupported } from "@/lib/client/timer";
-import type { ForgottenReason } from "@/lib/training/session-clock";
+import { formatClock, haptic, usePreference, useServerNow, useWakeLock, useWakeLockSupported } from "@/lib/client/timer";
+import { formatDateShort } from "@/lib/dates";
 import type { EquipmentTag } from "@/lib/training/equipment";
-import type { ExerciseDetails } from "@/lib/training/options";
-import { completionValues, durationFromText, durationText, isTimedExercise, targetOf } from "@/lib/training/completion";
-import { formatKg } from "@/lib/training/progress";
+import { loadFollowers, nextUp, setsText } from "@/lib/training/live";
+import { detectRecords, formatRecord, type PreviousBest } from "@/lib/training/records";
+import type { ForgottenReason } from "@/lib/training/session-clock";
 import {
   addExerciseToSession,
   addSet,
@@ -27,206 +27,37 @@ import {
   removeSet,
   replaceSessionExercise,
   resumeSession,
-  saveSets,
 } from "../../actions";
 import { ExercisePicker, type ExerciseOption } from "../../_components/exercise-picker";
 import { SubstituteList } from "../../_components/substitute-list";
+import { FinishSheet, type LoadChange } from "./finish-sheet";
+import { HoldTimer, RestTimer, holdFor, restFor, useRestTimer, type Hold } from "./floating-timer";
+import { SetRow } from "./set-row";
+import {
+  completedValues,
+  describeNext,
+  doneSetOf,
+  entryFrom,
+  invalidOf,
+  numberOf,
+  numberText,
+  plannedSummary,
+  setGrid,
+  timingOf,
+  type Entry,
+  type LoggerExercise,
+  type LoggerSet,
+  type Values,
+} from "./set-values";
+import { useSetSync } from "./use-set-sync";
 
-export type LoggerSet = {
-  id: string;
-  setNumber: number;
-  targetReps: string | null;
-  /** Carga planejada na ficha para esta série (a realizada fica em loadKg). */
-  targetLoadKg: number | null;
-  reps: number | null;
-  loadKg: number | null;
-  durationSec: number | null;
-  restSeconds: number;
-  completed: boolean;
-};
 
-export type LoggerExercise = {
-  key: string;
-  exerciseId: string;
-  /** Posição no treino (as séries de um exercício ficam agrupadas por posição). */
-  position: number;
-  name: string;
-  /** Rótulo do grupo muscular (para exibir) e a chave (para buscar substitutos). */
-  muscleGroup: string;
-  muscleGroupKey: string;
-  category: string;
-  equipment: string;
-  measure: string;
-  details: ExerciseDetails;
-  notes: string;
-  last: { loadKg: number | null; reps: number | null; date: string } | null;
-  sets: LoggerSet[];
-};
 
-/** Campos da série como estão na tela. `duration` fica na unidade da ficha do exercício (min ou s). */
-type Values = { reps: string; loadKg: string; duration: string };
-type Entry = { values: Values; completed: boolean };
-type Unit = "s" | "min";
-/** O que vai para o servidor (tempo já em segundos). */
-type Payload = { id: string; reps: string; loadKg: string; durationSec: string; completed: boolean };
-
-const numberText = (n: number | null) => (n === null || n === undefined ? "" : String(n).replace(".", ","));
-const numberOf = (text: string): number | null => {
-  const n = Number(text.trim().replace(",", "."));
-  return text.trim() && Number.isFinite(n) ? n : null;
-};
-
-/** Mesmos limites do servidor: campo vazio ou um número dentro da faixa. */
-function withinLimit(text: string, max: number): boolean {
-  if (!text.trim()) return true;
-  const n = Number(text.trim().replace(",", "."));
-  return Number.isFinite(n) && n >= 0 && n <= max;
+/** Rola até um elemento depois que a tela muda. "nearest" só rola se ele estiver escondido. */
+function scrollTo(id: string, block: "start" | "nearest") {
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block }), 350);
 }
-
-const LIMITS = { reps: 500, loadKg: 500, durationSec: 36_000 } as const;
-
-/** Série que o servidor aceita. Valor fora do limite fica no aparelho, em destaque, até ser corrigido. */
-const acceptable = (p: Payload) => withinLimit(p.reps, LIMITS.reps) && withinLimit(p.loadKg, LIMITS.loadKg) && withinLimit(p.durationSec, LIMITS.durationSec);
-
-/** Tempo digitado (na unidade da ficha) → segundos, em texto; "x" quando não é um número. */
-function secondsText(text: string, unit: Unit): string {
-  const clean = text.trim();
-  if (!clean) return "";
-  const n = Number(clean.replace(",", "."));
-  return Number.isFinite(n) ? String(Math.round(unit === "min" ? n * 60 : n)) : "x";
-}
-
-function invalidOf(values: Values, unit: Unit): { reps: boolean; loadKg: boolean; duration: boolean } {
-  return {
-    reps: !withinLimit(values.reps, LIMITS.reps),
-    loadKg: !withinLimit(values.loadKg, LIMITS.loadKg),
-    duration: !withinLimit(secondsText(values.duration, unit), LIMITS.durationSec),
-  };
-}
-
-/** O que ficou guardado no aparelho de volta para a tela (ao reabrir o treino). */
-function entryFromPayload(p: Payload, unit: Unit): Entry {
-  const text = (v: unknown) => (typeof v === "string" ? v : "");
-  const seconds = Number(text(p.durationSec));
-  return {
-    values: { reps: text(p.reps), loadKg: text(p.loadKg), duration: text(p.durationSec) && Number.isFinite(seconds) ? durationText(seconds, unit) : "" },
-    completed: p.completed === true,
-  };
-}
-
-/** Como o exercício é registrado: por tempo (e em que unidade) ou por repetições. */
-function timingOf(exercise: Pick<LoggerExercise, "measure" | "sets">): { timed: boolean; unit: Unit } {
-  const first = exercise.sets[0]?.targetReps ?? null;
-  if (!isTimedExercise(exercise.measure, first)) return { timed: false, unit: "s" };
-  const target = targetOf(exercise.measure, first);
-  return { timed: true, unit: target.field === "tempo" ? target.unit : "s" };
-}
-
-function entryFrom(set: LoggerSet, unit: Unit): Entry {
-  return { values: { reps: numberText(set.reps), loadKg: numberText(set.loadKg), duration: durationText(set.durationSec, unit) }, completed: set.completed };
-}
-
-/** Ao marcar como feita: o que ficou em branco vem da ficha (faixa "8-12" → 8; "20 min" → 20). Nunca bloqueia. */
-function completedValues(exercise: LoggerExercise, set: LoggerSet, values: Values, unit: Unit): Values {
-  const filled = completionValues(targetOf(exercise.measure, set.targetReps), {
-    reps: numberOf(values.reps),
-    loadKg: numberOf(values.loadKg),
-    durationSec: durationFromText(values.duration, unit),
-  });
-  return { reps: values.reps || numberText(filled.reps), loadKg: values.loadKg, duration: values.duration || durationText(filled.durationSec, unit) };
-}
-
-/** Próxima série por fazer depois de `afterId` (no mesmo exercício ou nos seguintes). */
-function nextPending(exercises: LoggerExercise[], done: (id: string) => boolean, afterId: string): { exercise: LoggerExercise; set: LoggerSet } | null {
-  for (const exercise of exercises) {
-    for (const set of exercise.sets) {
-      if (set.id !== afterId && !done(set.id)) return { exercise, set };
-    }
-  }
-  return null;
-}
-
-function plannedLabel(set: LoggerSet, timed: boolean): string {
-  if (timed) return set.targetReps ?? "sem meta";
-  return `${set.targetLoadKg ? `${numberText(set.targetLoadKg)} kg` : "sem carga"} × ${set.targetReps ?? "—"}`;
-}
-
-function describeNext(exercise: LoggerExercise, set: LoggerSet): string {
-  const { timed } = timingOf(exercise);
-  return `${exercise.name}, série ${set.setNumber}${timed ? (set.targetReps ? ` · ${set.targetReps}` : "") : ` · ${plannedLabel(set, false)}`}`;
-}
-
-/** "3 × 8-12 · 20 kg" a partir das séries planejadas. */
-function plannedSummary(exercise: LoggerExercise, timed: boolean): string {
-  const reps = exercise.sets.map((s) => s.targetReps || "—");
-  const sameReps = reps.every((r) => r === reps[0]);
-  const loads = exercise.sets.map((s) => s.targetLoadKg);
-  const sameLoad = loads.every((l) => l === loads[0]);
-  const parts = [`${exercise.sets.length} × ${sameReps ? reps[0] : reps.join("/")}`];
-  if (!timed && loads.some((l) => l !== null)) parts.push(sameLoad ? `${numberText(loads[0]!)} kg` : `${loads.map((l) => (l === null ? "—" : numberText(l))).join("/")} kg`);
-  return parts.join(" · ");
-}
-
-/** "2 de 3 séries · 20 kg × 8, 8" com o que foi marcado. */
-function doneSummary(exercise: LoggerExercise, entries: Record<string, Entry>, timed: boolean, unit: Unit): string {
-  const done = exercise.sets.filter((s) => entries[s.id]?.completed);
-  if (done.length === 0) return `0 de ${exercise.sets.length} séries`;
-  const items = done.map((s) => {
-    const v = entries[s.id]!.values;
-    if (timed) return v.duration ? `${v.duration} ${unit}` : "feita";
-    const load = v.loadKg ? `${v.loadKg} kg` : "";
-    const reps = v.reps ? `${v.reps}` : "feita";
-    return load ? `${load} × ${reps}` : reps;
-  });
-  return `${done.length} de ${exercise.sets.length} séries · ${items.join(", ")}`;
-}
-
-type Rest = { endsAt: number; total: number };
-
-function parseRest(raw: string | null): Rest | null {
-  if (!raw) return null;
-  try {
-    const value = JSON.parse(raw) as Partial<Rest>;
-    return typeof value.endsAt === "number" && typeof value.total === "number" ? { endsAt: value.endsAt, total: value.total } : null;
-  } catch {
-    return null;
-  }
-}
-
-function restFor(seconds: number): Rest {
-  return { endsAt: Date.now() + seconds * 1000, total: seconds };
-}
-
-/** Descanso salvo no aparelho: continua contando se a tela recarregar ou o app for reaberto. */
-function useRestTimer(sessionId: string) {
-  const [raw, setRaw] = useStoredString(`p27-rest:${sessionId}`);
-  const rest = useMemo(() => parseRest(raw), [raw]);
-  const setRest = useCallback((next: Rest | null) => setRaw(next ? JSON.stringify(next) : null), [setRaw]);
-  return { rest, setRest };
-}
-
-const pendingKey = (sessionId: string) => `p27-treino-pendente:${sessionId}`;
-
-function readPending(sessionId: string): Record<string, Payload> {
-  try {
-    const raw = window.localStorage.getItem(pendingKey(sessionId));
-    const parsed = raw ? (JSON.parse(raw) as Record<string, Payload>) : {};
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-function writePending(sessionId: string, pending: Record<string, Payload>) {
-  try {
-    if (Object.keys(pending).length === 0) window.localStorage.removeItem(pendingKey(sessionId));
-    else window.localStorage.setItem(pendingKey(sessionId), JSON.stringify(pending));
-  } catch {
-    /* armazenamento indisponível: o envio segue pela rede */
-  }
-}
-
-type SyncState = "salvo" | "salvando" | "pendente";
 
 export function SessionLogger({
   sessionId,
@@ -238,6 +69,7 @@ export function SessionLogger({
   forgotten,
   nowIso,
   exercises,
+  lastExerciseKey,
   options,
   equipment,
   equipmentInformed,
@@ -257,6 +89,8 @@ export function SessionLogger({
   forgotten: { reason: ForgottenReason; suggestedMin: number } | null;
   nowIso: string;
   exercises: LoggerExercise[];
+  /** Exercício da última série marcada: ao reabrir, o treino continua dele. */
+  lastExerciseKey: string | null;
   options: ExerciseOption[];
   equipment: EquipmentTag[];
   equipmentInformed: boolean;
@@ -313,170 +147,51 @@ export function SessionLogger({
     }
   }
 
-  /* ------------------------- Séries: estado local + salvamento automático ------------------------- */
+  /* --------------------------------- Séries --------------------------------- */
 
-  const units = useMemo(() => Object.fromEntries(exercises.flatMap((e) => e.sets.map((s) => [s.id, timingOf(e).unit]))) as Record<string, Unit>, [exercises]);
-  const serverEntries = useMemo(
-    () => Object.fromEntries(exercises.flatMap((e) => e.sets.map((s) => [s.id, entryFrom(s, timingOf(e).unit)]))) as Record<string, Entry>,
-    [exercises],
-  );
-  const [entries, setEntries] = useState<Record<string, Entry>>(serverEntries);
-  const [pending, setPending] = useState<Record<string, Payload>>({});
-  const [syncedEntries, setSyncedEntries] = useState(serverEntries);
-  // Dados novos do servidor (depois de salvar, adicionar série, trocar exercício): o que ainda não
-  // foi confirmado continua como está na tela; o resto segue o servidor.
-  if (serverEntries !== syncedEntries) {
-    setSyncedEntries(serverEntries);
-    setEntries((local) => Object.fromEntries(Object.entries(serverEntries).map(([id, entry]) => [id, pending[id] && local[id] ? local[id] : entry])));
-  }
-  const pendingRef = useRef<Record<string, Payload>>({});
-  const inFlight = useRef(false);
-  const flushAgain = useRef(false);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [syncState, setSyncState] = useState<SyncState>("salvo");
-
-  const payloadOf = useCallback(
-    (id: string, entry: Entry): Payload => ({ id, reps: entry.values.reps, loadKg: entry.values.loadKg, durationSec: secondsText(entry.values.duration, units[id] ?? "s"), completed: entry.completed }),
-    [units],
-  );
-  const lastError = useRef<string | null>(null);
-
-  const flush = useCallback(async () => {
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-    if (inFlight.current) {
-      // Já há um envio em curso: ao terminar, ele envia de novo o que mudou nesse meio tempo.
-      flushAgain.current = true;
-      return;
-    }
-    inFlight.current = true;
-    try {
-      do {
-        flushAgain.current = false;
-        const batch = Object.values(pendingRef.current).filter(acceptable);
-        if (batch.length === 0) break;
-        setSyncState("salvando");
-        try {
-          const result = await saveSets(sessionId, batch);
-          // Treino já concluído ou descartado (em outro aparelho, por exemplo): não há onde gravar.
-          if (result.ok || result.error === "Este treino já foi concluído." || result.error === "Treino não encontrado.") {
-            lastError.current = null;
-            // Só sai da fila o que não mudou durante o envio.
-            for (const sent of batch) if (pendingRef.current[sent.id] === sent) delete pendingRef.current[sent.id];
-            setSyncState(Object.keys(pendingRef.current).length > 0 ? "pendente" : "salvo");
-          } else {
-            if (lastError.current !== result.error) toast.error(result.error);
-            lastError.current = result.error;
-            setSyncState("pendente");
-            break;
-          }
-        } catch {
-          // Sem conexão: fica no aparelho e é reenviado quando a internet voltar.
-          setSyncState("pendente");
-          break;
-        }
-      } while (flushAgain.current);
-    } finally {
-      inFlight.current = false;
-      setPending({ ...pendingRef.current });
-      writePending(sessionId, pendingRef.current);
-    }
-  }, [sessionId]);
-
-  /** Põe a série na fila de salvamento (no aparelho também). Digitação espera uma pausa curta. */
-  const queue = useCallback(
-    (items: Array<{ id: string; entry: Entry }>, immediate: boolean) => {
-      for (const { id, entry } of items) pendingRef.current[id] = payloadOf(id, entry);
-      setPending({ ...pendingRef.current });
-      writePending(sessionId, pendingRef.current);
-      setSyncState("pendente");
-      if (timerRef.current) clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(() => void flush(), immediate ? 0 : 800);
-    },
-    [flush, payloadOf, sessionId],
-  );
-
-  // Ao abrir: reenvia o que ficou só no aparelho (app fechado sem conexão, por exemplo).
-  useEffect(() => {
-    const saved = readPending(sessionId);
-    const ids = Object.keys(saved).filter((id) => id in serverEntries);
-    if (ids.length === 0) {
-      writePending(sessionId, {});
-      return;
-    }
-    for (const id of ids) pendingRef.current[id] = saved[id]!;
-    setPending({ ...pendingRef.current });
-    setEntries((prev) => ({ ...prev, ...Object.fromEntries(ids.map((id) => [id, entryFromPayload(saved[id]!, units[id] ?? "s")])) }));
-    void flush();
-    // Só ao montar a tela deste treino.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionId]);
-
-  // Ao fechar o app, trocar de aba ou bloquear a tela: envia o que faltar mesmo com a página sumindo.
-  useEffect(() => {
-    const sendNow = () => {
-      writePending(sessionId, pendingRef.current);
-      const batch = Object.values(pendingRef.current).filter(acceptable);
-      if (batch.length === 0) return;
-      try {
-        void fetch("/api/treino/series", {
-          method: "POST",
-          keepalive: true,
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ sessionId, sets: batch.map((p) => ({ ...p, reps: p.reps || null, loadKg: p.loadKg || null, durationSec: p.durationSec || null })) }),
-        }).catch(() => {});
-      } catch {
-        /* sem rede: fica no aparelho e é reenviado ao abrir */
-      }
-    };
-    const onVisibility = () => {
-      if (document.visibilityState === "hidden") sendNow();
-      else void flush();
-    };
-    const onOnline = () => void flush();
-    window.addEventListener("pagehide", sendNow);
-    document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("online", onOnline);
-    const retry = setInterval(() => {
-      if (Object.keys(pendingRef.current).length > 0 && !inFlight.current) void flush();
-    }, 10_000);
-    return () => {
-      window.removeEventListener("pagehide", sendNow);
-      document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("online", onOnline);
-      clearInterval(retry);
-    };
-  }, [flush, sessionId]);
-
+  const { entries, units, change, flush, viaServer, syncState, problem } = useSetSync(sessionId, exercises);
   const allSets = useMemo(() => exercises.flatMap((e) => e.sets), [exercises]);
+  const entryOf = (s: LoggerSet, from: Record<string, Entry> = entries): Entry => from[s.id] ?? entryFrom(s, units[s.id] ?? "s");
   const isDone = (id: string) => Boolean(entries[id]?.completed);
-  const valuesOf = (s: LoggerSet): Values => entries[s.id]?.values ?? entryFrom(s, units[s.id] ?? "s").values;
+  const valuesOf = (s: LoggerSet): Values => entryOf(s).values;
   const audioRef = useRef<AudioContext | null>(null);
   const { rest, setRest } = useRestTimer(sessionId);
+  const [hold, setHold] = useState<Hold | null>(null);
   const [soundOn, setSoundOn] = usePreference("p27-rest-sound", true);
   const [keepAwake, setKeepAwake] = usePreference("p27-keep-awake", true);
   const wakeLockSupported = useWakeLockSupported();
   useWakeLock(keepAwake);
   const [info, setInfo] = useState<LoggerExercise | null>(null);
   const [swap, setSwap] = useState<LoggerExercise | null>(null);
-  const [nextUp, setNextUp] = useState<string | null>(null);
+  // Exercício em que a pessoa está. Quem pula um aparelho ocupado continua no que escolheu.
+  const [activeKey, setActiveKey] = useState(lastExerciseKey);
 
+  const current = nextUp(exercises, isDone, activeKey);
+  const following = current && nextUp(exercises, (id) => isDone(id) || current.exercise.sets.some((s) => s.id === id), current.exercise.key);
   const completedCount = allSets.filter((s) => isDone(s.id)).length;
+  const allDone = allSets.length > 0 && completedCount === allSets.length;
   const exercisesDone = exercises.filter((e) => e.sets.length > 0 && e.sets.every((s) => isDone(s.id))).length;
   const volume = allSets.reduce((sum, s) => {
     if (!isDone(s.id)) return sum;
     const v = valuesOf(s);
-    const reps = numberOf(v.reps) ?? 0;
-    const load = numberOf(v.loadKg) ?? 0;
-    return sum + (reps > 0 && load > 0 ? reps * load : 0);
+    return sum + (numberOf(v.reps) ?? 0) * (numberOf(v.loadKg) ?? 0);
   }, 0);
   const progress = allSets.length ? completedCount / allSets.length : 0;
   const needsFix = allSets.some((s) => {
     const bad = invalidOf(valuesOf(s), units[s.id] ?? "s");
     return bad.reps || bad.loadKg || bad.duration;
   });
+  // Recordes deste treino até agora (a mesma regra do resumo).
+  const records = useMemo(() => {
+    const bests = new Map<string, PreviousBest>(exercises.flatMap((e) => (e.best ? [[e.exerciseId, e.best] as const] : [])));
+    const sets = exercises.flatMap((e) =>
+      e.sets.map((s) => {
+        const entry = entries[s.id];
+        return { exerciseId: e.exerciseId, name: e.name, measure: e.measure, completed: Boolean(entry?.completed), ...(entry ? doneSetOf(entry.values, units[s.id] ?? "s") : { reps: null, loadKg: null, durationSec: null }) };
+      }),
+    );
+    return new Map(detectRecords(sets, bests).map((r) => [r.exerciseId, r]));
+  }, [entries, exercises, units]);
 
   function ensureAudio() {
     if (!soundOn || typeof window === "undefined") return;
@@ -490,74 +205,79 @@ export function SessionLogger({
     }
   }
 
-  function updateValue(set: LoggerSet, field: keyof Values, value: string) {
-    const current = entries[set.id] ?? entryFrom(set, units[set.id] ?? "s");
-    const entry = { ...current, values: { ...current.values, [field]: value } };
-    setEntries((prev) => ({ ...prev, [set.id]: entry }));
-    queue([{ id: set.id, entry }], false);
+  function updateValue(set: LoggerSet, field: "reps" | "duration", value: string) {
+    const entry = entryOf(set);
+    change([{ id: set.id, entry: { ...entry, values: { ...entry.values, [field]: value } } }], false);
   }
 
-  function scrollToExercise(key: string) {
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    setTimeout(() => document.getElementById(`ex-${key}`)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" }), 350);
+  // Séries que seguem a carga da que está sendo mudada. Valem até a pessoa mexer na carga de outra:
+  // enquanto digita (ou toca no +), o valor passa por cargas que não são as que ela quer comparar.
+  const followRef = useRef<{ setId: string; count: number; ids: string[] } | null>(null);
+
+  /** Carga nova numa série e nas que a acompanham (ver loadFollowers). */
+  function updateLoad(exercise: LoggerExercise, set: LoggerSet, value: string) {
+    if (followRef.current?.setId !== set.id || followRef.current.count !== exercise.sets.length) {
+      followRef.current = { setId: set.id, count: exercise.sets.length, ids: loadFollowers(exercise.sets.map((s) => s.id), set.id, (id) => entries[id]?.values.loadKg ?? "", isDone) };
+    }
+    const { ids } = followRef.current;
+    change(
+      exercise.sets
+        .filter((s) => s.id === set.id || (ids.includes(s.id) && !isDone(s.id)))
+        .map((s) => {
+          const entry = entryOf(s);
+          return { id: s.id, entry: { ...entry, values: { ...entry.values, loadKg: value } } };
+        }),
+      false,
+    );
   }
 
-  function toggleSet(exercise: LoggerExercise, set: LoggerSet) {
-    const unit = units[set.id] ?? "s";
-    const current = entries[set.id] ?? entryFrom(set, unit);
-    const next = !current.completed;
-    const entry: Entry = { completed: next, values: next ? completedValues(exercise, set, current.values, unit) : current.values };
-    const updated = { ...entries, [set.id]: entry };
-    setEntries(updated);
-    queue([{ id: set.id, entry }], true);
-    if (!next) return;
+  /** Marca ou desmarca séries de um exercício. Ao marcar, começa o descanso e mostra a próxima. */
+  function mark(exercise: LoggerExercise, sets: LoggerSet[], done: boolean, { rested = null, values }: { rested?: LoggerSet | null; values?: Partial<Values> } = {}) {
+    const changes = sets
+      .filter((s) => isDone(s.id) !== done)
+      .map((s) => {
+        const unit = units[s.id] ?? "s";
+        const typed = { ...valuesOf(s), ...values };
+        return { id: s.id, entry: { completed: done, values: done ? completedValues(exercise, s, typed, unit) : typed } };
+      });
+    if (changes.length === 0) return;
+    change(changes, true);
+    if (hold && changes.some((c) => c.id === hold.setId)) setHold(null);
+    if (!done) {
+      if (rest?.setId && changes.some((c) => c.id === rest.setId)) setRest(null);
+      return;
+    }
     ensureAudio();
     haptic(15);
     // Marcar uma série retoma o cronômetro se estava pausado (o servidor faz o mesmo).
     resumeLocally();
-    const doneNow = (id: string) => Boolean(updated[id]?.completed);
-    const remaining = allSets.filter((s) => !doneNow(s.id)).length;
-    const upcoming = nextPending(exercises, doneNow, set.id);
-    setNextUp(upcoming ? describeNext(upcoming.exercise, upcoming.set) : null);
-    if (remaining > 0 && set.restSeconds > 0) setRest(restFor(set.restSeconds));
-    else if (remaining === 0) {
-      setRest(null);
-      toast.success("Todas as séries feitas! Conclua o treino para salvar.");
-    }
-    // Terminou o exercício: ele fica concluído e a tela vai até o próximo.
-    if (exercise.sets.every((s) => doneNow(s.id)) && upcoming && upcoming.exercise.key !== exercise.key) scrollToExercise(upcoming.exercise.key);
+    setActiveKey(exercise.key);
+    const doneNow = (id: string) => isDone(id) || changes.some((c) => c.id === id);
+    const upcoming = nextUp(exercises, doneNow, exercise.key);
+    setRest(upcoming && rested && rested.restSeconds > 0 ? restFor(rested.restSeconds, rested.id) : null);
+    if (!upcoming) scrollTo("treino-feito", "nearest");
+    else if (upcoming.exercise.key !== exercise.key) scrollTo(`ex-${upcoming.exercise.key}`, "start");
+    else scrollTo(`serie-${upcoming.set.id}`, "nearest");
   }
 
-  /** Marca o exercício inteiro (todas as séries) ou desfaz a conclusão. */
-  function toggleExercise(exercise: LoggerExercise) {
-    const allDone = exercise.sets.every((s) => isDone(s.id));
-    const next = !allDone;
-    const changes = exercise.sets.flatMap((set) => {
-      const unit = units[set.id] ?? "s";
-      const current = entries[set.id] ?? entryFrom(set, unit);
-      if (current.completed === next) return [];
-      return [{ id: set.id, entry: { completed: next, values: next ? completedValues(exercise, set, current.values, unit) : current.values } }];
-    });
-    if (changes.length === 0) return;
-    const updated = { ...entries, ...Object.fromEntries(changes.map((c) => [c.id, c.entry])) };
-    setEntries(updated);
-    queue(changes, true);
-    if (!next) return;
-    haptic(15);
-    resumeLocally();
+  function startHold(exercise: LoggerExercise, set: LoggerSet, seconds: number) {
+    ensureAudio();
+    haptic(12);
     setRest(null);
-    const doneNow = (id: string) => Boolean(updated[id]?.completed);
-    if (allSets.every((s) => doneNow(s.id))) {
-      toast.success("Todas as séries feitas! Conclua o treino para salvar.");
-      return;
-    }
-    const upcoming = nextPending(exercises, doneNow, "");
-    if (upcoming && upcoming.exercise.key !== exercise.key) scrollToExercise(upcoming.exercise.key);
+    setActiveKey(exercise.key);
+    setHold(holdFor(set.id, `${exercise.name}, série ${set.setNumber}`, seconds));
   }
 
-  // Exercício atual: o primeiro com série por fazer; o seguinte aparece como "Próximo".
-  const currentIndex = exercises.findIndex((ex) => ex.sets.some((st) => !isDone(st.id)));
-  const loadChanges = hasPlan
+  function endHold({ setId }: Hold, seconds: number) {
+    const exercise = exercises.find((e) => e.sets.some((s) => s.id === setId));
+    const set = exercise?.sets.find((s) => s.id === setId);
+    setHold(null);
+    if (!exercise || !set) return;
+    const duration = units[setId] === "min" ? numberText(Math.round((seconds / 60) * 100) / 100) : String(seconds);
+    mark(exercise, [set], true, { rested: set, values: { duration } });
+  }
+
+  const loadChanges: LoadChange[] = hasPlan
     ? exercises.flatMap((ex) => {
         if (timingOf(ex).timed) return [];
         const changed = ex.sets.filter((st) => {
@@ -574,18 +294,27 @@ export function SessionLogger({
 
   return (
     <div className="pb-24">
-      <header className="sticky top-0 z-30 -mx-4 mb-5 border-b border-line bg-bg/85 px-4 pb-4 pt-[max(env(safe-area-inset-top),12px)] backdrop-blur-xl sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:px-0 lg:pt-0 lg:backdrop-blur-none">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="label-caps flex items-center gap-2 text-accent-bright">
-              <span className="relative flex size-2">
-                <span className="absolute inline-flex size-full animate-ping rounded-full bg-accent opacity-60" />
-                <span className="relative inline-flex size-2 rounded-full bg-accent" />
-              </span>
-              Treino em andamento
-            </p>
-            <h1 className="num mt-1 line-clamp-2 text-[24px] font-bold uppercase leading-[1.05] text-fg sm:text-[32px]">{planName}</h1>
-            <p className="mt-1 text-xs text-dim">Iniciado {startedLabel}</p>
+      {/* Acima da barra fixa: some ao rolar, e a barra ocupa pouco da tela durante o treino. */}
+      <div className="relative z-[31] mb-1">
+        <p className="label-caps flex items-center gap-2 text-accent-bright">
+          <span className="relative flex size-2">
+            <span className="absolute inline-flex size-full animate-ping rounded-full bg-accent opacity-60" />
+            <span className="relative inline-flex size-2 rounded-full bg-accent" />
+          </span>
+          Treino em andamento
+        </p>
+        <h1 className="num mt-1 line-clamp-2 text-[24px] font-bold uppercase leading-[1.05] text-fg sm:text-[32px]">{planName}</h1>
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-dim">
+          <p>Iniciado {startedLabel}</p>
+          {volume > 0 && <p className="num">{Math.round(volume).toLocaleString("pt-BR")} kg de volume</p>}
+        </div>
+      </div>
+      <header className="sticky top-[env(safe-area-inset-top)] z-30 -mx-4 mb-4 border-b border-line bg-bg/85 px-4 py-2.5 backdrop-blur-xl before:absolute before:inset-x-0 before:bottom-full before:h-[env(safe-area-inset-top)] before:bg-bg/85 before:backdrop-blur-xl sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-none lg:before:hidden">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-4 sm:gap-7">
+            <HeaderStat label={paused ? "Pausado" : "Tempo"} value={showForgotten ? "—" : formatClock(elapsed)} highlight={paused} />
+            <HeaderStat label="Séries" value={`${completedCount}/${allSets.length}`} />
+            <HeaderStat label="Exercícios" value={`${exercisesDone}/${exercises.length}`} className="max-[389px]:hidden" />
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <button
@@ -597,28 +326,26 @@ export function SessionLogger({
             >
               {paused ? <Play className="size-5 fill-current" /> : <Pause className="size-5 fill-current" />}
             </button>
-            <button type="button" onClick={() => setFinishOpen(true)} className={buttonClasses("primary", "md")}>
+            <button type="button" onClick={() => setFinishOpen(true)} className={buttonClasses("primary", "md", "px-4")}>
               Concluir
             </button>
           </div>
         </div>
-        <div className="mt-4 grid grid-cols-3 gap-2">
-          <HeaderStat label={paused ? "Pausado" : "Tempo"} value={showForgotten ? "—" : formatClock(elapsed)} highlight={paused} />
-          <HeaderStat label="Exercícios" value={`${exercisesDone}/${exercises.length}`} />
-          <HeaderStat label="Séries" value={`${completedCount}/${allSets.length}`} />
-        </div>
-        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-label="Progresso do treino" aria-valuemin={0} aria-valuemax={allSets.length} aria-valuenow={completedCount} aria-valuetext={`${Math.round(progress * 100)}% das séries`}>
-          <m.div className="h-full rounded-full bg-accent" initial={false} animate={{ width: `${progress * 100}%` }} transition={{ type: "spring", stiffness: 140, damping: 22 }} />
-        </div>
-        <p className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-dim">
-          <span className="num">
-            {Math.round(progress * 100)}% concluído{volume > 0 ? ` · ${Math.round(volume).toLocaleString("pt-BR")} kg de volume` : ""}
-          </span>
-          <span role="status" aria-live="polite" className={cn("flex items-center gap-1", needsFix ? "text-danger" : syncState === "pendente" ? "text-warn" : "")}>
+        <div className="mt-2 flex items-center gap-3">
+          <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-label="Progresso do treino" aria-valuemin={0} aria-valuemax={allSets.length} aria-valuenow={completedCount} aria-valuetext={`${Math.round(progress * 100)}% das séries`}>
+            <m.div className="h-full rounded-full bg-accent" initial={false} animate={{ width: `${progress * 100}%` }} transition={{ type: "spring", stiffness: 140, damping: 22 }} />
+          </div>
+          <span className="num text-[11px] font-semibold text-muted">{Math.round(progress * 100)}%</span>
+          <span role="status" aria-live="polite" className={cn("flex min-w-[52px] items-center justify-end gap-1 text-[11px]", needsFix ? "text-danger" : syncState === "pendente" ? "text-warn" : "text-dim")}>
             {syncState === "salvo" && !needsFix ? <Cloud className="size-3" aria-hidden /> : <CloudUpload className="size-3" aria-hidden />}
             {needsFix ? "Corrija o valor em vermelho" : syncState === "salvo" ? "Salvo" : syncState === "salvando" ? "Salvando…" : "Salvo no aparelho"}
           </span>
-        </p>
+        </div>
+        {problem && (
+          <p role="alert" className="mt-2 rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-xs leading-relaxed text-fg">
+            {problem}
+          </p>
+        )}
       </header>
 
       <FinishSheet
@@ -631,7 +358,8 @@ export function SessionLogger({
           setFinishOpen(false);
           setDurationPrefill(null);
         }}
-        onBeforeSubmit={flush}
+        // Envia antes as séries ainda não confirmadas: o histórico leva tudo o que foi marcado.
+        action={(formData) => viaServer(() => finishSession(formData))}
         elapsedMin={Math.max(1, Math.round(elapsed / 60))}
         durationPrefill={durationPrefill}
         loadChanges={loadChanges}
@@ -682,7 +410,7 @@ export function SessionLogger({
             >
               Continuar treinando agora
             </button>
-            <ConfirmButton action={discardSession.bind(null, sessionId)} variant="ghost" size="sm" confirmLabel="Descartar mesmo?">
+            <ConfirmButton action={() => viaServer(() => discardSession(sessionId), { anyway: true })} variant="ghost" size="sm" confirmLabel="Descartar mesmo?">
               Descartar
             </ConfirmButton>
           </div>
@@ -701,9 +429,13 @@ export function SessionLogger({
           const exerciseDone = exercise.sets.length > 0 && exercise.sets.every((s) => isDone(s.id));
           const lastSet = exercise.sets[exercise.sets.length - 1];
           const { timed, unit } = timingOf(exercise);
-          const isCurrent = index === currentIndex;
-          const isNext = currentIndex >= 0 && index === currentIndex + 1;
-          const grid = timed ? "grid-cols-[2rem_4rem_1fr_3rem]" : "grid-cols-[2rem_4rem_1fr_1fr_3rem]";
+          const isCurrent = exercise.key === current?.exercise.key;
+          const isNext = exercise.key === following?.exercise.key;
+          const done = exercise.sets.filter((s) => isDone(s.id));
+          const doneText = setsText(done.map((s) => doneSetOf(valuesOf(s), unit)), timed);
+          const last = exercise.recent[0];
+          const lastText = last ? setsText(last.sets, timed) : "";
+          const record = records.get(exercise.exerciseId);
           return (
             <li key={exercise.key}>
               <section
@@ -711,14 +443,14 @@ export function SessionLogger({
                 aria-current={isCurrent ? "step" : undefined}
                 aria-label={exercise.name}
                 className={cn(
-                  "scroll-mt-44 rounded-card border bg-surface p-4 transition-colors sm:p-5 lg:scroll-mt-6",
+                  "scroll-mt-[calc(5.75rem+env(safe-area-inset-top))] rounded-card border bg-surface p-4 transition-colors sm:p-5 lg:scroll-mt-6",
                   exerciseDone ? "border-ok/40 bg-ok-soft/40" : isCurrent ? "border-accent ring-1 ring-accent/40" : "border-line",
                 )}
               >
                 <div className="flex items-start gap-3">
                   <button
                     type="button"
-                    onClick={() => toggleExercise(exercise)}
+                    onClick={() => mark(exercise, exercise.sets, !exerciseDone)}
                     aria-pressed={exerciseDone}
                     aria-label={exerciseDone ? `Desfazer conclusão de ${exercise.name}` : `${index + 1}. Marcar ${exercise.name} como concluído`}
                     title={exerciseDone ? "Desfazer conclusão" : "Marcar o exercício inteiro como feito"}
@@ -743,13 +475,16 @@ export function SessionLogger({
                       {exercise.sets[0] && exercise.sets[0].restSeconds > 0 ? ` · descanso ${exercise.sets[0].restSeconds} s` : ""}
                     </p>
                     <p className={cn("mt-0.5 text-xs", exerciseDone ? "text-ok" : "text-muted")}>
-                      <span className="font-medium text-fg">Feito:</span> {doneSummary(exercise, entries, timed, unit)}
+                      <span className="font-medium text-fg">Feito:</span> {done.length} de {exercise.sets.length} {exercise.sets.length === 1 ? "série" : "séries"}{doneText ? ` · ${doneText}` : ""}
                     </p>
-                    {exercise.last && (
-                      <p className="mt-0.5 text-[11px] text-dim">
-                        Última vez: {exercise.last.loadKg ? formatKg(exercise.last.loadKg) : "sem carga"}
-                        {exercise.last.reps ? ` × ${exercise.last.reps}` : ""} ·{" "}
-                        {new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "UTC" }).format(new Date(`${exercise.last.date}T12:00:00Z`))}
+                    {last && lastText && (
+                      <p className="mt-0.5 text-xs text-dim">
+                        Última vez, {formatDateShort(last.date)}: {lastText}
+                      </p>
+                    )}
+                    {record && (
+                      <p role="status" className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-warn/15 px-2.5 py-1 text-xs font-semibold text-warn">
+                        <Trophy className="size-3.5" aria-hidden /> Recorde: {formatRecord(record)}
                       </p>
                     )}
                   </div>
@@ -767,68 +502,49 @@ export function SessionLogger({
                 {exercise.notes && <p className="mt-3 rounded-xl bg-surface-2 px-3 py-2 text-[13px] leading-relaxed text-muted">{exercise.notes}</p>}
 
                 <div className="mt-4">
-                  <div className={cn("grid items-center gap-2 px-1 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-dim", grid)}>
-                    <span>Série</span>
-                    <span className="text-center">Planejado</span>
-                    {timed ? <span>{unit === "min" ? "Minutos" : "Segundos"}</span> : (
+                  <div className={cn("grid items-center gap-2 px-1 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-dim max-[359px]:tracking-normal", setGrid(timed))}>
+                    <span>
+                      <span className="max-[359px]:sr-only">Série</span>
+                    </span>
+                    <span className="text-center">Meta</span>
+                    {timed ? (
+                      <span className="text-center">{unit === "min" ? "Minutos" : "Segundos"}</span>
+                    ) : (
                       <>
-                        <span>Carga (kg)</span>
-                        <span>Reps</span>
+                        <span className="text-center">Carga (kg)</span>
+                        <span className="text-center">Reps</span>
                       </>
                     )}
                     <span className="text-center">Feito</span>
                   </div>
                   <ul className="space-y-1.5">
-                    {exercise.sets.map((set) => {
-                      const v = valuesOf(set);
-                      const bad = invalidOf(v, unit);
-                      const setDone = isDone(set.id);
-                      const durationHint = (() => {
-                        const target = targetOf(exercise.measure, set.targetReps);
-                        return target.field === "tempo" && target.seconds ? durationText(target.seconds, unit) : unit;
-                      })();
-                      return (
-                        <li key={set.id} className={cn("grid items-center gap-2 rounded-2xl p-1 transition-colors", grid, setDone ? "bg-accent-soft" : "bg-transparent")}>
-                          <span className={cn("num text-center text-lg font-bold", setDone ? "text-accent-bright" : "text-muted")}>{set.setNumber}</span>
-                          <span className="text-center text-[11px] leading-tight text-muted" aria-label={`Planejado na ficha para a série ${set.setNumber}: ${plannedLabel(set, timed)}`}>
-                            {timed ? (set.targetReps ?? "—") : (
-                              <>
-                                <span className="block font-semibold text-fg">{set.targetLoadKg ? `${numberText(set.targetLoadKg)} kg` : "—"}</span>
-                                <span className="block">× {set.targetReps ?? "—"}</span>
-                              </>
-                            )}
-                          </span>
-                          {timed ? (
-                            <SetInput id={`dur-${set.id}`} label={`${unit === "min" ? "Minutos" : "Segundos"} da série ${set.setNumber}`} value={v.duration} placeholder={durationHint} onChange={(val) => updateValue(set, "duration", val)} onBlur={() => void flush()} done={setDone} invalid={bad.duration} />
-                          ) : (
-                            <>
-                              <SetInput id={`load-${set.id}`} label={`Carga da série ${set.setNumber}`} value={v.loadKg} placeholder="—" onChange={(val) => updateValue(set, "loadKg", val)} onBlur={() => void flush()} done={setDone} invalid={bad.loadKg} />
-                              <SetInput id={`reps-${set.id}`} label={`Repetições da série ${set.setNumber}`} value={v.reps} placeholder={set.targetReps ?? "reps"} numeric onChange={(val) => updateValue(set, "reps", val)} onBlur={() => void flush()} done={setDone} invalid={bad.reps} />
-                            </>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => toggleSet(exercise, set)}
-                            aria-pressed={setDone}
-                            aria-label={setDone ? `Desmarcar série ${set.setNumber}` : `Marcar série ${set.setNumber} como feita`}
-                            className={cn(
-                              "mx-auto flex size-11 items-center justify-center rounded-2xl border transition-all active:scale-90",
-                              setDone ? "border-accent bg-accent text-white" : "border-line-strong bg-surface-2 text-dim hover:text-fg",
-                            )}
-                          >
-                            <Check key={setDone ? "feita" : "aberta"} className={cn("size-5", setDone && "check-pop")} strokeWidth={setDone ? 3 : 2} />
-                          </button>
-                        </li>
-                      );
-                    })}
+                    {exercise.sets.map((set, n) => (
+                      <SetRow
+                        key={set.id}
+                        measure={exercise.measure}
+                        set={set}
+                        entry={entryOf(set)}
+                        timed={timed}
+                        unit={unit}
+                        now={set.id === current?.set.id}
+                        last={last?.sets[n] ?? null}
+                        holding={hold?.setId === set.id}
+                        minor={minor}
+                        onLoad={(value) => updateLoad(exercise, set, value)}
+                        onValue={(field, value) => updateValue(set, field, value)}
+                        onBlur={() => void flush()}
+                        onToggle={() => mark(exercise, [set], !isDone(set.id), { rested: set })}
+                        onHold={(seconds) => startHold(exercise, set, seconds)}
+                      />
+                    ))}
                   </ul>
                   <div className="mt-3 flex gap-2">
-                    <ActionButton action={addSet.bind(null, sessionId, exercise.exerciseId)} variant="secondary" size="sm" ariaLabel={`Adicionar série em ${exercise.name}`}>
+                    <ActionButton action={() => viaServer(() => addSet(sessionId, exercise.exerciseId, exercise.position))} variant="secondary" size="sm" ariaLabel={`Adicionar série em ${exercise.name}`}>
                       <Plus className="size-3.5" /> Série
                     </ActionButton>
                     {lastSet && (
                       <ConfirmButton
-                        action={removeSet.bind(null, lastSet.id)}
+                        action={() => viaServer(() => removeSet(lastSet.id))}
                         variant="ghost"
                         size="sm"
                         skipConfirm={!isDone(lastSet.id)}
@@ -846,9 +562,21 @@ export function SessionLogger({
         })}
       </ol>
 
+      {allDone && (
+        <section id="treino-feito" className="mt-5 scroll-mb-28 rounded-card border border-ok/40 bg-ok-soft/40 p-5 text-center">
+          <p className="flex items-center justify-center gap-2 text-[15px] font-semibold text-fg">
+            <CheckCheck className="size-5 text-ok" aria-hidden /> Todas as séries feitas!
+          </p>
+          <p className="mt-1 text-sm text-muted">Conclua para guardar o treino no histórico e ver o resumo.</p>
+          <button type="button" onClick={() => setFinishOpen(true)} className={buttonClasses("primary", "lg", "mt-4 w-full")}>
+            Concluir treino
+          </button>
+        </section>
+      )}
+
       <div className="mt-5 grid gap-2 sm:grid-cols-2">
         <SheetButton title="Adicionar exercício" label="Adicionar exercício" icon={<Plus className="size-4" />} variant="soft" size="lg" className="w-full">
-          <ActionForm action={addExerciseToSession} className="space-y-4">
+          <ActionForm action={(formData) => viaServer(() => addExerciseToSession(formData))} className="space-y-4">
             <input type="hidden" name="sessionId" value={sessionId} />
             <ExercisePicker options={options} />
             <div className="grid grid-cols-2 gap-3">
@@ -865,7 +593,7 @@ export function SessionLogger({
             </SubmitButton>
           </ActionForm>
         </SheetButton>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {wakeLockSupported && (
             <button
               type="button"
@@ -877,7 +605,7 @@ export function SessionLogger({
               {keepAwake ? "Tela sempre ligada" : "Tela pode apagar"}
             </button>
           )}
-          <ConfirmButton action={discardSession.bind(null, sessionId)} variant="ghost" size="lg" confirmLabel="Descartar mesmo?" className="flex-1">
+          <ConfirmButton action={() => viaServer(() => discardSession(sessionId), { anyway: true })} variant="ghost" size="lg" confirmLabel="Descartar mesmo?" className="flex-1">
             Descartar treino
           </ConfirmButton>
         </div>
@@ -887,10 +615,16 @@ export function SessionLogger({
         {minor && " Menores de 18 anos: sem cargas máximas e com orientação de um professor."}
       </p>
 
-      <RestTimer rest={rest} setRest={setRest} soundOn={soundOn} setSoundOn={setSoundOn} audioRef={audioRef} nextUp={nextUp} />
+      <RestTimer rest={hold ? null : rest} setRest={setRest} soundOn={soundOn} setSoundOn={setSoundOn} audioRef={audioRef} nextUp={current && describeNext(current.exercise, current.set, valuesOf(current.set))} />
+      <HoldTimer hold={hold} onCancel={() => setHold(null)} onDone={endHold} soundOn={soundOn} setSoundOn={setSoundOn} audioRef={audioRef} />
 
       <Sheet open={info !== null} onClose={() => setInfo(null)} title={info?.name ?? "Exercício"}>
-        {info && <ExerciseInfo exercise={info.details} />}
+        {info && (
+          <>
+            {info.recent.length > 0 && <RecentSessions exercise={info} />}
+            <ExerciseInfo exercise={info.details} />
+          </>
+        )}
       </Sheet>
 
       <Sheet
@@ -906,9 +640,15 @@ export function SessionLogger({
             equipment={equipment}
             equipmentInformed={equipmentInformed}
             onPick={async (exerciseId) => {
-              await flush();
-              const result = await replaceSessionExercise(sessionId, swap.exerciseId, swap.position, exerciseId);
-              if (result.ok) setSwap(null);
+              const result = await viaServer(
+                () => replaceSessionExercise(sessionId, swap.exerciseId, swap.position, exerciseId),
+                { reset: swap.sets.map((s) => s.id) },
+              );
+              if (result.ok) {
+                // Quem troca vai fazer o exercício novo agora.
+                setActiveKey(`${swap.position}:${exerciseId}`);
+                setSwap(null);
+              }
               return result;
             }}
           />
@@ -918,328 +658,32 @@ export function SessionLogger({
   );
 }
 
-function HeaderStat({ label, value, highlight = false }: { label: string; value: string; highlight?: boolean }) {
+function HeaderStat({ label, value, highlight = false, className }: { label: string; value: string; highlight?: boolean; className?: string }) {
   return (
-    <div className={cn("rounded-2xl border px-3 py-2 transition-colors", highlight ? "border-warn/40 bg-warn/10" : "border-line bg-surface")}>
-      <p className={cn("text-[10px] font-semibold uppercase tracking-[0.14em]", highlight ? "text-warn" : "text-dim")}>{label}</p>
-      <p className={cn("num mt-0.5 text-xl font-bold tabular-nums", highlight ? "text-warn motion-safe:animate-pulse" : "text-fg")}>{value}</p>
+    <div className={className}>
+      <p className={cn("text-[10px] font-semibold uppercase tracking-[0.12em]", highlight ? "text-warn" : "text-dim")}>{label}</p>
+      <p className={cn("num text-xl font-bold leading-tight tabular-nums", highlight ? "text-warn motion-safe:animate-pulse" : "text-fg")}>{value}</p>
     </div>
   );
 }
 
-function SetInput({
-  id,
-  label,
-  value,
-  placeholder,
-  numeric = false,
-  onChange,
-  onBlur,
-  done,
-  invalid = false,
-}: {
-  id: string;
-  label: string;
-  value: string;
-  placeholder: string;
-  numeric?: boolean;
-  onChange: (value: string) => void;
-  onBlur: () => void;
-  done: boolean;
-  /** Fora do limite (ex.: 900 repetições): não é enviado até ser corrigido. */
-  invalid?: boolean;
-}) {
+/** As últimas vezes em que a pessoa fez este exercício, para decidir a carga de hoje. */
+function RecentSessions({ exercise }: { exercise: LoggerExercise }) {
+  const { timed } = timingOf(exercise);
   return (
-    <input
-      id={id}
-      aria-label={label}
-      aria-invalid={invalid || undefined}
-      value={value}
-      placeholder={placeholder}
-      inputMode={numeric ? "numeric" : "decimal"}
-      autoComplete="off"
-      enterKeyHint="done"
-      maxLength={6}
-      onChange={(e) => onChange(numeric ? e.target.value.replace(/[^\d]/g, "") : e.target.value.replace(/[^\d.,]/g, ""))}
-      onBlur={onBlur}
-      onFocus={(e) => e.currentTarget.select()}
-      className={cn(
-        "num h-11 w-full min-w-0 rounded-xl border bg-surface-2 text-center text-lg font-semibold text-fg placeholder:text-[15px] placeholder:font-medium placeholder:text-dim focus:border-accent focus:outline-none",
-        invalid ? "border-danger bg-danger/10" : done ? "border-transparent bg-transparent" : "border-line",
-      )}
-    />
-  );
-}
-
-function RestTimer({
-  rest,
-  setRest,
-  soundOn,
-  setSoundOn,
-  audioRef,
-  nextUp,
-}: {
-  rest: Rest | null;
-  setRest: (r: Rest | null) => void;
-  soundOn: boolean;
-  setSoundOn: (v: boolean) => void;
-  audioRef: React.RefObject<AudioContext | null>;
-  /** Próxima série (exercício, número e o planejado na ficha). */
-  nextUp?: string | null;
-}) {
-  const now = useNow(0, 250, Boolean(rest));
-  const signaled = useRef<number | null>(null);
-  const ticked = useRef<string | null>(null);
-  const remaining = rest ? Math.max(0, Math.ceil((rest.endsAt - now) / 1000)) : 0;
-  // Terminou enquanto a tela estava bloqueada ou o app fechado: avisa quanto tempo já passou.
-  const missedBy = rest !== null ? Math.floor((now - rest.endsAt) / 1000) : 0;
-  const stale = rest !== null && missedBy > 5;
-  const finished = rest !== null && remaining === 0;
-
-  // Últimos 3 segundos: toque curto e vibração leve a cada segundo.
-  useEffect(() => {
-    if (!rest || remaining < 1 || remaining > 3) return;
-    const key = `${rest.endsAt}:${remaining}`;
-    if (ticked.current === key) return;
-    ticked.current = key;
-    if (soundOn && audioRef.current) {
-      try {
-        playTick(audioRef.current);
-      } catch {
-        /* sem áudio */
-      }
-    }
-    haptic(25);
-  }, [rest, remaining, soundOn, audioRef]);
-
-  useEffect(() => {
-    if (!rest || remaining > 0 || signaled.current === rest.endsAt) return;
-    signaled.current = rest.endsAt;
-    if (stale) {
-      // Volta ao app depois do fim: só vibra (o som tocaria fora de hora) e mostra o aviso.
-      haptic([120, 80, 120]);
-      const t = setTimeout(() => setRest(null), 15_000);
-      return () => clearTimeout(t);
-    }
-    if (soundOn && audioRef.current) {
-      try {
-        playBeep(audioRef.current);
-      } catch {
-        /* sem áudio */
-      }
-    }
-    haptic([220, 120, 220]);
-    const t = setTimeout(() => setRest(null), 4000);
-    return () => clearTimeout(t);
-  }, [rest, remaining, stale, soundOn, audioRef, setRest]);
-
-  const pct = rest ? Math.min(1, Math.max(0, remaining / rest.total)) : 0;
-
-  return (
-    <AnimatePresence>
-      {rest && (
-        <m.div
-          key="rest"
-          initial={{ y: 120, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          exit={{ y: 120, opacity: 0 }}
-          transition={{ type: "spring", stiffness: 320, damping: 30 }}
-          className="fixed inset-x-3 bottom-[calc(76px+env(safe-area-inset-bottom))] z-40 mx-auto max-w-lg lg:bottom-6 lg:left-[calc(248px+1.5rem)] lg:right-6"
-          role="timer"
-          aria-live="polite"
-        >
-          <div className={cn("overflow-hidden rounded-[1.25rem] border shadow-[0_20px_60px_-20px_rgba(0,0,0,0.9)] backdrop-blur-xl", finished ? "border-ok/40 bg-surface-2/95" : "border-accent-line bg-surface-2/95")}>
-            <div className="flex items-center gap-3 px-4 py-3">
-              <Timer className={cn("size-5 shrink-0", finished ? "text-ok" : "text-accent-bright")} />
-              <div className="min-w-0 flex-1">
-                <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-dim">
-                  {stale ? `Descanso terminou há ${formatClock(missedBy)}` : finished ? "Descanso concluído" : "Descanso"}
-                </p>
-                <m.p
-                  key={finished ? "fim" : "contando"}
-                  initial={finished ? { scale: 0.9, opacity: 0.6 } : false}
-                  animate={{ scale: 1, opacity: 1 }}
-                  className={cn("num text-[28px] font-bold leading-none tabular-nums", finished ? "text-ok" : remaining <= 3 ? "text-warn" : "text-fg")}
-                >
-                  {finished ? "Próxima série" : formatClock(remaining)}
-                </m.p>
-              </div>
-              {finished ? (
-                <button type="button" onClick={() => setRest(null)} className={buttonClasses("secondary", "sm")}>
-                  Ok
-                </button>
-              ) : (
-                <div className="flex items-center gap-1.5">
-                  <button type="button" onClick={() => setRest({ endsAt: Math.max(Date.now() + 1000, rest.endsAt - 15000), total: Math.max(rest.total - 15, 1) })} className={buttonClasses("ghost", "sm", "num px-2.5 text-[15px]")} aria-label="Menos 15 segundos">
-                    −15
-                  </button>
-                  <button type="button" onClick={() => setRest({ endsAt: rest.endsAt + 15000, total: rest.total + 15 })} className={buttonClasses("ghost", "sm", "num px-2.5 text-[15px]")} aria-label="Mais 15 segundos">
-                    +15
-                  </button>
-                  <button type="button" onClick={() => setRest(null)} className={buttonClasses("secondary", "sm")}>
-                    Pular
-                  </button>
-                </div>
-              )}
-              <button type="button" onClick={() => setSoundOn(!soundOn)} className={buttonClasses("ghost", "icon-sm")} aria-label={soundOn ? "Desativar som do descanso" : "Ativar som do descanso"} aria-pressed={soundOn}>
-                {soundOn ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
-              </button>
-            </div>
-            {nextUp && (
-              <p className="truncate border-t border-line px-4 py-2 text-xs text-muted">
-                <span className="font-semibold text-fg">Próximo:</span> {nextUp}
-              </p>
-            )}
-            <div className="h-1 bg-surface-4">
-              <div className={cn("h-full transition-[width] duration-300 ease-linear", finished ? "bg-ok" : "bg-accent")} style={{ width: `${(finished ? 1 : pct) * 100}%` }} />
-            </div>
-          </div>
-        </m.div>
-      )}
-    </AnimatePresence>
-  );
-}
-
-const EFFORT_LABEL: Record<number, string> = {
-  1: "Muito leve",
-  2: "Muito leve",
-  3: "Leve",
-  4: "Leve",
-  5: "Moderado",
-  6: "Moderado",
-  7: "Difícil",
-  8: "Difícil",
-  9: "Muito difícil",
-  10: "Máximo",
-};
-
-function FinishSheet({
-  sessionId,
-  completed,
-  total,
-  volume,
-  open,
-  onClose,
-  elapsedMin,
-  durationPrefill,
-  loadChanges = [],
-  onBeforeSubmit,
-}: {
-  sessionId: string;
-  completed: number;
-  total: number;
-  volume: number;
-  open: boolean;
-  onClose: () => void;
-  /** Envia antes as séries ainda não confirmadas: o histórico leva tudo o que foi marcado. */
-  onBeforeSubmit?: () => Promise<void>;
-  elapsedMin: number;
-  /** Treino esquecido: duração sugerida já aberta para conferir (0 = a pessoa informa). */
-  durationPrefill: number | null;
-  /** Exercícios feitos com carga diferente da ficha: a pessoa escolhe se a ficha passa a usar a de hoje. */
-  loadChanges?: Array<{ exerciseId: string; name: string; planned: string; actual: string }>;
-}) {
-  const [effort, setEffort] = useState<number | null>(null);
-  const [editDuration, setEditDuration] = useState(false);
-  const editing = editDuration || durationPrefill !== null;
-  return (
-    <Sheet open={open} onClose={onClose} title="Concluir treino" description="Registre como foi o esforço para acompanhar sua recuperação.">
-      <ActionForm
-        action={async (formData) => {
-          await onBeforeSubmit?.();
-          return finishSession(formData);
-        }}
-        className="space-y-5"
-      >
-        <input type="hidden" name="sessionId" value={sessionId} />
-        {editing ? (
-          <Field label="Duração do treino (minutos)" htmlFor="finish-duration" hint="Só o tempo em que você treinou, sem pausas.">
-            <Input
-              id="finish-duration"
-              name="durationMin"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={300}
-              required
-              defaultValue={durationPrefill ? String(durationPrefill) : durationPrefill === 0 ? "" : String(elapsedMin)}
-            />
-          </Field>
-        ) : (
-          <p className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-surface-2 px-4 py-3 text-sm text-muted">
-            <span>
-              Duração: <span className="num font-semibold text-fg">≈ {elapsedMin} min</span>, calculada pelo horário das séries
+    <div className="mb-5">
+      <p className="label-caps mb-1.5">Suas últimas vezes</p>
+      <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface-2">
+        {exercise.recent.map((r) => (
+          <li key={r.date} className="flex items-baseline justify-between gap-3 px-4 py-2.5 text-sm">
+            <span className="shrink-0 text-muted">{formatDateShort(r.date)}</span>
+            <span className="text-right">
+              <span className="num font-semibold text-fg">{setsText(r.sets, timed) || `${r.sets.length} séries`}</span>
+              {r.effort && <span className="block text-xs text-dim">esforço {r.effort}/10</span>}
             </span>
-            <button type="button" onClick={() => setEditDuration(true)} className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2">
-              Corrigir
-            </button>
-          </p>
-        )}
-        <div className="grid grid-cols-2 gap-2">
-          <div className="rounded-2xl border border-line bg-surface-2 px-4 py-3">
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-dim">Séries feitas</p>
-            <p className="num text-2xl font-bold text-fg">
-              {completed}
-              <span className="text-base text-dim">/{total}</span>
-            </p>
-          </div>
-          <div className="rounded-2xl border border-line bg-surface-2 px-4 py-3">
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-dim">Volume</p>
-            <p className="num text-2xl font-bold text-fg">{volume > 0 ? `${Math.round(volume).toLocaleString("pt-BR")} kg` : "—"}</p>
-          </div>
-        </div>
-        <fieldset>
-          <legend className="mb-2 text-[13px] font-semibold text-fg">Esforço percebido (1 a 10)</legend>
-          <div className="grid grid-cols-5 gap-2">
-            {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
-              <label key={n} className="cursor-pointer">
-                <input type="radio" name="perceivedEffort" value={n} required className="peer sr-only" onChange={() => setEffort(n)} />
-                <span
-                  className={cn(
-                    "num flex h-12 items-center justify-center rounded-2xl border border-line bg-surface-2 text-xl font-bold text-muted transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-accent",
-                    n >= 9 ? "peer-checked:border-warn/50 peer-checked:bg-warn/15 peer-checked:text-warn" : "peer-checked:border-accent-line peer-checked:bg-accent-soft peer-checked:text-accent-bright",
-                  )}
-                >
-                  {n}
-                </span>
-              </label>
-            ))}
-          </div>
-          <p className="mt-2 min-h-5 text-xs text-muted">{effort ? `${effort} · ${EFFORT_LABEL[effort]}` : "1 = muito leve · 10 = esforço máximo"}</p>
-        </fieldset>
-        {loadChanges.length > 0 && (
-          <fieldset className="rounded-2xl border border-line bg-surface-2 px-4 py-3">
-            <legend className="px-1 text-[13px] font-semibold text-fg">Atualizar a ficha com as cargas de hoje? (opcional)</legend>
-            <p className="mb-2 text-xs text-muted">Você usou cargas diferentes das da ficha. Sem marcar nada, a ficha continua como está.</p>
-            <ul className="space-y-2">
-              {loadChanges.map((c) => (
-                <li key={c.exerciseId}>
-                  <label className="flex min-h-10 cursor-pointer items-start gap-3 text-sm">
-                    <input type="checkbox" name="atualizarFicha" value={c.exerciseId} className="mt-1 size-4 accent-[var(--color-accent)]" />
-                    <span>
-                      <span className="block font-medium text-fg">{c.name}</span>
-                      <span className="block text-xs text-muted">
-                        Ficha: {c.planned} kg → hoje: {c.actual} kg
-                      </span>
-                    </span>
-                  </label>
-                </li>
-              ))}
-            </ul>
-          </fieldset>
-        )}
-        <Field label="Como foi? (opcional)" htmlFor="finish-notes">
-          <Textarea id="finish-notes" name="notes" rows={3} maxLength={2000} placeholder="Sensações, ajustes de carga, o que quer lembrar no próximo treino…" />
-        </Field>
-        {completed === 0 ? (
-          <p className="rounded-xl bg-warn/10 px-3 py-2 text-[13px] text-warn">Nenhuma série marcada como feita. Marque as séries ou descarte o treino.</p>
-        ) : (
-          completed < total && <p className="text-xs text-dim">As séries não marcadas não entram no histórico.</p>
-        )}
-        <SubmitButton size="lg" className="w-full" disabled={completed === 0}>
-          Salvar treino
-        </SubmitButton>
-      </ActionForm>
-    </Sheet>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

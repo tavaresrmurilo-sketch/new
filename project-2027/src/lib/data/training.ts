@@ -312,9 +312,9 @@ export async function getHistory(userId: string, start: string, end: string): Pr
 /**
  * As últimas `perExercise` sessões concluídas de cada exercício, com as séries feitas (da mais
  * recente para a mais antiga) — base das sugestões de progressão. Uma consulta só, com janela
- * por exercício, para não carregar o histórico inteiro.
+ * por exercício, para não carregar o histórico inteiro. `before`: só treinos iniciados antes.
  */
-export async function getRecentExerciseSessions(userId: string, exerciseIds: string[], perExercise = 2): Promise<Map<string, ProgressionSession[]>> {
+export async function getRecentExerciseSessions(userId: string, exerciseIds: string[], perExercise = 2, before?: Date): Promise<Map<string, ProgressionSession[]>> {
   const out = new Map<string, ProgressionSession[]>();
   if (exerciseIds.length === 0) return out;
   const ids = sql.join(
@@ -336,7 +336,7 @@ export async function getRecentExerciseSessions(userId: string, exerciseIds: str
         dense_rank() over (partition by s.exercise_id order by ws.date desc, ws.started_at desc, ws.id desc) as rk
       from ${workoutSets} s
       join ${workoutSessions} ws on ws.id = s.session_id
-      where ws.user_id = ${userId} and ws.status = 'concluida' and s.completed = true and s.exercise_id in (${ids})
+      where ws.user_id = ${userId} and ws.status = 'concluida' and s.completed = true and s.exercise_id in (${ids})${before ? sql` and ws.started_at < ${before.toISOString()}::timestamptz` : sql``}
     ) t
     where t.rk <= ${perExercise}
     order by t.exercise_id, t.rk, t.set_number

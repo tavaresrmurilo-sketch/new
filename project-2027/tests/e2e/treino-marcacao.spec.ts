@@ -76,7 +76,7 @@ test.describe("Treino: marcar direto na ficha", () => {
     // Exercício inteiro de uma vez.
     await serverAction(page, () => supino.getByRole("button", { name: `Marcar ${SUPINO} como concluído` }).click());
     await expect(supino.getByText("Concluído", { exact: true })).toBeVisible();
-    await expect(supino.getByText("Feito: 3 de 3 séries · 20 kg × 8, 20 kg × 8, 20 kg × 8")).toBeVisible();
+    await expect(supino.getByText("Feito: 3 de 3 séries · 20 kg × 8, 8, 8")).toBeVisible();
     await expect(progress).toHaveAttribute("aria-valuetext", "71% das séries");
     await expect(page.getByText("Salvo", { exact: true })).toBeVisible();
     await snap(page, "treino-marcacao-exercicio-concluido");
@@ -104,11 +104,11 @@ test.describe("Treino: marcar direto na ficha", () => {
     await page.goto("/treino");
     const today = page.getByRole("progressbar", { name: "Progresso do treino de hoje" });
     await expect(today).toHaveAttribute("aria-valuetext", "29% das séries");
-    await expect(page.getByText("Feito: 1 de 1 séries · 25 min")).toBeVisible();
+    await expect(page.getByText("Feito: 1 de 1 série · 25 min")).toBeVisible();
     await serverAction(page, () => page.getByRole("button", { name: `Marcar ${SUPINO} como concluído` }).click());
     await expect(page.getByRole("button", { name: `Desfazer conclusão de ${SUPINO}` })).toHaveAttribute("aria-pressed", "true");
     await expect(today).toHaveAttribute("aria-valuetext", "71% das séries");
-    await expect(page.getByText("Feito: 3 de 3 séries · 20 kg × 8, 20 kg × 8, 20 kg × 8")).toBeVisible();
+    await expect(page.getByText("Feito: 3 de 3 séries · 20 kg × 8, 8, 8")).toBeVisible();
     await snap(page, "treino-ficha-do-dia");
     await serverAction(page, () => page.getByRole("button", { name: `Desfazer conclusão de ${SUPINO}` }).click());
     await expect(today).toHaveAttribute("aria-valuetext", "29% das séries");
