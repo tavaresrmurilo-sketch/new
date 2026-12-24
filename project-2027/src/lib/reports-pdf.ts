@@ -5,6 +5,7 @@ import { formatDateShort, formatDuration, weekdayOf, weekdayShort } from "@/lib/
 import { PERIOD, pdfSafe, reportHighlights } from "@/lib/reports";
 import { changeDetail, EACH, favoriteDays } from "@/lib/training/evolution";
 import { formatKg } from "@/lib/training/progress";
+import { formatRecord } from "@/lib/training/records";
 
 /**
  * Relatório em PDF (A4), feito no servidor só com texto, números e gráficos simples desenhados
@@ -213,7 +214,7 @@ export async function renderReportPdf(report: PeriodReport, person: { firstName:
     { label: "Séries concluídas", value: `${count(c.setsDone)}${delta(c.setsDone, p.setsDone)}` },
     { label: "Repetições", value: `${count(report.repsDone)}${delta(report.repsDone, report.prevRepsDone)}` },
     { label: "Volume", value: `${count(c.volumeKg)} kg` },
-    { label: "Séries previstas feitas", value: report.completion !== null ? `${report.completion}%` : "-" },
+    { label: "Séries cumpridas nos treinos", value: report.completion !== null ? `${report.completion}%` : "-" },
     { label: "Tempo de treino", value: c.trainingMinutes ? formatDuration(c.trainingMinutes) : "-" },
     { label: "Esforço médio", value: c.avgEffort !== null ? `${c.avgEffort.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}/10` : "-" },
   ]);
@@ -276,9 +277,9 @@ export async function renderReportPdf(report: PeriodReport, person: { firstName:
     // O programa de convites é só para adultos.
     ...(person.minor ? [] : [{ label: "Convites validados", value: String(report.invitesValidated) }]),
   ]);
-  for (const r of report.records.slice(0, 12)) {
-    const value = r.kind === "carga" ? formatKg(r.value) : r.kind === "tempo" ? `${r.value} s` : `${r.value} repetições`;
-    text(ctx, `• ${formatDateShort(r.date)}: ${r.name}: ${value} (antes ${r.kind === "carga" ? formatKg(r.previous) : r.previous})`, { size: 9.5 });
+  if (report.records.length > 12) text(ctx, `Os 12 recordes mais recentes, de ${count(report.records.length)} no período:`, { size: 9.5, color: MUTED });
+  for (const r of report.records.slice(-12).reverse()) {
+    text(ctx, `• ${formatDateShort(r.date)}: ${r.name}: ${formatRecord(r)}`, { size: 9.5 });
   }
 
   heading(ctx, "Recuperação e hábitos", 114);

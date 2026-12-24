@@ -193,6 +193,8 @@ describe("recordes pessoais", () => {
       { exerciseId: "a", name: "Supino", kind: "carga", value: 62.5, previous: 60 },
     ]);
     expect(formatRecord(records[2])).toBe("62,5 kg (antes: 60 kg)");
+    // Uma corrida se lê em minutos.
+    expect(formatRecord({ kind: "tempo", value: 1650, previous: 1500 })).toBe("27 min 30 s (antes: 25 min)");
   });
 
   it("igualar a marca ou fazer o exercício pela primeira vez não é recorde", () => {

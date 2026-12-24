@@ -17,6 +17,7 @@ import { ageGroupOf, GOAL_LABEL, isMinorOrUnknown, LEVEL_LABEL, placePhrase, sle
 import { PREMIUM_PRICE_LABEL } from "@/lib/plans";
 import { plural } from "@/lib/plural";
 import { monthPeriod } from "@/lib/reports";
+import { formatSeconds } from "@/lib/training/completion";
 import { EXERCISE_LIBRARY, MUSCLE_GROUP_LABEL, type MuscleGroup } from "@/lib/training/exercise-library";
 import { bestExerciseMatch } from "@/lib/training/exercise-search";
 import { matchBySubject } from "./memory-match";
@@ -212,7 +213,7 @@ export async function nextWorkout(ctx: ToolContext, group: MuscleGroup | null): 
 }
 
 function setsText(sets: HistorySession["exercises"][number]["sets"]): string {
-  const text = (s: (typeof sets)[number]) => (s.durationSec && !s.reps ? `${s.durationSec} s` : `${s.reps ?? "?"} rep.${s.loadKg ? ` com ${fmt(s.loadKg, 1)} kg` : ""}`);
+  const text = (s: (typeof sets)[number]) => (s.durationSec && !s.reps ? formatSeconds(s.durationSec) : `${s.reps ?? "?"} rep.${s.loadKg ? ` com ${fmt(s.loadKg, 1)} kg` : ""}`);
   const first = text(sets[0]!);
   return sets.every((s) => text(s) === first) ? `${plural(sets.length, "série", "séries")} de ${first}` : sets.map(text).join(" · ");
 }

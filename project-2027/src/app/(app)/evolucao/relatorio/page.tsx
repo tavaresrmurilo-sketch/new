@@ -20,6 +20,7 @@ import { plural } from "@/lib/plural";
 import { isMinorOrUnknown } from "@/lib/profile-options";
 import { PERIOD, periodFrom, reportHighlights, type PeriodKind } from "@/lib/reports";
 import { formatKg } from "@/lib/training/progress";
+import { formatRecord } from "@/lib/training/records";
 import { EvoNav } from "../_components/evo-nav";
 
 export const metadata: Metadata = { title: "Relatórios" };
@@ -107,7 +108,7 @@ export default async function ReportPage({ searchParams }: PageProps<"/evolucao/
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <StatTile label="Treinos" value={current.sessionsDone} unit={current.sessionsPlanned ? `/ ${current.sessionsPlanned}` : undefined} delta={delta(current.sessionsDone, previous.sessionsDone)} />
         <StatTile label="Frequência" value={perWeek.toLocaleString("pt-BR")} unit="por semana" hint={current.trainingMinutes ? `${formatDuration(current.trainingMinutes)} de treino` : undefined} />
-        <StatTile label="Séries" value={count(current.setsDone)} delta={delta(current.setsDone, previous.setsDone)} hint={report.completion !== null ? `${report.completion}% das séries previstas` : undefined} />
+        <StatTile label="Séries" value={count(current.setsDone)} delta={delta(current.setsDone, previous.setsDone)} hint={report.completion !== null ? `${report.completion}% das séries dos treinos feitos` : undefined} />
         <StatTile label="Repetições" value={count(report.repsDone)} delta={delta(report.repsDone, report.prevRepsDone)} />
         <StatTile label="Volume" value={count(current.volumeKg)} unit="kg" delta={delta(current.volumeKg, previous.volumeKg, { neutral: true, format: (v) => `${count(Math.abs(v))} kg` })} />
         <StatTile
@@ -148,15 +149,16 @@ export default async function ReportPage({ searchParams }: PageProps<"/evolucao/
           </div>
           {report.records.length > 0 && (
             <ul className="mt-3 space-y-1.5">
-              {report.records.slice(0, 10).map((r, i) => (
+              {report.records.slice(-10).reverse().map((r, i) => (
                 <li key={`${r.exerciseId}-${r.kind}-${i}`} className="flex flex-wrap items-baseline gap-x-2 text-sm">
                   <Badge tone="gold">{formatDateShort(r.date)}</Badge>
                   <span className="font-medium text-fg">{r.name}</span>
-                  <span className="text-muted">{r.kind === "carga" ? `${formatKg(r.value)} (antes ${formatKg(r.previous)})` : r.kind === "tempo" ? `${r.value} s (antes ${r.previous} s)` : `${r.value} repetições (antes ${r.previous})`}</span>
+                  <span className="text-muted">{formatRecord(r)}</span>
                 </li>
               ))}
             </ul>
           )}
+          {report.records.length > 10 && <p className="mt-3 text-xs text-dim">Os 10 mais recentes, de {count(report.records.length)} no período.</p>}
           <Link href="/evolucao/conquistas" className="-mb-2 mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-accent-bright hover:underline">
             Ver nível, medalhas e desafios
           </Link>
