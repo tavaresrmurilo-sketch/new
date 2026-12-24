@@ -333,9 +333,10 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  // As sugestões só aparecem quando a resposta termina de chegar (`streaming`), às vezes depois do texto.
   useLayoutEffect(() => {
     if (following.current) showLastQuestion(listRef.current);
-  }, [messages, activity, next]);
+  }, [messages, activity, next, streaming]);
   // Conversa aberta agora, ou nova que acabou de ganhar endereço: o roteador já voltou ao topo.
   useEffect(() => {
     following.current = true;
@@ -425,7 +426,8 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
         } else if (event === "done") {
           finished = true;
           setNext((payload.suggestions as string[] | undefined) ?? []);
-          patchLast((m) => ({ ...m, id: payload.messageId as string, engine: payload.engine as string, pending: false }));
+          // O id do balão não muda: trocá-lo montaria a resposta de novo, piscando e repetindo a leitura em voz alta.
+          patchLast((m) => ({ ...m, engine: payload.engine as string, pending: false }));
         } else if (event === "error") {
           throw new Error(payload.message as string);
         }

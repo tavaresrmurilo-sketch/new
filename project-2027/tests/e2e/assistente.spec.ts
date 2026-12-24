@@ -55,6 +55,16 @@ test.describe("Assistente (modo básico, sem chave de IA)", () => {
   });
 
   test("a tela acompanha a resposta: leitura do começo, caixa de uma linha logo acima do menu", async ({ page }) => {
+    // Numa conexão de celular, o fim da resposta chega um pouco depois do último trecho.
+    await page.addInitScript(() => {
+      const original = window.fetch;
+      window.fetch = async (...args) => {
+        const res = await original(...args);
+        if (!String(args[0]).includes("/api/assistant") || !res.body) return res;
+        const late = new TransformStream({ flush: () => new Promise<void>((resolve) => setTimeout(resolve, 400)) });
+        return new Response(res.body.pipeThrough(late), { status: res.status, headers: res.headers });
+      };
+    });
     const input = page.locator("#assistant-input");
     const height = async () => Math.round((await input.boundingBox())!.height);
     // Ou a conversa aparece até o fim, ou a pergunta está no alto da tela para a leitura começar por ela.
@@ -73,17 +83,32 @@ test.describe("Assistente (modo básico, sem chave de IA)", () => {
 
     await page.goto("/assistente");
     const oneLine = await height();
+    // Balões que saem da lista: nenhum, porque a resposta termina no mesmo lugar em que começou.
+    const watch = () =>
+      page.evaluate(() => {
+        const list = document.querySelector<HTMLElement>("ol[aria-live]")!;
+        if (list.dataset.removed) return;
+        list.dataset.removed = "0";
+        new MutationObserver((changes) => {
+          for (const c of changes) list.dataset.removed = String(Number(list.dataset.removed) + c.removedNodes.length);
+        }).observe(list, { childList: true });
+      });
     for (const question of ["Qual é meu treino de hoje, e o que eu preciso fazer depois dele para descansar bem?", "Como foi minha semana?", "O que falta fazer hoje?"]) {
       await ask(page, question);
       await expect.poll(readable, { message: question }).toBe(true);
       expect(await height()).toBe(oneLine);
       expect(Math.abs(await gap())).toBeLessThanOrEqual(1);
+      await watch();
     }
+    await expect(page.locator("ol[aria-live]")).toHaveAttribute("data-removed", "0");
     // Depois de a página se atualizar com o endereço da conversa, e ao reabri-la, a leitura não volta ao topo.
     await page.waitForTimeout(800);
     expect(await readable()).toBe(true);
     await page.reload();
     await expect.poll(readable).toBe(true);
+    // A página recarregada só acompanha a pessoa depois de o React assumir a tela.
+    await page.waitForFunction(() => Object.keys(document.querySelector("#assistant-input") ?? {}).some((key) => key.startsWith("__reactProps")));
+    await page.waitForTimeout(300);
     // Quem sobe a tela para reler fica onde está, mesmo com o menu e as sugestões se atualizando.
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     await page.waitForTimeout(300);
@@ -101,6 +126,7 @@ test.describe("Assistente (modo básico, sem chave de IA)", () => {
     await next.getByRole("button").first().click();
     await expect(items).toHaveCount(4);
     await expect(items.nth(2)).toHaveText(chip);
+    await expect(page.locator("#assistant-input")).not.toHaveAttribute("placeholder", /^Respondendo/);
     await expect(items.last()).not.toContainText("Não entendi");
 
     // "na verdade é às 16h": a proposta antiga aparece cancelada e só a nova espera confirmação.
