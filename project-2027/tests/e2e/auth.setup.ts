@@ -50,6 +50,9 @@ setup("cria a conta, conclui a configuração inicial e chega ao painel", async 
   await expect(page.locator("#weightKg")).toHaveCount(0);
   await page.fill("#birthDate", birthDateForAge(32));
   await expect(page.locator("#guardianEmail")).toHaveCount(0);
+  // Peso e altura são opcionais e ficam recolhidos: só aparecem para quem quiser informar.
+  await expect(page.locator("#weightKg")).toHaveCount(0);
+  await page.getByRole("button", { name: "Adicionar peso e altura (opcional)" }).click();
   await page.fill("#weightKg", "72,5");
   await page.fill("#heightCm", "178");
   await shot(page, "cadastro-3-concluir");
@@ -76,15 +79,16 @@ setup("cria a conta, conclui a configuração inicial e chega ao painel", async 
   await page.getByText("Intermediário", { exact: true }).click();
   await page.getByRole("button", { name: "Continuar" }).click();
 
-  // Etapa 2: atividade física (academia; dias padrão seg, qua e sex).
+  // Etapa 2: atividade física (academia).
   await expect(page.getByRole("heading", { name: "Atividade física" })).toBeVisible();
-  await expect(page.locator("#gymTime")).toBeVisible();
-  // Dias de treino são opcionais; a conta de testes escolhe seg, qua e sex.
-  for (const day of ["Seg", "Qua", "Sex"]) await page.getByText(day, { exact: true }).click();
   await page.getByRole("button", { name: "Continuar" }).click();
 
-  // Etapa 3: rotina.
+  // Etapa 3: rotina. Dias de treino são opcionais (o horário só aparece com algum dia); a conta de
+  // testes escolhe seg, qua e sex.
   await expect(page.getByRole("heading", { name: "Sua rotina" })).toBeVisible();
+  await expect(page.locator("#gymTime")).toBeHidden();
+  for (const day of ["Seg", "Qua", "Sex"]) await page.getByText(day, { exact: true }).click();
+  await expect(page.locator("#gymTime")).toBeVisible();
   await page.getByRole("button", { name: "Continuar" }).click();
 
   // Etapa 4: alimentação — alergia a amendoim e um alimento que a pessoa não come.
@@ -104,7 +108,8 @@ setup("cria a conta, conclui a configuração inicial e chega ao painel", async 
   await page.getByText("Usar um treino pronto (opcional)", { exact: true }).click();
   await expect(ready).toBeChecked();
   await page.getByRole("button", { name: "Começar" }).click();
-  await page.waitForURL("**/hoje");
+  await page.waitForURL(/\/hoje/);
+  await expect(page.locator("[data-sonner-toast]").getByText(/Tudo certo!/)).toBeVisible();
 
   await expect(page.getByText(/(Bom dia|Boa tarde|Boa noite), Alex/)).toBeVisible();
   await expect(page.getByText("Dia 1 da sua jornada")).toBeVisible();

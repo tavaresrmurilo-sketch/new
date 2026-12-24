@@ -20,6 +20,7 @@ export default async function CompleteSignupPage() {
   const referral = pending?.referralCode ?? normalizeReferralCode(jar.get(REFERRAL_COOKIE)?.value);
   return (
     <div>
+      {pending && state !== "closed" && <p className="label-caps mb-2">Passo 3 de 3</p>}
       <h1 className="num text-[40px] font-bold uppercase leading-none tracking-tight">Quase lá</h1>
       {!pending ? (
         <div className="mt-6 space-y-4">

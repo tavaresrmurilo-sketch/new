@@ -275,36 +275,33 @@ export type FirstStep = { key: string; title: string; description: string; href:
 
 /**
  * Tutorial interativo: cada passo leva à tela certa e é marcado sozinho quando a pessoa faz de
- * verdade (consultas simples, só com "existe algum registro?").
+ * verdade. Uma consulta só, com "existe algum registro?" para cada um.
  */
 export async function firstSteps(userId: string): Promise<FirstStep[]> {
-  const exists = (q: Promise<Array<{ one: number }>>) => q.then((r) => r.length > 0);
-  const one = sql<number>`1`;
-  const [device, plan, session, water, meal, checkin, ui] = await Promise.all([
-    exists(db.select({ one }).from(pushSubscriptions).where(eq(pushSubscriptions.userId, userId)).limit(1)),
-    exists(db.select({ one }).from(workoutPlans).where(and(eq(workoutPlans.userId, userId), eq(workoutPlans.isActive, true))).limit(1)),
-    exists(db.select({ one }).from(workoutSessions).where(and(eq(workoutSessions.userId, userId), eq(workoutSessions.status, "concluida"))).limit(1)),
-    exists(db.select({ one }).from(hydrationLogs).where(eq(hydrationLogs.userId, userId)).limit(1)),
-    Promise.all([
-      exists(db.select({ one }).from(meals).where(eq(meals.userId, userId)).limit(1)),
-      exists(db.select({ one }).from(foodEntries).where(eq(foodEntries.userId, userId)).limit(1)),
-    ]).then(([a, b]) => a || b),
-    exists(db.select({ one }).from(wellnessCheckins).where(eq(wellnessCheckins.userId, userId)).limit(1)),
-    db
-      .select({ prefs: profiles.uiPrefs })
-      .from(profiles)
-      .where(eq(profiles.userId, userId))
-      .limit(1)
-      .then((r) => Boolean(r[0]?.prefs?.dashboardOrder?.length || r[0]?.prefs?.dashboardHidden?.length)),
-  ]);
+  const [row] = await db
+    .select({
+      prefs: profiles.uiPrefs,
+      goals: sql<boolean>`cardinality(${profiles.goals}) > 0`,
+      device: sql<boolean>`exists (select 1 from ${pushSubscriptions} where ${pushSubscriptions.userId} = ${userId})`,
+      plan: sql<boolean>`exists (select 1 from ${workoutPlans} where ${workoutPlans.userId} = ${userId} and ${workoutPlans.isActive})`,
+      session: sql<boolean>`exists (select 1 from ${workoutSessions} where ${workoutSessions.userId} = ${userId} and ${workoutSessions.status} = 'concluida')`,
+      water: sql<boolean>`exists (select 1 from ${hydrationLogs} where ${hydrationLogs.userId} = ${userId})`,
+      meal: sql<boolean>`exists (select 1 from ${meals} where ${meals.userId} = ${userId}) or exists (select 1 from ${foodEntries} where ${foodEntries.userId} = ${userId})`,
+      checkin: sql<boolean>`exists (select 1 from ${wellnessCheckins} where ${wellnessCheckins.userId} = ${userId})`,
+    })
+    .from(profiles)
+    .where(eq(profiles.userId, userId))
+    .limit(1);
+  const board = Boolean(row?.prefs?.dashboardOrder?.length || row?.prefs?.dashboardHidden?.length);
   return [
-    { key: "notificacoes", title: "Ative as notificações", description: "Para receber os lembretes mesmo com o app fechado.", href: "/ajustes#notificacoes", cta: "Ativar", article: "ativar-notificacoes", done: device },
-    { key: "ficha", title: "Cadastre ou importe a sua ficha", description: "O treino que você recebeu da academia ou do personal.", href: "/treino/fichas", cta: "Abrir fichas", article: "cadastrar-ficha", done: plan },
-    { key: "treino", title: "Registre um treino", description: "Siga a ficha série por série, com o descanso automático.", href: "/treino", cta: "Ir ao treino", article: "treino-ao-vivo", done: session },
-    { key: "agua", title: "Registre um copo de água", description: "Um toque por copo ou garrafa.", href: "/nutricao/agua", cta: "Registrar", article: "registrar-agua", done: water },
-    { key: "refeicao", title: "Planeje ou registre uma refeição", description: "Planeje a semana ou anote o que comeu.", href: "/nutricao", cta: "Abrir Nutrição", article: "planejar-a-semana", done: meal },
-    { key: "checkin", title: "Faça o check-in de bem-estar", description: "Como você dormiu e acordou, em 20 segundos.", href: "/recuperacao", cta: "Fazer check-in", article: "sono-e-check-in", done: checkin },
-    { key: "painel", title: "Personalize a tela Hoje", description: "Deixe só os cartões que importam para você.", href: "/hoje", cta: "Abrir Hoje", article: "personalizar-o-painel", done: ui },
+    { key: "personalizar", title: "Conte o que você busca", description: "Objetivos, dias de treino e alimentação, em cerca de 1 minuto.", href: "/personalizar", cta: "Personalizar o app", article: "personalizar-o-app", done: Boolean(row?.prefs?.personalizedAt || row?.goals) },
+    { key: "ficha", title: "Cadastre ou importe a sua ficha", description: "O treino que você recebeu da academia ou do personal: PDF, foto ou digitado.", href: "/treino/fichas", cta: "Abrir fichas", article: "cadastrar-ficha", done: Boolean(row?.plan) },
+    { key: "agua", title: "Registre um copo de água", description: "Um toque por copo ou garrafa.", href: "/nutricao/agua", cta: "Registrar", article: "registrar-agua", done: Boolean(row?.water) },
+    { key: "notificacoes", title: "Ative as notificações", description: "Para receber os lembretes mesmo com o app fechado.", href: "/ajustes#notificacoes", cta: "Ativar", article: "ativar-notificacoes", done: Boolean(row?.device) },
+    { key: "treino", title: "Registre um treino", description: "Siga a ficha série por série, com o descanso automático.", href: "/treino", cta: "Ir ao treino", article: "treino-ao-vivo", done: Boolean(row?.session) },
+    { key: "refeicao", title: "Planeje ou registre uma refeição", description: "Planeje a semana ou anote o que comeu.", href: "/nutricao", cta: "Abrir Nutrição", article: "planejar-a-semana", done: Boolean(row?.meal) },
+    { key: "checkin", title: "Faça o check-in de bem-estar", description: "Como você dormiu e acordou, em 20 segundos.", href: "/recuperacao", cta: "Fazer check-in", article: "sono-e-check-in", done: Boolean(row?.checkin) },
+    { key: "painel", title: "Personalize a tela Hoje", description: "Deixe só os cartões que importam para você.", href: "/hoje", cta: "Abrir Hoje", article: "personalizar-o-painel", done: board },
   ];
 }
 

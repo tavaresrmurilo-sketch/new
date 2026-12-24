@@ -105,7 +105,7 @@ export default async function HelpPage({ searchParams }: PageProps<"/ajuda">) {
         </Card>
       ) : (
         <div className="space-y-4">
-          <Card>
+          <Card id="primeiros-passos" className="scroll-mt-24">
             <CardHeader label="Tutorial" title="Primeiros passos" />
             <CardBody>
               <div className="mb-3 flex items-center gap-3">

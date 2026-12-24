@@ -103,7 +103,7 @@ export function EventForm({ defaults, googleConnected, occurrence }: { defaults:
       </div>
       {recurrence === "weekly" && (
         <Field label="Dias da semana" hint="Sem seleção, repete no mesmo dia da semana da data inicial.">
-          <ChipGroup name="recurrenceDays" size="sm" options={WEEKDAY_OPTIONS} defaultValue={(defaults.recurrenceDays ?? []).map(String)} />
+          <ChipGroup name="recurrenceDays" week options={WEEKDAY_OPTIONS} defaultValue={(defaults.recurrenceDays ?? []).map(String)} />
         </Field>
       )}
       {recurrence !== "none" && (

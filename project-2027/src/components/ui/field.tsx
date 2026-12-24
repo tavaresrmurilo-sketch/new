@@ -66,6 +66,7 @@ export function ChipGroup({
   type = "checkbox",
   className,
   size = "md",
+  week = false,
 }: {
   name: string;
   options: Array<{ value: string; label: string }>;
@@ -73,9 +74,11 @@ export function ChipGroup({
   type?: "checkbox" | "radio";
   className?: string;
   size?: "sm" | "md";
+  /** Dias da semana: os sete em uma linha só, da mesma largura. */
+  week?: boolean;
 }) {
   return (
-    <div className={cn("flex flex-wrap gap-2", className)}>
+    <div className={cn(week ? "grid max-w-md grid-cols-7 gap-1.5" : "flex flex-wrap gap-2", className)}>
       {options.map((o) => (
         <label key={o.value} className="cursor-pointer">
           <input
@@ -87,8 +90,8 @@ export function ChipGroup({
           />
           <span
             className={cn(
-              "inline-flex items-center rounded-full border border-line bg-surface-2 font-medium text-muted transition-colors duration-150 hover:border-line-strong peer-checked:border-accent-line peer-checked:bg-accent-soft peer-checked:text-accent-bright peer-focus-visible:outline-2 peer-focus-visible:outline-accent",
-              size === "sm" ? "h-8 px-3 text-xs" : "h-10 px-4 text-sm",
+              "items-center rounded-full border border-line bg-surface-2 font-medium text-muted transition-colors duration-150 hover:border-line-strong peer-checked:border-accent-line peer-checked:bg-accent-soft peer-checked:text-accent-bright peer-focus-visible:outline-2 peer-focus-visible:outline-accent",
+              week ? "flex h-11 justify-center text-[13px]" : cn("inline-flex", size === "sm" ? "h-8 px-3 text-xs" : "h-10 px-4 text-sm"),
             )}
           >
             {o.label}
@@ -114,7 +117,7 @@ export function Segmented({
   ariaLabel?: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={ariaLabel} className={cn("flex rounded-2xl border border-line bg-surface-2 p-1", className)}>
+    <div role="radiogroup" aria-label={ariaLabel} className={cn("flex rounded-2xl border border-line bg-surface-2 p-1", options.length > 3 && "max-[374px]:grid max-[374px]:grid-cols-2", className)}>
       {options.map((o) => (
         <label key={o.value} className="flex-1 cursor-pointer">
           <input type="radio" name={name} value={o.value} defaultChecked={defaultValue === o.value} className="peer sr-only" />

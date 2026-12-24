@@ -36,3 +36,14 @@ export async function resetDashboardLayout(): Promise<ActionResult> {
   revalidateApp();
   return done("Painel restaurado.");
 }
+
+/** Tira os primeiros passos da tela Hoje (eles continuam em Ajuda). */
+export async function hideFirstSteps(): Promise<ActionResult> {
+  const { user } = await getActionContext();
+  await db
+    .update(profiles)
+    .set({ uiPrefs: sql`${profiles.uiPrefs} || ${JSON.stringify({ firstStepsHiddenAt: new Date().toISOString() })}::jsonb`, updatedAt: new Date() })
+    .where(eq(profiles.userId, user.id));
+  revalidateApp();
+  return done("Pronto. Os primeiros passos continuam em Ajuda.");
+}

@@ -1,5 +1,6 @@
-import { CheckCircle2, Footprints, Moon, Timer } from "lucide-react";
+import { CheckCircle2, ChevronRight, ClipboardList, FileUp, Footprints, Moon, Sparkles, Timer } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { StartWorkoutButton } from "@/components/features/start-workout";
 import { Badge } from "@/components/ui/badge";
 import { LinkButton } from "@/components/ui/button";
@@ -20,6 +21,39 @@ import { planColor } from "./_components/plan-color";
 import { TodayChecklist, type ChecklistRow } from "./_components/today-checklist";
 
 export const metadata: Metadata = { title: "Treino" };
+
+const WAYS_TO_START = [
+  { href: "/treino/importar", icon: FileUp, title: "Importar a minha ficha", text: "PDF, foto, captura de tela ou texto. Você confere tudo antes de salvar." },
+  { href: "/treino/fichas", icon: ClipboardList, title: "Cadastrar à mão", text: "Exercícios, séries, repetições, cargas e descanso." },
+  { href: "/treino/fichas#prontos", icon: Sparkles, title: "Usar um treino pronto", text: "Para academia, casa ou ar livre, no seu nível." },
+];
+
+/** Quem ainda não tem ficha: os três caminhos para ter uma, no lugar de uma semana vazia. */
+function StartHere() {
+  return (
+    <Card className="mb-4 border-accent-line">
+      <CardHeader label="Comece por aqui" title="Qual treino você vai seguir?" />
+      <CardBody className="pt-1">
+        <ul className="divide-y divide-line">
+          {WAYS_TO_START.map(({ href, icon: Icon, title, text }) => (
+            <li key={href}>
+              <Link href={href} className="group flex min-h-16 items-center gap-3 py-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent-bright">
+                  <Icon className="size-[18px]" aria-hidden />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-semibold text-fg group-hover:text-accent-bright">{title}</span>
+                  <span className="mt-0.5 block text-xs leading-relaxed text-muted">{text}</span>
+                </span>
+                <ChevronRight className="size-4 shrink-0 text-dim" aria-hidden />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </CardBody>
+    </Card>
+  );
+}
 
 /** Linhas da ficha do dia a partir do treino aberto: planejado (da ficha) e o que já foi feito. */
 function rowsFromSession(sets: SetView[]): ChecklistRow[] {
@@ -69,7 +103,9 @@ export default async function TrainingPage() {
           realized: null,
         }))
       : [];
-  const checklistTitle = activeDetail?.planName ?? plan?.name ?? (day.gymDay ? "Treino livre" : day.restDay ? "Dia de descanso" : "Sem academia hoje");
+  const noPlans = plans.length === 0 && !activeDetail;
+  const noDays = profile.gymDays.length === 0;
+  const checklistTitle = activeDetail?.planName ?? plan?.name ?? (day.gymDay ? "Treino livre" : day.restDay ? "Dia de descanso" : "Sem treino hoje");
 
   return (
     <div>
@@ -81,6 +117,8 @@ export default async function TrainingPage() {
           <ActiveSessionNotice session={active} today={today} timeZone={profile.timezone} nowMs={nowMs} />
         </div>
       )}
+
+      {noPlans && <StartHere />}
 
       {/* Semana */}
       <Card className="mb-4">
@@ -158,6 +196,11 @@ export default async function TrainingPage() {
                   </LinkButton>
                 </div>
               </>
+            ) : day.gymDay && noPlans ? (
+              <div>
+                <p className="text-sm leading-relaxed text-muted">Ainda sem ficha? Faça um treino livre e registre os exercícios na hora.</p>
+                <StartWorkoutButton label="Treino livre" variant="secondary" className="mt-3" />
+              </div>
             ) : day.gymDay ? (
               <EmptyState
                 compact
@@ -174,7 +217,16 @@ export default async function TrainingPage() {
                 }
               />
             ) : (
-              <p className="text-sm leading-relaxed text-muted">{day.restDay ? "Dia de descanso planejado." : "Hoje não é dia de treino na sua rotina."}</p>
+              <div>
+                <p className="text-sm leading-relaxed text-muted">
+                  {day.restDay ? "Dia de descanso planejado." : noDays ? "Você ainda não escolheu os dias de treino. Com eles, a ficha do dia aparece aqui e os lembretes funcionam." : "Hoje não é dia de treino na sua rotina."}
+                </p>
+                {noDays && !day.restDay && (
+                  <LinkButton href="/agenda/rotina" variant="secondary" size="sm" className="mt-3">
+                    Escolher os dias
+                  </LinkButton>
+                )}
+              </div>
             )}
           </CardBody>
         </Card>

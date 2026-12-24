@@ -1,11 +1,15 @@
 import { asc, eq, inArray } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { planWeek } from "@/app/(app)/nutricao/actions";
-import { completeOnboarding } from "@/app/onboarding/actions";
+import { hideFirstSteps } from "@/app/(app)/hoje/actions";
+import { completeOnboarding, saveOnboardingProgress } from "@/app/onboarding/actions";
+import { createStarterProfile } from "@/lib/auth/signup";
 import { db } from "@/lib/db";
 import { exercises, habits, profiles, users, workoutPlanExercises, workoutPlans, workoutSessions } from "@/lib/db/schema";
 import { assignWeekdays, templateSetFor, TEMPLATE_BY_KEY } from "@/lib/training/templates";
+import { wantsFirstSteps } from "@/lib/first-steps";
 import { starterHabits } from "@/lib/profile-options";
+import { firstSteps } from "@/lib/support";
 import { actAs, birthDateForAge, createUser, expectRedirect, onboardingForm, register, signOut, today } from "./helpers";
 
 async function profileOf(userId: string) {
@@ -71,9 +75,9 @@ describe("configuração inicial personalizada", () => {
     const teen = await register({ birthDate: birthDateForAge(15), guardianConsent: "on" });
     actAs(teen);
     // Objetivos são opcionais: o de perda de peso é descartado e a conta segue sem objetivo.
-    await expectRedirect(completeOnboarding(onboardingForm({ goals: ["perder_peso"] })), "/hoje");
+    await expectRedirect(completeOnboarding(onboardingForm({ goals: ["perder_peso"] })), "/hoje?personalizado=1");
     expect((await profileOf(teen.id)).goals).toEqual([]);
-    await expectRedirect(completeOnboarding(onboardingForm({ goals: ["perder_peso", "energia", "sono"] })), "/hoje");
+    await expectRedirect(completeOnboarding(onboardingForm({ goals: ["perder_peso", "energia", "sono"] })), "/hoje?personalizado=1");
     expect((await profileOf(teen.id)).goals).toEqual(["energia", "sono"]);
   });
 
@@ -95,7 +99,7 @@ describe("configuração inicial personalizada", () => {
     const user = await createUser();
     const before = { habits: (await db.select().from(habits).where(eq(habits.userId, user.id))).length, plans: (await plansOf(user.id)).length };
     actAs(user);
-    await expectRedirect(completeOnboarding(onboardingForm({ goals: ["energia"], gymTime: "07:00" })), "/hoje");
+    await expectRedirect(completeOnboarding(onboardingForm({ goals: ["energia"], gymTime: "07:00" })), "/hoje?personalizado=1");
     expect((await db.select().from(habits).where(eq(habits.userId, user.id))).length).toBe(before.habits);
     expect((await plansOf(user.id)).length).toBe(before.plans);
     expect((await profileOf(user.id)).gymTime).toBe("07:00");
@@ -106,7 +110,7 @@ describe("configuração inicial personalizada", () => {
     actAs(user);
     expect(await completeOnboarding(onboardingForm({ wakeTime: "25:00" }))).toMatchObject({ ok: false });
     expect((await db.select().from(profiles).where(eq(profiles.userId, user.id))).length).toBe(0);
-    await expectRedirect(completeOnboarding(onboardingForm({ gymDays: [] })), "/hoje");
+    await expectRedirect(completeOnboarding(onboardingForm({ gymDays: [] })), "/hoje?personalizado=1");
     expect((await profileOf(user.id)).gymDays).toEqual([]);
     signOut();
     await expectRedirect(completeOnboarding(onboardingForm()), "/entrar");
@@ -135,7 +139,7 @@ describe("configuração inicial personalizada", () => {
           gymDays: ["2", "4", "6"],
         }),
       ),
-      "/hoje",
+      "/hoje?personalizado=1",
     );
     const p = await profileOf(user.id);
     expect(p.prepStartDate).toBe("2026-12-05");
@@ -150,6 +154,69 @@ describe("configuração inicial personalizada", () => {
     expect(await planWeek(false)).toMatchObject({ ok: true });
   });
 
+  it("guarda cada etapa sem terminar: nada de ficha ou hábito criado, e “Salvar e sair” volta para Hoje", async () => {
+    const user = await register();
+    actAs(user);
+    // Antes de a conta estar pronta (sem perfil), não há o que guardar pela metade.
+    expect(await saveOnboardingProgress(onboardingForm())).toMatchObject({ ok: false });
+    expect(await db.select().from(profiles).where(eq(profiles.userId, user.id))).toHaveLength(0);
+
+    await expectRedirect(completeOnboarding(onboardingForm({ goals: [], gymDays: [], createHabits: "", importTemplates: "" })), "/hoje?personalizado=1");
+    const start = await profileOf(user.id);
+    expect(await saveOnboardingProgress(onboardingForm({ name: "Nome Novo", goals: ["energia"], gymDays: ["2"], limitations: "Dor no ombro", createHabits: "on", importTemplates: "on" }))).toMatchObject({ ok: true });
+    const half = await profileOf(user.id);
+    expect(half).toMatchObject({ goals: ["energia"], gymDays: [2] });
+    expect(half.limitations?.open(user.id)).toBe("Dor no ombro");
+    expect(half.onboardedAt).toEqual(start.onboardedAt);
+    expect((await db.select().from(users).where(eq(users.id, user.id)))[0]?.name).toBe("Nome Novo");
+    expect(await plansOf(user.id)).toHaveLength(0);
+    expect(await db.select().from(habits).where(eq(habits.userId, user.id))).toHaveLength(0);
+
+    await expectRedirect(saveOnboardingProgress(onboardingForm({ goals: ["energia", "sono"], sair: "1" })), "/hoje?personalizado=parte");
+    expect((await profileOf(user.id)).goals).toEqual(["energia", "sono"]);
+    // O que não passa na conferência final também não passa aqui.
+    expect(await saveOnboardingProgress(onboardingForm({ wakeTime: "25:00" }))).toMatchObject({ ok: false });
+    expect(await saveOnboardingProgress(onboardingForm({ hydrationGoalMl: "9000" }))).toMatchObject({ ok: false });
+    signOut();
+    await expectRedirect(saveOnboardingProgress(onboardingForm()), "/entrar");
+  });
+
+  it("guardar por etapa não afrouxa nada para menores: metas de peso caem e sem a ciência do responsável nada é salvo", async () => {
+    const teen = await register({ birthDate: birthDateForAge(15), guardianConsent: "on" });
+    actAs(teen);
+    await expectRedirect(completeOnboarding(onboardingForm({ goals: ["energia"] })), "/hoje?personalizado=1");
+    expect(await saveOnboardingProgress(onboardingForm({ goals: ["perder_peso", "sono"] }))).toMatchObject({ ok: true });
+    expect((await profileOf(teen.id)).goals).toEqual(["sono"]);
+    expect(await saveOnboardingProgress(onboardingForm({ hydrationGoalMl: "4500" }))).toMatchObject({ ok: false });
+
+    await db.update(users).set({ guardianConsentAt: null }).where(eq(users.id, teen.id));
+    // Nem marcando a caixa: a ciência só é registrada no cadastro ou no fim do passo a passo.
+    expect(await saveOnboardingProgress(onboardingForm({ goals: ["energia"], guardianConsent: "on" }))).toMatchObject({ ok: false });
+    expect((await profileOf(teen.id)).goals).toEqual(["sono"]);
+    expect((await db.select().from(users).where(eq(users.id, teen.id)))[0]?.guardianConsentAt).toBeNull();
+  });
+
+  it("primeiros passos: começam pela personalização, somem ao ocultar e continuam em Ajuda", async () => {
+    const user = await register();
+    actAs(user);
+    await createStarterProfile(user.id, { birthDate: birthDateForAge(30), timezone: "America/Sao_Paulo", body: { weightKg: null, heightCm: null } });
+    const steps = await firstSteps(user.id);
+    expect(steps[0]).toMatchObject({ key: "personalizar", done: false, href: "/personalizar" });
+    expect(steps.every((s) => !s.done)).toBe(true);
+    expect(wantsFirstSteps(await profileOf(user.id), Date.now())).toBe(true);
+
+    await expectRedirect(completeOnboarding(onboardingForm({ goals: [], importTemplates: "on" })), "/hoje?personalizado=1");
+    const after = Object.fromEntries((await firstSteps(user.id)).map((s) => [s.key, s.done]));
+    // Terminou o passo a passo (mesmo sem escolher objetivo) e ganhou as fichas prontas.
+    expect(after).toMatchObject({ personalizar: true, ficha: true, agua: false, treino: false });
+
+    expect(await hideFirstSteps()).toMatchObject({ ok: true });
+    const hidden = await profileOf(user.id);
+    expect(wantsFirstSteps(hidden, Date.now())).toBe(false);
+    expect(hidden.uiPrefs.personalizedAt).toBeTruthy(); // ocultar não apaga as outras preferências
+    expect(await firstSteps(user.id)).toHaveLength(steps.length);
+  });
+
   it("contas antigas sem data de nascimento informam a data e os aceites na configuração", async () => {
     const user = await register();
     await db.update(users).set({ birthDate: null, termsAcceptedAt: null, healthConsentAt: null }).where(eq(users.id, user.id));
@@ -157,7 +224,7 @@ describe("configuração inicial personalizada", () => {
     expect(await completeOnboarding(onboardingForm())).toMatchObject({ ok: false });
     await expectRedirect(
       completeOnboarding(onboardingForm({ birthDate: birthDateForAge(40), acceptTerms: "on", healthConsent: "on" })),
-      "/hoje",
+      "/hoje?personalizado=1",
     );
     const [row] = await db.select().from(users).where(eq(users.id, user.id));
     expect(row?.birthDate).toBe(birthDateForAge(40));

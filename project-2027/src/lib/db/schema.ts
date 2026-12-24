@@ -51,6 +51,9 @@ export type UiPrefs = {
   dashboardOrder?: string[];
   /** Quando a pessoa escolheu manter os conteúdos herdados de versões antigas. */
   legacyKeptAt?: string;
+  /** Quando ocultou os primeiros passos da tela Hoje e quando concluiu o passo a passo "Personalizar". */
+  firstStepsHiddenAt?: string;
+  personalizedAt?: string;
 };
 
 export type NotificationPrefs = {

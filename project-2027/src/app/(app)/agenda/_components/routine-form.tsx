@@ -28,7 +28,7 @@ export function RoutineForm({
       <div>
         <p className="label-caps mb-3">Treino</p>
         <Field label="Dias">
-          <ChipGroup name="gymDays" size="sm" options={WEEKDAY_OPTIONS} defaultValue={defaults.gymDays.map(String)} />
+          <ChipGroup name="gymDays" week options={WEEKDAY_OPTIONS} defaultValue={defaults.gymDays.map(String)} />
         </Field>
         <div className="mt-3 grid grid-cols-2 gap-3">
           <Field label="Horário" htmlFor="r-gym">

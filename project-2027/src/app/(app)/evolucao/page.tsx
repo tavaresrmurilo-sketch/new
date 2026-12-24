@@ -101,9 +101,11 @@ export default async function EvolutionOverviewPage() {
             <Meter value={journey.progress} max={1} className="mt-auto pt-4" label="Progresso até o marco" />
           )}
           {journey.daysToReturn === null && (
-            <Link href="/ajustes#marco" className={buttonClasses("secondary", "sm", "mt-auto self-start")}>
-              Definir um marco
-            </Link>
+            <div className="mt-auto pt-4">
+              <Link href="/ajustes#marco" className={buttonClasses("secondary", "sm")}>
+                Definir um marco
+              </Link>
+            </div>
           )}
         </Card>
 

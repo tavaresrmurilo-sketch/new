@@ -19,12 +19,12 @@ import {
   saveTeenControlsAction,
   startUsingAppAction,
 } from "@/app/familia/actions";
-import { completeOnboarding } from "@/app/onboarding/actions";
+import { completeOnboarding, saveOnboardingProgress } from "@/app/onboarding/actions";
 import { requireProfile, SESSION_COOKIE } from "@/lib/auth/session";
 import { encrypt } from "@/lib/crypto";
 import { sealFor } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
-import { emailLog, emailTokens, familyEvents, featureFlags, googleAccounts, guardianLinks, journalEntries, notifications, referrals, sessions, shareLinks, teenControls, usageMinutes, users } from "@/lib/db/schema";
+import { emailLog, emailTokens, familyEvents, featureFlags, googleAccounts, guardianLinks, journalEntries, notifications, profiles, referrals, sessions, shareLinks, teenControls, usageMinutes, users } from "@/lib/db/schema";
 import {
   endLinksAtAdulthood,
   familyGate,
@@ -114,7 +114,7 @@ function tokenFrom(text: string, path: string): string {
 /** Adolescente de verdade: cadastro com o e-mail do responsável e configuração. */
 async function signupTeen(age = 15, guardianEmail = uniqueEmail("resp")): Promise<{ teen: TestUser; guardianEmail: string }> {
   const teen = await signupByCode(uniqueEmail("bia"), { birthDate: birthDateForAge(age), guardianConsent: "on", guardianEmail });
-  await expectRedirect(completeOnboarding(onboardingForm({ name: "Bia Teste Lima" })), "/hoje");
+  await expectRedirect(completeOnboarding(onboardingForm({ name: "Bia Teste Lima" })), "/hoje?personalizado=1");
   return { teen, guardianEmail };
 }
 
@@ -163,6 +163,14 @@ async function newShareLink(teen: TestUser, label = "Personal Rui") {
 }
 
 describe("vínculo seguro e conta própria do responsável", () => {
+  it("a conta do responsável não cria perfil de treino pelo passo a passo do app", async () => {
+    const { guardian } = await family();
+    actAs(guardian);
+    await expectRedirect(completeOnboarding(onboardingForm()), "/familia");
+    await expectRedirect(saveOnboardingProgress(onboardingForm()), "/familia");
+    expect(await db.select({ id: profiles.userId }).from(profiles).where(eq(profiles.userId, guardian.id))).toHaveLength(0);
+  });
+
   it("fluxo completo: cadastro do adolescente → autorização por e-mail → conta do responsável → painel", async () => {
     const { teen, guardian, linkId } = await family();
     const [account] = await db.select().from(users).where(eq(users.id, guardian.id));

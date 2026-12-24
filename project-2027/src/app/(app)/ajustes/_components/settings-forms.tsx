@@ -1,6 +1,7 @@
 "use client";
 
 import { FoodPicker } from "@/components/features/food-picker";
+import { GoalPicker } from "@/components/features/goal-picker";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Checkbox, ChipGroup, Field, Input, Segmented, Select, Textarea, Toggle } from "@/components/ui/field";
 import type { MealTimes, NotificationPrefs } from "@/lib/db/schema";
@@ -112,7 +113,7 @@ export function GoalsForm({
   return (
     <ActionForm action={updateGoals} className="space-y-5">
       <Field label={`Objetivos (até ${MAX_GOALS})`}>
-        <ChipGroup name="goals" size="sm" options={goalsForAge(age)} defaultValue={defaults.goals} />
+        <GoalPicker options={goalsForAge(age)} defaultValue={defaults.goals} />
       </Field>
       <Field label="Nível de experiência">
         <Segmented name="experienceLevel" defaultValue={defaults.experienceLevel} options={LEVELS.map((l) => ({ value: l.value, label: l.label }))} />
@@ -172,7 +173,7 @@ export function RoutineForm({
         </Field>
       </div>
       <Field label="Dias de treino" hint="Os outros dias contam como descanso e recuperação.">
-        <ChipGroup name="gymDays" options={WEEKDAYS} defaultValue={defaults.gymDays.map(String)} />
+        <ChipGroup name="gymDays" week options={WEEKDAYS} defaultValue={defaults.gymDays.map(String)} />
       </Field>
       <div className="grid grid-cols-2 gap-4">
         <Field label="Horário do treino" htmlFor="s-gymtime">

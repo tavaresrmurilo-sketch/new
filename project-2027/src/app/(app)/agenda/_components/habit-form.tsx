@@ -14,7 +14,7 @@ export function HabitForm({ defaults }: { defaults?: { id: string; name: string;
         <Input id="habit-name" name="name" defaultValue={defaults?.name} required maxLength={60} placeholder="Ex.: Alongamento antes de dormir" />
       </Field>
       <Field label="Dias">
-        <ChipGroup name="targetDays" size="sm" options={WEEKDAY_OPTIONS} defaultValue={(defaults?.targetDays ?? [0, 1, 2, 3, 4, 5, 6]).map(String)} />
+        <ChipGroup name="targetDays" week options={WEEKDAY_OPTIONS} defaultValue={(defaults?.targetDays ?? [0, 1, 2, 3, 4, 5, 6]).map(String)} />
       </Field>
       <SubmitButton size="lg" className="w-full">
         {editing ? "Salvar hábito" : "Criar hábito"}

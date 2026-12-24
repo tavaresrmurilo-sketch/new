@@ -30,7 +30,7 @@ export default async function RegisterPage({ searchParams }: PageProps<"/cadastr
         {state === "closed"
           ? "Novos cadastros estão temporariamente fechados. Tente novamente mais tarde."
           : emailAvailable()
-            ? "Grátis e em menos de um minuto: só o seu e-mail e a data de nascimento. O resto você ajusta depois."
+            ? "Grátis, em três passos rápidos: e-mail, código e data de nascimento. O resto você ajusta depois."
             : "Grátis. Alimentação, treinos, hidratação, sono e hábitos organizados no seu ritmo."}
       </p>
       {state !== "closed" && (

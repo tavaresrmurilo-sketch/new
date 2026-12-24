@@ -26,7 +26,16 @@ export function ReadinessBreakdown({ readiness, className }: { readiness: Readin
           <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-accent/15">
             {c.value !== null && <span className="block h-full rounded-full bg-accent" style={{ width: `${Math.round(c.value * 100)}%` }} />}
           </span>
-          <span className="w-16 text-right tabular-nums text-dim">{c.value === null ? "sem registro" : `peso ${c.weight}`}</span>
+          <span className="w-16 text-right tabular-nums text-dim">
+            {c.value === null ? (
+              <>
+                <span aria-hidden>—</span>
+                <span className="sr-only">sem registro</span>
+              </>
+            ) : (
+              `peso ${c.weight}`
+            )}
+          </span>
         </li>
       ))}
     </ul>

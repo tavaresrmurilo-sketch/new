@@ -30,9 +30,12 @@ import { prepDayInfo } from "@/lib/data/summary";
 import { loadToday } from "@/lib/data/today";
 import { addDays, eachDay, formatDateFull, formatDateLong, formatDayMonth, formatDuration, greeting, relativeDayLabel, weekdayLong, weekdayOf, zonedNow, zonedToUtc } from "@/lib/dates";
 import { DEFAULT_WATER_CONTAINERS } from "@/lib/hydration";
+import { wantsFirstSteps } from "@/lib/first-steps";
 import { countUnread } from "@/lib/notifications";
 import { daySchedule, nextMeal, SLOT_LABEL } from "@/lib/nutrition/slots";
+import { firstSteps } from "@/lib/support";
 import { RecipeThumb } from "../nutricao/_components/recipe-art";
+import { FirstStepsCard } from "./_cards/first-steps";
 import { QuickActionsCard } from "./_cards/quick-actions";
 import { DashboardCustomizer } from "./_components/dashboard-customizer";
 
@@ -56,7 +59,12 @@ export default async function TodayPage() {
   const layout = dashboardLayout(profile.uiPrefs);
   const visible = layout.order.filter((id) => !layout.hidden.has(id));
   // Não lidas: a mesma consulta do layout (memorizada na renderização), sem custo extra.
-  const [data, unread] = await Promise.all([loadToday(ctx, new Set(visible)), countUnread(user.id)]);
+  const [data, unread, steps] = await Promise.all([
+    loadToday(ctx, new Set(visible)),
+    countUnread(user.id),
+    // Só para quem está chegando: as outras contas não fazem esta consulta.
+    wantsFirstSteps(profile, nowMs) ? firstSteps(user.id) : [],
+  ]);
   const { day, weekStart, weekEnd, historyStart } = data;
   const weekDays = eachDay(weekStart, weekEnd);
 
@@ -228,9 +236,22 @@ export default async function TodayPage() {
                       </p>
                     </>
                   ) : (
-                    <p className="mt-2 text-sm text-muted">Nenhum dia de treino definido. Ajuste em Agenda › Rotina.</p>
+                    <p className="mt-2 text-sm leading-relaxed text-muted">
+                      {plans.length === 0 ? "Importe a ficha da academia, cadastre à mão ou use um treino pronto: a do dia aparece aqui." : "Escolha os dias de treino para a ficha do dia aparecer aqui."}
+                    </p>
                   )}
                   <div className="mt-4 flex flex-wrap gap-2">
+                    {plans.length === 0 ? (
+                      <LinkButton href="/treino/fichas" variant="secondary" size="sm">
+                        Montar meu treino
+                      </LinkButton>
+                    ) : (
+                      !nextGym && (
+                        <LinkButton href="/agenda/rotina" variant="secondary" size="sm">
+                          Escolher os dias
+                        </LinkButton>
+                      )
+                    )}
                     <StartWorkoutButton label="Treino livre" variant="ghost" size="sm" />
                   </div>
                 </div>
@@ -587,7 +608,7 @@ export default async function TodayPage() {
 
   return (
     <div className="space-y-4">
-      <header className="mb-2 flex items-start justify-between gap-3">
+      <header className="mb-5 flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="label-caps">{formatDateLong(today)}</p>
           <h1 className="num mt-1.5 text-[40px] font-bold uppercase leading-[0.92] tracking-tight sm:text-5xl">
@@ -629,6 +650,7 @@ export default async function TodayPage() {
       </header>
 
       <LegacyReview items={data.legacy} />
+      <FirstStepsCard steps={steps} />
 
       {cards.length === 0 ? (
         <Card>

@@ -3,8 +3,10 @@
 import { Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { BirthDateField } from "@/components/features/birth-date-field";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Checkbox, Field, Input } from "@/components/ui/field";
+import { ADULT_AGE } from "@/lib/profile-options";
 import { acceptFamilyInviteAction, createGuardianAccountAction } from "./actions";
 
 function PasswordInput() {
@@ -37,9 +39,12 @@ export function GuardianSignupForm({ token, email }: { token: string; email: str
       <Field label="Seu nome" htmlFor="name">
         <Input id="name" name="name" autoComplete="name" required maxLength={60} />
       </Field>
-      <Field label="Sua data de nascimento" htmlFor="birthDate" hint="O painel da família é para maiores de 18 anos.">
-        <Input id="birthDate" name="birthDate" type="date" required />
-      </Field>
+      <BirthDateField
+        label="Sua data de nascimento"
+        hint={`O painel da família é para maiores de ${ADULT_AGE} anos.`}
+        minAge={ADULT_AGE}
+        tooYoung={`O painel da família é para maiores de ${ADULT_AGE} anos.`}
+      />
       <Field label="Crie uma senha" htmlFor="password" hint="Mínimo de 8 caracteres, com letras e números.">
         <PasswordInput />
       </Field>

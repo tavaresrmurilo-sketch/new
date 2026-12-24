@@ -1,11 +1,14 @@
 "use client";
 
-import { ArrowLeft, Mail, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Mail, Plus, ShieldCheck } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { toast } from "sonner";
+import { BirthDateField } from "@/components/features/birth-date-field";
+import { EmailDoubt, GuardianEmailField, type Doubt } from "@/components/features/email-doubt";
 import { ActionForm, SubmitButton, type FormResult } from "@/components/ui/action-form";
 import { Checkbox, Field, Input } from "@/components/ui/field";
+import { suggestEmail } from "@/lib/email-typo";
 import { ADULT_AGE, ageOn, MIN_AGE } from "@/lib/profile-options";
 import { completeSignupAction, requestCodeAction, verifyCodeAction, type CodeRequested } from "./acesso-actions";
 
@@ -42,6 +45,10 @@ export function EmailCodeForm({ intent, formToken, next, referralCode }: { inten
   const [masked, setMasked] = useState("");
   const [onlyAccounts, setOnlyAccounts] = useState(false);
   const [cooldown, setCooldown] = useState(0);
+  const [doubt, setDoubt] = useState<Doubt | null>(null);
+  const emailInput = useRef<HTMLInputElement>(null);
+  /** Endereço que a pessoa já confirmou, para não perguntar de novo. */
+  const confirmed = useRef("");
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -60,28 +67,61 @@ export function EmailCodeForm({ intent, formToken, next, referralCode }: { inten
     return data;
   };
 
+  /** Segura o envio uma única vez quando o endereço parece ter um erro de digitação. */
+  const holdIfOdd = (event: FormEvent) => {
+    const typed = emailInput.current?.value.trim() ?? "";
+    const suggestion = typed === confirmed.current ? null : suggestEmail(typed);
+    if (!suggestion) return setDoubt(null);
+    event.preventDefault();
+    event.stopPropagation();
+    setDoubt({ typed, suggestion });
+  };
+  const chooseEmail = (value: string) => {
+    if (!emailInput.current) return;
+    emailInput.current.value = value;
+    confirmed.current = value;
+    setDoubt(null);
+    emailInput.current.form?.requestSubmit();
+  };
+
   if (step === "email") {
     return (
-      <ActionForm action={requestCodeAction} onSuccess={onSent} onSubmitStart={clearNotices} keepOpen className="space-y-4">
-        <input type="hidden" name="formToken" value={formToken} />
-        <Honeypot />
-        <Field label="E-mail" htmlFor="email">
-          <Input id="email" name="email" type="email" autoComplete="email" inputMode="email" required autoFocus defaultValue={email} placeholder="voce@email.com" />
-        </Field>
-        <SubmitButton size="lg" className="w-full">
-          <Mail className="size-4" aria-hidden /> {intent === "cadastro" ? "Criar conta com e-mail" : "Receber código de acesso"}
-        </SubmitButton>
-        <p className="flex items-start gap-2 text-[13px] leading-relaxed text-dim">
-          <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent-bright" aria-hidden />
-          Enviamos um código de 6 dígitos para o seu e-mail. Sem senha para lembrar.
-        </p>
-      </ActionForm>
+      <div onSubmitCapture={holdIfOdd}>
+        <ActionForm action={requestCodeAction} onSuccess={onSent} onSubmitStart={clearNotices} keepOpen className="space-y-4">
+          <input type="hidden" name="formToken" value={formToken} />
+          <Honeypot />
+          <Field label="E-mail" htmlFor="email">
+            <Input
+              ref={emailInput}
+              id="email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              inputMode="email"
+              required
+              autoFocus
+              defaultValue={email}
+              onChange={() => setDoubt(null)}
+              placeholder="voce@email.com"
+            />
+          </Field>
+          {doubt && <EmailDoubt {...doubt} onChoose={chooseEmail} />}
+          <SubmitButton size="lg" className="w-full">
+            <Mail className="size-4" aria-hidden /> {intent === "cadastro" ? "Criar conta com e-mail" : "Receber código de acesso"}
+          </SubmitButton>
+          <p className="flex items-start gap-2 text-[13px] leading-relaxed text-dim">
+            <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent-bright" aria-hidden />
+            Enviamos um código de 6 dígitos para o seu e-mail. Sem senha para lembrar.
+          </p>
+        </ActionForm>
+      </div>
     );
   }
 
   return (
     <div className="space-y-4">
       <div>
+        {intent === "cadastro" && <p className="label-caps mb-1.5">Passo 2 de 3</p>}
         <h2 className="text-lg font-semibold text-fg">Digite o código</h2>
         <p className="mt-1 text-sm leading-relaxed text-muted" role="status">
           {onlyAccounts ? (
@@ -173,26 +213,18 @@ export function CompleteSignupForm({
   const [showReferral, setShowReferral] = useState(false);
   const age = today ? ageOn(birthDate, today) : null;
   const minor = age !== null && age >= MIN_AGE && age < ADULT_AGE;
-  const tooYoung = age !== null && age < MIN_AGE;
 
   return (
     <ActionForm action={completeSignupAction} onSubmitStart={clearNotices} className="space-y-5">
       <input type="hidden" name="via" value={via} />
       <input type="hidden" name="timezone" value={timezone} />
-      <p className="rounded-2xl border border-line bg-surface px-4 py-3 text-sm text-muted">
-        Conta para <strong className="text-fg">{email}</strong>
-        {via === "google" ? " (confirmado pelo Google)" : " (confirmado pelo código)"}.
+      <p className="text-sm text-muted">
+        Conta de <strong className="break-all text-fg">{email}</strong>
       </p>
 
-      <Field
-        label="Data de nascimento"
-        htmlFor="birthDate"
-        hint={tooYoung ? `O PROJECT 2027 é para pessoas a partir de ${MIN_AGE} anos.` : "Para adaptar as recomendações à sua idade."}
-      >
-        <Input id="birthDate" name="birthDate" type="date" required min="1900-01-01" max={today || undefined} autoComplete="bday" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} />
-      </Field>
+      <BirthDateField hint="Para adaptar as recomendações à sua idade." minAge={MIN_AGE} tooYoung={`O PROJECT 2027 é para pessoas a partir de ${MIN_AGE} anos.`} onChange={setBirthDate} />
 
-      {!minor || showBody ? (
+      {showBody ? (
         <div>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Peso (kg) · opcional" htmlFor="weightKg">
@@ -209,11 +241,9 @@ export function CompleteSignupForm({
           </p>
         </div>
       ) : (
-        minor && (
-          <button type="button" onClick={() => setShowBody(true)} className="text-sm font-semibold text-accent-bright hover:underline">
-            Adicionar peso e altura (opcional)
-          </button>
-        )
+        <button type="button" onClick={() => setShowBody(true)} className="-mt-3 mb-1 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-accent-bright hover:underline">
+          <Plus className="size-4" aria-hidden /> Adicionar peso e altura (opcional)
+        </button>
       )}
 
       {minor && (
@@ -222,9 +252,7 @@ export function CompleteSignupForm({
           <p className="text-[13px] leading-relaxed text-muted">
             Como você tem menos de 18 anos, enviamos um pedido de autorização para o seu pai, mãe ou responsável. Depois ele pode criar um acesso ao painel da família.
           </p>
-          <Field label="E-mail do responsável" htmlFor="guardianEmail">
-            <Input id="guardianEmail" name="guardianEmail" type="email" inputMode="email" autoComplete="off" required />
-          </Field>
+          <GuardianEmailField label="E-mail do responsável" />
           <Checkbox id="guardianConsent" name="guardianConsent" required label="Meu pai, mãe ou responsável legal está ciente e de acordo com o uso do app." />
         </div>
       )}
@@ -272,7 +300,7 @@ export function CompleteSignupForm({
           <Input id="referralCode" name="referralCode" maxLength={12} autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} className="uppercase" />
         </Field>
       ) : (
-        <button type="button" onClick={() => setShowReferral(true)} className="text-xs font-semibold text-dim hover:text-fg">
+        <button type="button" onClick={() => setShowReferral(true)} className="-mt-3 mb-1 inline-flex min-h-11 items-center text-[13px] font-semibold text-muted hover:text-fg">
           Tenho um código de convite
         </button>
       )}
@@ -280,7 +308,7 @@ export function CompleteSignupForm({
       <SubmitButton size="lg" className="w-full">
         Criar minha conta
       </SubmitButton>
-      <p className="text-center text-xs leading-relaxed text-dim">Objetivos, alimentação, treinos e lembretes você ajusta depois, quando quiser.</p>
+      <p className="text-center text-xs leading-relaxed text-dim">Depois, o app mostra por onde começar: objetivos, treino, alimentação e lembretes.</p>
     </ActionForm>
   );
 }

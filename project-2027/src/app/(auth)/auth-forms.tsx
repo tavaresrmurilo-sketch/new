@@ -3,6 +3,8 @@
 import { Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
+import { BirthDateField } from "@/components/features/birth-date-field";
+import { GuardianEmailField } from "@/components/features/email-doubt";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Checkbox, Field, Input } from "@/components/ui/field";
 import { ADULT_AGE, ageOn, MIN_AGE } from "@/lib/profile-options";
@@ -214,30 +216,11 @@ function AgeAndConsents({ emailMode }: { emailMode: boolean }) {
   const [birthDate, setBirthDate] = useState("");
   const age = today ? ageOn(birthDate, today) : null;
   const minor = age !== null && age >= MIN_AGE && age < ADULT_AGE;
-  const tooYoung = age !== null && age < MIN_AGE;
   return (
     <>
-      <Field
-        label="Data de nascimento"
-        htmlFor="birthDate"
-        hint={tooYoung ? `O PROJECT 2027 é para pessoas a partir de ${MIN_AGE} anos.` : "Usada para adaptar as recomendações à sua idade."}
-      >
-        <Input
-          id="birthDate"
-          name="birthDate"
-          type="date"
-          required
-          min="1900-01-01"
-          max={today || undefined}
-          autoComplete="bday"
-          value={birthDate}
-          onChange={(e) => setBirthDate(e.target.value)}
-        />
-      </Field>
+      <BirthDateField hint="Usada para adaptar as recomendações à sua idade." minAge={MIN_AGE} tooYoung={`O PROJECT 2027 é para pessoas a partir de ${MIN_AGE} anos.`} onChange={setBirthDate} />
       {minor && emailMode && (
-        <Field label="E-mail do seu pai, mãe ou responsável" htmlFor="guardianEmail" hint="Enviamos um link para a pessoa responsável confirmar a autorização.">
-          <Input id="guardianEmail" name="guardianEmail" type="email" inputMode="email" autoComplete="off" required />
-        </Field>
+        <GuardianEmailField label="E-mail do seu pai, mãe ou responsável" hint="Enviamos um link para a pessoa responsável confirmar a autorização." />
       )}
       <div className="space-y-1 rounded-2xl border border-line bg-surface px-4 py-3">
         <Checkbox

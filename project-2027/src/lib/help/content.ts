@@ -60,6 +60,21 @@ export const HELP_ARTICLES: HelpArticle[] = [
     keywords: "android chrome instalar app tela inicial pwa",
   },
   {
+    slug: "personalizar-o-app",
+    category: "primeiros",
+    title: "Personalizar o app em 1 minuto",
+    summary: "Conte seus objetivos, dias de treino e preferências de alimentação num passo a passo opcional.",
+    steps: [
+      "Em Ajustes, toque em “Personalizar em 1 minuto” (nos primeiros dias, o atalho também aparece na tela Hoje).",
+      "Escolha até 3 objetivos, onde e quando você treina e o que gosta ou não de comer. Nada é obrigatório.",
+      "Toque em “Continuar”: cada etapa fica salva. Para parar no meio, use “Salvar e sair”.",
+      "No fim, confira o resumo, toque em uma linha se quiser mudar e depois em “Começar”.",
+    ],
+    tips: ["As respostas mudam as sugestões de refeição, os treinos prontos e os horários dos lembretes. Dá para refazer quando quiser, e nada do seu histórico é apagado."],
+    action: { href: "/personalizar", label: "Personalizar agora" },
+    keywords: "configuracao inicial objetivos preferencias rotina comecar onboarding",
+  },
+  {
     slug: "personalizar-o-painel",
     category: "primeiros",
     title: "Personalizar a tela Hoje",
