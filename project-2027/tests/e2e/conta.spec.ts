@@ -32,10 +32,12 @@ test.describe("Conta: código de acesso, senha opcional e sessões", () => {
     await page.waitForTimeout(Math.max(0, 47_000 - (Date.now() - startedAt)));
     await logInWithCode(page, email, firstCode);
 
-    // Também entra pela senha, em "Prefere entrar com a sua senha?".
+    // Também entra pela senha, em "Prefere entrar com a sua senha?". Sair apaga o que a conta deixou no aparelho.
     await page.goto("/ajustes#seguranca");
+    await page.evaluate(() => localStorage.setItem("p27-importacao:teste", "rascunho"));
     await page.getByRole("button", { name: "Sair deste aparelho" }).click();
     await page.waitForURL(/\/entrar/);
+    expect(await page.evaluate(() => localStorage.getItem("p27-importacao:teste"))).toBeNull();
     await page.getByText("Prefere entrar com a sua senha?").click();
     await page.fill("#senha-email", email);
     await page.fill("#senha-password", "senha-errada-1");

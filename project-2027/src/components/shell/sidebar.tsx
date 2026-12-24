@@ -4,6 +4,7 @@ import { LogOut } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/cn";
+import { LogoutForm } from "./logout-form";
 import { LogoMark, Wordmark } from "./logo";
 import { isActive, NAV_ITEMS, unreadLabel } from "./nav-items";
 
@@ -53,7 +54,7 @@ export function Sidebar({ userName, logout, unread = 0 }: { userName: string; lo
           <p className="truncate text-sm font-semibold text-fg">{userName}</p>
           <p className="text-xs text-dim">Rumo a 2027</p>
         </div>
-        <form action={logout}>
+        <LogoutForm action={logout}>
           <button
             type="submit"
             className="flex size-9 items-center justify-center rounded-xl text-dim hover:bg-surface-3 hover:text-fg"
@@ -62,7 +63,7 @@ export function Sidebar({ userName, logout, unread = 0 }: { userName: string; lo
           >
             <LogOut className="size-4" />
           </button>
-        </form>
+        </LogoutForm>
       </div>
     </aside>
   );

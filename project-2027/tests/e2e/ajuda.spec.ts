@@ -14,7 +14,7 @@ test.describe("Central de ajuda e suporte", () => {
     await expect(page).toHaveURL(/\/ajuda\?q=foto/);
     await page.getByRole("link", { name: /Importar uma ficha/ }).click();
     await expect(page.getByRole("heading", { level: 1, name: /Importar uma ficha/ })).toBeVisible();
-    await expect(page.getByText("Revise o que foi encontrado", { exact: false })).toBeVisible();
+    await expect(page.getByText("Confira o que foi encontrado", { exact: false })).toBeVisible();
     await page.getByRole("link", { name: "Importar ficha" }).last().click();
     await expect(page).toHaveURL(/\/treino\/importar$/);
 

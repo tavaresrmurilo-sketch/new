@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { cn } from "@/lib/cn";
+import { LogoutForm } from "./logout-form";
 import { Sheet } from "@/components/ui/sheet";
 import { BOTTOM_ITEMS, isActive, NAV_ITEMS, unreadLabel } from "./nav-items";
 
@@ -104,11 +105,11 @@ export function BottomNav({ logout, unread = 0 }: { logout: () => Promise<void>;
             </li>
           ))}
         </ul>
-        <form action={logout} className="mt-6">
+        <LogoutForm action={logout} className="mt-6">
           <button type="submit" className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-sm font-semibold text-muted hover:bg-surface-2">
             <LogOut className="size-4" /> Sair da conta
           </button>
-        </form>
+        </LogoutForm>
       </Sheet>
     </>
   );

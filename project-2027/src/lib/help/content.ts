@@ -99,17 +99,18 @@ export const HELP_ARTICLES: HelpArticle[] = [
     summary: "Traga a ficha de outro app ou do papel e confira tudo antes de salvar.",
     steps: [
       "Abra Treino › Fichas › Importar.",
-      "Escolha a origem: colar o texto, foto ou captura de tela, arquivo PDF, ou começar do zero.",
-      "Revise o que foi encontrado: nomes, séries, repetições, cargas, descanso e observações. Corrija o que for preciso.",
+      "Escolha a origem: colar o texto, foto ou captura de tela (uma ou várias), arquivo PDF, ou começar do zero.",
+      "Confira o que foi encontrado. O sinal verde é leitura segura; o laranja pede a sua conferência e mostra o trecho da foto. Toque num exercício para corrigir nome, séries, repetições, carga, descanso e observações.",
+      "Exercícios e fichas repetidos são apontados: você decide se junta as séries, remove ou deixa assim.",
       "Toque em “Salvar” para criar as fichas.",
     ],
     tips: [
-      "A foto e o PDF são lidos no próprio celular (sem enviar o arquivo para ninguém). Fotos nítidas, retas e bem iluminadas dão melhor resultado.",
-      "Nada é salvo antes da sua revisão.",
+      "A foto e o PDF são lidos no próprio celular (sem enviar o arquivo para ninguém), inclusive o PDF digitalizado. Folha inteira, de frente e com boa luz dá o melhor resultado.",
+      "Nada é salvo antes da sua revisão. Se precisar parar no meio, ela fica guardada só neste aparelho por três dias.",
       "Com o assistente de IA ativo e permitido para você, também dá para pedir a leitura por IA.",
     ],
     action: { href: "/treino/importar", label: "Importar ficha" },
-    keywords: "importar ocr foto print captura pdf texto outro app",
+    keywords: "importar ocr foto print captura pdf texto outro app digitalizado escaneado scanner repetido duplicado duvida",
   },
   {
     slug: "treino-ao-vivo",

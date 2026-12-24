@@ -60,7 +60,7 @@ function toParsed(raw: z.infer<typeof SheetOutput>): ParsedSheet[] {
         reps: reps[n] ?? reps[reps.length - 1] ?? "10",
         loadKg: cleanLoad(e.loadsKg[n] ?? e.loadsKg[e.loadsKg.length - 1] ?? null),
       }));
-      return [{ name, scheme, restSeconds: e.restSeconds && e.restSeconds > 0 ? Math.min(600, Math.round(e.restSeconds)) : null, notes: e.notes.trim().slice(0, 500), source: "IA", guessed: !e.sets }];
+      return [{ name, scheme, restSeconds: e.restSeconds && e.restSeconds > 0 ? Math.min(600, Math.round(e.restSeconds)) : null, notes: e.notes.trim().slice(0, 500), source: "IA", doubt: e.sets ? null : "Número de séries não encontrado: confira na ficha.", lines: [] }];
     }),
   }));
 }

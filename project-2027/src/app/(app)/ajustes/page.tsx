@@ -4,6 +4,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import { logoutAction } from "@/app/(auth)/actions";
+import { LogoutForm } from "@/components/shell/logout-form";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClasses, LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -714,16 +715,16 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
               ))}
             </ul>
             <div className="mt-4 flex flex-wrap gap-3">
-              <form action={logoutAction}>
+              <LogoutForm action={logoutAction}>
                 <Button type="submit" variant="secondary">
                   <LogOut className="size-4" /> Sair deste aparelho
                 </Button>
-              </form>
-              <form action={logoutEverywhere}>
+              </LogoutForm>
+              <LogoutForm action={logoutEverywhere}>
                 <Button type="submit" variant="ghost">
                   Sair de todos os aparelhos
                 </Button>
-              </form>
+              </LogoutForm>
             </div>
           </div>
         </Section>

@@ -1,6 +1,7 @@
 import { deflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { readPdfText } from "@/lib/client/pdf-text";
+import { readPdf } from "@/lib/client/pdf-text";
+import { layoutText } from "@/lib/training/sheet-layout";
 
 /** PDF mínimo com uma página para cada texto. */
 function pdf(pages: string[], filler = 0): Blob {
@@ -28,6 +29,8 @@ function pdf(pages: string[], filler = 0): Blob {
   return new Blob([`${body}${xref}trailer\n<</Size ${objects.length + 1}/Root 1 0 R>>\nstartxref\n${body.length}\n%%EOF\n`], { type: "application/pdf" });
 }
 
+const readPdfText = async (file: Blob) => layoutText(await readPdf(file));
+
 describe("texto de um PDF, lido no aparelho", () => {
   it("devolve o texto com uma linha por exercício", async () => {
     expect(await readPdfText(pdf(["Treino A\nSupino reto 4x10 30kg", "Treino B\nAgachamento livre 4x8 60kg"]))).toBe(
@@ -35,23 +38,21 @@ describe("texto de um PDF, lido no aparelho", () => {
     );
   });
 
-  it("aceita até 4 MB e recusa o que passa disso", async () => {
-    expect(await readPdfText(pdf(["Supino reto 4x10 30kg"], 3_800_000))).toBe("Supino reto 4x10 30kg");
-    await expect(readPdfText(pdf(["Supino reto 4x10 30kg"], 4_300_000))).rejects.toThrow("O PDF pode ter até 4 MB.");
+  it("aceita até 20 MB e recusa o que passa disso", async () => {
+    expect(await readPdfText(pdf(["Supino reto 4x10 30kg"], 19_000_000))).toBe("Supino reto 4x10 30kg");
+    await expect(readPdfText(pdf(["Supino reto 4x10 30kg"], 21_500_000))).rejects.toThrow("O PDF pode ter até 20 MB.");
   });
 
-  it("lê só as primeiras 30 páginas e no máximo 20 mil caracteres", async () => {
+  it("lê só as primeiras 30 páginas", async () => {
     const text = await readPdfText(pdf(Array.from({ length: 40 }, (_, i) => `Pagina ${i + 1}`)));
     expect(text.split("\n")).toHaveLength(30);
     expect(text).toContain("Pagina 30");
-    const full = Array.from({ length: 45 }, () => "Supino reto 4x10 30kg").join("\n");
-    expect(await readPdfText(pdf(Array.from({ length: 30 }, () => full)))).toHaveLength(20_000);
   });
 
   it("explica o que fazer com arquivo vazio, de outro tipo, estragado ou escaneado", async () => {
     await expect(readPdfText(new Blob([]))).rejects.toThrow("Escolha um arquivo PDF.");
     await expect(readPdfText(new Blob(["<html>"]))).rejects.toThrow("O arquivo não é um PDF.");
     await expect(readPdfText(new Blob(["%PDF-1.7 nada", new Uint8Array(deflateSync("x"))]))).rejects.toThrow(/captura de tela da ficha/);
-    await expect(readPdfText(pdf([" "]))).rejects.toThrow(/imagem escaneada/);
+    await expect(readPdfText(pdf([" "]))).rejects.toThrow(/Nenhum texto encontrado neste PDF/);
   });
 });

@@ -116,7 +116,7 @@ Esteira 20 min
     expect(b.exercises[1]).toMatchObject({ notes: "manter a coluna neutra" });
     expect(b.exercises[1]!.scheme[0]).toEqual({ reps: "8-10", loadKg: 40 });
     expect(b.exercises[2]).toMatchObject({ notes: "cada" });
-    expect(b.exercises[3]!.scheme).toEqual([{ reps: "20min", loadKg: null }]);
+    expect(b.exercises[3]!.scheme).toEqual([{ reps: "20 min", loadKg: null }]);
   });
 
   it("OCR: nome numa linha e números na seguinte; sem cabeçalho vira o Treino A; o que não é exercício aparece para revisão", () => {
@@ -129,7 +129,8 @@ Bom treino!`);
     expect(sheets[0]!.name).toBe("Treino A");
     expect(sheets[0]!.exercises.map((e) => e.name)).toEqual(["Agachamento livre", "Cadeira extensora"]);
     expect(sheets[0]!.exercises[0]!.scheme[0]).toEqual({ reps: "10", loadKg: 40 });
-    expect(unrecognized).toEqual(["Academia Corpo em Forma", "Bom treino!"]);
+    // Nome da academia, aluno e datas não são exercícios: não aparecem para conferir.
+    expect(unrecognized).toEqual([{ text: "Bom treino!", line: 4 }]);
   });
 
   it("faixa com unidade de tempo mantém a unidade (a prancha continua em segundos)", () => {
@@ -141,7 +142,7 @@ Bom treino!`);
 
   it("repetições sem o número de séries usam 3 e ficam marcadas para conferir", () => {
     const { sheets } = parseWorkoutText("Elevação lateral 12 repetições 8kg");
-    expect(sheets[0]!.exercises[0]).toMatchObject({ name: "Elevação lateral", guessed: true });
+    expect(sheets[0]!.exercises[0]).toMatchObject({ name: "Elevação lateral", doubt: "Número de séries não encontrado: confira (usamos 3)." });
     expect(sheets[0]!.exercises[0]!.scheme).toHaveLength(3);
   });
 });
