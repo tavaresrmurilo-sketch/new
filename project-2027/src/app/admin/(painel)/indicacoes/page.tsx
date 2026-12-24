@@ -1,7 +1,7 @@
 import { Gift, UserCheck, UserPlus, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BarSeries } from "@/components/charts/lazy";
+import { BarSeries } from "@/components/charts/bar-series";
 import { StatTile } from "@/components/charts/stat-tile";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";

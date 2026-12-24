@@ -1,7 +1,8 @@
 import { AlertTriangle, BedDouble, Bell, Droplet, Dumbbell, HeartPulse, Moon, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BarSeries, LineSeries } from "@/components/charts/lazy";
+import { BarSeries } from "@/components/charts/bar-series";
+import { LineSeries } from "@/components/charts/line-series";
 import { CheckinForm } from "@/components/features/checkin-form";
 import { ReadinessBreakdown, ReadinessRing } from "@/components/features/readiness-view";
 import { SleepForm } from "@/components/features/sleep-form";

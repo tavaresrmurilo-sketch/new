@@ -17,6 +17,8 @@ export type WeeklySummary = {
   complete: boolean;
   sessionsDone: number;
   sessionsPlanned: number;
+  /** Dos planejados, os que já deviam ter acontecido (num período em andamento, sem contar os dias que ainda vêm). */
+  sessionsDue: number;
   setsDone: number;
   volumeKg: number;
   trainingMinutes: number;
@@ -61,7 +63,10 @@ export async function getWeeklySummary(
   return getPeriodSummary(userId, profile, weekStart, addDays(weekStart, 6), cutoff, sleepRef);
 }
 
-/** Resumo de um período qualquer (relatório mensal usa o mês inteiro), com as mesmas regras da semana. */
+/**
+ * Resumo de um período qualquer (relatório mensal usa o mês inteiro), com as mesmas regras da semana.
+ * `since`: primeiro dia de uso do app; dias anteriores não contam como treino planejado.
+ */
 export async function getPeriodSummary(
   userId: string,
   profile: Profile,
@@ -69,6 +74,7 @@ export async function getPeriodSummary(
   weekEnd: string,
   cutoff: string,
   sleepRef: { min: number; max: number } = { min: 7, max: 9 },
+  since?: string,
 ): Promise<PeriodSummary> {
   const lastDay = cutoff < weekEnd ? cutoff : weekEnd;
   const elapsed = lastDay < weekStart ? [] : eachDay(weekStart, lastDay);
@@ -98,7 +104,7 @@ export async function getPeriodSummary(
 
   const restDates = new Set(rests.map((r) => r.date));
   const weekDays = eachDay(weekStart, weekEnd);
-  const sessionsPlanned = weekDays.filter((d) => isGymDay(profile, d, restDates)).length;
+  const planned = weekDays.filter((d) => (!since || d >= since) && isGymDay(profile, d, restDates));
 
   const trainingMinutes = sessions.reduce((a, s) => {
     if (!s.finishedAt) return a;
@@ -124,7 +130,8 @@ export async function getPeriodSummary(
     elapsedDays: elapsed.length,
     complete: cutoff > weekEnd,
     sessionsDone: sessions.length,
-    sessionsPlanned,
+    sessionsPlanned: planned.length,
+    sessionsDue: planned.filter((d) => d <= lastDay).length,
     setsDone: sessions.reduce((a, s) => a + s.summary.completedSets, 0),
     volumeKg: sessions.reduce((a, s) => a + s.summary.volumeKg, 0),
     trainingMinutes,

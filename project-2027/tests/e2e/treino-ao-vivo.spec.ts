@@ -58,6 +58,22 @@ test.describe("Treino ao vivo", () => {
     await expect(remada.getByText("Feito: 1 de 3 séries · 22,5 kg × 11")).toBeVisible();
     await expect(timer).toContainText(`${REMADA}, série 2 · 22,5 kg × 10`);
 
+    // O cronômetro fica preso à tela, logo acima do menu: aparece no começo e no fim da página, sem cobrir os botões.
+    const height = page.viewportSize()!.height;
+    const aboveMenu = async () => {
+      const box = await timer.boundingBox();
+      return box !== null && box.y > height / 2 && box.y + box.height <= height - 60;
+    };
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect.poll(aboveMenu).toBe(true);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const covered = async () => {
+      const [bar, button] = [await timer.boundingBox(), await page.getByRole("button", { name: "Descartar treino" }).boundingBox()];
+      return bar && button ? button.y + button.height > bar.y : null;
+    };
+    await expect.poll(covered).toBe(false);
+    expect(await aboveMenu()).toBe(true);
+
     // Aparelho ocupado: faz a rosca antes. "Agora" e "Próximo" seguem o exercício escolhido.
     await serverAction(page, () => rosca.getByRole("button", { name: "Marcar série 1 como feita" }).click());
     await expect(rosca).toHaveAttribute("aria-current", "step");

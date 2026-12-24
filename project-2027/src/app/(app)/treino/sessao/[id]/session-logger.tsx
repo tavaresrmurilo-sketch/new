@@ -614,6 +614,8 @@ export function SessionLogger({
         Técnica antes da carga. Se sentir dor, pare o exercício.
         {minor && " Menores de 18 anos: sem cargas máximas e com orientação de um professor."}
       </p>
+      {/* Espaço para o cronômetro: no fim da página, ele não cobre os botões. */}
+      {(rest || hold) && <div className="h-20 lg:h-24" aria-hidden />}
 
       <RestTimer rest={hold ? null : rest} setRest={setRest} soundOn={soundOn} setSoundOn={setSoundOn} audioRef={audioRef} nextUp={current && describeNext(current.exercise, current.set, valuesOf(current.set))} />
       <HoldTimer hold={hold} onCancel={() => setHold(null)} onDone={endHold} soundOn={soundOn} setSoundOn={setSoundOn} audioRef={audioRef} />

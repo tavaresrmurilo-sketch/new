@@ -2,7 +2,8 @@ import { ArrowRight, BookOpen, CalendarCheck, Dumbbell, Flag, Flame, Target, Tro
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { BarSeries, LineSeries } from "@/components/charts/lazy";
+import { BarSeries } from "@/components/charts/bar-series";
+import { LineSeries } from "@/components/charts/line-series";
 import { Meter, StatTile } from "@/components/charts/stat-tile";
 import { buttonClasses } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -159,7 +160,7 @@ export default async function EvolutionOverviewPage() {
             {progress.totals.sessions === 0 ? (
               <p className="py-8 text-center text-sm text-muted">Seus treinos concluídos aparecem aqui, semana a semana.</p>
             ) : (
-              <BarSeries data={sessionsData} unit="treinos" emphasisMode height={190} tableCaption="Treinos concluídos por semana" />
+              <BarSeries data={sessionsData} unit={["treino", "treinos"]} emphasisMode height={190} tableCaption="Treinos concluídos por semana" />
             )}
           </CardBody>
         </Card>

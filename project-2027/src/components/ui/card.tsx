@@ -38,7 +38,8 @@ export function CardHeader({
             {label}
           </div>
         )}
-        {title && <div className="mt-1 truncate text-lg font-semibold tracking-tight text-fg">{title}</div>}
+        {/* Cabeçalho de verdade: quem usa leitor de tela pula de cartão em cartão. */}
+        {title && <h2 className="mt-1 truncate text-lg font-semibold tracking-tight text-fg">{title}</h2>}
       </div>
       {action}
       {href && (

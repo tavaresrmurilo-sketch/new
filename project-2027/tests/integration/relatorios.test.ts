@@ -69,8 +69,8 @@ describe("relatórios semanais e mensais", () => {
     // Mês: a semana passada conta como período anterior só se cair no mês anterior; a evolução usa o melhor do mês.
     const month = await getPeriodReport(ana.id, profile, monthPeriod(null, today()), { min: 7, max: 9 });
     expect(month.period.kind).toBe("mes");
-    expect(month.weekly.length).toBeGreaterThanOrEqual(4);
-    expect(month.weekly.reduce((a, w) => a + w.sessions, 0)).toBe(month.current.sessionsDone);
+    expect(month.training.length).toBeGreaterThanOrEqual(4);
+    expect(month.training.reduce((a, w) => a + (w.sessions ?? 0), 0)).toBe(month.current.sessionsDone);
   });
 
   it("PDF: só com sessão, arquivo de verdade com o relatório da própria pessoa", async () => {

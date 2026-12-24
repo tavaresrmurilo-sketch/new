@@ -14,6 +14,7 @@ export type WeekDayInfo = {
 
 /** Calendário da semana: treino previsto/feito, descanso e hábitos de cada dia. */
 export function WeekStrip({ days, today }: { days: WeekDayInfo[]; today: string }) {
+  const showHabits = days.some((d) => d.habits !== null);
   return (
     <div>
       <ol className="grid grid-cols-7 gap-1.5">
@@ -61,9 +62,11 @@ export function WeekStrip({ days, today }: { days: WeekDayInfo[]; today: string 
                     <span className="size-1.5 rounded-full bg-surface-4" />
                   )}
                 </span>
-                <span className="h-1 w-7 overflow-hidden rounded-full bg-surface-4" aria-hidden>
-                  {d.habits !== null && d.habits > 0 && <span className="block h-full rounded-full bg-accent" style={{ width: `${Math.round(d.habits * 100)}%` }} />}
-                </span>
+                {showHabits && (
+                  <span className="h-1 w-7 overflow-hidden rounded-full bg-surface-4" aria-hidden>
+                    {d.habits !== null && d.habits > 0 && <span className="block h-full rounded-full bg-accent" style={{ width: `${Math.round(d.habits * 100)}%` }} />}
+                  </span>
+                )}
                 {/* O nome do link é o próprio texto visível ("Seg 7"), completado para leitores de tela. */}
                 <span className="sr-only">{`: ${status}${habitsText}`}</span>
               </Link>
@@ -81,9 +84,11 @@ export function WeekStrip({ days, today }: { days: WeekDayInfo[]; today: string 
         <span className="inline-flex items-center gap-1">
           <BedDouble className="size-3" /> descanso
         </span>
-        <span className="inline-flex items-center gap-1">
-          <span className="h-1 w-3 rounded-full bg-accent" /> hábitos
-        </span>
+        {showHabits && (
+          <span className="inline-flex items-center gap-1">
+            <span className="h-1 w-3 rounded-full bg-accent" /> hábitos
+          </span>
+        )}
       </p>
     </div>
   );

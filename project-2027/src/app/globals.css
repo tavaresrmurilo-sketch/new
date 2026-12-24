@@ -66,8 +66,25 @@
  * "Claro" (data-theme="claro") ou "Automático" quando o aparelho está no modo claro.
  */
 @layer base {
+  /* Gráficos: três séries validadas (luminosidade, daltonismo e contraste) sobre o cartão de cada tema. */
+  :root {
+    --chart-1: #18aab4;
+    --chart-2: #e76624;
+    --chart-3: #9a7cf2;
+    --chart-off: #3a3f47;
+    --chart-grid: #1d1f23;
+    --chart-axis: #34373d;
+    --chart-band: rgb(24 170 180 / 0.1);
+  }
   :root[data-theme="claro"] {
     color-scheme: light;
+    --chart-1: #00939e;
+    --chart-2: #c8501a;
+    --chart-3: #7a55dd;
+    --chart-off: #c3ccd5;
+    --chart-grid: #e6eaee;
+    --chart-axis: #c3ccd5;
+    --chart-band: rgb(0 147 158 / 0.1);
     --color-bg: #f4f6f8;
     --color-surface: #ffffff;
     --color-surface-2: #eff2f5;
@@ -98,6 +115,13 @@
   @media (prefers-color-scheme: light) {
     :root[data-theme="auto"] {
       color-scheme: light;
+      --chart-1: #00939e;
+      --chart-2: #c8501a;
+      --chart-3: #7a55dd;
+      --chart-off: #c3ccd5;
+      --chart-grid: #e6eaee;
+      --chart-axis: #c3ccd5;
+      --chart-band: rgb(0 147 158 / 0.1);
       --color-bg: #f4f6f8;
       --color-surface: #ffffff;
       --color-surface-2: #eff2f5;
@@ -294,8 +318,12 @@
     transform: none;
   }
 }
+/*
+ * `backwards`, nunca `both`: uma animação de `transform` que continua valendo depois do fim prende ao
+ * bloco (e não à tela) tudo o que é `position: fixed` dentro dele, como o cronômetro do descanso.
+ */
 .page-enter {
-  animation: page-enter 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: page-enter 0.35s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 @media (prefers-reduced-motion: reduce) {
   .page-enter {
@@ -341,6 +369,18 @@
   transform-origin: left;
   animation: progress-grow 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
+/* Linhas dos gráficos: aparecem da esquerda para a direita. */
+@keyframes line-draw {
+  from {
+    clip-path: inset(-12px 100% -12px -12px);
+  }
+  to {
+    clip-path: inset(-12px);
+  }
+}
+.line-draw {
+  animation: line-draw 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
 /* Confirmação ao concluir (hábito, tarefa, série): um "pop" curto no ícone. */
 @keyframes check-pop {
   0% {
@@ -360,6 +400,7 @@
   .card-enter,
   .bar-grow,
   .progress-grow,
+  .line-draw,
   .check-pop {
     animation: none;
   }

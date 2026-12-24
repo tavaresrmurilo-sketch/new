@@ -1,19 +1,19 @@
 "use client";
 
-import { Bar, BarChart, CartesianGrid, Cell, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { ChartTooltip } from "./chart-tooltip";
-import { axisTick, CHART } from "./tokens";
 import { DataTable } from "./data-table";
-import { formatValue, type ValueFormat } from "./formats";
+import { formatValue, withUnit, type Unit, type ValueFormat } from "./formats";
+import { ChartNote, Plot, plotHeight } from "./plot";
+import { axisOf, depthOf, slotsOf } from "./scale";
+import { CHART } from "./tokens";
 
 export type BarDatum = { label: string; value: number | null; full?: string; emphasis?: boolean };
 
-/** Barras de uma série (magnitude). Opcionalmente destaca uma barra e mostra uma faixa de referência. */
+/** Barras de uma série (magnitude). Opcionalmente destaca uma barra e mostra uma faixa ou linha de referência. */
 export function BarSeries({
   data,
   height = 200,
   unit,
-  format: formatName = "int",
+  format = "int",
   axisFormat,
   band,
   line,
@@ -23,10 +23,10 @@ export function BarSeries({
 }: {
   data: BarDatum[];
   height?: number;
-  unit?: string;
-  /** Formato dos valores no tooltip e na tabela. */
+  unit?: Unit;
+  /** Formato dos valores ao tocar numa barra e na tabela. */
   format?: ValueFormat;
-  /** Formato do eixo Y (padrão: o mesmo de `format`). */
+  /** Formato do eixo (padrão: o mesmo de `format`). */
   axisFormat?: ValueFormat;
   band?: { from: number; to: number; label?: string };
   line?: { y: number; label?: string };
@@ -34,48 +34,40 @@ export function BarSeries({
   tableCaption: string;
   yDomain?: [number, number | "auto"];
 }) {
-  const format = (v: number) => formatValue(v, formatName);
-  const formatAxis = (v: number) => formatValue(v, axisFormat ?? formatName);
+  const values = [...data.map((d) => d.value ?? 0), ...(band ? [band.to] : []), ...(line ? [line.y] : [])];
+  const axis = axisOf(values, { from: yDomain?.[0] ?? 0, to: typeof yDomain?.[1] === "number" ? yDomain[1] : undefined, integer: true });
+  const inner = plotHeight(height);
+  const color = (d: BarDatum) => (emphasisMode && !d.emphasis ? CHART.off : CHART.series[0]);
   return (
     <div>
-      <div style={{ height }} className="-ml-2">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} barCategoryGap="28%">
-            <CartesianGrid vertical={false} stroke={CHART.grid} />
-            {band && <ReferenceArea y1={band.from} y2={band.to} fill={CHART.band} stroke="none" ifOverflow="extendDomain" />}
-            <XAxis dataKey="label" tick={axisTick} tickLine={false} axisLine={{ stroke: CHART.axis }} interval="preserveStartEnd" minTickGap={8} />
-            <YAxis tick={axisTick} tickLine={false} axisLine={false} width={40} allowDecimals={false} tickFormatter={(v: number) => formatAxis(v)} domain={yDomain ?? [0, "auto"]} />
-            {line && <ReferenceLine y={line.y} stroke={CHART.inkMuted} strokeDasharray="0" strokeWidth={1} ifOverflow="extendDomain" />}
-            <Tooltip
-              cursor={{ fill: "var(--color-line)" }}
-              content={(props) => (
-                <ChartTooltip
-                  active={props.active}
-                  payload={props.payload as never}
-                  label={(props.payload?.[0]?.payload as BarDatum | undefined)?.full ?? props.label}
-                  format={(v) => `${format(v)}${unit ? ` ${unit}` : ""}`}
-                  showKeys={false}
-                />
+      <Plot
+        height={height}
+        axis={axis}
+        tick={(v) => formatValue(v, axisFormat ?? format)}
+        positions={slotsOf(data.length)}
+        labels={data.map((d) => d.label)}
+        tips={data.map((d) => ({ title: d.full ?? d.label, rows: [{ value: d.value === null ? "Sem registro" : withUnit(d.value, format, unit) }] }))}
+        caption={tableCaption}
+        cursor="coluna"
+        band={band}
+        line={line}
+      >
+        <div className="absolute inset-0 flex items-end">
+          {data.map((d, i) => (
+            <span key={i} className="flex min-w-0 flex-1 justify-center">
+              {d.value !== null && d.value > 0 && (
+                <span className="bar-grow block w-[72%] max-w-6 rounded-t" style={{ height: Math.max(2, (1 - depthOf(axis, d.value)) * inner), background: color(d) }} />
               )}
-            />
-            <Bar dataKey="value" maxBarSize={24} radius={[4, 4, 0, 0]} isAnimationActive animationDuration={700}>
-              {data.map((d, i) => (
-                <Cell key={i} fill={emphasisMode && !d.emphasis ? CHART.deemphasis : CHART.series[0]} />
-              ))}
-            </Bar>
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
-      {band?.label && (
-        <p className="mt-2 flex items-center gap-2 text-[11px] text-muted">
-          <span className="inline-block h-2.5 w-4 rounded-sm" style={{ background: "rgb(24 170 180 / 0.25)" }} aria-hidden />
-          {band.label}
-        </p>
-      )}
+            </span>
+          ))}
+        </div>
+      </Plot>
+      {band?.label && <ChartNote mark="faixa">{band.label}</ChartNote>}
+      {line?.label && <ChartNote mark="linha">{line.label}</ChartNote>}
       <DataTable
         caption={tableCaption}
-        columns={["Período", unit ? `Valor (${unit})` : "Valor"]}
-        rows={data.map((d) => [d.full ?? d.label, d.value === null ? "—" : format(d.value)])}
+        columns={["Período", unit ? `Valor (${typeof unit === "string" ? unit.trim() : unit[1]})` : "Valor"]}
+        rows={data.map((d) => [d.full ?? d.label, d.value === null ? "—" : formatValue(d.value, format)])}
       />
     </div>
   );

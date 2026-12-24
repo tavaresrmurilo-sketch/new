@@ -1,8 +1,7 @@
 import { Bell, Droplet, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import type { BarDatum } from "@/components/charts/bar-series";
-import { BarSeries } from "@/components/charts/lazy";
+import { BarSeries, type BarDatum } from "@/components/charts/bar-series";
 import { StatTile } from "@/components/charts/stat-tile";
 import { LiveWaterGlass } from "@/components/features/water-glass";
 import { WaterTracker } from "@/components/features/water-tracker";

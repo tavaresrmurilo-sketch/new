@@ -2,7 +2,8 @@ import "server-only";
 import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from "pdf-lib";
 import type { PeriodReport } from "@/lib/data/reports";
 import { formatDateShort, formatDuration, weekdayOf, weekdayShort } from "@/lib/dates";
-import { pdfSafe, reportHighlights } from "@/lib/reports";
+import { PERIOD, pdfSafe, reportHighlights } from "@/lib/reports";
+import { changeDetail, EACH, favoriteDays } from "@/lib/training/evolution";
 import { formatKg } from "@/lib/training/progress";
 
 /**
@@ -59,8 +60,9 @@ function text(ctx: Ctx, value: string, opts: { size?: number; bold?: boolean; co
   }
 }
 
-function heading(ctx: Ctx, value: string): void {
-  ensure(ctx, 40);
+/** Título de seção; `keep`: altura do que vem logo abaixo e deve ficar na mesma página. */
+function heading(ctx: Ctx, value: string, keep = 40): void {
+  ensure(ctx, 32 + keep);
   ctx.y -= 14;
   ctx.page.drawText(pdfSafe(value.toUpperCase()), { x: M, y: ctx.y - 11, size: 11, font: ctx.bold, color: ACCENT });
   ctx.y -= 17;
@@ -82,11 +84,11 @@ function stats(ctx: Ctx, items: Array<{ label: string; value: string }>, cols = 
   }
 }
 
-/** Gráfico de barras simples, com os valores escritos (o PDF não depende de cores para ser lido). */
-function bars(ctx: Ctx, data: Array<{ label: string; value: number | null }>, opts: { max: number; unit: string; band?: { from: number; to: number } }): void {
-  const height = 110;
-  ensure(ctx, height + 30);
-  const top = ctx.y - 6;
+/** Gráfico de barras simples, com os valores escritos (o PDF não depende de cores para ser lido). `ahead`: dias que ainda não chegaram. */
+function bars(ctx: Ctx, data: Array<{ label: string; value: number | null; ahead?: boolean }>, opts: { max: number; unit: string; band?: { from: number; to: number } }): void {
+  const height = 106;
+  ensure(ctx, height + 38);
+  const top = ctx.y - 14;
   const bottom = top - height;
   const width = A4.w - 2 * M;
   const slot = width / Math.max(1, data.length);
@@ -103,12 +105,38 @@ function bars(ctx: Ctx, data: Array<{ label: string; value: number | null }>, op
       ctx.page.drawRectangle({ x: cx - bw / 2, y: bottom, width: bw, height: h, color: ACCENT });
       const label = `${d.value.toLocaleString("pt-BR")}${opts.unit}`;
       ctx.page.drawText(pdfSafe(label), { x: cx - ctx.font.widthOfTextAtSize(pdfSafe(label), 8) / 2, y: bottom + h + 3, size: 8, font: ctx.font, color: INK });
-    } else {
+    } else if (!d.ahead) {
       ctx.page.drawText("-", { x: cx - 2, y: bottom + 3, size: 8, font: ctx.font, color: MUTED });
     }
     const l = pdfSafe(d.label);
     ctx.page.drawText(l, { x: cx - ctx.font.widthOfTextAtSize(l, 8) / 2, y: bottom - 12, size: 8, font: ctx.font, color: MUTED });
   });
+  ctx.y = bottom - 22;
+}
+
+/** Linha da evolução em relação a uma base (tracejada), com o primeiro, o último e o maior valor escritos. */
+function trend(ctx: Ctx, data: Array<{ label: string; value: number | null }>, base: number): void {
+  const height = 96;
+  ensure(ctx, height + 40);
+  const top = ctx.y - 14;
+  const bottom = top - height;
+  const width = A4.w - 2 * M;
+  const slot = width / Math.max(1, data.length);
+  const values = data.flatMap((d) => d.value ?? []);
+  const [lo, hi] = [Math.min(base, ...values), Math.max(base, ...values)];
+  const room = Math.max(2, (hi - lo) * 0.12);
+  const yOf = (v: number) => bottom + ((v - lo + room) / (hi - lo + 2 * room)) * height;
+  const write = (value: string, x: number, y: number, color = INK) => ctx.page.drawText(pdfSafe(value), { x: x - ctx.font.widthOfTextAtSize(pdfSafe(value), 8) / 2, y, size: 8, font: ctx.font, color });
+  ctx.page.drawLine({ start: { x: M, y: bottom }, end: { x: M + width, y: bottom }, thickness: 0.7, color: LINE });
+  ctx.page.drawLine({ start: { x: M, y: yOf(base) }, end: { x: M + width, y: yOf(base) }, thickness: 0.8, color: MUTED, dashArray: [3, 3] });
+  const points = data.flatMap((d, i) => (d.value === null ? [] : [{ x: M + i * slot + slot / 2, y: yOf(d.value), value: d.value }]));
+  points.slice(1).forEach((p, i) => ctx.page.drawLine({ start: points[i]!, end: p, thickness: 1.6, color: ACCENT }));
+  const written = new Set([0, points.length - 1, points.findIndex((p) => p.value === hi)]);
+  points.forEach((p, i) => {
+    ctx.page.drawCircle({ x: p.x, y: p.y, size: 2.2, color: ACCENT });
+    if (written.has(i)) write(p.value.toLocaleString("pt-BR"), p.x, p.y + 5);
+  });
+  data.forEach((d, i) => write(d.label, M + i * slot + slot / 2, bottom - 12, MUTED));
   ctx.y = bottom - 22;
 }
 
@@ -132,16 +160,21 @@ function table(ctx: Ctx, header: string[], rows: string[][], widths: number[]): 
   ctx.y -= 4;
 }
 
-const delta = (cur: number | null, prev: number | null, unit = ""): string => {
+const caption = (ctx: Ctx, value: string) => {
+  ensure(ctx, 165); // título e gráfico sempre na mesma página
+  text(ctx, value, { size: 9, bold: true, color: MUTED });
+};
+
+const difference = (cur: number | null, prev: number | null, unit = ""): string => {
   if (cur === null || prev === null) return "";
   const d = Math.round((cur - prev) * 10) / 10;
   if (d === 0) return " (igual)";
   return ` (${d > 0 ? "+" : ""}${d.toLocaleString("pt-BR")}${unit})`;
 };
 
-export async function renderReportPdf(report: PeriodReport, person: { firstName: string; hydrationGoalMl: number; sleep: { min: number; max: number } }, generatedAt: string): Promise<Uint8Array> {
+export async function renderReportPdf(report: PeriodReport, person: { firstName: string; hydrationGoalMl: number; sleep: { min: number; max: number }; minor: boolean }, generatedAt: string): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  const title = report.period.kind === "mes" ? "Relatório mensal" : "Relatório semanal";
+  const { title } = PERIOD[report.period.kind];
   doc.setTitle(`PROJECT 2027 · ${title} · ${report.period.label}`);
   doc.setAuthor("PROJECT 2027");
   doc.setCreator("PROJECT 2027");
@@ -150,6 +183,9 @@ export async function renderReportPdf(report: PeriodReport, person: { firstName:
   const ctx: Ctx = { doc, page: doc.addPage([A4.w, A4.h]), y: A4.h - M, font: await doc.embedFont(StandardFonts.Helvetica), bold: await doc.embedFont(StandardFonts.HelveticaBold), pages: [] };
   ctx.pages.push(ctx.page);
   const { current: c, previous: p, period } = report;
+  // Conta nova: sem o período anterior no app, não há com o que comparar.
+  const delta: typeof difference = (...args) => (report.comparable ? difference(...args) : "");
+  const count = (v: number) => v.toLocaleString("pt-BR");
 
   // Cabeçalho.
   ctx.page.drawRectangle({ x: 0, y: A4.h - 92, width: A4.w, height: 92, color: rgb(0.02, 0.02, 0.03) });
@@ -170,43 +206,82 @@ export async function renderReportPdf(report: PeriodReport, person: { firstName:
   for (const h of highlights) text(ctx, `• ${h.text}`, { gap: 5 });
 
   heading(ctx, "Treino");
-  const weeks = Math.max(1, period.elapsedDays / 7);
+  const weeks = Math.max(1, report.daysUsed / 7);
   stats(ctx, [
     { label: "Treinos concluídos", value: `${c.sessionsDone}${c.sessionsPlanned ? ` de ${c.sessionsPlanned}` : ""}${delta(c.sessionsDone, p.sessionsDone)}` },
     { label: "Frequência semanal", value: `${(Math.round((c.sessionsDone / weeks) * 10) / 10).toLocaleString("pt-BR")} por semana` },
-    { label: "Séries concluídas", value: `${c.setsDone}${delta(c.setsDone, p.setsDone)}` },
-    { label: "Volume", value: `${c.volumeKg.toLocaleString("pt-BR")} kg` },
+    { label: "Séries concluídas", value: `${count(c.setsDone)}${delta(c.setsDone, p.setsDone)}` },
+    { label: "Repetições", value: `${count(report.repsDone)}${delta(report.repsDone, report.prevRepsDone)}` },
+    { label: "Volume", value: `${count(c.volumeKg)} kg` },
+    { label: "Séries previstas feitas", value: report.completion !== null ? `${report.completion}%` : "-" },
     { label: "Tempo de treino", value: c.trainingMinutes ? formatDuration(c.trainingMinutes) : "-" },
     { label: "Esforço médio", value: c.avgEffort !== null ? `${c.avgEffort.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}/10` : "-" },
   ]);
-  if (period.kind === "mes" && report.weekly.length > 0) {
-    ensure(ctx, 165); // título e gráfico sempre na mesma página
-    text(ctx, "Treinos por semana", { size: 9, bold: true, color: MUTED });
-    bars(ctx, report.weekly.map((w) => ({ label: formatDateShort(w.weekStart), value: w.sessions })), { max: Math.max(4, ...report.weekly.map((w) => w.sessions)), unit: "" });
+  const each = EACH[period.bucket];
+  const buckets = report.training.map((b) => ({ ...b, ahead: b.sessions === null }));
+  if (period.kind === "semana") {
+    const done = report.days.filter((d) => d.done).map((d) => `${weekdayShort(weekdayOf(d.date))} (${formatDateShort(d.date)})`);
+    if (done.length > 0) text(ctx, `Dias de treino: ${done.join(", ")}.`, { size: 9.5, color: MUTED });
+  } else {
+    caption(ctx, `Treinos ${each}`);
+    bars(ctx, buckets.map((b) => ({ label: b.label, value: b.sessions, ahead: b.ahead })), { max: Math.max(4, ...buckets.map((b) => b.sessions ?? 0)), unit: "" });
+    const favorite = favoriteDays(report.weekdays);
+    if (favorite) text(ctx, `Dias em que você mais treina: ${favorite}.`, { size: 9.5, color: MUTED });
+  }
+  if (report.repsDone > 0) {
+    caption(ctx, `Repetições ${each}`);
+    bars(ctx, buckets.map((b) => ({ label: b.label, value: b.ahead ? null : b.reps, ahead: b.ahead })), { max: Math.max(...buckets.map((b) => b.reps)), unit: "" });
   }
 
-  heading(ctx, "Evolução dos exercícios");
-  if (report.exercises.length === 0) text(ctx, "Nenhuma série com carga registrada neste período.", { color: MUTED });
+  heading(ctx, "Desempenho", 170);
+  const known = report.performance.filter((v) => v !== null).length;
+  if (report.changes.length === 0) {
+    text(ctx, period.kind === "semana" ? "Ainda não há exercícios em comum com a semana anterior para comparar." : "Nenhum exercício repetido em dois treinos neste período.", { color: MUTED });
+  } else {
+    if (report.changesFrom === "comeco-do-periodo" && known >= 3) {
+      caption(ctx, "Desempenho médio dos exercícios (100 = começo do período)");
+      trend(ctx, report.training.map((b, i) => ({ label: b.label, value: report.performance[i] ?? null })), 100);
+    }
+    text(ctx, report.changesFrom === "periodo-anterior" ? `Melhor marca de cada exercício, em relação à ${PERIOD[period.kind].before}` : "Melhor marca de cada exercício, do primeiro ao último treino do período", { size: 9, bold: true, color: MUTED });
+    table(
+      ctx,
+      ["Exercício", "Medida", "Mudança"],
+      report.changes.slice(0, 10).map((ch) => [ch.name, changeDetail(ch), `${ch.percent > 0 ? "+" : ""}${ch.percent.toLocaleString("pt-BR")}%`]),
+      [0.4, 0.46, 0.14],
+    );
+    text(ctx, "Cada exercício é comparado só com ele mesmo. Força estimada: cálculo aproximado a partir da carga e das repetições. Não faça testes de carga máxima sem a supervisão de um profissional.", { size: 8.5, color: MUTED });
+  }
+
+  heading(ctx, "Cargas e repetições por exercício");
+  if (report.exercises.length === 0) text(ctx, "Nenhuma série registrada neste período.", { color: MUTED });
   else
     table(
       ctx,
-      ["Exercício", "Séries", "Maior carga", "Força estimada", "Período anterior"],
-      report.exercises.map((e) => [e.name, String(e.sets), e.bestLoad !== null ? formatKg(e.bestLoad) : "-", e.bestE1rm !== null ? formatKg(e.bestE1rm) : "-", e.prevBestLoad !== null ? formatKg(e.prevBestLoad) : "-"]),
-      [0.4, 0.1, 0.16, 0.17, 0.17],
+      ["Exercício", "Séries", "Repetições", "Maior carga", "Força estimada", "Antes"],
+      report.exercises.map((e) => [
+        e.name,
+        String(e.sets),
+        e.reps > 0 ? count(e.reps) : "-",
+        e.bestLoad !== null ? formatKg(e.bestLoad) : "-",
+        e.bestE1rm !== null ? formatKg(e.bestE1rm) : "-",
+        e.prevBestLoad !== null ? formatKg(e.prevBestLoad) : "-",
+      ]),
+      [0.36, 0.09, 0.13, 0.14, 0.16, 0.12],
     );
 
-  heading(ctx, "Conquistas do período");
+  heading(ctx, "Conquistas do período", 60);
   stats(ctx, [
-    { label: "Dias ativos", value: `${report.activeDays} de ${period.elapsedDays}${delta(report.activeDays, report.prevActiveDays)}` },
+    { label: "Dias ativos", value: `${report.activeDays} de ${report.daysUsed}${delta(report.activeDays, report.prevActiveDays)}` },
     { label: "Recordes pessoais", value: String(report.records.length) },
-    { label: "Convites validados", value: String(report.invitesValidated) },
+    // O programa de convites é só para adultos.
+    ...(person.minor ? [] : [{ label: "Convites validados", value: String(report.invitesValidated) }]),
   ]);
   for (const r of report.records.slice(0, 12)) {
     const value = r.kind === "carga" ? formatKg(r.value) : r.kind === "tempo" ? `${r.value} s` : `${r.value} repetições`;
     text(ctx, `• ${formatDateShort(r.date)}: ${r.name}: ${value} (antes ${r.kind === "carga" ? formatKg(r.previous) : r.previous})`, { size: 9.5 });
   }
 
-  heading(ctx, "Recuperação e hábitos");
+  heading(ctx, "Recuperação e hábitos", 114);
   stats(ctx, [
     { label: "Sono médio", value: c.sleepAvgMin !== null ? formatDuration(c.sleepAvgMin) : "-" },
     { label: `Noites na faixa (${person.sleep.min}-${person.sleep.max} h)`, value: `${c.nightsInRange} de ${c.nightsLogged}` },
@@ -219,8 +294,7 @@ export async function renderReportPdf(report: PeriodReport, person: { firstName:
     { label: "Mobilidade", value: `${c.mobilityMinutes} min` },
   ]);
   if (period.kind === "semana" && report.sleepByDay.some((d) => d.hours !== null)) {
-    ensure(ctx, 165);
-    text(ctx, "Horas de sono por noite (faixa recomendada em destaque)", { size: 9, bold: true, color: MUTED });
+    caption(ctx, "Horas de sono por noite (faixa recomendada em destaque)");
     bars(ctx, report.sleepByDay.map((d) => ({ label: weekdayShort(weekdayOf(d.date)), value: d.hours })), { max: 12, unit: " h", band: { from: person.sleep.min, to: person.sleep.max } });
   }
 

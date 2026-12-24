@@ -2,7 +2,8 @@ import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
-export type Delta = { value: number; label: string; goodWhenUp?: boolean; format?: (v: number) => string };
+/** `neutral`: mostra a variação sem cor de bom ou ruim (ex.: volume de treino, em que mais nem sempre é melhor). */
+export type Delta = { value: number; label: string; goodWhenUp?: boolean; neutral?: boolean; format?: (v: number) => string };
 
 /** Indicador: rótulo, valor (dados reais) e variação opcional contra um período nomeado. */
 export function StatTile({
@@ -22,7 +23,7 @@ export function StatTile({
   className?: string;
   icon?: ReactNode;
 }) {
-  const good = delta ? (delta.value === 0 ? null : (delta.value > 0) === (delta.goodWhenUp ?? true)) : null;
+  const good = delta && !delta.neutral ? (delta.value === 0 ? null : (delta.value > 0) === (delta.goodWhenUp ?? true)) : null;
   const fmt = delta?.format ?? ((v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 1 }));
   return (
     <div className={cn("rounded-2xl border border-line bg-surface-2/60 p-4", className)}>

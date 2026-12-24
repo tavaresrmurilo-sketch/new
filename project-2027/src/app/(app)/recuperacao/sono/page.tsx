@@ -1,6 +1,6 @@
 import { Moon, Plus, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
-import { BarSeries } from "@/components/charts/lazy";
+import { BarSeries } from "@/components/charts/bar-series";
 import { StatTile } from "@/components/charts/stat-tile";
 import { SleepForm } from "@/components/features/sleep-form";
 import { Badge } from "@/components/ui/badge";
@@ -77,7 +77,7 @@ export default async function SleepPage() {
           delta={avg7 !== null && avgPrev7 !== null ? { value: Math.round(avg7 - avgPrev7), label: "vs. 7 noites anteriores", format: (v) => `${Math.abs(v)} min` } : null}
           hint={`${last7.length} de 7 noites registradas`}
         />
-        <StatTile label="Na faixa de 8–10 h" value={last14.filter((l) => inRange(l.durationMin)).length} unit={`/ ${last14.length}`} hint="últimas 14 noites registradas" />
+        <StatTile label={`Na faixa de ${sleep.min}–${sleep.max} h`} value={last14.filter((l) => inRange(l.durationMin)).length} unit={`/ ${last14.length}`} hint="últimas 14 noites registradas" />
         <StatTile label="Horário médio de dormir" value={bedAvg !== null ? minutesToTime(Math.round(bedAvg + 18 * 60) % (24 * 60)) : "—"} hint={bedSpread !== null ? `varia ±${Math.round(bedSpread)} min` : `planejado ${profile.sleepTime}`} />
         <StatTile label="Qualidade média" value={quality7 !== null ? quality7.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) : "—"} unit={quality7 !== null ? "/5" : undefined} hint="últimas 7 noites" />
       </div>

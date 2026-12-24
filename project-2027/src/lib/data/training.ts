@@ -1,7 +1,8 @@
 import "server-only";
-import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, lte, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { batchedByRange } from "./batch";
+import { e1rmSql, setTotals } from "./evolution";
 import {
   exercises,
   workoutPlanExercises,
@@ -14,7 +15,7 @@ import {
   type WorkoutSession,
   type WorkoutSet,
 } from "@/lib/db/schema";
-import { bestSet, estimatedOneRepMax, summarizeSets, type SessionSummary } from "@/lib/training/progress";
+import { summarizeSets, type SessionSummary } from "@/lib/training/progress";
 import type { HistorySession as ProgressionSession } from "@/lib/training/progression";
 import type { PreviousBest } from "@/lib/training/records";
 
@@ -136,37 +137,46 @@ export async function getSessionsBetween(userId: string, start: string, end: str
   return onlyDone ? doneSessionsByRange(userId, start, end) : loadSessionsBetween(userId, start, end, false);
 }
 
-async function loadSessionsBetween(userId: string, start: string, end: string, onlyDone: boolean): Promise<SessionListItem[]> {
-  const sessions = await db
-    .select()
-    .from(workoutSessions)
-    .where(
-      and(
-        eq(workoutSessions.userId, userId),
-        gte(workoutSessions.date, start),
-        lte(workoutSessions.date, end),
-        onlyDone ? eq(workoutSessions.status, "concluida") : undefined,
-      ),
-    )
-    .orderBy(desc(workoutSessions.date), desc(workoutSessions.startedAt));
-  if (sessions.length === 0) return [];
-  const sets = await db
-    .select()
+const NOTHING: SessionSummary = { completedSets: 0, totalReps: 0, volumeKg: 0, exercises: 0 };
+
+/** Resumo de cada treino, somado pelo banco (as séries não precisam vir uma a uma). */
+async function summariesOf(which: SQL | undefined): Promise<Map<string, SessionSummary>> {
+  const rows = await db
+    .select({
+      sessionId: workoutSets.sessionId,
+      ...setTotals,
+      exercises: sql<number>`count(distinct ${workoutSets.exerciseId}) filter (where ${workoutSets.completed})`.mapWith(Number),
+    })
     .from(workoutSets)
-    .where(inArray(workoutSets.sessionId, sessions.map((s) => s.id)));
-  return sessions.map((s) => ({ ...s, summary: summarizeSets(sets.filter((x) => x.sessionId === s.id)) }));
+    .innerJoin(workoutSessions, eq(workoutSessions.id, workoutSets.sessionId))
+    .where(which)
+    .groupBy(workoutSets.sessionId);
+  return new Map(rows.map((r) => [r.sessionId, { completedSets: r.sets, totalReps: r.reps, volumeKg: Math.round(r.volumeKg), exercises: r.exercises }]));
+}
+
+async function loadSessionsBetween(userId: string, start: string, end: string, onlyDone: boolean): Promise<SessionListItem[]> {
+  const which = and(
+    eq(workoutSessions.userId, userId),
+    gte(workoutSessions.date, start),
+    lte(workoutSessions.date, end),
+    onlyDone ? eq(workoutSessions.status, "concluida") : undefined,
+  );
+  const [sessions, summaries] = await Promise.all([
+    db.select().from(workoutSessions).where(which).orderBy(desc(workoutSessions.date), desc(workoutSessions.startedAt)),
+    summariesOf(which),
+  ]);
+  return sessions.map((s) => ({ ...s, summary: summaries.get(s.id) ?? NOTHING }));
 }
 
 export async function getRecentSessions(userId: string, limit = 20): Promise<SessionListItem[]> {
-  const sessions = await db
-    .select()
-    .from(workoutSessions)
-    .where(and(eq(workoutSessions.userId, userId), eq(workoutSessions.status, "concluida")))
-    .orderBy(desc(workoutSessions.date), desc(workoutSessions.startedAt))
-    .limit(limit);
-  if (sessions.length === 0) return [];
-  const sets = await db.select().from(workoutSets).where(inArray(workoutSets.sessionId, sessions.map((s) => s.id)));
-  return sessions.map((s) => ({ ...s, summary: summarizeSets(sets.filter((x) => x.sessionId === s.id)) }));
+  const which = and(eq(workoutSessions.userId, userId), eq(workoutSessions.status, "concluida"));
+  const order = [desc(workoutSessions.date), desc(workoutSessions.startedAt)];
+  const latest = db.select({ id: workoutSessions.id }).from(workoutSessions).where(which).orderBy(...order).limit(limit);
+  const [sessions, summaries] = await Promise.all([
+    db.select().from(workoutSessions).where(which).orderBy(...order).limit(limit),
+    summariesOf(inArray(workoutSets.sessionId, latest)),
+  ]);
+  return sessions.map((s) => ({ ...s, summary: summaries.get(s.id) ?? NOTHING }));
 }
 
 /** Última carga e repetições usadas em cada exercício (para sugerir a mesma carga na próxima vez). */
@@ -190,43 +200,13 @@ export async function getLastPerformance(userId: string, exerciseIds: string[]):
   return out;
 }
 
-export type ExerciseHistoryPoint = { date: string; sessionId: string; bestLoad: number; bestReps: number; e1rm: number; volume: number; sets: number };
-
-export async function getExerciseHistory(userId: string, exerciseId: string): Promise<ExerciseHistoryPoint[]> {
-  const rows = await db
-    .select({ sessionId: workoutSessions.id, date: workoutSessions.date, set: workoutSets })
-    .from(workoutSets)
-    .innerJoin(workoutSessions, eq(workoutSessions.id, workoutSets.sessionId))
-    .where(
-      and(
-        eq(workoutSessions.userId, userId),
-        eq(workoutSessions.status, "concluida"),
-        eq(workoutSets.exerciseId, exerciseId),
-        eq(workoutSets.completed, true),
-      ),
-    )
-    .orderBy(asc(workoutSessions.date));
-  const bySession = new Map<string, { date: string; sets: WorkoutSet[] }>();
-  for (const r of rows) {
-    const entry = bySession.get(r.sessionId) ?? { date: r.date, sets: [] };
-    entry.sets.push(r.set);
-    bySession.set(r.sessionId, entry);
-  }
-  const points: ExerciseHistoryPoint[] = [];
-  for (const [sessionId, { date, sets }] of bySession) {
-    const best = bestSet(sets);
-    const summary = summarizeSets(sets);
-    points.push({
-      date,
-      sessionId,
-      bestLoad: best?.loadKg ?? 0,
-      bestReps: best?.reps ?? Math.max(0, ...sets.map((s) => s.reps ?? 0)),
-      e1rm: best?.e1rm ?? 0,
-      volume: summary.volumeKg,
-      sets: summary.completedSets,
-    });
-  }
-  return points;
+/** Todos os treinos concluídos, do primeiro ao último: só a data e os recordes (as séries são somadas à parte). */
+export async function getDoneSessions(userId: string): Promise<Array<{ id: string; date: string; records: unknown }>> {
+  return db
+    .select({ id: workoutSessions.id, date: workoutSessions.date, records: workoutSessions.records })
+    .from(workoutSessions)
+    .where(and(eq(workoutSessions.userId, userId), eq(workoutSessions.status, "concluida")))
+    .orderBy(asc(workoutSessions.date), asc(workoutSessions.startedAt));
 }
 
 /** Exercícios que já têm séries concluídas (para a tela de evolução). */
@@ -247,22 +227,23 @@ export async function getLoggedExercises(userId: string): Promise<Array<{ id: st
   return rows;
 }
 
-/** Recordes de força: melhor 1RM estimado e maior carga por exercício. */
+/** Recordes de força: a série com o maior 1RM estimado de cada exercício (na primeira vez em que foi feita). */
 export async function getStrengthBests(userId: string): Promise<Array<{ exerciseId: string; name: string; bestLoad: number; reps: number; e1rm: number; date: string }>> {
   const rows = await db
-    .select({ exerciseId: workoutSets.exerciseId, name: exercises.name, loadKg: workoutSets.loadKg, reps: workoutSets.reps, date: workoutSessions.date })
+    .selectDistinctOn([workoutSets.exerciseId], {
+      exerciseId: workoutSets.exerciseId,
+      name: exercises.name,
+      bestLoad: sql<number>`${workoutSets.loadKg}`.mapWith(Number),
+      reps: sql<number>`${workoutSets.reps}`.mapWith(Number),
+      e1rm: sql<number>`${e1rmSql}`.mapWith(Number),
+      date: workoutSessions.date,
+    })
     .from(workoutSets)
     .innerJoin(workoutSessions, eq(workoutSessions.id, workoutSets.sessionId))
     .innerJoin(exercises, eq(exercises.id, workoutSets.exerciseId))
-    .where(and(eq(workoutSessions.userId, userId), eq(workoutSessions.status, "concluida"), eq(workoutSets.completed, true)));
-  const best = new Map<string, { exerciseId: string; name: string; bestLoad: number; reps: number; e1rm: number; date: string }>();
-  for (const r of rows) {
-    if (!r.loadKg || !r.reps) continue;
-    const e1rm = estimatedOneRepMax(r.loadKg, r.reps);
-    const current = best.get(r.exerciseId);
-    if (!current || e1rm > current.e1rm) best.set(r.exerciseId, { exerciseId: r.exerciseId, name: r.name, bestLoad: r.loadKg, reps: r.reps, e1rm, date: r.date });
-  }
-  return [...best.values()].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+    .where(and(eq(workoutSessions.userId, userId), eq(workoutSessions.status, "concluida"), eq(workoutSets.completed, true), gt(workoutSets.loadKg, 0), gt(workoutSets.reps, 0)))
+    .orderBy(workoutSets.exerciseId, sql`${e1rmSql} desc`, asc(workoutSessions.date), desc(workoutSets.loadKg));
+  return rows.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
 }
 
 export async function getExercisesByIds(userId: string, ids: string[]): Promise<Exercise[]> {

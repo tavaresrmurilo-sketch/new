@@ -1,4 +1,4 @@
-import { BarSeries } from "@/components/charts/lazy";
+import { BarSeries } from "@/components/charts/bar-series";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
