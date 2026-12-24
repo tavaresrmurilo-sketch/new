@@ -53,6 +53,52 @@ test.describe("Assistente (modo básico, sem chave de IA)", () => {
     await page.goto("/agenda/tarefas");
     await expect(page.getByText(/Estudar matemática/i).first()).toBeVisible();
   });
+
+  test("continua a conversa: próximo passo, troca do horário e nova tentativa depois de uma falha", async ({ page }) => {
+    await page.goto("/assistente");
+    const items = page.locator("ol[aria-live] > li");
+    const next = page.getByRole("group", { name: "Sugestões para continuar" });
+
+    await ask(page, "Qual é meu treino de hoje?");
+    await expect(next.getByRole("button").first()).toBeVisible();
+    const chip = await next.getByRole("button").first().innerText();
+    await next.getByRole("button").first().click();
+    await expect(items).toHaveCount(4);
+    await expect(items.nth(2)).toHaveText(chip);
+    await expect(items.last()).not.toContainText("Não entendi");
+
+    // "na verdade é às 16h": a proposta antiga aparece cancelada e só a nova espera confirmação.
+    const first = await ask(page, "criar tarefa revisar história amanhã às 15h");
+    await expect(first.getByRole("button", { name: "Confirmar" })).toBeVisible();
+    await expect(next).toHaveCount(0);
+    const position = (await items.count()) - 1;
+    const changed = await ask(page, "na verdade é às 16h");
+    await expect(changed).toContainText("16:00");
+    await expect(changed.getByRole("button", { name: "Confirmar" })).toBeVisible();
+    await expect(items.nth(position)).toContainText("Cancelado");
+    await expect(items.nth(position).getByRole("button", { name: "Confirmar" })).toHaveCount(0);
+    await changed.getByRole("button", { name: "Cancelar" }).click();
+    await expect(changed).toContainText("Cancelado");
+
+    // Sem internet: o aviso fica na conversa, com a mensagem pronta para reenviar.
+    const before = await items.count();
+    await page.route("**/api/assistant", (route) => route.abort());
+    const failed = await ask(page, "O que falta fazer hoje?");
+    await expect(failed).toContainText("Sem conexão com a internet");
+    const again = page.getByRole("button", { name: "Tentar de novo" });
+    await expect(again).toBeVisible();
+    await page.unroute("**/api/assistant");
+    await again.click();
+    await expect(again).toHaveCount(0);
+    await expect(page.locator("#assistant-input")).not.toHaveAttribute("placeholder", /^Respondendo/);
+    await expect(items).toHaveCount(before + 2);
+    await expect(items.last()).not.toContainText("Sem conexão");
+
+    // Ao reabrir, a conversa e as sugestões continuam lá.
+    await page.reload();
+    await expect(items).toHaveCount(before + 2);
+    await expect(next.getByRole("button").first()).toBeVisible();
+  });
 });
 
 test.describe("Assistente com IA real", () => {

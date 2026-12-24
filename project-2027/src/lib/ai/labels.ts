@@ -23,6 +23,8 @@ export const TOOL_LABEL: Record<string, string> = {
   propor_rotina_treino: "Preparando a rotina de treino",
   propor_lembretes: "Preparando os lembretes",
   propor_lembranca: "Preparando a lembrança",
+  propor_esquecer_lembranca: "Procurando a lembrança",
+  propor_gostos: "Preparando suas preferências",
 };
 
 export const ASSISTANT_SUGGESTIONS = [

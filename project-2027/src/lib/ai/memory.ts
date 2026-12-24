@@ -43,6 +43,23 @@ export async function addMemory(userId: string, text: string): Promise<"ok" | "d
   return "ok";
 }
 
+/** Troca uma lembrança por outra mais atual; se a antiga já não existe, guarda como nova. */
+export async function replaceMemory(userId: string, id: string, text: string): Promise<"ok" | "duplicate" | "full" | "invalid"> {
+  const content = cleanMemory(text);
+  if (content.length < 3) return "invalid";
+  const others = (await getMemories(userId)).filter((m) => m.id !== id);
+  if (others.some((m) => memoryKey(m.content) === memoryKey(content))) {
+    await deleteMemory(userId, id);
+    return "ok";
+  }
+  const updated = await db
+    .update(aiMemories)
+    .set({ content: sealFor(userId)(content), createdAt: new Date() })
+    .where(and(eq(aiMemories.id, id), eq(aiMemories.userId, userId)))
+    .returning({ id: aiMemories.id });
+  return updated.length > 0 ? "ok" : addMemory(userId, content);
+}
+
 export async function deleteMemory(userId: string, id: string): Promise<boolean> {
   const deleted = await db.delete(aiMemories).where(and(eq(aiMemories.id, id), eq(aiMemories.userId, userId))).returning({ id: aiMemories.id });
   return deleted.length > 0;

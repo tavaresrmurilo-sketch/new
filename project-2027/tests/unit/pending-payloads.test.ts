@@ -4,6 +4,9 @@ import { PAYLOADS } from "@/lib/ai/pending";
 describe("propostas do assistente (validadas de novo antes de executar)", () => {
   it("tarefa", () => {
     expect(PAYLOADS.tarefa.safeParse({ title: "Estudar", dueDate: "2026-12-06", dueTime: "15:00", priority: 2, category: "escola", notes: null }).success).toBe(true);
+    // Propostas criadas antes da repetição continuam válidas e não repetem.
+    expect(PAYLOADS.tarefa.parse({ title: "Estudar", dueDate: "2026-12-06", dueTime: "15:00", priority: 2, category: "escola", notes: null }).repeat).toBe("none");
+    expect(PAYLOADS.tarefa.safeParse({ title: "Estudar", dueDate: "2026-12-06", dueTime: null, priority: 2, category: "escola", notes: null, repeat: "yearly" }).success).toBe(false);
     expect(PAYLOADS.tarefa.safeParse({ title: "Estudar", dueDate: "06/12", dueTime: null, priority: 2, category: "escola", notes: null }).success).toBe(false);
     expect(PAYLOADS.tarefa.safeParse({ title: "E", dueDate: null, dueTime: null, priority: 2, category: "x", notes: null }).success).toBe(false);
   });

@@ -4,12 +4,13 @@ import { enableExternalAi, toggleFlag } from "@/app/admin/actions";
 import { POST as assistantPost } from "@/app/api/assistant/route";
 import { GET as diagnosticGet, POST as diagnosticPost } from "@/app/api/test/ia/route";
 import { assistantMode } from "@/lib/ai/engine";
+import { addMemory } from "@/lib/ai/memory";
 import { UsageMeter, quotaToday } from "@/lib/ai/quota";
 import { utcDay } from "@/lib/activity";
 import { addDays, zonedNow } from "@/lib/dates";
 import { openRow, sealFor } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
-import { aiConversations, aiPendingActions, aiUsage, apiUsage, events, profiles, users } from "@/lib/db/schema";
+import { aiConversations, aiMessages, aiPendingActions, aiUsage, apiUsage, events, profiles, users } from "@/lib/db/schema";
 import { resetFlagCache, setFlag } from "@/lib/flags";
 import { actAs, birthDateForAge, createUser, form, type TestUser, makeAdmin } from "./helpers";
 import { NextRequest } from "next/server";
@@ -168,6 +169,64 @@ describe("conversa pela Cloudflare (simulada)", () => {
     expect(usage!.neurons).toBeGreaterThanOrEqual(129);
     expect(usage!.neurons).toBeLessThanOrEqual(132);
     expect((await quotaToday()).global.used - before).toBe(usage!.neurons);
+  });
+
+  it("lembranças e propostas abertas são resolvidas no app; de uma conversa longa vai só um resumo, sem contatos nem identificadores", async () => {
+    configure();
+    await setFlag("ia_externa", true, admin.id);
+    resetFlagCache();
+    await consent(adult.id, "cloudflare");
+    actAs(adult);
+    const seal = sealFor(adult.id);
+    const [conv] = await db.insert(aiConversations).values({ userId: adult.id, title: seal("Conversa longa") }).returning({ id: aiConversations.id });
+    const start = Date.now() - 3_600_000;
+    const row = (n: number, role: "user" | "assistant", content: string) => ({ conversationId: conv!.id, userId: adult.id, role, content: seal(content), createdAt: new Date(start + n * 1000) });
+    const long = `Meu plano é correr a meia maratona de abril e queria um caminho seguro até lá, ligue no (11) 98765-4321 se precisar`;
+    await db.insert(aiMessages).values([
+      row(0, "user", long),
+      row(1, "assistant", "Boa meta! Vamos aos poucos."),
+      row(2, "user", "Meu contato é outra.pessoa@exemplo.com"),
+      row(3, "assistant", "Certo."),
+      ...Array.from({ length: 24 }, (_, i) => row(4 + i, i % 2 ? "assistant" : "user", i % 2 ? "Resposta." : `Pergunta ${i}`)),
+    ]);
+    const answerWith = (text: string) => () => sse([{ choices: [{ delta: { content: text }, finish_reason: "stop" }] }, { choices: [], usage: { prompt_tokens: 100, completion_tokens: 10 } }]);
+
+    script = [answerWith("Sim, a meia maratona de abril.")];
+    const reply = await ask("Explique por que o descanso importa para o meu plano", conv!.id);
+    expect(reply).toContain('"engine":"cloudflare"');
+    const sent = JSON.stringify(calls[0]!.body);
+    expect(sent).toContain("Antes, nesta mesma conversa");
+    expect(sent).toContain("meia maratona de abril");
+    expect(sent).not.toMatch(/98765|4321|outra\.pessoa|exemplo\.com/);
+    expect(sent).not.toContain(conv!.id);
+    expect(sent).not.toContain(adult.id);
+
+    // Proposta feita pela IA: "não, deixa pra lá" cancela no app, sem gastar outra chamada.
+    calls = [];
+    script = [
+      () => sse([{ choices: [{ delta: { tool_calls: [{ index: 0, id: "c1", type: "function", function: { name: "propor_tarefa", arguments: JSON.stringify({ titulo: "Comprar meias de corrida" }) } }] }, finish_reason: null }] }, { choices: [{ delta: {}, finish_reason: "tool_calls" }] }]),
+      answerWith("Preparei a tarefa. Confira e confirme no cartão."),
+    ];
+    const proposal = await ask("Anota pra eu comprar meias de corrida", conv!.id);
+    const id = /event: action\ndata: \{"id":"([0-9a-f-]{36})"/.exec(proposal)?.[1];
+    expect(id).toBeTruthy();
+    expect(calls).toHaveLength(2);
+    const dropped = await ask("não, deixa pra lá", conv!.id);
+    expect(dropped).toContain('"engine":"local"');
+    expect(dropped).toContain(`event: action_status\ndata: {"id":"${id}","status":"cancelada"}`);
+    expect(calls).toHaveLength(2);
+
+    // O que está na memória responde no app; o identificador da proposta nunca sai.
+    expect(await addMemory(adult.id, "Prefiro correr no parque aos sábados")).toBe("ok");
+    const memory = await ask("onde eu prefiro correr?", conv!.id);
+    expect(memory).toContain("parque");
+    expect(memory).toContain('"engine":"local"');
+    expect(calls).toHaveLength(2);
+    script = [answerWith("Certo.")];
+    await ask("Explique como a hidratação ajuda na corrida", conv!.id);
+    expect(calls).toHaveLength(3);
+    expect(JSON.stringify(calls[2]!.body)).not.toContain(id);
+    expect(JSON.stringify(calls[2]!.body)).not.toContain('"proposals"');
   });
 
   it("sem cota da pessoa, o modo básico responde com aviso e nada é enviado", async () => {

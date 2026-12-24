@@ -1,186 +1,127 @@
 import "server-only";
-import { addDays, formatDuration, minutesToTime, relativeDayLabel, timeToMinutes, weekdayOf } from "@/lib/dates";
+import { minutesToTime, timeToMinutes, weekdayLong, weekdayOf } from "@/lib/dates";
 import type { AssistantActionView } from "@/lib/db/schema";
-import { ageGroupOf, LEVEL_LABEL, placePhrase, sleepRange } from "@/lib/profile-options";
+import { LEVEL_LABEL, placePhrase } from "@/lib/profile-options";
 import { templateSetFor } from "@/lib/training/templates";
-import { runTool } from "./tools";
-import { findDate, findTime, normalizeMessage, parseWeekdays, type Span } from "./text-parse";
-import type { ToolContext } from "./types";
-import { combinedRoutineQuery, localSocialReply } from "./recall";
-
-export { findDate, findTime, normalizeMessage };
+import {
+  agenda,
+  bodyWeight,
+  call,
+  canEat,
+  countdown,
+  exerciseLoad,
+  exercisesFor,
+  explainExercise,
+  findEvent,
+  foodDiary,
+  foodFacts,
+  fridge,
+  fromIngredients,
+  guidance,
+  habitsToday,
+  help,
+  lastWorkout,
+  justTrained,
+  leftToday,
+  monthly,
+  nextWorkout,
+  openRecipe,
+  openTasks,
+  organizeDay,
+  profileInfo,
+  progress,
+  recovery,
+  screenInfo,
+  scheduleOf,
+  searchRecipes,
+  shopping,
+  skipWorkout,
+  sleepReport,
+  suggestMeal,
+  term,
+  todayInfo,
+  water,
+  weekly,
+  when,
+  workout,
+  type RecipeOut,
+} from "./answers";
+import { lastingText, matchBySubject, replacedMemory } from "./memory-match";
+import { findPastActions, findPastConversations } from "./past";
+import { ACTION_TTL_MS, cancelPendingAction, openPendingAction, PAYLOADS } from "./pending";
+import { formatActionRecall, formatSavedMemories, safeText } from "./recall";
+import { findDate, findDelay, findRepeat, findTime, findTimeRange, normalizeMessage, parseWeekdays, type Repeat, type Span } from "./text-parse";
+import { readThread } from "./thread";
+import type { ChatTurn, ToolContext } from "./types";
+import { cutSpans, understand, type Ask, type Thread } from "./understand";
 
 /**
- * Modo básico do assistente: funciona sem chave de IA. Reconhece as perguntas mais comuns,
- * consulta as mesmas ferramentas do modo com IA e monta a resposta com regras fixas.
+ * Modo básico do assistente: funciona sem chave de IA. `understand` descobre o que a pessoa pediu
+ * (com o contexto da conversa), as respostas vêm de `answers` e as propostas são montadas aqui.
  */
 
-type AgendaItemOut = { tipo: string; titulo: string; inicio: string | null; fim: string | null; diaInteiro?: boolean; feito?: boolean; local?: string };
-type AgendaDayOut = { data: string; dia: string; treino: { horario: string; ficha: string | null; feito: boolean } | null; descanso: string | null; itens: AgendaItemOut[]; tarefasSemHorario: string[] };
-type TaskOut = { titulo: string; data: string | null; hora: string | null; atrasada: boolean; prioridade: number; categoria: string };
-type WorkoutOut = {
-  data: string;
-  diaDeTreino: boolean;
-  horario: string | null;
-  duracaoMin: number | null;
-  descansoMarcado: { tipo: string; notas: string | null } | null;
-  proximoDiaDeTreino: string | null;
-  jaTreinou: boolean;
-  sessaoEmAndamento?: boolean;
-  ficha: { nome: string; orientacoes?: string; exercicios: Array<{ nome: string; series: number; repeticoes: string; cargaAlvoKg?: number; descansoSeg: number; ultimaVez?: { cargaKg: number | null; reps: number | null; data: string } }> } | null;
-  fichasAtivas: string[];
-};
-type MealOut = {
-  refeicao: string;
-  horario?: string;
-  diaDeTreino: boolean;
-  orientacao?: string;
-  jaPlanejadoParaEssaRefeicao: Array<{ titulo: string; status: string }>;
-  sugestoes: Array<{ receita_id: string; titulo: string; preparoMin: number; temTudoEmCasa: boolean; faltando: string[]; avisos?: string[] }>;
-  itensEmCasa: number;
-};
-type RecipesOut = { receitas: Array<{ receita_id: string; titulo: string; preparoMin: number; refeicoes: string[]; faltando: string[] }> };
-type PantryOut = { emCasa: Array<{ nome: string }>; listaDeCompras: Array<{ nome: string }> };
-type Summary = {
-  elapsedDays: number;
-  complete: boolean;
-  sessionsDone: number;
-  sessionsPlanned: number;
-  setsDone: number;
-  volumeKg: number;
-  avgEffort: number | null;
-  sleepAvgMin: number | null;
-  nightsLogged: number;
-  nightsInRange: number;
-  hydrationAvgMl: number | null;
-  hydrationDaysOnGoal: number;
-  hydrationDaysLogged: number;
-  readinessAvg: number | null;
-  painDays: number;
-  habitsDone: number;
-  habitsTarget: number;
-  tasksCompleted: number;
-  journalEntries: number;
-  mobilityMinutes: number;
-  restDays: number;
-};
-type WeeklyOut = { semanaAtual: Summary; semanaAnterior: Summary };
-type RecoveryOut = {
-  prontidao: { nota: number | null; nivel: string; dor: boolean; recomendacoes: string[]; temCheckinHoje: boolean; temSonoHoje: boolean };
-  sono7noites: Array<{ data: string; minutos: number; qualidade: number | null }>;
-  aguaHojeMl: number;
-  metaAguaMl: number;
-  sonoRecomendado?: string;
-  descansosPlanejados: Array<{ data: string; tipo: string }>;
-};
-type ProgressOut = {
-  semanas: Array<{ inicio: string; treinos: number; planejados: number; habitosPct: number | null; diasNaMetaDeAguaPct: number | null }>;
-  semanasSeguidasComTreino: number;
-  semanasAtivas: string;
-  metasAtivas: Array<{ meta: string; atual: number | null; alvo: number | null; unidade: string | null; prazo: string | null }>;
-  metasConcluidas: number;
-  marcasPessoais: Array<{ marca: string; valor: number; unidade: string; data: string }>;
-  forca: Array<{ exercicio: string; melhorCargaKg: number; reps: number; data: string }>;
+export type LocalReply = {
+  text: string;
+  actions: AssistantActionView[];
+  /** Propostas de antes que a conversa cancelou ou trocou. */
+  cancelled?: string[];
 };
 
-const SLOT_WORDS: Array<[RegExp, string]> = [
-  [/\bcafe da manha\b|\bdesjejum\b/, "cafe_da_manha"],
-  [/\blanche da manha\b/, "lanche_manha"],
-  [/\balmoc(o|ar)\b/, "almoco"],
-  [/\blanche da tarde\b/, "lanche_tarde"],
-  [/\bpre[- ]?treino\b/, "pre_treino"],
-  [/\bpos[- ]?treino\b/, "pos_treino"],
-  [/\bjant(a|ar)\b/, "jantar"],
-  [/\bceia\b/, "ceia"],
-];
+const say = (text: string): LocalReply => ({ text, actions: [] });
+const propose = (r: { action?: AssistantActionView; error?: string }, text: string, failed: string): LocalReply => (r.action ? { text, actions: [r.action] } : say(r.error ?? failed));
 
-/** "hoje", "amanhã", "sexta-feira (11/12)" ou "18/12". */
-function when(date: string, today: string): string {
-  const diff = Math.round((Date.parse(`${date}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000);
-  if (diff === 0) return "hoje";
-  if (diff === 1) return "amanhã";
-  if (diff > 1 && diff < 7) return `${relativeDayLabel(date, today).toLowerCase()} (${br(date)})`;
-  return br(date);
-}
-
-const fmt = (n: number, digits = 0) => n.toLocaleString("pt-BR", { maximumFractionDigits: digits, minimumFractionDigits: 0 });
-const br = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
-const hours = (min: number) => formatDuration(Math.round(min));
-
-async function call<T>(ctx: ToolContext, name: string, input: Record<string, unknown> = {}): Promise<{ data: T | null; action?: AssistantActionView; error?: string }> {
-  const outcome = await runTool(ctx, name, input);
-  if (outcome.isError) return { data: null, error: outcome.content };
-  try {
-    return { data: JSON.parse(outcome.content) as T, action: outcome.action };
-  } catch {
-    return { data: null, action: outcome.action };
-  }
-}
-
-function cutSpans(original: string, spans: Span[]): string {
-  const sorted = [...spans].sort((a, b) => b.start - a.start);
-  let out = original;
-  for (const s of sorted) out = `${out.slice(0, s.start)} ${out.slice(s.end)}`;
-  return out;
-}
+/* -------------------------------- Propostas -------------------------------- */
 
 function cleanTitle(text: string): string {
   let t = text.replace(/\s+/g, " ").trim();
-  t = t.replace(/^(de|para|pra|que|a|o|:|-|,)\s+/i, "").replace(/[\s,.;:!?-]+$/g, "").replace(/\b(por favor|pfv|pf)\b/gi, "").trim();
-  t = t.replace(/\s+(de|para|pra|no|na|as|às|em)$/i, "").trim();
+  t = t.replace(/^(?:(?:de|para|pra|pro|que|a|o|as|os|um|uma|eu|:|-|,)\s+)+/i, "").replace(/[\s,.;:!?-]+$/g, "").replace(/\b(por favor|pfv|pf)\b/gi, "").trim();
+  t = t.replace(/(?:\s+(?:de|para|pra|no|na|as|às|em|a|dia|e|que))+$/i, "").trim();
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
-const TASK_PREFIX =
-  /^(?:(?:oi|ola|ei)[,!\s]+)?(?:por favor,?\s*)?(?:voce pode\s+|pode\s+|quero\s+|preciso\s+)?(?:(?:cri(?:e|ar|a)|adicion(?:e|ar|a)|anot(?:e|ar|a)|coloc(?:e|ar|a)|agend(?:e|ar|a)|marc(?:e|ar|a)|bot(?:e|ar|a))\s+(?:uma\s+|a\s+)?(?:nova\s+)?(?:tarefa|lembrete)(?:\s+(?:de|para|pra|que))?|(?:me\s+)?lembr(?:e|ar|a)(?:-me)?(?:\s+(?:de|que))?|lembrete|tarefa)\s*:?\s*/;
-const EVENT_PREFIX =
-  /^(?:(?:oi|ola|ei)[,!\s]+)?(?:por favor,?\s*)?(?:voce pode\s+|pode\s+|quero\s+|preciso\s+)?(?:marc(?:e|ar|a)|agend(?:e|ar|a)|adicion(?:e|ar|a)|cri(?:e|ar|a)|coloc(?:e|ar|a)|bot(?:e|ar|a))\s+(?:um\s+|uma\s+|o\s+|a\s+)?(?:novo\s+)?(?:compromisso|evento)?(?:\s+(?:de|para|pra|na agenda|no calendario))?\s*:?\s*/;
-
-/* --------------------------------- Intents --------------------------------- */
-
-const has = (n: string, re: RegExp) => re.test(n);
-
-async function createTask(ctx: ToolContext, original: string, n: string): Promise<{ text: string; actions: AssistantActionView[] }> {
-  const prefix = TASK_PREFIX.exec(n);
-  const spans: Span[] = prefix ? [{ start: 0, end: prefix[0].length }] : [];
-  const date = findDate(n, ctx.today);
-  const time = findTime(n);
-  if (date) spans.push(date.span);
-  if (time) spans.push(time.span);
+/** Título, dia e horário de um pedido em texto livre. */
+function readRequest(ctx: ToolContext, text: string): { title: string; date: string | null; start: string | null; end: string | null; urgent: boolean; repeat: Repeat | null; n: string } {
+  const original = text.normalize("NFC");
+  const n = normalizeMessage(original);
+  const delay = findDelay(n);
+  const at = delay && { minutes: (ctx.now.minutes + delay.minutes) % (24 * 60), days: Math.floor((ctx.now.minutes + delay.minutes) / (24 * 60)) };
+  const date = at ? { date: at.days ? findDate("amanha", ctx.today)!.date : ctx.today, span: delay.span } : findDate(n, ctx.today);
+  const range = at ? null : findTimeRange(n);
+  const time = at ? { time: minutesToTime(at.minutes), span: delay.span } : range ? null : findTime(n);
   const urgent = /\b(urgente|importante|prioridade alta)\b/.exec(n);
-  if (urgent) spans.push({ start: urgent.index, end: urgent.index + urgent[0].length });
-  const source = original.length === n.length ? original : n;
-  const title = cleanTitle(cutSpans(source, spans));
-  if (title.length < 2) {
-    return { text: "Qual é a tarefa? Escreva, por exemplo: **criar tarefa preparar as marmitas amanhã às 15h**.", actions: [] };
-  }
-  const input: Record<string, unknown> = { titulo: title.slice(0, 160), prioridade: urgent ? 1 : 2 };
-  if (date) input.data = date.date;
-  if (date && time) input.hora = time.time;
-  if (/\b(escola|faculdade|prova|trabalho escolar|licao|estudar|dever de casa)\b/.test(n)) input.categoria = "estudos";
-  else if (/\b(treino|academia|alongamento|mobilidade|caminhada|corrida)\b/.test(n)) input.categoria = "treino";
-  else if (/\b(mercado|compras|cozinhar|marmita|refeicao)\b/.test(n)) input.categoria = "alimentacao";
-  const r = await call<unknown>(ctx, "propor_tarefa", input);
-  if (!r.action) return { text: r.error ?? "Não consegui preparar essa tarefa.", actions: [] };
-  const whenText = date ? ` para **${when(date.date, ctx.today)}**${time ? ` às **${time.time}**` : ""}` : "";
-  return {
-    text: `Preparei a tarefa **${title}**${whenText}. Confira e toque em **Confirmar** para criar.${!date ? "\n\nSem data, ela fica na lista de tarefas. Para definir, diga por exemplo “amanhã às 15h”." : ""}`,
-    actions: [r.action],
-  };
+  const repeat = findRepeat(n);
+  const spans: Span[] = [repeat?.span, date?.span, range?.span, at ? undefined : time?.span, urgent ? { start: urgent.index, end: urgent.index + urgent[0].length } : undefined].filter((s): s is Span => Boolean(s));
+  return { title: cleanTitle(cutSpans(original.length === n.length ? original : n, spans)), date: date?.date ?? null, start: range?.start ?? time?.time ?? null, end: range?.end ?? null, urgent: Boolean(urgent), repeat: repeat?.repeat ?? null, n };
 }
 
-async function createEvent(ctx: ToolContext, original: string, n: string): Promise<{ text: string; actions: AssistantActionView[] }> {
-  const prefix = EVENT_PREFIX.exec(n);
-  const spans: Span[] = prefix ? [{ start: 0, end: prefix[0].length }] : [];
-  const date = findDate(n, ctx.today);
-  const time = findTime(n);
-  if (!date) return { text: "Para qual dia? Escreva, por exemplo: **marcar consulta no dentista dia 10/12 às 14h**.", actions: [] };
-  spans.push(date.span);
-  if (time) spans.push(time.span);
-  const source = original.length === n.length ? original : n;
-  const title = cleanTitle(cutSpans(source, spans));
-  if (title.length < 2) return { text: "Qual é o compromisso? Escreva, por exemplo: **marcar aula de inglês sexta às 10h**.", actions: [] };
-  const category = /\b(consulta|dentista|medic|fisioterap|nutricionista|exame)\w*/.test(n)
+async function createTask(ctx: ToolContext, text: string): Promise<LocalReply> {
+  const { title, date: day, start, urgent, repeat, n } = readRequest(ctx, text);
+  if (title.length < 2 && text) return say(`O que devo lembrar? Escreva só a tarefa: eu junto com “${text.replace(/[.!?]+$/, "")}”.`);
+  if (title.length < 2) return say("Qual é a tarefa? Pode escrever só o que é e quando, por exemplo: **preparar as marmitas amanhã às 15h**.");
+  // Só o horário (ou "todo dia"): começa hoje, ou amanhã se já passou.
+  const date = day ?? (repeat && !start ? ctx.today : start ? (timeToMinutes(start) > ctx.now.minutes ? ctx.today : findDate("amanha", ctx.today)!.date) : null);
+  const category = /\b(escola|faculdade|prova|trabalho escolar|licao|estudar|dever de casa)\b/.test(n)
+    ? "estudos"
+    : /\b(treino|academia|alongamento|mobilidade|caminhada|corrida)\b/.test(n)
+      ? "treino"
+      : /\b(mercado|compras|cozinhar|marmita|refeicao)\b/.test(n)
+        ? "alimentacao"
+        : undefined;
+  const r = await call(ctx, "propor_tarefa", { titulo: title.slice(0, 160), prioridade: urgent ? 1 : 2, ...(date ? { data: date } : {}), ...(date && start ? { hora: start } : {}), ...(date && repeat ? { repetir: repeat } : {}), ...(category ? { categoria: category } : {}) });
+  const whenText = date ? ` para **${when(date, ctx.today)}**${start ? ` às **${start}**` : ""}${repeat ? `, repetindo **${{ todo_dia: "todo dia", toda_semana: "toda semana", todo_mes: "todo mês" }[repeat]}**` : ""}` : "";
+  return propose(
+    r,
+    `Preparei a tarefa **${title}**${whenText}. Confira e toque em **Confirmar** para criar.${date ? "" : "\n\nSem data, ela fica na lista de tarefas. Se quiser um dia, diga por exemplo “amanhã às 15h”."}`,
+    "Não consegui preparar essa tarefa.",
+  );
+}
+
+async function createEvent(ctx: ToolContext, text: string, missing: Extract<Ask, { do: "criar-compromisso" }>["missing"]): Promise<LocalReply> {
+  if (missing === "um-dia") return say("Para agendar um treino avulso, informe um dia por vez. Assim não altero sua rotina semanal por engano.");
+  const { title, date, start, end: givenEnd, n } = readRequest(ctx, text);
+  if (title.length < 2) return say("Qual é o compromisso? Escreva, por exemplo: **aula de inglês sexta às 10h**.");
+  if (!date) return say(`Para qual dia? Escreva, por exemplo: **${start ? "amanhã" : "amanhã às 14h"}**. Eu completo com **${title}**.`);
+  const category = /\b(consulta|dentista|medic|fisioterap|nutricionista|exame|vacina|terapia|psicolog)\w*/.test(n)
     ? "saude"
     : /\b(aula|prova|escola|colegio|faculdade|curso)\b/.test(n)
       ? "estudos"
@@ -189,446 +130,99 @@ async function createEvent(ctx: ToolContext, original: string, n: string): Promi
         : /\b(familia|aniversario|almoco de familia)\b/.test(n)
           ? "familia"
           : "pessoal";
-  const input: Record<string, unknown> = { titulo: title.slice(0, 120), data: date.date, categoria: category };
-  if (time) {
-    input.inicio = time.time;
-    input.fim = minutesToTime(Math.min(23 * 60 + 59, timeToMinutes(time.time) + 60));
-  }
-  const r = await call<unknown>(ctx, "propor_compromisso", input);
-  if (!r.action) return { text: r.error ?? "Não consegui preparar esse compromisso.", actions: [] };
-  return {
-    text: `Preparei **${title}** para **${when(date.date, ctx.today)}**${time ? ` das **${time.time}** às **${input.fim}**` : ", dia inteiro"}. Confira e toque em **Confirmar** para adicionar à agenda.`,
-    actions: [r.action],
-  };
+  const end = start ? (givenEnd ?? minutesToTime(Math.min(23 * 60 + 59, timeToMinutes(start) + 60))) : null;
+  const r = await call(ctx, "propor_compromisso", { titulo: title.slice(0, 120), data: date, categoria: category, ...(start ? { inicio: start, fim: end } : {}) });
+  return propose(r, `Preparei **${title}** para **${when(date, ctx.today)}**${start ? ` das **${start}** às **${end}**` : ", dia inteiro"}. Confira e toque em **Confirmar** para adicionar à agenda.`, "Não consegui preparar esse compromisso.");
 }
 
-async function createRest(ctx: ToolContext, n: string): Promise<{ text: string; actions: AssistantActionView[] }> {
-  const date = findDate(n, ctx.today)?.date ?? ctx.today;
-  const type = /\bativo\b/.test(n) ? "ativo" : "total";
-  const r = await call<unknown>(ctx, "propor_descanso", { data: date, tipo: type });
-  if (!r.action) return { text: r.error ?? "Não consegui preparar o descanso.", actions: [] };
+async function createRest(ctx: ToolContext, date: string, type: "total" | "ativo"): Promise<LocalReply> {
+  const r = await call(ctx, "propor_descanso", { data: date, tipo: type });
   const gym = ctx.profile.gymDays.includes(weekdayOf(date));
-  return {
-    text: `Preparei um **descanso ${type}** para **${when(date, ctx.today)}**.${gym ? " É dia de treino: o treino sai da agenda desse dia." : ""} Confirme para marcar.${type === "ativo" ? "\n\nDescanso ativo: atividade leve, como caminhada ou [mobilidade](/recuperacao/mobilidade)." : ""}`,
-    actions: [r.action],
-  };
+  return propose(
+    r,
+    `Preparei um **descanso ${type}** para **${when(date, ctx.today)}**.${gym ? " É dia de treino: o treino sai da agenda desse dia." : ""} Confirme para marcar.${type === "ativo" ? "\n\nDescanso ativo: atividade leve, como caminhada ou [mobilidade](/recuperacao/mobilidade)." : ""}`,
+    "Não consegui preparar o descanso.",
+  );
 }
 
-function mealBlock(out: MealOut): string {
-  const lines: string[] = [];
-  lines.push(`**${out.refeicao}**${out.horario ? ` · ${out.horario}` : ""}${out.diaDeTreino ? " · dia de treino" : ""}`);
-  if (out.jaPlanejadoParaEssaRefeicao.length) {
-    lines.push(`Você já planejou: ${out.jaPlanejadoParaEssaRefeicao.map((m) => `**${m.titulo}**${m.status === "feita" ? " (feita)" : ""}`).join(", ")}.`);
-  }
-  if (out.orientacao) lines.push(out.orientacao);
-  if (out.sugestoes.length === 0) {
-    lines.push("Não encontrei receitas compatíveis com os filtros. Veja todas em [Receitas](/nutricao/receitas).");
+/** Refaz uma proposta aberta com outro dia ou horário e cancela a antiga. */
+async function changeProposal(ctx: ToolContext, id: string, date: string | null, time: string | null): Promise<LocalReply> {
+  const open = await openPendingAction(ctx.userId, id);
+  if (!open) return say("Essa proposta já foi resolvida. Peça de novo com o novo dia ou horário e eu preparo.");
+  const soon = (t: string) => (timeToMinutes(t) > ctx.now.minutes ? ctx.today : findDate("amanha", ctx.today)!.date);
+  let r: Awaited<ReturnType<typeof call>>;
+  let what: string;
+  if (open.type === "tarefa") {
+    const p = PAYLOADS.tarefa.parse(open.payload);
+    const newTime = time ?? p.dueTime;
+    const newDate = date ?? p.dueDate ?? (newTime ? soon(newTime) : null);
+    what = `**${p.title}**${newDate ? ` para **${when(newDate, ctx.today)}**${newTime ? ` às **${newTime}**` : ""}` : ""}`;
+    r = await call(ctx, "propor_tarefa", { titulo: p.title, prioridade: p.priority, categoria: p.category, ...(newDate ? { data: newDate } : {}), ...(newTime ? { hora: newTime } : {}), ...(p.repeat !== "none" ? { repetir: ({ daily: "todo_dia", weekly: "toda_semana", monthly: "todo_mes" } as const)[p.repeat] } : {}), ...(p.notes ? { observacoes: p.notes } : {}) });
+  } else if (open.type === "compromisso") {
+    const p = PAYLOADS.compromisso.parse(open.payload);
+    const start = time ?? p.startTime;
+    // Mantém a duração que já estava na proposta.
+    const length = p.startTime && p.endTime ? timeToMinutes(p.endTime) - timeToMinutes(p.startTime) : 60;
+    const end = start ? minutesToTime(Math.min(23 * 60 + 59, timeToMinutes(start) + length)) : null;
+    const newDate = date ?? p.date;
+    what = `**${p.title}** para **${when(newDate, ctx.today)}**${start ? ` das **${start}** às **${end}**` : ", dia inteiro"}`;
+    r = await call(ctx, "propor_compromisso", { titulo: p.title, data: newDate, categoria: p.category, ...(start ? { inicio: start, fim: end } : {}), ...(p.location ? { local: p.location } : {}), ...(p.notes ? { observacoes: p.notes } : {}) });
+  } else if (open.type === "descanso" && date) {
+    const p = PAYLOADS.descanso.parse(open.payload);
+    what = `**descanso ${p.type}** para **${when(date, ctx.today)}**`;
+    r = await call(ctx, "propor_descanso", { data: date, tipo: p.type, ...(p.notes ? { observacoes: p.notes } : {}) });
+  } else if (open.type === "refeicao" && date) {
+    const p = PAYLOADS.refeicao.parse(open.payload);
+    what = `a refeição para **${when(date, ctx.today)}**`;
+    r = await call(ctx, "propor_refeicao", { data: date, refeicao: p.slot, ...(p.recipeId ? { receita_id: p.recipeId } : { titulo: p.title }), ...(p.notes ? { observacoes: p.notes } : {}) });
   } else {
-    lines.push("");
-    for (const s of out.sugestoes.slice(0, 4)) {
-      const status = s.temTudoEmCasa ? "tem tudo em casa" : `falta ${s.faltando.slice(0, 3).join(", ")}${s.faltando.length > 3 ? "…" : ""}`;
-      lines.push(`- [${s.titulo}](/nutricao/receitas/${s.receita_id}) · ${s.preparoMin} min · ${status}${s.avisos?.length ? ` · ${s.avisos[0]}` : ""}`);
-    }
+    return say("Não consigo mudar o horário dessa proposta. Cancele no cartão e peça de novo com os dados certos.");
   }
-  if (out.itensEmCasa === 0) lines.push("\nCadastre o que tem em casa na [Geladeira](/nutricao/geladeira) para eu priorizar o que dá para fazer agora.");
-  return lines.join("\n");
+  if (!r.action) return say(r.error ?? "Não consegui trocar a proposta. A anterior continua como estava.");
+  // Só cancela a antiga depois que a nova existe: nunca fica sem nenhuma.
+  const cancelled = await cancelPendingAction(ctx.userId, id);
+  return { text: `Troquei: ${what}. Confira e toque em **Confirmar**. A proposta anterior foi cancelada.`, actions: [r.action], cancelled: cancelled ? [id] : [] };
 }
 
-async function suggestMeal(ctx: ToolContext, n: string): Promise<string> {
-  const slot = SLOT_WORDS.find(([re]) => re.test(n))?.[1];
-  const date = findDate(n, ctx.today)?.date;
-  const quick = /\b(rapid|pratic|facil)/.test(n);
-  const input: Record<string, unknown> = {};
-  if (slot) input.refeicao = slot;
-  if (date) input.data = date;
-  if (quick) input.tempo_max_min = 15;
-  const r = await call<MealOut>(ctx, "sugerir_refeicoes", input);
-  if (!r.data) return r.error ?? "Não consegui buscar sugestões agora.";
-  const intro = slot || date ? "Sugestões para essa refeição, já sem os itens que você não pode comer:" : `Agora é hora de **${r.data.refeicao.toLowerCase()}**. Sugestões já sem os itens que você não pode comer:`;
-  return `${intro}\n\n${mealBlock(r.data)}\n\nComida suficiente e variada dá energia para o dia e para o treino. Se tiver fome, coma.`;
+async function dropProposals(ctx: ToolContext, ids: string[]): Promise<LocalReply> {
+  const cancelled: string[] = [];
+  for (const id of ids) if (await cancelPendingAction(ctx.userId, id)) cancelled.push(id);
+  return { ...say(cancelled.length ? "Proposta cancelada. Nada foi alterado." : "Essa proposta já tinha sido resolvida ou cancelada."), cancelled };
 }
 
-function extractIngredientList(original: string, n: string): string[] {
-  const m = /\b(?:tenho|temos|sobrou|sobraram|com)\s+(.+)$/.exec(n) ?? /ingredientes?\s*:\s*(.+)$/.exec(n);
-  if (!m) return [];
-  const start = m.index + m[0].length - m[1].length;
-  const raw = (original.length === n.length ? original : n).slice(start);
-  if (/^(os|as)?\s*(ingredientes|itens|coisas)\s+(disponiveis|que tenho|em casa|da geladeira)/.test(normalizeMessage(raw.trim()))) return [];
-  return raw
-    .replace(/[?.!]+$/g, "")
-    .split(/,|;|\s+e\s+|\n/)
-    .map((s) => s.replace(/^(um|uma|uns|umas|o|a|os|as|de|do|da|algum|alguns|pouco de|meio)\s+/i, "").trim())
-    .filter((s) => s.length >= 2 && s.length <= 60)
-    .slice(0, 30);
-}
-
-async function fromIngredients(ctx: ToolContext, original: string, n: string): Promise<string> {
-  let list = extractIngredientList(original, n);
-  let usingPantry = false;
-  if (list.length === 0) {
-    const pantry = await call<PantryOut>(ctx, "ver_geladeira");
-    list = pantry.data?.emCasa.map((p) => p.nome) ?? [];
-    usingPantry = true;
-    if (list.length === 0) {
-      return "Sua geladeira no app está vazia. Cadastre os itens na [Geladeira](/nutricao/geladeira) ou me diga o que tem, por exemplo: **o que posso fazer com ovo, tomate e pão?**";
-    }
-  }
-  const slot = SLOT_WORDS.find(([re]) => re.test(n))?.[1];
-  const r = await call<RecipesOut>(ctx, "receitas_com_ingredientes", { ingredientes: list, ...(slot ? { refeicao: slot } : {}) });
-  if (!r.data) return r.error ?? "Não consegui buscar receitas agora.";
-  if (r.data.receitas.length === 0) return "Não encontrei receitas do app com esses ingredientes que respeitem suas restrições. Veja a lista completa em [Receitas](/nutricao/receitas).";
-  const ready = r.data.receitas.filter((x) => x.faltando.length === 0);
-  const lines = [
-    usingPantry ? `Com os **${list.length} itens** cadastrados na sua geladeira:` : `Com ${list.slice(0, 6).join(", ")}${list.length > 6 ? "…" : ""}:`,
-    "",
-    ...r.data.receitas.slice(0, 5).map((x) => `- [${x.titulo}](/nutricao/receitas/${x.receita_id}) · ${x.preparoMin} min · ${x.refeicoes.slice(0, 2).join(", ")} · ${x.faltando.length === 0 ? "**dá para fazer agora**" : `falta ${x.faltando.slice(0, 3).join(", ")}`}`),
-  ];
-  if (ready.length === 0) lines.push("", "Nenhuma fica completa só com isso; as primeiras são as que menos faltam. Itens básicos (sal, óleo, água) contam como disponíveis.");
-  lines.push("", "Abra a receita para ver o passo a passo e as substituições.");
-  return lines.join("\n");
-}
-
-async function workout(ctx: ToolContext, n: string): Promise<string> {
-  const date = findDate(n, ctx.today)?.date ?? ctx.today;
-  const r = await call<WorkoutOut>(ctx, "ver_treino_do_dia", { data: date });
-  const w = r.data;
-  if (!w) return r.error ?? "Não consegui consultar o treino agora.";
-  const label = relativeDayLabel(date, ctx.today).toLowerCase();
-  if (w.descansoMarcado) {
-    return `${capitalizeFirst(label)} está marcado como **descanso ${w.descansoMarcado.tipo}**${w.descansoMarcado.notas ? ` (${w.descansoMarcado.notas})` : ""}.${w.proximoDiaDeTreino ? `\n\nPróximo treino: **${when(w.proximoDiaDeTreino, ctx.today)}**.` : ""}`;
-  }
-  if (!w.diaDeTreino) {
-    return `${capitalizeFirst(label)} não é dia de treino.${w.proximoDiaDeTreino ? ` O próximo é **${when(w.proximoDiaDeTreino, ctx.today)}**, às ${ctx.profile.gymTime}.` : ""}`;
-  }
-  if (w.jaTreinou) return `Treino de ${label} **já registrado**. Boa! Veja os detalhes no [histórico](/treino/historico). Agora é hora de recuperar: refeição pós-treino, água e sono.`;
-  if (!w.ficha) {
-    return `${capitalizeFirst(label)} é dia de treino (${w.horario}), mas nenhuma ficha ativa está marcada para este dia da semana.${w.fichasAtivas.length ? ` Fichas ativas: ${w.fichasAtivas.join(", ")}.` : ""} Ajuste em [Fichas](/treino/fichas).`;
-  }
-  const lines = [`**${w.ficha.nome}** · ${label} às ${w.horario} · cerca de ${w.duracaoMin} min${w.sessaoEmAndamento ? " · **sessão em andamento**" : ""}`];
-  if (w.ficha.orientacoes) lines.push(w.ficha.orientacoes);
-  lines.push("");
-  w.ficha.exercicios.forEach((e, i) => {
-    const target = e.cargaAlvoKg ? ` · alvo ${fmt(e.cargaAlvoKg, 1)} kg` : "";
-    const last = e.ultimaVez && e.ultimaVez.cargaKg !== null ? ` · última: ${fmt(e.ultimaVez.cargaKg, 1)} kg × ${e.ultimaVez.reps ?? "?"}` : "";
-    lines.push(`${i + 1}. **${e.nome}** · ${e.series} × ${e.repeticoes}${target}${last} · descanso ${e.descansoSeg}s`);
-  });
-  lines.push("", `Aqueça antes, priorize a técnica e aumente a carga aos poucos. Sentiu dor? Pare o exercício. ${date === ctx.today ? "[Começar o treino](/treino)" : ""}`.trim());
-  return lines.join("\n");
-}
-
-const capitalizeFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-
-function itemLine(i: AgendaItemOut): string {
-  const time = i.diaInteiro || !i.inicio ? "Dia todo" : `${i.inicio}${i.fim ? `–${i.fim}` : ""}`;
-  return `- **${time}** · ${i.titulo}${i.local ? ` (${i.local})` : ""}${i.feito ? " ✓" : ""}`;
-}
-
-async function agenda(ctx: ToolContext, n: string): Promise<string> {
-  const week = /\bsemana\b/.test(n);
-  const date = findDate(n, ctx.today)?.date ?? ctx.today;
-  const end = week ? addDays(date, 6) : date;
-  const r = await call<{ dias: AgendaDayOut[] }>(ctx, "ver_agenda", { inicio: date, fim: end });
-  if (!r.data) return r.error ?? "Não consegui consultar a agenda agora.";
-  const lines: string[] = [];
-  for (const day of r.data.dias) {
-    // Na visão da semana, mostra só compromissos, treinos e tarefas (sem a rotina fixa).
-    const items = day.itens.filter((i) => (week ? !["refeicao", "sono"].includes(i.tipo) : i.tipo !== "sono"));
-    const commitments = day.itens.filter((i) => ["evento", "google", "tarefa"].includes(i.tipo));
-    if (week && items.length === 0 && day.tarefasSemHorario.length === 0) continue;
-    lines.push(`**${relativeDayLabel(day.data, ctx.today)}** · ${br(day.data)}${day.descanso ? ` · descanso ${day.descanso}` : ""}`);
-    if (items.length === 0) lines.push("- Nada marcado.");
-    for (const i of items) lines.push(itemLine(i));
-    if (day.tarefasSemHorario.length) lines.push(`- Tarefas do dia: ${day.tarefasSemHorario.join(", ")}`);
-    if (!week && commitments.length === 0) lines.push("", "Nenhum compromisso além da rotina.");
-    lines.push("");
-  }
-  if (lines.length === 0) return "Nenhum compromisso nos próximos 7 dias. Adicione na [Agenda](/agenda) ou me peça, por exemplo: **marcar dentista dia 15/12 às 14h**.";
-  lines.push(`Veja tudo na [Agenda](/agenda).`);
-  return lines.join("\n").trim();
-}
-
-async function organizeDay(ctx: ToolContext): Promise<string> {
-  const [ag, tk] = await Promise.all([call<{ dias: AgendaDayOut[] }>(ctx, "ver_agenda", { inicio: ctx.today, fim: ctx.today }), call<{ tarefas: TaskOut[] }>(ctx, "ver_tarefas")]);
-  const day = ag.data?.dias[0];
-  if (!day) return "Não consegui consultar sua agenda agora.";
-  const wake = timeToMinutes(ctx.profile.wakeTime);
-  const sleep = timeToMinutes(ctx.profile.sleepTime);
-  const dayEnd = sleep > wake ? sleep : 24 * 60 - 1;
-  const nowMin = Math.max(wake, Math.ceil(ctx.now.minutes / 15) * 15);
-  const busy: Array<{ s: number; e: number }> = [];
-  for (const i of day.itens) {
-    if (!i.inicio || i.diaInteiro || i.tipo === "sono") continue;
-    const s = timeToMinutes(i.inicio);
-    const fallback = i.tipo === "refeicao" ? 30 : i.tipo === "treino" ? (ctx.profile.gymDurationMin ?? 75) + 30 : 45;
-    const e = i.fim ? timeToMinutes(i.fim) : s + fallback;
-    busy.push({ s, e: Math.max(e, s + 15) });
-  }
-  busy.sort((a, b) => a.s - b.s);
-  const free: Array<{ s: number; e: number }> = [];
-  let cursor = nowMin;
-  for (const b of busy) {
-    if (b.s - cursor >= 30) free.push({ s: cursor, e: b.s });
-    cursor = Math.max(cursor, b.e);
-  }
-  if (dayEnd - 60 - cursor >= 30) free.push({ s: cursor, e: dayEnd - 60 });
-
-  const tasks = (tk.data?.tarefas ?? [])
-    .filter((t) => !t.hora && (t.atrasada || t.data === ctx.today || (!t.data && t.prioridade === 1)))
-    .sort((a, b) => Number(b.atrasada) - Number(a.atrasada) || a.prioridade - b.prioridade)
-    .slice(0, 6);
-  const suggestions: Array<{ s: number; title: string; late: boolean }> = [];
-  const windows = free.map((f) => ({ ...f }));
-  for (const t of tasks) {
-    const w = windows.find((x) => x.e - x.s >= 30);
-    if (!w) break;
-    suggestions.push({ s: w.s, title: t.titulo, late: t.atrasada });
-    w.s += 45;
-  }
-
-  const timeline: Array<{ s: number; line: string }> = [];
-  for (const i of day.itens) {
-    if (!i.inicio || i.diaInteiro) continue;
-    const s = timeToMinutes(i.inicio);
-    if (s < nowMin - 30) continue;
-    timeline.push({ s, line: itemLine(i) });
-  }
-  for (const s of suggestions) timeline.push({ s: s.s, line: `- **${minutesToTime(s.s)}** · ${s.title} _(sugestão${s.late ? ", atrasada" : ""})_` });
-  timeline.sort((a, b) => a.s - b.s);
-
-  const lines = [`Plano para **hoje** a partir de ${minutesToTime(nowMin)}, com o que está na sua agenda e nas tarefas:`, ""];
-  if (timeline.length === 0) lines.push("- Nada marcado daqui para frente.");
-  lines.push(...timeline.map((t) => t.line));
-  const allDay = day.itens.filter((i) => i.diaInteiro).map((i) => i.titulo);
-  if (allDay.length) lines.push("", `Dia todo: ${allDay.join(", ")}.`);
-  const unplaced = tasks.length - suggestions.length;
-  if (tasks.length === 0) lines.push("", "Nenhuma tarefa atrasada ou para hoje. Bom momento para adiantar algo da lista ou descansar.");
-  if (unplaced > 0) lines.push("", `Não coube tempo para ${unplaced} ${unplaced === 1 ? "tarefa" : "tarefas"} hoje: considere passar para amanhã.`);
-  const sleepHours = ((wake + 24 * 60 - sleep) % (24 * 60)) / 60;
-  const minSleep = sleepRange(ageGroupOf(ctx.age)).min;
-  lines.push(
-    "",
-    `Para recuperar bem, mantenha o horário de dormir (${ctx.profile.sleepTime}${sleepHours >= minSleep ? "" : `; com acordar às ${ctx.profile.wakeTime}, isso dá menos de ${minSleep} h de sono`}).`,
-    `Quer fixar um horário? Diga, por exemplo: **criar tarefa caminhada de 20 minutos ${nowMin < 20 * 60 ? `hoje às ${Math.floor(nowMin / 60) + 1}h` : "amanhã às 15h"}**.`,
-  );
-  return lines.join("\n");
-}
-
-function delta(cur: number | null, prev: number | null, unit: (v: number) => string): string {
-  if (cur === null || prev === null) return "";
-  const d = cur - prev;
-  if (Math.abs(d) < 0.05) return " (igual à semana anterior)";
-  return ` (${unit(Math.abs(d))} ${d > 0 ? "a mais" : "a menos"})`;
-}
-
-async function weekly(ctx: ToolContext): Promise<string> {
-  const r = await call<WeeklyOut>(ctx, "ver_resumo_semanal");
-  if (!r.data) return r.error ?? "Não consegui calcular o resumo agora.";
-  const c = r.data.semanaAtual;
-  const p = r.data.semanaAnterior;
-  const sleep = sleepRange(ageGroupOf(ctx.age));
-  const period = c.complete ? "Semana completa" : `Semana em andamento (${c.elapsedDays} de 7 dias), comparada aos mesmos dias da semana anterior`;
-  const lines = [`**${period}**`, ""];
-  lines.push(`- **Treinos:** ${c.sessionsDone} de ${c.sessionsPlanned}${delta(c.sessionsDone, p.sessionsDone, (v) => fmt(v))}${c.setsDone ? ` · ${c.setsDone} séries · ${fmt(c.volumeKg)} kg de volume` : ""}${c.avgEffort !== null ? ` · esforço médio ${fmt(c.avgEffort, 1)}/10` : ""}`);
-  lines.push(
-    c.sleepAvgMin !== null
-      ? `- **Sono:** média de ${hours(c.sleepAvgMin)}${delta(c.sleepAvgMin, p.sleepAvgMin, hours)} · ${c.nightsInRange} de ${c.nightsLogged} noites entre ${sleep.min} e ${sleep.max} h`
-      : "- **Sono:** nenhuma noite registrada",
-  );
-  lines.push(
-    c.hydrationAvgMl !== null
-      ? `- **Água:** média de ${fmt(c.hydrationAvgMl / 1000, 1)} L por dia · meta batida em ${c.hydrationDaysOnGoal} de ${c.hydrationDaysLogged} dias`
-      : "- **Água:** nenhum registro",
-  );
-  if (c.readinessAvg !== null) lines.push(`- **Prontidão média:** ${fmt(c.readinessAvg)}/100${delta(c.readinessAvg, p.readinessAvg, (v) => fmt(v))}`);
-  if (c.painDays > 0) lines.push(`- **Dor relatada** em ${c.painDays} ${c.painDays === 1 ? "dia" : "dias"}. Se persistir, procure um profissional de saúde.`);
-  if (c.habitsTarget > 0) lines.push(`- **Hábitos:** ${c.habitsDone} de ${c.habitsTarget} (${Math.round((c.habitsDone / c.habitsTarget) * 100)}%)`);
-  lines.push(`- **Tarefas concluídas:** ${c.tasksCompleted}${delta(c.tasksCompleted, p.tasksCompleted, (v) => fmt(v))}`);
-  if (c.mobilityMinutes > 0) lines.push(`- **Mobilidade:** ${c.mobilityMinutes} min`);
-  if (c.journalEntries > 0) lines.push(`- **Diário:** ${c.journalEntries} ${c.journalEntries === 1 ? "registro" : "registros"}`);
-  const focus: string[] = [];
-  if (c.sessionsPlanned > 0 && c.sessionsDone < c.sessionsPlanned && c.complete) focus.push("cumprir os treinos planejados");
-  if (c.sleepAvgMin !== null && c.sleepAvgMin < sleep.min * 60) focus.push(`dormir mais cedo para chegar a ${sleep.min} h`);
-  if (c.nightsLogged === 0) focus.push("registrar o sono");
-  if (c.hydrationDaysLogged > 0 && c.hydrationDaysOnGoal < c.hydrationDaysLogged) focus.push("beber água ao longo do dia");
-  if (focus.length) lines.push("", `Foco sugerido: ${focus.join(", ")}.`);
-  lines.push("", "Relatório completo com gráficos em [Relatório da semana](/evolucao/relatorio).");
-  return lines.join("\n");
-}
-
-async function recovery(ctx: ToolContext, n: string): Promise<string> {
-  const r = await call<RecoveryOut>(ctx, "ver_recuperacao");
-  const d = r.data;
-  if (!d) return r.error ?? "Não consegui consultar a recuperação agora.";
-  const lines: string[] = [];
-  const pain = /\bdor(es)?\b|\bmachuc|\blesao\b|\btorc/.test(n);
-  if (pain) {
-    lines.push("**Com dor, não treine a região afetada.** Se for forte, aguda, com inchaço ou não melhorar, procure um médico ou fisioterapeuta. Se quiser, diga “marcar descanso amanhã” ou registre a dor no [check-in](/recuperacao).", "");
-  }
-  if (d.prontidao.nota !== null && pain && !d.prontidao.dor) {
-    lines.push(`Seu check-in de hoje (prontidão ${d.prontidao.nota}/100) não registra dor. Atualize o [check-in](/recuperacao) para o app ajustar as recomendações.`);
-  } else if (d.prontidao.nota !== null) {
-    lines.push(`**Prontidão de hoje: ${d.prontidao.nota}/100** (${d.prontidao.nivel})`);
-    for (const rec of d.prontidao.recomendacoes.slice(0, 3)) lines.push(`- ${rec}`);
-  } else {
-    lines.push(`Sem dados de prontidão hoje. Faça o [check-in](/recuperacao)${d.prontidao.temSonoHoje ? "" : " e registre o sono"} para eu avaliar.`);
-  }
-  const nights = d.sono7noites.filter((s) => s.minutos > 0);
-  if (nights.length) {
-    const avg = nights.reduce((a, s) => a + s.minutos, 0) / nights.length;
-    lines.push("", `**Sono:** ${nights.length === 1 ? `${hours(avg)} na última noite registrada` : `média de ${hours(avg)} nas últimas ${nights.length} noites registradas`} (referência para a sua idade: ${d.sonoRecomendado ?? sleepRange(ageGroupOf(ctx.age)).text}).`);
-  }
-  lines.push(`**Água hoje:** ${fmt(d.aguaHojeMl / 1000, 1)} de ${fmt(d.metaAguaMl / 1000, 1)} L.`);
-  if (d.descansosPlanejados.length) lines.push(`**Descansos planejados:** ${d.descansosPlanejados.map((x) => `${relativeDayLabel(x.data, ctx.today).toLowerCase()} (${x.tipo})`).join(", ")}.`);
-  lines.push("", "Detalhes em [Recuperação](/recuperacao).");
-  return lines.join("\n");
-}
-
-async function tasksIntent(ctx: ToolContext): Promise<string> {
-  const r = await call<{ total: number; tarefas: TaskOut[] }>(ctx, "ver_tarefas");
-  if (!r.data) return r.error ?? "Não consegui consultar as tarefas agora.";
-  if (r.data.total === 0) return "Nenhuma tarefa pendente. Para criar uma, diga por exemplo: **criar tarefa fazer compras amanhã às 18h**.";
-  const lines = [`Você tem **${r.data.total}** ${r.data.total === 1 ? "tarefa aberta" : "tarefas abertas"}:`, ""];
-  for (const t of r.data.tarefas.slice(0, 10)) {
-    const when = t.data ? `${relativeDayLabel(t.data, ctx.today)}${t.hora ? ` ${t.hora}` : ""}` : "sem data";
-    lines.push(`- ${t.atrasada ? "**Atrasada** · " : ""}${t.titulo} · ${when}${t.prioridade === 1 ? " · alta" : ""}`);
-  }
-  lines.push("", "Gerencie em [Tarefas](/agenda/tarefas).");
-  return lines.join("\n");
-}
-
-async function progress(ctx: ToolContext): Promise<string> {
-  const r = await call<ProgressOut>(ctx, "ver_evolucao");
-  const s = r.data;
-  if (!s) return r.error ?? "Não consegui consultar sua evolução agora.";
-  const lines: string[] = [];
-  lines.push(
-    s.semanasSeguidasComTreino > 0
-      ? `**Constância:** ${s.semanasSeguidasComTreino} ${s.semanasSeguidasComTreino === 1 ? "semana" : "semanas"} seguidas com treino · ${s.semanasAtivas} semanas ativas.`
-      : `**Constância:** ${s.semanasAtivas} semanas ativas nas últimas 8. Um treino nesta semana já começa uma nova sequência.`,
-  );
-  const atual = s.semanas[s.semanas.length - 1];
-  if (atual) {
-    const parts = [`${atual.treinos}${atual.planejados ? ` de ${atual.planejados}` : ""} treinos`];
-    if (atual.habitosPct !== null) parts.push(`hábitos ${atual.habitosPct}%`);
-    if (atual.diasNaMetaDeAguaPct !== null) parts.push(`água na meta em ${atual.diasNaMetaDeAguaPct}% dos dias`);
-    lines.push(`**Esta semana:** ${parts.join(" · ")}.`);
-  }
-  if (s.metasAtivas.length) {
-    lines.push("", "**Metas:**");
-    for (const g of s.metasAtivas.slice(0, 4)) lines.push(`- ${g.meta}${g.alvo !== null ? ` · ${g.atual !== null ? fmt(g.atual, 2) : "—"} de ${fmt(g.alvo, 2)}${g.unidade ? ` ${g.unidade}` : ""}` : ""}`);
-  } else {
-    lines.push("", s.metasConcluidas > 0 ? `**Metas:** ${s.metasConcluidas} concluídas. Que tal definir a próxima em [Metas](/evolucao/metas)?` : "**Metas:** nenhuma ativa. Crie a primeira em [Metas](/evolucao/metas).");
-  }
-  if (s.forca.length || s.marcasPessoais.length) {
-    lines.push("", "**Recordes:**");
-    for (const f of s.forca.slice(0, 3)) lines.push(`- ${f.exercicio}: ${fmt(f.melhorCargaKg, 1)} kg × ${f.reps} (${br(f.data)})`);
-    for (const m of s.marcasPessoais.slice(0, 3)) lines.push(`- ${m.marca}: ${fmt(m.valor, 2)} ${m.unidade} (${br(m.data)})`);
-  }
-  lines.push("", "Veja tudo em [Evolução](/evolucao).");
-  return lines.join("\n");
-}
-
-/* ------------------------ Memória, exercícios e rotina ------------------------ */
-
-/** "lembre que…", "lembre-se de que…", "guarde que…", "memorize que…", "não esqueça que…". */
-const MEMORY_PREFIX =
-  /^(?:(?:oi|ola|ei)[,!\s]+)?(?:por favor,?\s*)?(?:(?:voce pode|pode)\s+)?(?:lembr(?:e|a|ar)(?:-se|\s+se)?(?:\s+de)?|guard(?:e|a|ar)|memoriz(?:e|a|ar)|nao esquec(?:a|e|er)(?:\s+de)?)\s+(?:que|isto|isso|disso)\s*:?\s+/;
-
-async function remember(ctx: ToolContext, original: string, start: number): Promise<{ text: string; actions: AssistantActionView[] }> {
-  const content = cleanTitle(original.slice(start)).replace(/[.!]+$/, "");
-  if (content.length < 3) return { text: "O que você quer que eu lembre? Diga, por exemplo: **lembre que eu prefiro treinar de manhã**.", actions: [] };
-  const r = await call<{ jaGuardada?: boolean }>(ctx, "propor_lembranca", { lembranca: content });
-  if (r.error) return { text: r.error, actions: [] };
-  if (r.data?.jaGuardada) return { text: "Isso já está guardado na minha memória.", actions: [] };
-  return {
-    text: `Posso guardar isto para personalizar as próximas respostas: **“${content}”**. Confirme abaixo. As lembranças valem só para a sua conta, e você pode apagá-las em [Ajustes › Assistente](/ajustes#assistente).`,
-    actions: r.action ? [r.action] : [],
-  };
-}
-
-function memoriesText(ctx: ToolContext): string {
-  if (ctx.memories.length === 0) {
-    return "Ainda não guardei nenhuma lembrança sua. Diga, por exemplo: **lembre que eu prefiro treinar de manhã** — eu peço sua confirmação antes de guardar.";
-  }
-  return ["Estas são as lembranças que você confirmou:", "", ...ctx.memories.map((m) => `- ${m}`), "", "Para apagar, vá em [Ajustes › Assistente](/ajustes#assistente)."].join("\n");
-}
-
-type ExplainOut = {
-  encontrado: boolean;
-  parecidos?: string[];
-  nome?: string;
-  grupo?: string;
-  equipamento?: string;
-  comoFazer?: string;
-  seguranca?: string;
-  beneficio?: string;
-  possivelComSeusEquipamentos?: boolean;
-  faltando?: string[];
-  alternativas?: string[];
-  demonstracaoAnimadaNoApp?: string;
-  outrosParecidos?: string[];
-};
-
-const EXPLAIN =
-  /\b(?:como (?:eu )?(?:faco|fazer|se faz|executo|executar|realizo|realizar)|como e (?:o|a) (?:exercicio |movimento )?|explique|explica|explicar|me ensina|me ensine|ensina|ensine|para que serve|pra que serve)\s+(?:o |a |um |uma |os |as )?(?:exercicio |movimento )?(?:de |do |da )?(.+)$/;
-const EXPLAIN_FILLER = /\b(corretamente|direito|certo|certinho|correto|correta|da forma (?:certa|correta)|do jeito (?:certo|correto)|com seguranca|sem me machucar|por favor|pf|pfv)\b/g;
-
-async function explainExercise(ctx: ToolContext, n: string): Promise<string | null> {
-  const m = EXPLAIN.exec(n);
-  if (!m) return null;
-  const query = m[1].replace(EXPLAIN_FILLER, " ").replace(/[?!.,;:]+/g, " ").replace(/\s+/g, " ").trim();
-  if (query.length < 3) return null;
-  const r = await call<ExplainOut>(ctx, "explicar_exercicio", { exercicio: query });
-  const d = r.data;
-  if (!d?.encontrado || !d.nome) return null;
-  const lines = [`**${d.nome}** · ${d.grupo} · ${d.equipamento}`, ""];
-  if (d.comoFazer) lines.push(`**Como fazer:** ${d.comoFazer}`);
-  if (d.seguranca) lines.push(`**Cuidados:** ${d.seguranca}`);
-  if (d.beneficio) lines.push(`**Benefício:** ${d.beneficio}`);
-  if (d.possivelComSeusEquipamentos === false && d.faltando?.length) lines.push("", `Pelos equipamentos informados, falta: ${d.faltando.join(", ").toLowerCase()}.`);
-  if (d.alternativas?.length) lines.push("", `**Alternativas possíveis com o que você tem:** ${d.alternativas.join(", ")}.`);
-  const others = (d.outrosParecidos ?? []).filter((name) => !d.alternativas?.includes(name));
-  if (others.length) lines.push(`Outras variações na biblioteca: ${others.join(", ")}.`);
-  lines.push("", `${d.demonstracaoAnimadaNoApp ? "Veja a demonstração animada" : "Veja a biblioteca completa"} em [Treino › Exercícios](/treino/exercicios). Dor (diferente de cansaço muscular) é sinal para parar.`);
-  return lines.join("\n");
-}
-
-const PLAN_REQUEST = /\b(mont|cri|fac|faz|ger|sugir|suger|prepar|quero|preciso|me de|me da)\w*\b.*\b(ficha|fichas|plano de treino|programa de treino|treino novo|novo treino|divisao de treino)\b/;
-
-async function proposePlan(ctx: ToolContext): Promise<{ text: string; actions: AssistantActionView[] }> {
+async function proposePlan(ctx: ToolContext): Promise<LocalReply> {
   const set = templateSetFor(ctx.profile.trainingPlace, ctx.profile.experienceLevel);
   const r = await call(ctx, "propor_ficha", { plano_pronto: set.key });
-  if (r.error) return { text: r.error, actions: [] };
   const days = ctx.profile.gymDays.length
-    ? `Elas são distribuídas nos seus dias de treino (${ctx.profile.gymDays.map((d) => WEEKDAY_NAMES[d]).join(", ")}).`
+    ? `Elas são distribuídas nos seus dias de treino (${ctx.profile.gymDays.map((d) => weekdayName(d)).join(", ")}).`
     : "Você ainda não definiu dias de treino, então as fichas ficam sem dia fixo — defina os dias em [Ajustes › Rotina](/ajustes#rotina).";
-  return {
-    text: [
+  return propose(
+    r,
+    [
       `Para o seu nível (${(LEVEL_LABEL[ctx.profile.experienceLevel] ?? ctx.profile.experienceLevel).toLowerCase()}) e treinando ${placePhrase(ctx.profile.trainingPlace)}, o plano recomendado é **${set.name}**: ${set.description}`,
       "",
       `${days} Confirme abaixo para criar; depois você ajusta exercícios, séries e cargas em [Treino › Fichas](/treino/fichas).`,
     ].join("\n"),
-    actions: r.action ? [r.action] : [],
-  };
+    "Não consegui preparar a ficha.",
+  );
 }
 
-const WEEKDAY_NAMES = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
-const ROUTINE_TOPIC = /\b(treinar|treino|treinos|academia)\b/;
-const ROUTINE_CHANGE = /\b(mud\w*|alter\w*|defin\w*|troc\w*|passar a|passe a|ajust\w*)\b/;
-const ROUTINE_REQUEST = { test: (n: string) => ROUTINE_TOPIC.test(n) && (ROUTINE_CHANGE.test(n) || /\b(quero|prefiro|vou)\b/.test(n)) };
+const weekdayName = (d: number) => weekdayLong(d).replace("-feira", "");
 
-async function proposeRoutine(ctx: ToolContext, n: string): Promise<{ text: string; actions: AssistantActionView[] } | null> {
-  const days = parseWeekdays(n);
-  // "vou treinar na sexta" é um plano pontual; mudar a rotina pede verbo de mudança ou vários dias.
-  if (days.length === 0 || (days.length < 2 && !ROUTINE_CHANGE.test(n))) return null;
+async function proposeRoutine(ctx: ToolContext, text: string, missing: boolean): Promise<LocalReply> {
+  const n = normalizeMessage(text);
+  const said = parseWeekdays(n);
+  // Só o horário mudou: os dias continuam os mesmos.
+  const days = said.length ? said : missing ? [] : ctx.profile.gymDays;
+  if (!days.length) return say(`Em quais dias? Diga, por exemplo: **segunda, quarta e sexta às ${ctx.profile.gymTime}**.`);
   const time = findTime(n)?.time ?? ctx.profile.gymTime;
   const duration = /\b(\d{2,3})\s*(?:min|minutos)\b/.exec(n);
   const r = await call(ctx, "propor_rotina_treino", { dias: days, horario: time, ...(duration ? { duracao_min: Number(duration[1]) } : {}) });
-  if (r.error) return { text: r.error, actions: [] };
-  return {
-    text: `Posso mudar seus treinos para **${days.map((d) => WEEKDAY_NAMES[d]).join(", ")}** às **${time}**${duration ? ` (${duration[1]} min)` : ""}. Isso atualiza a agenda, o lembrete de treino e a distribuição das fichas. Confirme abaixo.`,
-    actions: r.action ? [r.action] : [],
-  };
+  return propose(
+    r,
+    `Posso mudar seus treinos para **${days.map(weekdayName).join(", ")}** às **${time}**${duration ? ` (${duration[1]} min)` : ""}. Isso atualiza a agenda, o lembrete de treino e a distribuição das fichas. Confirme abaixo.`,
+    "Não consegui preparar a rotina.",
+  );
 }
 
 const REMINDER_KIND: Array<[RegExp, string, string]> = [
@@ -640,11 +234,10 @@ const REMINDER_KIND: Array<[RegExp, string, string]> = [
   [/\b(treino|treinar|academia)\b/, "treino", "treino"],
   [/\bmoviment\w*|\bcaminhad\w*/, "movimento", "movimento em dias sem treino"],
 ];
-const REMINDER_REQUEST = /\b(ativ|lig|desativ|deslig|par[ae]|parar|tir[ae]|quero|mud|alter|configur|coloc|program)\w*\b.*\b(lembrete|lembretes|notificac\w*|aviso|avisos|alerta|alertas)\b/;
 
-async function proposeReminders(ctx: ToolContext, n: string): Promise<{ text: string; actions: AssistantActionView[] } | null> {
+async function proposeReminders(ctx: ToolContext, text: string): Promise<LocalReply> {
+  const n = normalizeMessage(text);
   const kinds = REMINDER_KIND.filter(([re]) => re.test(n));
-  if (kinds.length === 0) return null;
   const off = /\b(desativ|deslig|par[ae] de|parar de|tir[ae]|sem)\w*/.test(n);
   const input: Record<string, boolean | number | string> = {};
   const time = findTime(n)?.time;
@@ -652,92 +245,316 @@ async function proposeReminders(ctx: ToolContext, n: string): Promise<{ text: st
     input[key] = !off;
     if (!off && time && ["alongamento", "habitos", "movimento"].includes(key)) input[`${key}_horario`] = time;
   }
+  // "30 minutos antes do treino", "meia hora antes de dormir".
+  const ahead = /\b(?:(meia hora)|(\d{1,3}|uma|duas) ?(horas?|h|minutos?|min))( e meia)? antes d[eoa]\b/.exec(n);
+  if (!off && ahead) {
+    const amount = ahead[1] ? 30 : (ahead[2] === "uma" ? 1 : ahead[2] === "duas" ? 2 : Number(ahead[2])) * (ahead[3].startsWith("h") ? 60 : 1) + (ahead[4] ? 30 : 0);
+    if (input.treino) input.treino_antecedencia_min = Math.min(180, amount);
+    if (input.sono) input.sono_antecedencia_min = Math.min(120, amount);
+  }
   const every = /\ba cada (\d{1,3})\s*(min|minutos|h|hora|horas)\b/.exec(n);
   if (!off && every && input.agua !== undefined) {
     const value = Number(every[1]) * (every[2].startsWith("h") ? 60 : 1);
     input.agua_intervalo_min = Math.min(240, Math.max(60, value));
   }
   const r = await call(ctx, "propor_lembretes", input);
-  if (r.error) return { text: r.error, actions: [] };
-  const names = kinds.map(([, , label]) => label).join(", ");
-  return {
-    text: `${off ? "Posso desligar" : "Posso ligar"} o lembrete de **${names}**. Confirme abaixo. Os lembretes chegam como notificação nos aparelhos em que você ativou as notificações ([Ajustes › Notificações](/ajustes#notificacoes)).`,
-    actions: r.action ? [r.action] : [],
-  };
+  const before = input.treino_antecedencia_min ?? input.sono_antecedencia_min;
+  return propose(
+    r,
+    `${off ? "Posso desligar" : "Posso ligar"} o lembrete de **${kinds.map(([, , label]) => label).join(", ")}**${before ? `, **${before} min antes**` : ""}. Confirme abaixo. Os lembretes chegam como notificação nos aparelhos em que você ativou as notificações ([Ajustes › Notificações](/ajustes#notificacoes)).`,
+    "Não consegui preparar os lembretes.",
+  );
 }
 
-function help(ctx: ToolContext): string {
+async function addGroceries(ctx: ToolContext, items: string[], where: "compras" | "geladeira"): Promise<LocalReply> {
+  const names = items.map((i) => i.toLowerCase()).slice(0, 30);
+  const r = where === "compras" ? await call(ctx, "propor_lista_de_compras", { itens: names.map((nome) => ({ nome })) }) : await call(ctx, "propor_itens_geladeira", { itens: names });
+  return propose(r, `Posso ${where === "compras" ? "colocar na lista de compras" : "cadastrar na geladeira"}: **${names.join(", ")}**. Confirme abaixo.`, "Não consegui preparar os itens.");
+}
+
+async function buyForRecipe(ctx: ToolContext, id: string, title: string): Promise<LocalReply> {
+  const recipe = await call<RecipeOut>(ctx, "ver_receita", { receita_id: id });
+  if (!recipe.data) return say(recipe.error ?? "Não consegui abrir essa receita agora.");
+  const missing = recipe.data.ingredientes.filter((i) => i.falta && !i.opcional);
+  if (!missing.length) return say(`Você já tem em casa tudo o que **${title}** pede.`);
+  const r = await call(ctx, "propor_lista_de_compras", { itens: missing.slice(0, 30).map((i) => ({ nome: i.nome.slice(0, 60), ...(i.quantidade ? { quantidade: i.quantidade.slice(0, 40) } : {}) })) });
+  return propose(r, `Para **${title}**, falta: **${missing.map((i) => i.nome.toLowerCase()).join(", ")}**. Confirme para colocar na lista de compras.`, "Não consegui preparar a lista.");
+}
+
+/* --------------------------------- Memória --------------------------------- */
+
+async function remember(ctx: ToolContext, text: string, implicit: boolean): Promise<LocalReply> {
+  const content = cleanMemoryText(text);
+  if (content.length < 3) return say("O que você quer que eu lembre? Escreva a frase, por exemplo: **prefiro treinar de manhã**.");
+  const r = await call<{ jaGuardada?: boolean }>(ctx, "propor_lembranca", { lembranca: content.slice(0, 200) });
+  if (r.data?.jaGuardada) return say("Isso já está guardado na minha memória.");
+  const old = replacedMemory(ctx.memories.map((m) => ({ content: m })), content);
+  const kept = safeText(lastingText(content));
+  const intro = old ? `Você tinha me dito **“${safeText(old.content)}”**. Posso trocar por **“${kept}”**?` : implicit ? `Quer que eu lembre disso nas próximas conversas? **“${kept}”**` : `Posso guardar isto para personalizar as próximas respostas: **“${kept}”**.`;
+  return propose(r, `${intro} Confirme abaixo. As lembranças valem só para a sua conta, e você pode apagá-las em [Ajustes › Assistente](/ajustes#assistente).`, "Não consegui preparar a lembrança.");
+}
+
+function cleanMemoryText(text: string): string {
+  const t = text.replace(/\s+/g, " ").trim().replace(/^[:,-]\s*/, "").replace(/[\s,.;:!-]+$/g, "");
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+async function forget(ctx: ToolContext, query: string, all: boolean): Promise<LocalReply> {
+  if (!ctx.memories.length) return say("Não há nenhuma lembrança guardada. Eu só guardo o que você pede e confirma.");
+  if (all) {
+    const r = await call(ctx, "propor_esquecer_lembranca", { todas: true });
+    return propose(r, "Confirme para eu esquecer. Depois disso, não dá para recuperar.", "Não consegui preparar isso agora.");
+  }
+  const found = matchBySubject(ctx.memories, (m) => m, query).slice(0, 5);
+  if (!found.length) return say(`Não encontrei nenhuma lembrança sobre “${safeText(query)}”.\n\n${formatSavedMemories(ctx.memories)}`);
+  const actions: AssistantActionView[] = [];
+  for (const memory of found) {
+    const r = await call(ctx, "propor_esquecer_lembranca", { lembranca: memory });
+    if (r.action) actions.push(r.action);
+  }
+  if (!actions.length) return say("Não consegui preparar isso agora. Você pode apagar em [Ajustes › Assistente](/ajustes#assistente).");
+  return { text: actions.length === 1 ? "Encontrei esta lembrança. Confirme para eu esquecer:" : "Encontrei mais de uma lembrança sobre isso. Confirme as que você quer que eu esqueça:", actions };
+}
+
+async function pastConversations(ctx: ToolContext, query: string, date: string | null): Promise<string | null> {
+  const found = await findPastConversations(ctx.userId, { query, date }, ctx.profile.timezone, ctx.conversationId);
+  if (!found.length) return null;
+  const cut = (s: string) => (s.length > 140 ? `${s.slice(0, 137).trimEnd()}…` : s);
   return [
-    `Oi, ${ctx.userName.split(" ")[0]}! Posso responder com base nos seus dados do app. Experimente:`,
+    found.length === 1 ? "Encontrei esta conversa:" : "Encontrei estas conversas:",
     "",
-    "- O que posso comer agora?",
-    "- O que posso preparar com os ingredientes disponíveis?",
-    "- Qual é meu treino de hoje?",
-    "- Quais são meus compromissos?",
-    "- Como posso organizar meu dia?",
-    "- Como foi minha evolução nesta semana?",
-    "- Criar tarefa fazer compras amanhã às 18h",
-    "- Marcar dentista dia 15/12 às 14h",
-    "- Como faço prancha?",
-    "- Monte uma ficha de treino para mim",
-    "- Quero treinar segunda, quarta e sexta às 7h",
-    "- Ligue o lembrete de água a cada 90 minutos",
-    "- Lembre que eu prefiro treinar de manhã",
+    ...found.map((c) => `- **${safeText(c.title)}** (${when(c.date, ctx.today)}): você escreveu “${safeText(cut(c.excerpt))}” · [Abrir a conversa](/assistente?c=${c.id})`),
   ].join("\n");
 }
 
-export async function runLocalTurn(ctx: ToolContext, message: string): Promise<{ text: string; actions: AssistantActionView[] }> {
-  const original = message.normalize("NFC").trim();
-  const n = normalizeMessage(original);
+/** Lembranças confirmadas, o que foi dito nesta conversa e conversas antigas, nessa ordem; null se nada fala disso. */
+async function recall(ctx: ToolContext, query: string, thread: Thread): Promise<string | null> {
+  const found = matchBySubject(ctx.memories, (m) => m, query).slice(0, 5);
+  if (found.length) return [found.length === 1 ? "Você me pediu para lembrar:" : "Encontrei estas lembranças que você confirmou:", "", ...found.map((m) => `- ${safeText(m)}`)].join("\n");
+  const said = matchBySubject([...thread.said].reverse(), (m) => m, query)[0];
+  if (said) return `Nesta conversa, você escreveu: “${safeText(said)}”. Se quiser que eu guarde para as próximas, diga **lembre que…** e a frase.`;
+  return pastConversations(ctx, query, null);
+}
 
-  const social = localSocialReply(original);
-  if (social) return { text: social, actions: [] };
-  if (combinedRoutineQuery(original)) {
-    const [training, schedule] = await Promise.all([workout(ctx, n), agenda(ctx, n)]);
-    return { text: ["**Seu treino**", training, "**Sua agenda**", schedule].join("\n\n"), actions: [] };
-  }
+const NOTHING_SAVED = "Não encontrei nada sobre isso nas lembranças que você confirmou nem nas conversas recentes. Se quiser que eu guarde, diga, por exemplo: **lembre que eu prefiro treinar de manhã**.";
 
-  // Lembrança sem data nem horário ("lembre que eu prefiro treinar de manhã"); com data, vira tarefa.
-  const memory = MEMORY_PREFIX.exec(n);
-  if (memory && !findDate(n, ctx.today) && !findTime(n)) return remember(ctx, original, memory[0].length);
-  if (/\b(o que|oque)\s+(voce\s+)?(lembra|sabe|guardou|memorizou)\b.*\b(mim|eu)\b|\b(suas|tuas) lembrancas\b|\bsua memoria\b/.test(n)) return { text: memoriesText(ctx), actions: [] };
-  if (REMINDER_REQUEST.test(n)) {
-    const out = await proposeReminders(ctx, n);
-    if (out) return out;
-  }
-  // Agendamento avulso de treino cria apenas um compromisso na agenda, nunca muda a ficha.
-  if (/^(?:(?:quero|pode|voce pode|preciso)\s+)?(?:agendar|agende|marcar|marque)\s+(?:um |o )?treino(?:\s+de\s+\w+)?(?:\s|$)/.test(n) && !/\b(conclui\w*|feito|finaliz\w*)\b/.test(n)) {
-    if (parseWeekdays(n).length > 1) return { text: "Para agendar um treino avulso, informe um dia por vez. Assim não altero sua rotina semanal por engano.", actions: [] };
-    return createEvent(ctx, original, n);
-  }
+async function pastActions(ctx: ToolContext, terms: string[], query: string, thread: Thread): Promise<string> {
+  const actions = await findPastActions(ctx.userId);
+  const text = formatActionRecall(terms, actions, Date.now(), ACTION_TTL_MS);
+  return text.startsWith("Encontrei") ? text : ((await recall(ctx, query, thread)) ?? text);
+}
 
-  if (ROUTINE_REQUEST.test(n) && !/\b(ficha|fichas)\b/.test(n)) {
-    const out = await proposeRoutine(ctx, n);
-    if (out) return out;
-  }
-  if (PLAN_REQUEST.test(n)) return proposePlan(ctx);
-  const explained = await explainExercise(ctx, n);
-  if (explained) return { text: explained, actions: [] };
+async function updateTastes(ctx: ToolContext, ask: Extract<Ask, { do: "gostos" }>): Promise<LocalReply> {
+  const { unknownAllergy } = ask;
+  const names = (items: string[]) => items.map((i) => i.toLowerCase());
+  const r = await call<{ jaGuardado?: boolean }>(ctx, "propor_gostos", {
+    ...(ask.likes.length ? { gosta: names(ask.likes).slice(0, 10) } : {}),
+    ...(ask.dislikes.length || unknownAllergy ? { nao_gosta: unknownAllergy ? [unknownAllergy.toLowerCase()] : names(ask.dislikes).slice(0, 10) } : {}),
+    ...(ask.allergies.length ? { alergias: ask.allergies } : {}),
+    ...(ask.diet ? { padrao: ask.diet } : {}),
+  });
+  if (r.data?.jaGuardado) return say("Isso já está no seu perfil, e as sugestões de refeição já respeitam. Para conferir, veja [Ajustes › Alimentação](/ajustes#alimentacao).");
+  const text = unknownAllergy
+    ? `O app ainda não tem “${safeText(unknownAllergy)}” na lista de alergias. Para eu não sugerir receitas com isso, posso colocar entre os alimentos que você não come. Confira sempre os rótulos e os ingredientes.`
+    : ask.allergies.length
+      ? "Importante. Confirme abaixo e eu tiro das sugestões as receitas com isso. Confira sempre os rótulos e, em caso de reação, procure atendimento médico."
+      : ask.dislikes.length
+        ? "Anotado. Confirme abaixo e eu deixo de sugerir receitas com isso."
+        : "Boa! Confirme abaixo para as sugestões levarem isso em conta.";
+  return propose(r, text, "Não consegui preparar essa mudança.");
+}
 
-  const wantsCreate = /\b(cri(e|ar|a)|adicion(e|ar|a)|anot(e|ar|a)|coloc(e|ar|a)|agend(e|ar|a)|marc(e|ar|a)|bot(e|ar|a))\b/.test(n);
-  if (/\btarefa\b|\blembrete\b|\blembr(e|ar|a)(-me)? (de|que)\b/.test(n) && (wantsCreate || /^(me )?lembr|^lembrete|^tarefa\s*:/.test(n))) {
-    return createTask(ctx, original, n);
-  }
-  if (wantsCreate && /\b(descanso|folga)\b/.test(n)) return createRest(ctx, n);
-  if (wantsCreate && /\b(compromisso|evento|consulta|dentista|medic\w*|aula|reuniao|prova|exame|aniversario|viagem)\b/.test(n)) {
-    return createEvent(ctx, original, n);
-  }
+/* --------------------------------- Resposta --------------------------------- */
 
-  let text: string;
-  if (has(n, /\bingrediente|\b(o que|oque)\s+(posso|da pra|da para|consigo)\s+(fazer|preparar|cozinhar)\b|\bcom o que tenho\b|\b(tenho|sobrou|sobraram)\s+\w+.*(,|\se\s)/)) text = await fromIngredients(ctx, original, n);
-  else if (has(n, /\b(comer|fome|refeic|lanche|cafe da manha|almoc|jant|ceia|pre[- ]?treino|pos[- ]?treino|comida|receita|cardapio)\w*/)) text = await suggestMeal(ctx, n);
-  else if (has(n, /\b(organiz|planej|monte|montar)\w*\b.*\b(dia|rotina|tarde|manha|hoje)\b|\bmeu dia\b/)) text = await organizeDay(ctx);
-  else if (has(n, /\b(treino|treinar|academia|ficha|exercicio|musculacao)\w*/)) text = await workout(ctx, n);
-  else if (has(n, /\b(compromisso|agenda|programacao|calendario|o que tenho)\w*/)) text = await agenda(ctx, n);
-  else if (has(n, /\b(evolucao|evolui|progresso|resumo|relatorio|como foi)\w*/) || (/\bsemana\b/.test(n) && /\bminha\b/.test(n))) text = await weekly(ctx);
-  else if (has(n, /\b(sono|dormi|dormir|cansad|exaust|recupera|prontidao|agua|hidrat|dor|dores|descanso|machuc)\w*/)) text = await recovery(ctx, n);
-  else if (has(n, /\b(tarefas|pendencia|pendente|afazer)\w*/)) text = await tasksIntent(ctx);
-  else if (has(n, /\b(meta|metas|recorde|marca|constancia|sequencia)\w*/)) text = await progress(ctx);
-  else text = help(ctx);
-  return { text, actions: [] };
+const NOT_HERE: Record<"cancelar" | "mudar" | "concluir", string> = { cancelar: "não apago", mudar: "não altero", concluir: "não concluo" };
+
+async function changeElsewhere(ctx: ToolContext, ask: Extract<Ask, { do: "mexer-agenda" }>): Promise<LocalReply> {
+  if (ask.what === "tarefa") return say(`Para sua segurança, por aqui eu ${NOT_HERE[ask.verb]} tarefas que já existem. Em [Tarefas](/agenda/tarefas) você conclui com um toque e também pode editar ou excluir.`);
+  const found = ask.query ? await findEvent(ctx, ask.query) : null;
+  const known = found?.startsWith("- ") ? `${found.split("\n\n")[0]}\n\n` : "";
+  return say(`${known}Para sua segurança, por aqui eu ${NOT_HERE[ask.verb]} compromissos que já estão na agenda. Abra a [Agenda](/agenda) e toque no compromisso para editar ou excluir.${ask.verb === "mudar" ? " Se preferir, peça para eu marcar um novo e depois exclua o antigo." : ""}`);
+}
+
+const TOPICS = ["- **Treino:** treino de hoje, último treino, como fazer um exercício", "- **Comida:** o que comer agora, receitas com o que você tem, lista de compras", "- **Rotina:** agenda, tarefas, organizar o dia, lembretes", "- **Você:** semana, evolução, sono, água e o que pediu para eu lembrar"];
+
+function dontKnow(confused: boolean): string {
+  return confused
+    ? ["Não entendi essa mensagem. Pode escrever de outro jeito? Eu ajudo com:", "", ...TOPICS].join("\n")
+    : ["Isso eu não sei responder: no modo básico, trabalho só com a sua rotina e os dados do app, sem inventar. Posso ajudar com:", "", ...TOPICS].join("\n");
+}
+
+/** Monta a resposta de um pedido já entendido. */
+export async function answer(ctx: ToolContext, ask: Ask, thread: Thread): Promise<LocalReply> {
+  switch (ask.do) {
+    case "social":
+      return say(ask.reply);
+    case "treino":
+      return say(await workout(ctx, ask.date));
+    case "proximo-treino":
+      return say(await nextWorkout(ctx));
+    case "treinei":
+      return say(await justTrained(ctx));
+    case "ultimo-treino":
+      return say(await lastWorkout(ctx, ask.date));
+    case "carga":
+      return say(await exerciseLoad(ctx, ask.exercise));
+    case "treino-e-agenda": {
+      const [training, schedule] = await Promise.all([workout(ctx, ask.date), agenda(ctx, { start: ask.date, days: 1, part: null, free: false })]);
+      return say(["**Seu treino**", training, "**Sua agenda**", schedule].join("\n\n"));
+    }
+    case "agenda":
+      return say(await agenda(ctx, ask));
+    case "evento":
+      return say(await findEvent(ctx, ask.query));
+    case "horario":
+      return say(scheduleOf(ctx, ask.of));
+    case "tarefas":
+      return say(await openTasks(ctx));
+    case "pendencias":
+      return say(await leftToday(ctx));
+    case "organizar-dia":
+      return say(await organizeDay(ctx));
+    case "refeicao":
+      return say(await suggestMeal(ctx, { ...ask, skip: ask.more ? thread.seen : [] }));
+    case "buscar-receita":
+      return say(await searchRecipes(ctx, { ...ask, skip: ask.more ? thread.seen : [] }));
+    case "receitas-com":
+      return say(await fromIngredients(ctx, ask.ingredients, ask.slot));
+    case "ver-receita":
+      return say(await openRecipe(ctx, ask.id));
+    case "geladeira":
+      return say(await fridge(ctx, ask.expiring, ask.item));
+    case "compras":
+      return say(await shopping(ctx));
+    case "diario":
+      return say(await foodDiary(ctx, ask.date));
+    case "exercicio": {
+      const text = await explainExercise(ctx, ask.name, ask.focus);
+      if (text) return say(text);
+      return ask.or ? answer(ctx, ask.or, thread) : say(`Não encontrei “${safeText(ask.name)}” na biblioteca. Veja todos em [Treino › Exercícios](/treino/exercicios).`);
+    }
+    case "exercicios-de":
+      return say(await exercisesFor(ctx, ask.group));
+    case "posso-comer":
+      return say(canEat(ctx, ask.foods));
+    case "termo":
+      return say(term(ask.name));
+    case "contagem":
+      return say(countdown(ctx, ask.date, ask.name));
+    case "alimento":
+      return say(foodFacts(ctx, ask.name));
+    case "habitos":
+      return say(await habitsToday(ctx));
+    case "peso":
+      return say(bodyWeight(ctx));
+    case "hoje":
+      return say(todayInfo(ctx));
+    case "mes":
+      return say(await monthly(ctx));
+    case "ajuda":
+      return say(help(ask.slug, ask.contact));
+    case "tela":
+      return say(screenInfo(ask.screen));
+    case "agua":
+      return say(await water(ctx));
+    case "sono":
+      return say(await sleepReport(ctx));
+    case "recuperacao":
+      return say(await recovery(ctx, ask));
+    case "semana":
+      return say(await weekly(ctx, ask.date, ask.focus));
+    case "evolucao":
+      return say(await progress(ctx));
+    case "perfil":
+      return say(profileInfo(ctx, ask.what));
+    case "orientar":
+      return say(guidance(ctx, ask.about));
+    case "sem-treino":
+      return say(skipWorkout(ctx, ask.date, ask.mood));
+    case "lembrancas":
+      return say(formatSavedMemories(ctx.memories));
+    case "recordar":
+      return say((await recall(ctx, ask.query, thread)) ?? NOTHING_SAVED);
+    case "acao-passada":
+      return say(await pastActions(ctx, ask.terms, ask.query, thread));
+    case "conversas":
+      return say(
+        (await pastConversations(ctx, ask.query, ask.date)) ??
+          `Não encontrei ${ask.date ? `conversas de ${when(ask.date, ctx.today)}` : "uma conversa sobre isso"} nas suas mensagens recentes. As conversas que você não apagou ficam no **Histórico**, no alto desta tela.`,
+      );
+    case "lembrar":
+      return remember(ctx, ask.text, ask.implicit);
+    case "esquecer":
+      return forget(ctx, ask.query, ask.all);
+    case "gostos":
+      return updateTastes(ctx, ask);
+    case "criar-tarefa":
+      return createTask(ctx, ask.text);
+    case "criar-compromisso":
+      return createEvent(ctx, ask.text, ask.missing);
+    case "descanso":
+      return createRest(ctx, ask.date, ask.type);
+    case "rotina":
+      return proposeRoutine(ctx, ask.text, ask.missing);
+    case "ficha":
+      return proposePlan(ctx);
+    case "lembretes":
+      return proposeReminders(ctx, ask.text);
+    case "compras-adicionar":
+      return addGroceries(ctx, ask.items, "compras");
+    case "geladeira-adicionar":
+      return addGroceries(ctx, ask.items, "geladeira");
+    case "compras-da-receita":
+      return buyForRecipe(ctx, ask.id, ask.title);
+    case "proposta-sim":
+      return say("Falta só um toque: use **Confirmar** no cartão acima. Eu não confirmo por mensagem, para nada mudar sem você conferir.");
+    case "proposta-nao":
+      return dropProposals(ctx, thread.proposals.map((p) => p.id));
+    case "proposta-mudar":
+      return changeProposal(ctx, thread.proposals.at(-1)!.id, ask.date, ask.time);
+    case "proposta-duvida":
+      return say(`Quer trocar a proposta para **${[ask.date && when(ask.date, ctx.today), ask.time && `às ${ask.time}`].filter(Boolean).join(" ")}**? Diga **muda para ${[ask.date && when(ask.date, ctx.today).replace(/ \(.+\)$/, ""), ask.time && `às ${ask.time}`].filter(Boolean).join(" ")}** e eu preparo outra. Por enquanto, a de cima continua esperando a sua confirmação.`);
+    case "mexer-agenda":
+      return changeElsewhere(ctx, ask);
+    case "fora-da-lista":
+      return say(`A última lista tem ${ask.size} ${ask.size === 1 ? "item" : "itens"}. Diga um número de 1 a ${ask.size}.`);
+    case "nao-sei": {
+      // Uma lembrança que fala exatamente disso vale mais do que "não entendi".
+      const saved = ask.confused ? [] : matchBySubject(ctx.memories, (m) => m, ask.text).slice(0, 3);
+      return say(saved.length ? ["Você me pediu para lembrar:", "", ...saved.map((m) => `- ${safeText(m)}`)].join("\n") : dontKnow(ask.confused));
+    }
+  }
+}
+
+/** Responde a uma mensagem no modo básico, com o contexto da conversa. */
+export async function runLocalTurn(ctx: ToolContext, message: string, history: readonly ChatTurn[] = []): Promise<LocalReply> {
+  const thread = readThread(history, ctx.today);
+  return answer(ctx, understand(message, ctx.today, thread), thread);
+}
+
+/**
+ * O que o app resolve sozinho também com a IA externa ligada: a memória da pessoa e as propostas
+ * abertas. É mais rápido e mais certeiro, não gasta a cota e não envia nada para fora. Devolve
+ * null quando a IA deve responder.
+ */
+export async function answerHere(ctx: ToolContext, ask: Ask, thread: Thread, lastReply: string): Promise<LocalReply | null> {
+  switch (ask.do) {
+    case "lembrancas":
+    case "esquecer":
+    case "conversas":
+    case "acao-passada":
+    case "proposta-mudar":
+      return answer(ctx, ask, thread);
+    // Um "não" ou "sim" sozinho pode responder a outra pergunta que a IA fez junto da proposta.
+    case "proposta-nao":
+      return ask.clear || !lastReply.includes("?") ? answer(ctx, ask, thread) : null;
+    case "proposta-sim":
+      return lastReply.includes("?") ? null : answer(ctx, ask, thread);
+    case "recordar": {
+      const text = await recall(ctx, ask.query, thread);
+      return text === null ? null : say(text);
+    }
+    default:
+      return null;
+  }
 }

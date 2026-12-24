@@ -13,9 +13,12 @@ import {
   CircleHelp,
   ClipboardList,
   Dumbbell,
+  Eraser,
+  Heart,
   ListChecks,
   Mic,
   Refrigerator,
+  RotateCw,
   ShoppingCart,
   Sparkles,
   TrendingUp,
@@ -40,6 +43,8 @@ export type ChatMessageView = {
   engine: string | null;
   actions: AssistantActionView[];
   pending?: boolean;
+  /** A resposta não chegou inteira: dá para tentar de novo. */
+  failed?: boolean;
 };
 
 const SUGGESTION_ICONS = [UtensilsCrossed, ChefHat, Dumbbell, CalendarDays, ListChecks, TrendingUp, CircleHelp, ClipboardList];
@@ -55,6 +60,8 @@ const ACTION_ICON: Record<string, typeof ListChecks> = {
   rotina_treino: Dumbbell,
   lembretes: BellRing,
   memoria: Brain,
+  esquecer: Eraser,
+  gostos: Heart,
 };
 
 const STATUS_LABEL: Record<AssistantActionView["status"], string> = {
@@ -128,7 +135,7 @@ function ActionCard({ action, onChange }: { action: AssistantActionView; onChang
             type="button"
             disabled={pending}
             onClick={() => run("confirm")}
-            className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-accent text-[13px] font-semibold text-white transition-colors hover:bg-accent-deep disabled:opacity-50"
+            className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-accent text-[14px] font-semibold text-white transition-colors hover:bg-accent-deep disabled:opacity-50"
           >
             {pending ? <Spinner /> : <Check className="size-4" strokeWidth={2.6} />} Confirmar
           </button>
@@ -136,7 +143,7 @@ function ActionCard({ action, onChange }: { action: AssistantActionView; onChang
             type="button"
             disabled={pending}
             onClick={() => run("cancel")}
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl px-4 text-[13px] font-semibold text-muted transition-colors hover:bg-surface-2 hover:text-fg disabled:opacity-50"
+            className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl px-4 text-[14px] font-semibold text-muted transition-colors hover:bg-surface-2 hover:text-fg disabled:opacity-50"
           >
             <X className="size-4" /> Cancelar
           </button>
@@ -242,9 +249,14 @@ function VoiceInputButton({ disabled, onInterim, onFinal }: { disabled: boolean;
   );
 }
 
+const CHIP = "inline-flex min-h-11 items-center gap-2 rounded-full border bg-surface px-4 py-2 text-left text-[14px] font-medium leading-snug transition-colors hover:border-accent-line hover:bg-surface-2 hover:text-fg";
+const OFFLINE = "Sem conexão com a internet. Sua mensagem não se perdeu: toque em “Tentar de novo” quando voltar.";
+
 type Props = {
   conversationId: string | null;
   initialMessages: ChatMessageView[];
+  /** Próximos passos sugeridos depois da última resposta. */
+  initialNext: string[];
   suggestions: string[];
   initialQuery: string | null;
   modeLabel: string;
@@ -252,9 +264,10 @@ type Props = {
   firstName: string;
 };
 
-export function AssistantChat({ conversationId: initialConversationId, initialMessages, suggestions, initialQuery, modeLabel, basic, firstName }: Props) {
+export function AssistantChat({ conversationId: initialConversationId, initialMessages, initialNext, suggestions, initialQuery, modeLabel, basic, firstName }: Props) {
   const router = useRouter();
   const [messages, setMessages] = useState<ChatMessageView[]>(initialMessages);
+  const [next, setNext] = useState<string[]>(initialNext);
   const [conversationId, setConversationId] = useState(initialConversationId);
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
@@ -269,6 +282,7 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
     if (initialConversationId !== conversationId) {
       setConversationId(initialConversationId);
       setMessages(initialMessages);
+      setNext(initialNext);
       setInput("");
       setActivity(null);
       setStreaming(false);
@@ -295,7 +309,7 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
 
   useEffect(() => {
     if (stickToBottom.current) window.scrollTo({ top: document.documentElement.scrollHeight });
-  }, [messages, activity]);
+  }, [messages, activity, next]);
 
   function patchLast(update: (m: ChatMessageView) => ChatMessageView) {
     setMessages((list) => {
@@ -310,16 +324,18 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
     setMessages((list) => list.map((m) => (m.actions.some((a) => a.id === next.id) ? { ...m, actions: m.actions.map((a) => (a.id === next.id ? next : a)) } : m)));
   }
 
-  async function send(raw: string) {
+  async function send(raw: string, again = false) {
     const text = raw.trim();
     if (!text || streaming) return;
-    setInput("");
+    if (!again) setInput("");
     setStreaming(true);
+    setNext([]);
     setActivity(null);
     stickToBottom.current = true;
     const stamp = Date.now();
     setMessages((list) => [
-      ...list,
+      // Tentar de novo troca a pergunta e a resposta que falhou, sem repetir na tela.
+      ...(again ? list.slice(0, -2) : list),
       { id: `u-${stamp}`, role: "user", content: text, engine: null, actions: [] },
       { id: `a-${stamp}`, role: "assistant", content: "", engine: null, actions: [], pending: true },
     ]);
@@ -331,7 +347,7 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
       const res = await fetch("/api/assistant", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text, ...(currentId ? { conversationId: currentId } : {}) }),
+        body: JSON.stringify({ message: text, ...(currentId ? { conversationId: currentId } : {}), ...(again ? { retry: true } : {}) }),
       });
       if (!res.ok || !res.body) {
         const body = (await res.json().catch(() => null)) as { error?: string } | null;
@@ -364,8 +380,12 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
           setActivity(payload.label as string);
         } else if (event === "action") {
           patchLast((m) => ({ ...m, actions: [...m.actions, payload as AssistantActionView] }));
+        } else if (event === "action_status") {
+          const { id, status } = payload as Pick<AssistantActionView, "id" | "status">;
+          setMessages((list) => list.map((m) => (m.actions.some((a) => a.id === id) ? { ...m, actions: m.actions.map((a) => (a.id === id ? { ...a, status } : a)) } : m)));
         } else if (event === "done") {
           finished = true;
+          setNext((payload.suggestions as string[] | undefined) ?? []);
           patchLast((m) => ({ ...m, id: payload.messageId as string, engine: payload.engine as string, pending: false }));
         } else if (event === "error") {
           throw new Error(payload.message as string);
@@ -388,9 +408,9 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
       router.refresh();
     } catch (err) {
       if (!live()) return;
-      const message = err instanceof Error ? err.message : "Não foi possível responder agora.";
-      patchLast((m) => ({ ...m, pending: false, content: m.content ? `${m.content}\n\n_${message}_` : `_${message}_` }));
-      toast.error(message);
+      // O navegador avisa a falta de internet com um TypeError em inglês.
+      const message = err instanceof TypeError || !navigator.onLine ? OFFLINE : err instanceof Error ? err.message : "Não foi possível responder agora.";
+      patchLast((m) => ({ ...m, pending: false, failed: true, content: m.content ? `${m.content}\n\n_${message}_` : `_${message}_` }));
     } finally {
       if (live()) {
         setStreaming(false);
@@ -413,6 +433,7 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
   }, [initialQuery]);
 
   const empty = messages.length === 0;
+  const lastAsked = messages.at(-1)?.failed ? messages.at(-2)?.content : undefined;
 
   return (
     <div className="flex min-h-[calc(100dvh-220px)] flex-col lg:min-h-[calc(100dvh-140px)]">
@@ -484,6 +505,21 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
               )}
             </AnimatePresence>
           </ol>
+        )}
+        {!empty && !streaming && (lastAsked || next.length > 0) && (
+          <div role="group" aria-label={lastAsked ? "A resposta falhou" : "Sugestões para continuar"} className="mx-auto flex max-w-2xl flex-wrap gap-2 pb-4 pl-11">
+            {lastAsked ? (
+              <button type="button" onClick={() => void send(lastAsked, true)} className={cn(CHIP, "border-accent-line text-fg")}>
+                <RotateCw className="size-4 text-accent-bright" aria-hidden /> Tentar de novo
+              </button>
+            ) : (
+              next.map((s) => (
+                <button key={s} type="button" onClick={() => void send(s)} className={cn(CHIP, "border-line text-muted")}>
+                  {s}
+                </button>
+              ))
+            )}
+          </div>
         )}
       </div>
 

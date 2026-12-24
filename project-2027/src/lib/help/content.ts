@@ -318,13 +318,18 @@ export const HELP_ARTICLES: HelpArticle[] = [
     slug: "assistente",
     category: "conta",
     title: "Usar o assistente",
-    summary: "Pergunte sobre o seu dia, treino e alimentação; ele só cria ou muda algo depois que você confirma.",
+    summary: "Pergunte do seu jeito sobre o dia, o treino e a alimentação; ele só cria ou muda algo depois que você confirma.",
     steps: [
       "Abra Assistente (ou o botão redondo no canto da tela).",
       "Escreva ou dite a pergunta, como “Qual é meu treino de hoje?” ou “O que posso comer agora?”.",
-      "Quando ele sugerir criar ou mudar algo, confira e toque em confirmar.",
+      "Continue a conversa sem repetir tudo: “e amanhã?”, “outra opção”, “como faz a primeira?”.",
+      "Quando ele sugerir criar ou mudar algo, confira e toque em confirmar. Para corrigir antes, diga “não, às 16h”.",
     ],
-    tips: ["A memória do assistente pode ser vista, apagada e exportada em Ajustes › Assistente."],
+    tips: [
+      "Para ele guardar algo sobre você, diga “lembre que eu prefiro treinar de manhã”; para apagar, “esquece que eu prefiro treinar de manhã”.",
+      "A memória do assistente pode ser vista, apagada e exportada em Ajustes › Assistente.",
+      "Se a resposta falhar, toque em “Tentar de novo”: sua mensagem não se perde.",
+    ],
     action: { href: "/assistente", label: "Abrir o assistente" },
     keywords: "assistente ia chat perguntar memoria voz",
   },
@@ -382,4 +387,22 @@ export function searchHelp(query: string): { articles: HelpArticle[]; faq: HelpF
 
 export function helpArticle(slug: string): HelpArticle | undefined {
   return HELP_ARTICLES.find((a) => a.slug === slug);
+}
+
+const HELP_STOP = new Set("como eu me o a os as um uma de da do das dos e em no na nos nas para pra que faco fazer faz posso consigo quero queria preciso onde qual quais quando app aplicativo project 2027 meu minha meus minhas seu sua isso aqui ajuda ajudar vejo ver fica ficam acho encontro mudo mudar usar uso".split(" "));
+const helpTerms = (text: string) => normalizeSearch(text).split(" ").filter((t) => t.length >= 3 && !HELP_STOP.has(t));
+/** Começo da palavra, para "importo", "importar" e "importação" contarem como a mesma. */
+const helpStem = (t: string) => t.slice(0, Math.max(4, Math.min(6, t.length - 2)));
+
+/** O artigo que mais combina com uma pergunta em texto livre, ou null quando nenhum fala disso. */
+export function bestHelpArticle(question: string): HelpArticle | null {
+  const terms = [...new Set(helpTerms(question).map(helpStem))];
+  if (!terms.length) return null;
+  const has = (text: string, stem: string) => normalizeSearch(text).split(" ").some((w) => w.startsWith(stem));
+  let best: { article: HelpArticle; score: number } | null = null;
+  for (const article of HELP_ARTICLES) {
+    const score = terms.reduce((sum, t) => sum + (has(article.title, t) ? 3 : has(article.keywords ?? "", t) ? 2 : has(article.summary, t) ? 1 : 0), 0);
+    if (score >= Math.max(2, terms.length) && (!best || score > best.score)) best = { article, score };
+  }
+  return best?.article ?? null;
 }

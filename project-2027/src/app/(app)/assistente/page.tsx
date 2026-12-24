@@ -2,7 +2,7 @@ import { History } from "lucide-react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { SheetButton } from "@/components/ui/sheet";
-import { assistantMode, getConversationMessages, listConversations } from "@/lib/ai/engine";
+import { assistantMode, getConversationMessages, listConversations, suggestionsAfter } from "@/lib/ai/engine";
 import { ASSISTANT_SUGGESTIONS } from "@/lib/ai/labels";
 import { getContext } from "@/lib/context";
 import { isEnabled } from "@/lib/flags";
@@ -12,6 +12,8 @@ import { ConversationList, type ConversationItem } from "./conversation-list";
 
 export const metadata: Metadata = { title: "Assistente" };
 
+/** Mensagens que bastam para saber o assunto e sugerir o próximo passo. */
+const RECENT = 40;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function AssistantPage({ searchParams }: PageProps<"/assistente">) {
@@ -33,6 +35,10 @@ export default async function AssistantPage({ searchParams }: PageProps<"/assist
   const conversations = await listConversations(user.id);
   if (c && !conversations.some((x) => x.id === c)) redirect("/assistente");
   const messages = c ? await getConversationMessages(user.id, c) : [];
+  const next = suggestionsAfter(
+    messages.slice(-RECENT).map((m) => ({ role: m.role, content: m.content, proposals: m.actions })),
+    { today, age },
+  );
   const mode = await assistantMode(profile, age);
   const modeLabel =
     mode.mode === "ia"
@@ -64,6 +70,7 @@ export default async function AssistantPage({ searchParams }: PageProps<"/assist
         <AssistantChat
           conversationId={c}
           initialMessages={messages}
+          initialNext={next}
           suggestions={ASSISTANT_SUGGESTIONS}
           initialQuery={!c && q ? q : null}
           modeLabel={modeLabel}

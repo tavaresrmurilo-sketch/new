@@ -1,24 +1,30 @@
 import "server-only";
 import { recordApiUsage } from "@/lib/usage";
-import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { takeSlot } from "@/lib/auth/rate-limit";
 import { openRows } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
-import { aiConversations, aiMessages, aiPendingActions, type AssistantActionView, type Profile } from "@/lib/db/schema";
+import { aiConversations, aiMessages, type AssistantActionView, type Profile } from "@/lib/db/schema";
 import { aiConfig, type AiProviderName } from "@/lib/env";
 import { isEnabled } from "@/lib/flags";
 import { ADULT_AGE } from "@/lib/profile-options";
 import { AiTurnError, runAnthropicTurn } from "./anthropic";
-import { runLocalTurn } from "./local";
-import { runOpenAiTurn } from "./openai";
-import { ACTION_TTL_MS, getActionStatuses } from "./pending";
-import { formatActionRecall, formatSavedMemories, isMemoryListQuestion, recallQuery, RECALL_ACTION_TYPES, resolveReadOnlyFollowup, resolveEventFollowup, routinePreferenceReply } from "./recall";
+import { answer, answerHere, type LocalReply } from "./local";
+import { CLOUDFLARE_LIMITS, runOpenAiTurn } from "./openai";
+import { trimHistory } from "./openai-stream";
+import { getActionStatuses } from "./pending";
 import { AiQuotaError, quotaMessage } from "./quota";
 import { screenMessage } from "./safety";
+import { nextQuestions } from "./suggestions";
+import { earlierTopics, readThread } from "./thread";
 import type { ChatTurn, StreamCallbacks, ToolContext, TurnResult } from "./types";
+import { understand } from "./understand";
 import { safeErrorMessage } from "@/lib/safe-log";
 
 export const MESSAGES_PER_HOUR = 60;
+/** Mensagens da conversa relidas para entender o contexto e quantas delas vão para a IA externa. */
+const HISTORY_ROWS = 40;
+const PROVIDER_HISTORY = 20;
 
 export type AssistantMode =
   | { mode: "ia"; provider: AiProviderName; model: string }
@@ -58,7 +64,7 @@ const STATUS_NOTE: Record<AssistantActionView["status"], string> = {
 };
 
 /** Últimas mensagens da conversa no formato da API (alternando papéis, começando pela pessoa). */
-export async function loadHistory(userId: string, conversationId: string, limit = 20): Promise<ChatTurn[]> {
+export async function loadHistory(userId: string, conversationId: string, limit = HISTORY_ROWS): Promise<ChatTurn[]> {
   const stored = await db
     .select({ role: aiMessages.role, content: aiMessages.content, actions: aiMessages.actions })
     .from(aiMessages)
@@ -78,14 +84,30 @@ export async function loadHistory(userId: string, conversationId: string, limit 
       content = `${content}\n\n[Propostas feitas: ${notes}]`.trim();
     }
     if (!content.trim()) continue;
+    const proposals = actions.map((a) => ({ id: a.id, type: a.type, status: statuses.get(a.id)?.status ?? a.status }));
     const last = turns[turns.length - 1];
-    if (last && last.role === role) last.content = `${last.content}\n\n${content}`;
-    else turns.push({ role, content });
+    // Mensagem repetida depois de uma falha conta uma vez só.
+    if (last && last.role === role) {
+      if (last.content !== content) last.content = `${last.content}\n\n${content}`;
+      last.proposals = [...(last.proposals ?? []), ...proposals];
+    } else turns.push({ role, content, ...(proposals.length ? { proposals } : {}) });
   }
   while (turns.length > 0 && turns[0].role !== "user") turns.shift();
   // A nova mensagem da pessoa entra depois: o histórico precisa terminar com o assistente.
   while (turns.length > 0 && turns[turns.length - 1].role === "user") turns.pop();
   return turns;
+}
+
+/** A última mensagem da conversa, quando é da pessoa e ficou sem resposta. */
+export async function unansweredMessage(userId: string, conversationId: string): Promise<string | null> {
+  const stored = await db
+    .select({ role: aiMessages.role, content: aiMessages.content })
+    .from(aiMessages)
+    .where(and(eq(aiMessages.conversationId, conversationId), eq(aiMessages.userId, userId)))
+    .orderBy(desc(aiMessages.createdAt))
+    .limit(1);
+  const [last] = openRows(userId, stored);
+  return last?.role === "user" ? last.content : null;
 }
 
 /** Usa uma das mensagens da hora (apagar conversas não devolve). false = limite atingido. */
@@ -130,6 +152,13 @@ const CLOUDFLARE_FAILURE: Record<AiTurnError["kind"], string> = {
   unavailable: "A IA está indisponível no momento.",
 };
 
+/** Próximos passos sugeridos abaixo da última resposta (nenhum depois de uma resposta de proteção). */
+export function suggestionsAfter(turns: ChatTurn[], ctx: { today: string; age: number | null }): string[] {
+  const asked = turns.at(-2);
+  if (turns.at(-1)?.role !== "assistant" || asked?.role !== "user" || screenMessage(asked.content, ctx.age)) return [];
+  return nextQuestions(readThread(turns, ctx.today));
+}
+
 /**
  * Responde a uma mensagem: com IA quando configurada e ativada; senão (ou se a IA falhar antes
  * de responder), no modo básico, que usa as mesmas ferramentas com regras fixas.
@@ -148,60 +177,41 @@ export async function runAssistantTurn(ctx: ToolContext, history: ChatTurn[], me
       cb.onAction?.(a);
     },
   };
-
-  const local = async (notice?: string): Promise<TurnResult> => {
-    const resolved = resolveEventFollowup(history, resolveReadOnlyFollowup(history, message));
-    // A junção com uma mensagem antiga passa novamente pela triagem de segurança.
-    const contextualRisk = screenMessage(resolved, ctx.age);
-    if (contextualRisk) {
-      out.onText(contextualRisk.text);
-      return { text: streamed, actions: [], engine: "local" };
-    }
-    const result = await runLocalTurn(ctx, resolved);
-    out.onText(result.text);
-    for (const a of result.actions) out.onAction?.(a);
+  const reply = (r: LocalReply, notice?: string): TurnResult => {
+    out.onText(r.text);
+    for (const id of r.cancelled ?? []) cb.onActionStatus?.(id, "cancelada");
+    for (const a of r.actions) out.onAction?.(a);
     if (notice) out.onText(`\n\n_${notice}_`);
     return { text: streamed, actions: streamedActions, engine: "local", notice };
   };
+  const guard = (text: string): TurnResult => ({ ...reply({ text, actions: [] }), guarded: true });
 
   // Pedidos de risco (crise, compensações, dietas extremas, substâncias; para menores, qualquer
   // meta de peso) têm resposta fixa e segura, em qualquer modo, sem enviar nada ao provedor.
   const risk = screenMessage(message, ctx.age);
-  if (risk) {
-    out.onText(risk.text);
-    return { text: streamed, actions: [], engine: "local" };
-  }
+  if (risk) return guard(risk.text);
 
-  // Consultas explícitas de memória são resolvidas localmente, inclusive com a cota esgotada.
-  // Nunca recorremos a propostas de memória apagadas ou a ações de outra conta.
-  if (isMemoryListQuestion(message)) {
-    out.onText(formatSavedMemories(ctx.memories));
-    return { text: streamed, actions: [], engine: "local" };
-  }
-  const preference = routinePreferenceReply(message, ctx.memories);
-  if (preference) {
-    out.onText(preference);
-    return { text: streamed, actions: [], engine: "local" };
-  }
-  const recall = recallQuery(message);
-  if (recall) {
-    const actions = await db
-      .select({ type: aiPendingActions.type, summary: aiPendingActions.summary, status: aiPendingActions.status, createdAt: aiPendingActions.createdAt })
-      .from(aiPendingActions)
-      .where(and(eq(aiPendingActions.userId, ctx.userId), isNotNull(aiPendingActions.conversationId), inArray(aiPendingActions.type, [...RECALL_ACTION_TYPES])))
-      .orderBy(desc(aiPendingActions.createdAt))
-      .limit(50);
-    out.onText(formatActionRecall(recall, openRows(ctx.userId, actions), Date.now(), ACTION_TTL_MS));
-    return { text: streamed, actions: [], engine: "local" };
-  }
+  const thread = readThread(history, ctx.today);
+  const ask = understand(message, ctx.today, thread);
+  const local = async (notice?: string): Promise<TurnResult> => {
+    // O pedido completado com o que foi dito antes passa de novo pela triagem de segurança.
+    const joined = "text" in ask ? screenMessage(ask.text, ctx.age) : null;
+    return joined ? guard(joined.text) : reply(await answer(ctx, ask, thread), notice);
+  };
 
   const mode = await assistantMode(ctx.profile, ctx.age);
   const config = aiConfig();
   if (mode.mode === "basico" || !config) return local();
 
+  // Memória e propostas abertas são resolvidas no app, inclusive com a cota esgotada.
+  const here = await answerHere(ctx, ask, thread, history.at(-1)?.content ?? "");
+  if (here) return reply(here);
+
+  const sent = trimHistory(history, config.provider === "cloudflare" ? CLOUDFLARE_LIMITS.history : PROVIDER_HISTORY);
+  const aiCtx = { ...ctx, earlier: earlierTopics(history.slice(0, history.length - sent.length)) };
   try {
     await recordApiUsage("ia", "requisicoes");
-    const result = config.provider === "anthropic" ? await runAnthropicTurn(config, ctx, history, message, out) : await runOpenAiTurn(config, ctx, history, message, out);
+    const result = config.provider === "anthropic" ? await runAnthropicTurn(config, aiCtx, sent, message, out) : await runOpenAiTurn(config, aiCtx, sent, message, out);
     if (!result.text.trim() && result.actions.length === 0) out.onText("Não consegui montar uma resposta agora. Pode reformular a pergunta?");
     if (result.notice) out.onText(`\n\n_${result.notice}_`);
     return { text: streamed, actions: streamedActions, engine: config.provider, notice: result.notice };

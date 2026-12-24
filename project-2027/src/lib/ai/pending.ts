@@ -9,7 +9,8 @@ import { PLANS_FULL } from "@/lib/limits";
 import { addPlanItemFor, createPlanFor, planItemFrom, planSchema, roomForPlans } from "@/lib/training/plan-mutations";
 import { importTemplateSet } from "@/lib/training/service";
 import { findTemplateSet } from "@/lib/training/templates";
-import { addMemory } from "./memory";
+import { addMemory, deleteMemory, memoryKey, replaceMemory } from "./memory";
+import { ALLERGEN_LABEL, DIET_LABEL, type Allergen, type DietaryPattern } from "@/lib/nutrition/ingredients";
 import { addToPantry, addToShopping, planMealFor } from "@/lib/nutrition/service";
 
 /**
@@ -18,6 +19,8 @@ import { addToPantry, addToShopping, planMealFor } from "@/lib/nutrition/service
  */
 
 export const ACTION_TTL_MS = 24 * 60 * 60 * 1000;
+/** Mesmo limite das listas em Ajustes › Alimentação. */
+const MAX_FOODS = 40;
 
 const zDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const zTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
@@ -30,6 +33,7 @@ export const PAYLOADS = {
     priority: z.number().int().min(1).max(3),
     category: z.string().max(30),
     notes: z.string().max(2000).nullable(),
+    repeat: z.enum(["none", "daily", "weekly", "monthly"]).default("none"),
   }),
   compromisso: z.object({
     title: z.string().min(2).max(120),
@@ -50,7 +54,14 @@ export const PAYLOADS = {
   compras: z.object({ items: z.array(z.object({ name: z.string().min(1).max(60), quantity: z.string().max(40).nullable() })).min(1).max(30) }),
   geladeira: z.object({ items: z.array(z.string().min(1).max(60)).min(1).max(30) }),
   descanso: z.object({ date: zDate, type: z.enum(["total", "ativo"]), notes: z.string().max(300).nullable() }),
-  memoria: z.object({ content: z.string().min(3).max(200) }),
+  memoria: z.object({ content: z.string().min(3).max(200), replaces: z.string().uuid().nullish() }),
+  esquecer: z.object({ ids: z.array(z.string().uuid()).min(1).max(100) }),
+  gostos: z.object({
+    likes: z.array(z.string().min(2).max(60)).max(10),
+    dislikes: z.array(z.string().min(2).max(60)).max(10),
+    allergies: z.array(z.enum(Object.keys(ALLERGEN_LABEL) as [Allergen, ...Allergen[]])).max(12),
+    diet: z.enum(Object.keys(DIET_LABEL) as [DietaryPattern, ...DietaryPattern[]]).nullable(),
+  }),
   ficha: z.object({
     templateSet: z.string().max(60).nullable(),
     plan: z
@@ -112,7 +123,7 @@ async function execute(userId: string, profile: Profile, type: string, payload: 
   switch (type) {
     case "tarefa": {
       const p = PAYLOADS.tarefa.parse(payload);
-      await db.insert(tasks).values({ userId, title: p.title, dueDate: p.dueDate, dueTime: p.dueDate ? p.dueTime : null, priority: p.priority, category: p.category, notes: p.notes, createdBy: "assistente" });
+      await db.insert(tasks).values({ userId, title: p.title, dueDate: p.dueDate, dueTime: p.dueDate ? p.dueTime : null, priority: p.priority, category: p.category, notes: p.notes, repeat: p.dueDate ? p.repeat : "none", createdBy: "assistente" });
       return { ok: true, message: `Tarefa “${p.title}” criada.` };
     }
     case "compromisso": {
@@ -156,10 +167,34 @@ async function execute(userId: string, profile: Profile, type: string, payload: 
     }
     case "memoria": {
       const p = PAYLOADS.memoria.parse(payload);
-      const result = await addMemory(userId, p.content);
+      const result = p.replaces ? await replaceMemory(userId, p.replaces, p.content) : await addMemory(userId, p.content);
       if (result === "full") return { ok: false, error: "A memória do assistente está cheia. Apague lembranças antigas em Ajustes › Assistente." };
       if (result === "invalid") return { ok: false, error: "Lembrança vazia." };
-      return { ok: true, message: result === "duplicate" ? "Essa lembrança já estava guardada." : "Lembrança guardada. Você pode apagar em Ajustes › Assistente." };
+      return { ok: true, message: result === "duplicate" ? "Essa lembrança já estava guardada." : p.replaces ? "Lembrança atualizada." : "Lembrança guardada. Você pode apagar em Ajustes › Assistente." };
+    }
+    case "esquecer": {
+      const p = PAYLOADS.esquecer.parse(payload);
+      let removed = 0;
+      for (const id of p.ids) if (await deleteMemory(userId, id)) removed++;
+      return { ok: true, message: removed === 0 ? "Isso já não estava mais guardado." : removed === 1 ? "Lembrança apagada." : `${removed} lembranças apagadas.` };
+    }
+    case "gostos": {
+      const p = PAYLOADS.gostos.parse(payload);
+      const same = (a: string) => (b: string) => memoryKey(a) === memoryKey(b);
+      // Um alimento só fica em uma das listas; as alergias só aumentam por aqui (nunca diminuem).
+      const merge = (current: string[], added: string[], opposite: string[]) =>
+        [...current.filter((c) => !opposite.some(same(c))), ...added.filter((a) => !current.some(same(a)))].slice(-MAX_FOODS);
+      await db
+        .update(profiles)
+        .set({
+          likes: merge(profile.likes, p.likes, p.dislikes),
+          dislikes: merge(profile.dislikes, p.dislikes, p.likes),
+          allergies: [...new Set([...profile.allergies, ...p.allergies])],
+          ...(p.diet ? { dietaryPattern: p.diet } : {}),
+          updatedAt: new Date(),
+        })
+        .where(eq(profiles.userId, userId));
+      return { ok: true, message: "Alimentação atualizada. As próximas sugestões já respeitam isso." };
     }
     case "ficha": {
       const p = PAYLOADS.ficha.parse(payload);
@@ -239,6 +274,17 @@ export async function confirmPendingAction(userId: string, profile: Profile, id:
     await db.update(aiPendingActions).set({ status: "falhou", result: seal("Dados inválidos."), resolvedAt: new Date() }).where(own);
     return { ok: false, error: "Não foi possível executar essa ação." };
   }
+}
+
+/** Conteúdo de uma proposta ainda aberta (para refazer com outro dia ou horário); null se já resolvida. */
+export async function openPendingAction(userId: string, id: string): Promise<{ type: ActionType; payload: unknown; summary: string } | null> {
+  const [action] = await db
+    .select()
+    .from(aiPendingActions)
+    .where(and(eq(aiPendingActions.id, id), eq(aiPendingActions.userId, userId), eq(aiPendingActions.status, "pendente")))
+    .limit(1);
+  if (!action || !(action.type in PAYLOADS) || Date.now() - action.createdAt.getTime() > ACTION_TTL_MS) return null;
+  return { type: action.type as ActionType, payload: action.payload.open(userId), summary: action.summary.open(userId) };
 }
 
 export async function cancelPendingAction(userId: string, id: string): Promise<boolean> {

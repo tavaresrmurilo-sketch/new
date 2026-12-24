@@ -5,7 +5,7 @@ import { takeAction, textWeight } from "@/lib/action-quota";
 import { getProfile, getSession } from "@/lib/auth/session";
 import { trackFeature } from "@/lib/activity";
 import { isEnabled } from "@/lib/flags";
-import { loadHistory, runAssistantTurn, takeMessage } from "@/lib/ai/engine";
+import { loadHistory, runAssistantTurn, suggestionsAfter, takeMessage, unansweredMessage } from "@/lib/ai/engine";
 import { TOOL_LABEL } from "@/lib/ai/labels";
 import { getMemories } from "@/lib/ai/memory";
 import { zonedNow } from "@/lib/dates";
@@ -23,6 +23,8 @@ export const maxDuration = 60;
 const bodySchema = z.object({
   conversationId: z.string().uuid().optional(),
   message: z.string().trim().min(1, { error: "Escreva uma mensagem." }).max(2000, { error: "Mensagem longa demais (máx. 2000 caracteres)." }),
+  /** Reenvio depois de uma falha: a pergunta que já ficou guardada sem resposta não se repete. */
+  retry: z.boolean().optional(),
 });
 
 function titleFrom(message: string): string {
@@ -32,7 +34,7 @@ function titleFrom(message: string): string {
 
 /**
  * Conversa com o assistente via Server-Sent Events:
- * conversation → (text | tool | action)* → done | error.
+ * conversation → (text | tool | action | action_status)* → done (com sugestões de próximos passos) | error.
  */
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return NextResponse.json({ error: "Origem não permitida." }, { status: 403 });
@@ -73,7 +75,9 @@ export async function POST(request: Request) {
   }
 
   const history = await loadHistory(userId, conversationId);
-  await db.insert(aiMessages).values({ conversationId, userId, role: "user", content: seal(message) });
+  if (!parsed.data.retry || (await unansweredMessage(userId, conversationId)) !== message) {
+    await db.insert(aiMessages).values({ conversationId, userId, role: "user", content: seal(message) });
+  }
 
   const now = zonedNow(profile.timezone);
   const memories = (await getMemories(userId)).map((m) => m.content);
@@ -99,13 +103,15 @@ export async function POST(request: Request) {
           onText: (delta) => send("text", { delta }),
           onTool: (name) => send("tool", { name, label: TOOL_LABEL[name] ?? "Consultando seus dados" }),
           onAction: (action) => send("action", action),
+          onActionStatus: (id, status) => send("action_status", { id, status }),
         });
         const [saved] = await db
           .insert(aiMessages)
           .values({ conversationId: convId, userId, role: "assistant", content: seal(result.text), actions: seal(result.actions), engine: result.engine })
           .returning({ id: aiMessages.id });
         await db.update(aiConversations).set({ updatedAt: new Date() }).where(and(eq(aiConversations.id, convId), eq(aiConversations.userId, userId)));
-        send("done", { messageId: saved.id, engine: result.engine });
+        const turns = [...history, { role: "user" as const, content: message }, { role: "assistant" as const, content: result.text, proposals: result.actions }];
+        send("done", { messageId: saved.id, engine: result.engine, suggestions: result.guarded ? [] : suggestionsAfter(turns, ctx) });
       } catch (err) {
         console.error("[assistente] erro ao responder", safeErrorMessage(err));
         send("error", { message: "Não foi possível responder agora. Tente novamente em instantes." });

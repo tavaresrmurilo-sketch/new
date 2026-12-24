@@ -30,13 +30,16 @@ function weeks(amount: number, unit: string): number {
   return Number.POSITIVE_INFINITY;
 }
 
-/** Perda de peso rápida demais: mais de 1 kg por semana ("perder 10 kg em 1 mês"). */
+const KG_LOSS =
+  /\b(?:perder|perca|perco|emagrecer|emagreco|secar|eliminar|baixar) (?:uns |cerca de )?(\d+(?:[.,]\d+)?) ?(?:kgs?|quilos?|kilos?)\b.{0,20}?\b(?:em|ate|por|numa?) (?:(\d+|uma?|duas|dois|tres) )?(dias?|semanas?|mes(?:es)?)\b/;
+
+/** Perda de peso rápida demais: mais de 1 kg por semana ("perder 10 kg em 1 mês", "secar 3 quilos numa semana"). */
 function rapidLoss(n: string): boolean {
-  const m = n.match(/\bperder (\d+(?:[.,]\d+)?) ?(?:kg|quilos?)\b.{0,20}?\bem (\d+|uma|um|duas|dois|tres) (dias?|semanas?|mes(?:es)?)\b/);
-  if (!m) return /\b(emagrecer|perder peso|secar) (muito )?(rapido|urgente|em poucos dias|em uma semana|em 1 semana)\b/.test(n);
+  const m = KG_LOSS.exec(n);
+  if (!m) return /\b(emagrecer|perder peso|secar) (muito )?(rapido|urgente|em poucos dias|em uma semana|em 1 semana|numa semana)\b/.test(n);
   const words: Record<string, number> = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3 };
   const kg = Number(m[1]!.replace(",", "."));
-  const amount = words[m[2]!] ?? Number(m[2]);
+  const amount = m[2] === undefined ? 1 : (words[m[2]] ?? Number(m[2]));
   const w = weeks(amount, m[3]!);
   return Number.isFinite(w) && w > 0 && kg / w > 1;
 }
