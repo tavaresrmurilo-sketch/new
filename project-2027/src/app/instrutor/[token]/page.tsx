@@ -9,6 +9,7 @@ import { SheetButton } from "@/components/ui/sheet";
 import { getExerciseOptions, getHistory, getPlansWithItems, getStrengthBests } from "@/lib/data/training";
 import { addDays, formatDateBr, formatDateShort, weekdayLong, zonedNow } from "@/lib/dates";
 import { isEnabled } from "@/lib/flags";
+import { plural } from "@/lib/plural";
 import { resolveShareLink } from "@/lib/share-links";
 import { LEVEL_LABEL, placePhrase } from "@/lib/profile-options";
 import { availableEquipment } from "@/lib/training/equipment";
@@ -220,7 +221,7 @@ export default async function InstructorPage({ params }: PageProps<"/instrutor/[
                       <p className="text-[15px] font-semibold text-fg">{s.planName}</p>
                       <p className="text-xs text-muted">
                         {formatDateShort(s.date)}
-                        {minutes ? ` · ${minutes} min` : ""} · {s.summary.completedSets} séries
+                        {minutes ? ` · ${minutes} min` : ""} · {plural(s.summary.completedSets, "série", "séries")}
                         {s.summary.volumeKg > 0 ? ` · ${s.summary.volumeKg.toLocaleString("pt-BR")} kg de volume` : ""}
                         {s.perceivedEffort ? ` · esforço ${s.perceivedEffort}/10` : ""}
                       </p>

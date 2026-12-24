@@ -163,7 +163,7 @@ test.describe("Ataques simulados (ambiente de testes)", () => {
     expect(cookie.sameSite).toBe("Lax");
     expect(await page.evaluate(() => document.cookie)).not.toContain("p27_session");
     // Sair apaga a sessão no servidor: o mesmo valor copiado antes não entra mais.
-    await page.goto("/ajustes");
+    await page.goto("/ajustes#seguranca");
     await page.getByRole("button", { name: "Sair deste aparelho" }).click();
     await page.waitForURL(/\/entrar/);
     const thief = await browser.newContext(LOGGED_OUT);

@@ -2,6 +2,7 @@ import { BookOpen, Pencil, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
+import { buttonClasses } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -16,16 +17,23 @@ import { JournalForm } from "../_components/forms";
 
 export const metadata: Metadata = { title: "Diário de treino" };
 
+/** Registros mostrados por vez: com um ano de diário, tudo de uma vez deixava a tela lenta no celular. */
+const STEP = 40;
+/** Registros que entram na conta dos atalhos por assunto (#). */
+const TAG_SAMPLE = 200;
+
 const MOOD = ["", "Pra baixo", "Desanimado", "Ok", "Bem", "Ótimo"];
 const ENERGY = ["", "Sem energia", "Cansado", "Normal", "Disposto", "Elétrico"];
 
 export default async function JournalPage({ searchParams }: PageProps<"/evolucao/diario">) {
   const sp = await searchParams;
   const { user, today } = await getContext();
-  const entries = await getJournal(user.id, 200);
   const tag = typeof sp.tag === "string" ? sp.tag : null;
-  const filtered = tag ? entries.filter((e) => e.tags.includes(tag)) : entries;
-  const allTags = [...new Set(entries.flatMap((e) => e.tags))].slice(0, 16);
+  const shown = Math.min(5000, Math.max(STEP, Math.floor(Number(sp.n)) || STEP));
+  const entries = await getJournal(user.id, tag ? 5000 : Math.max(TAG_SAMPLE, shown + 1));
+  const matching = tag ? entries.filter((e) => e.tags.includes(tag)) : entries;
+  const filtered = matching.slice(0, shown);
+  const allTags = [...new Set(entries.slice(0, TAG_SAMPLE).flatMap((e) => e.tags))].slice(0, 16);
   const months = [...new Set(filtered.map((e) => e.date.slice(0, 7)))];
   const wroteToday = entries.some((e) => e.date === today);
 
@@ -105,6 +113,15 @@ export default async function JournalPage({ searchParams }: PageProps<"/evolucao
                 </ul>
               </section>
             ))
+          )}
+          {matching.length > shown && (
+            <Link
+              href={`/evolucao/diario?${new URLSearchParams({ ...(tag ? { tag } : {}), n: String(shown + STEP) })}`}
+              scroll={false}
+              className={buttonClasses("secondary", "md", "w-full")}
+            >
+              Mostrar registros mais antigos
+            </Link>
           )}
         </div>
       </div>

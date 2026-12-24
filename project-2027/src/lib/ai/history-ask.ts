@@ -1,6 +1,6 @@
 import { EXERCISE_LIBRARY, type MuscleGroup } from "@/lib/training/exercise-library";
 import { bestExerciseMatch } from "@/lib/training/exercise-search";
-import { findPastSpan, stepBack, type PastSpan } from "./past-span";
+import { findPastSpan, stepBack, twoMonths, type PastSpan } from "./past-span";
 import type { Ask, Thread } from "./understand";
 
 /**
@@ -43,7 +43,7 @@ const setOf = (text: string) => new Set(text.split(/\s+/));
 const OTHER_SUBJECT =
   /\b(?:com(?:i|er|endo|eu)|beb(?:i|er|endo|eu)|dorm\w+|sono|agua|copos?|calorias?|kcal|proteinas?|refeic\w+|receitas?|dieta|alimentac\w+|cardapio|habitos?|tarefas?|metas?|compromissos?|agenda|agendad\w+|humor|estres\w+|emagrec\w+|engord\w+|pesando|dinheiro|escola|provas?|lembret\w+|notificac\w+|lembrancas?)\b/;
 /** Pede uma recomendação, não o que aconteceu ("quantas vezes devo treinar?"). */
-const ADVICE = /\b(?:devo|deveria|posso|preciso|precisa|tenho que|tem que|ideal|recomend\w+|seria|aconselh\w+|quero|queria|vou|vamos|monta\w*|cria\w*|para (?:evoluir|melhorar|aumentar|crescer|subir|ganhar))\b/;
+const ADVICE = /\b(?:devo|deveria|posso|preciso|precisa|tenho que|tem que|hora (?:certa )?(?:de|para)|ideal|recomend\w+|seria|aconselh\w+|quero|queria|vou|vamos|monta\w*|cria\w*|para (?:evoluir|melhorar|aumentar|crescer|subir|ganhar))\b/;
 const TRAINING = /\b(?:trein\w+|academia|musculacao|exercicios?|exercit\w+|series?|cargas?|repeticoes|reps|fichas?)\b/;
 
 const GROWTH = /\b(?:evolu\w+|progred\w+|progress\w+|melhor(?:ei|ou|aram|ando|ar|a|o|amos)|aument\w+|sub(?:i|iu|iram|indo|ir|o)|cresc\w+|avanc(?:ei|ou|ando|aram)|ganh(?:ei|ou|ando|o)|mais (?:forte|peso|carga)|resultados?)\b/;
@@ -60,7 +60,8 @@ mostra mostrar mostre me ver veja vejo saber sabe sei quero queria diz dizer dig
 evolucao evolui evoluiu evoluindo evoluir evoluido evoluiram progresso progressos progredi progredindo progredir progrediu melhor melhorei melhorou melhorando melhorar melhoraram melhora melhoria aumento aumentei aumentou aumentando aumentar aumentaram subi subiu subindo subir subiram cresci cresceu crescendo crescer avancei avancou avancando ganhei ganhou ganhando ganho resultado resultados piorei piorou piorando perdi perdeu perdendo caiu cairam caindo parado parada parou pararam travei travou travado travada estagnado estagnada estagnei
 historico grafico carga cargas peso pesos kg kgs quilos quilo marca marcas pessoal pessoais recorde recordes forca forte desempenho rendimento serie series repeticao repeticoes reps rep vez vezes media total maximo maxima
 mais menos pior muito muita pouco pouca bem mal ja ainda agora antes depois hoje ontem ultima ultimas ultimo ultimos ultimamente sempre nunca nao sim so tambem ai la aqui entao assim mesmo realmente isso isto esse essa este esta desse dessa deste desta nesse nessa neste nesta ele ela
-tempo dia dias semana semanas mes meses ano anos desde comecei comeco entre ate cada geral lugar saio sai saiu`,
+tempo dia dias semana semanas mes meses ano anos desde comecei comeco entre ate cada geral lugar saio sai saiu
+compara compare comparar comparando comparado comparacao posso devo deveria preciso coloco colocar boto botar hora certa certo mudar progredir acrescentar vale pena sera`,
 );
 
 const ALSO_EXERCISE = /\b(?:abdominal|abdominais|panturrilhas?)\b/;
@@ -75,7 +76,7 @@ function subjectIn(said: string): { exercise: string | null; group: MuscleGroup 
 }
 
 /** O nome do exercício ou do grupo muscular citado na frase (já sem o período). */
-function named(rest: string): { exercise: string | null; group: MuscleGroup | null; left: string } {
+export function named(rest: string): { exercise: string | null; group: MuscleGroup | null; left: string } {
   const left = words(rest)
     .filter((w) => !NOISE.has(w))
     .join(" ");
@@ -103,13 +104,13 @@ export function sameHistory({ u, today, thread }: Omit<Reading, "original">): As
   if ("span" in last) {
     if (span && !left.length) return { ...last, span };
     if (!span && left.length === 1 && /^(?:passad[oa]|anterior|retrasad[oa])$/.test(left[0]!)) {
-      const back = stepBack(last.span, today);
+      const back = stepBack(last.span ?? null, today);
       return back && { ...last, span: back };
     }
   }
   // "e o que menos treino?" depois de "qual músculo eu mais treino?".
   if (last.do === "musculos" && /\b(?:mais|menos)\b/.test(rest) && !left.filter((w) => !/^(?:mais|menos|trein\w+|eu|musculos?|grupos?)$/.test(w)).length) return { ...last, group: null, focus: /\bmenos\b/.test(rest) ? "menos" : "mais", span: span ?? last.span };
-  if (last.do === "mes" && span && !left.length) return { do: "numeros", of: "treinos", span };
+  if (last.do === "mes" && span?.start && !left.length) return { do: "mes", span };
   if (span || !left.length || left.length > 4 || /\b(?:como|fac[oa]|fazer|serve|treinar)\b/.test(u)) return null;
   const { exercise, group } = subjectIn(left.join(" "));
   if (!exercise && !group) return null;
@@ -190,7 +191,9 @@ function numbers(u: string, rest: string, span: PastSpan | null, last: Ask | nul
   if (asks && /\b(?:levant\w+|carreg(?:uei|ando)|mov(?:i|imentei)|ergui)\b/.test(rest) && /\b(?:peso|kg|kgs|quilos?|toneladas?|carga)\b/.test(rest)) return count("volume");
   const hours = /\bquant[oa]s? (?:horas|minutos|tempo)\b/.test(rest) && !/\b(?:falt\w+|nao|descans\w+|entre|leva|demora)\b/.test(rest);
   if ((hours && (/\b(?:trein\w+|academia|malh\w+|musculacao)\b/.test(rest) || following)) || /\b(?:duracao|tempo medio)\b.*\btreinos?\b|\btreinos?\b.*\b(?:dura(?:m|ndo|cao)?|duraram)\b/.test(rest)) return count("tempo");
-  if (/\b(?:que|qual) mes\b.*\btrein\w+\b/.test(rest)) return { do: "numeros", of: "treinos", span: span ?? null, byMonth: true };
+  // "quanto levantei no total esta semana?": sem um exercício, é o volume.
+  if (asks && /\blevantei\b/.test(rest) && !named(rest).left) return day ? { do: "ultimo-treino", date: day } : count("volume");
+  if (/\b(?:que|qual) mes\b.*\btrein\w+\b|\b(?:que|qual|quais)\b.*\bmelhor(?:es)? mes(?:es)?\b|\bmeus? melhor(?:es)? mes(?:es)?\b/.test(rest)) return { do: "numeros", of: "treinos", span: span ?? null, byMonth: true };
   const often = (/\bquant[oa]s (?:dias|vezes|treinos)\b/.test(rest) && (did || following)) || /\bfrequencia\b.*\b(?:trein\w+|academia)\b|\bminha frequencia\b/.test(rest) || /\bmedia\b.*\btreinos?\b|\btreinos?\b.*\bmedia\b/.test(rest) || /\btrein(?:ei|ando|o) (?:bem |muito )?(?:mais|menos)\b|\b(?:mais|menos) trein(?:ei|ando|os)\b/.test(rest);
   if (!often || !(/\b(?:trein\w+|academia|malh\w+|musculacao)\b/.test(u) || following)) return null;
   // Na semana, a resposta conta também os treinos planejados.
@@ -215,7 +218,7 @@ function listed(u: string, rest: string, span: PastSpan | null): Ask | null {
 function inExercise(u: string, rest: string, span: PastSpan | null, last: Ask | null): Ask | null {
   const { exercise, left } = named(rest);
   const cue =
-    GROWTH.test(rest) || STUCK.test(rest) || DROPPED.test(rest) || HOW_IS.test(rest) || /\b(?:historico|graficos?|cargas|progresso)\b/.test(rest) || /\b(?:pegava|levantava|usava|fazia)\b/.test(rest) || (span !== null && /\bquant[oa]s?\b.*\b(?:fiz|treinei)\b/.test(rest));
+    GROWTH.test(rest) || STUCK.test(rest) || DROPPED.test(rest) || HOW_IS.test(rest) || /\b(?:historico|graficos?|cargas|progresso)\b/.test(rest) || /\b(?:pegava|levantava|usava|fazia|compar\w+)\b/.test(rest) || (span !== null && /\bquant[oa]s?\b.*\b(?:fiz|treinei)\b/.test(rest));
   if (!cue) return null;
   if (exercise) return { do: "evolucao-exercicio", exercise, span, sure: true };
   const subject = inSubject(last);
@@ -256,9 +259,14 @@ export function aboutHistory({ u, original, today, thread }: Reading): Ask | nul
   const { span, rest } = findPastSpan(u, today);
   const compared = comparing(u, last);
   if (compared) return compared;
+  // "compare agosto com dezembro".
+  const months = /\bcompar\w+\b/.test(u) && !named(rest).exercise ? twoMonths(u, today) : null;
+  if (months) return { do: "mes", span: months };
   // "compara este mês com o passado", "essa semana foi melhor que a anterior?".
   if (/\bcompar\w+\b/.test(u) && span?.report && !named(rest).exercise) {
-    if (span.report.startsWith("periodo=mes")) return { do: "mes" };
+    // "compara com o mês passado": o mês de hoje já vem ao lado do anterior.
+    if (span.text === "neste mês" || span.text === "no mês passado") return { do: "mes" };
+    if (!span.report.startsWith("periodo=semana")) return { do: "mes", span };
     // A semana de hoje já vem ao lado da anterior.
     if (span.report.startsWith("periodo=semana")) return { do: "semana", date: today, focus: /\btrein\w+\b/.test(u) ? "treinos" : null };
   }

@@ -87,7 +87,7 @@ export default async function GoalsPage() {
                   {g.targetDate && (
                     <p className={daysLeft !== null && daysLeft < 0 ? "mt-2 text-xs font-semibold text-warn" : "mt-2 text-xs text-dim"}>
                       Prazo: {formatDateBr(g.targetDate)}
-                      {daysLeft !== null && (daysLeft > 0 ? ` · faltam ${daysLeft} dias` : daysLeft === 0 ? " · é hoje" : " · prazo vencido")}
+                      {daysLeft !== null && (daysLeft === 1 ? " · falta 1 dia" : daysLeft > 0 ? ` · faltam ${daysLeft} dias` : daysLeft === 0 ? " · é hoje" : " · prazo vencido")}
                     </p>
                   )}
                   {measurable && (

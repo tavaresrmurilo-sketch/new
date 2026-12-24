@@ -1,13 +1,11 @@
-import { Brain, CalendarClock, CalendarDays, ChevronRight, Download, EyeOff, HeartHandshake, LifeBuoy, Link2, LogOut, MonitorSmartphone, ShieldCheck, Sparkles, Trash2, TriangleAlert } from "lucide-react";
+import { BellRing, Brain, CalendarClock, CalendarDays, ChevronRight, Clock, Download, EyeOff, Flag, HeartHandshake, Info, LifeBuoy, Link2, LogOut, MonitorSmartphone, Palette, ShieldCheck, Sparkles, Target, Trash2, TriangleAlert, UserRound, UtensilsCrossed } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
-import type { ReactNode } from "react";
 import { logoutAction } from "@/app/(auth)/actions";
 import { LogoutForm } from "@/components/shell/logout-form";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClasses, LinkButton } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { ActionButton, ConfirmButton } from "@/components/ui/confirm-button";
 import { PageHeader } from "@/components/ui/page-header";
 import { needsEmailCode, RECENT_LOGIN_MINUTES } from "@/lib/auth/identity";
@@ -22,13 +20,14 @@ import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { assistantMode, PROVIDER_LABEL } from "@/lib/ai/engine";
 import { quotaResetLabel, quotaToday } from "@/lib/ai/quota";
-import { aiConfig, aiPaidTier, appVersion, cronSecret } from "@/lib/env";
+import { aiConfig, aiPaidTier, appVersion, cronSecret, RELEASE } from "@/lib/env";
 import { isEnabled } from "@/lib/flags";
 import { planMatrix, planStatus, TRIAL_DAYS } from "@/lib/monetization";
 import { ENTITLEMENT_LABEL, PREMIUM_PRICE_LABEL } from "@/lib/plans";
 import { clearAssistantHistory, clearAssistantMemories, deleteAssistantMemory } from "../assistente/actions";
 import { getMemories, MAX_MEMORIES } from "@/lib/ai/memory";
 import { disconnectGoogleAction, inviteGuardianToPanel, logoutEverywhere, resendVerificationEmail, revokeOtherSessions, revokeSession, revokeShareLink, startPremiumTrial, testAiConnection, unlinkGoogleLogin } from "./actions";
+import { Section, SettingsSections, type SettingsGroup } from "./_components/settings-sections";
 import { ShareLinkCreator } from "./_components/share-link-creator";
 import { PushControl } from "./_components/push-control";
 import {
@@ -56,18 +55,6 @@ import { pick } from "@/lib/validation";
 
 export const metadata: Metadata = { title: "Ajustes" };
 
-function Section({ id, title, description, children }: { id: string; title: string; description?: string; children: ReactNode }) {
-  return (
-    <section id={id} className="scroll-mt-24">
-      <Card className="p-5 sm:p-6">
-        <h2 className="text-lg font-semibold text-fg">{title}</h2>
-        {description && <p className="mt-1 text-sm leading-relaxed text-muted">{description}</p>}
-        <div className="mt-5">{children}</div>
-      </Card>
-    </section>
-  );
-}
-
 /** Descrição curta do aparelho a partir do user-agent (só para reconhecer as sessões). */
 function deviceName(ua: string | null): string {
   if (!ua) return "Aparelho desconhecido";
@@ -76,21 +63,28 @@ function deviceName(ua: string | null): string {
   return `${browser} · ${os}`;
 }
 
-const NAV = [
-  ["perfil", "Perfil"],
-  ["aparencia", "Aparência"],
-  ["objetivos", "Objetivos"],
-  ["rotina", "Rotina"],
-  ["alimentacao", "Alimentação"],
-  ["notificacoes", "Lembretes"],
-  ["marco", "Marco pessoal"],
-  ["integracoes", "Integrações"],
-  ["profissional", "Profissional"],
-  ["assistente", "Assistente"],
-  ["seguranca", "Segurança"],
-  ["dados", "Seus dados"],
-  ["sobre", "Sobre"],
-] as const;
+type SectionLink = SettingsGroup["items"][number];
+
+/** Índice dos ajustes: o que existe em cada seção, na ordem em que aparecem. */
+const YOU: SectionLink[] = [
+  { id: "perfil", label: "Perfil", text: "Nome, nascimento, peso, altura e fuso horário", icon: <UserRound /> },
+  { id: "aparencia", label: "Aparência", text: "Tema escuro, claro ou automático", icon: <Palette /> },
+  { id: "objetivos", label: "Objetivos", text: "O que você busca, nível, local e equipamentos", icon: <Target /> },
+  { id: "rotina", label: "Rotina", text: "Dias e horários de treino, sono e refeições", icon: <Clock /> },
+  { id: "alimentacao", label: "Alimentação", text: "Padrão alimentar, alergias e preferências", icon: <UtensilsCrossed /> },
+  { id: "marco", label: "Marco pessoal", text: "Contagem regressiva para uma data sua", icon: <Flag /> },
+];
+const APP: SectionLink[] = [
+  { id: "notificacoes", label: "Lembretes", text: "Notificações, horários e tipos de aviso", icon: <BellRing /> },
+  { id: "integracoes", label: "Integrações", text: "Google Agenda e o que depende de app nativo", icon: <CalendarDays /> },
+  { id: "profissional", label: "Profissional", text: "Link para o seu personal ajustar as fichas", icon: <Link2 /> },
+  { id: "assistente", label: "Assistente", text: "Memória, respostas e privacidade", icon: <Brain /> },
+];
+const ACCOUNT: SectionLink[] = [
+  { id: "seguranca", label: "Segurança", text: "Senha, aparelhos conectados e sair", icon: <ShieldCheck /> },
+  { id: "dados", label: "Seus dados", text: "Baixar uma cópia ou excluir a conta", icon: <Download /> },
+  { id: "sobre", label: "Sobre", text: "Versão, termos, privacidade e contato", icon: <Info /> },
+];
 
 /** Aviso sobre o tratamento de dados pelo provedor de IA (Cloudflare; Google Gemini no plano gratuito). */
 function aiProviderNote(config: ReturnType<typeof aiConfig>): string | null {
@@ -198,39 +192,46 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
   // acompanham alguém ganham um atalho para o painel.
   const family = minor ? await teenFamilyView(user.id) : null;
   const followed = minor ? 0 : await guardianLinkCount(user.id);
-  const nav: ReadonlyArray<readonly [string, string]> = family || followed > 0 ? [NAV[0], ["familia", "Família"], ...NAV.slice(1)] : NAV;
+  const groups: SettingsGroup[] = [
+    {
+      label: "Você",
+      items: family || followed > 0 ? [YOU[0]!, { id: "familia", label: "Família", text: family ? "Quem acompanha sua conta e o que está liberado" : "Contas de adolescentes que você acompanha", icon: <HeartHandshake /> }, ...YOU.slice(1)] : YOU,
+    },
+    { label: "App", items: APP },
+    {
+      label: "Conta",
+      items: planInfo ? [ACCOUNT[0]!, { id: "plano", label: "Seu plano", text: "O que está incluído hoje, sem cobrança", icon: <Sparkles /> }, ...ACCOUNT.slice(1)] : ACCOUNT,
+    },
+  ];
   const publicKey = vapidPublicKey();
   const schedulerReady = Boolean(cronSecret());
 
   return (
     <div className="max-w-3xl">
-      <PageHeader eyebrow="Configurações" title="Ajustes" subtitle="Seu perfil, objetivos, rotina, preferências e segurança da conta." />
-      <Link
-        href="/personalizar"
-        className="mb-5 flex items-center gap-3 rounded-2xl border border-accent-line bg-accent-soft/40 px-4 py-3 text-sm transition-colors hover:border-accent"
-      >
-        <Sparkles className="size-4 shrink-0 text-accent-bright" aria-hidden />
-        <span className="min-w-0 flex-1 text-fg">
-          <strong className="font-semibold">Personalizar em 1 minuto</strong>
-          <span className="block text-xs text-muted">Objetivos, atividade, rotina e alimentação num passo a passo. Opcional.</span>
-        </span>
-        <ChevronRight className="size-4 shrink-0 text-dim" aria-hidden />
-      </Link>
-
       {googleLoginStatus && (
         <p className="mb-5 rounded-2xl border border-line bg-surface px-4 py-3 text-sm" role="status">
           <Badge tone={googleLoginStatus.tone}>{googleLoginStatus.tone === "ok" ? "Pronto" : "Atenção"}</Badge> <span className="ml-1 text-muted">{googleLoginStatus.text}</span>
         </p>
       )}
-      <nav aria-label="Seções dos ajustes" className="no-scrollbar -mx-4 mb-5 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
-        {nav.map(([id, label]) => (
-          <a key={id} href={`#${id}`} className="shrink-0 rounded-full border border-line bg-surface px-3.5 py-1.5 text-[13px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg">
-            {label}
-          </a>
-        ))}
-      </nav>
-
-      <div className="space-y-4">
+      <SettingsSections
+        groups={groups}
+        intro={
+          <>
+            <PageHeader eyebrow="Configurações" title="Ajustes" subtitle="Seu perfil, objetivos, rotina, preferências e segurança da conta." />
+            <Link
+              href="/personalizar"
+              className="mb-5 flex items-center gap-3 rounded-2xl border border-accent-line bg-accent-soft/40 px-4 py-3 text-sm transition-colors hover:border-accent"
+            >
+              <Sparkles className="size-4 shrink-0 text-accent-bright" aria-hidden />
+              <span className="min-w-0 flex-1 text-fg">
+                <strong className="font-semibold">Personalizar em 1 minuto</strong>
+                <span className="block text-xs text-muted">Objetivos, atividade, rotina e alimentação num passo a passo. Opcional.</span>
+              </span>
+              <ChevronRight className="size-4 shrink-0 text-dim" aria-hidden />
+            </Link>
+          </>
+        }
+      >
         <Section id="perfil" title="Perfil">
           <BasicsForm defaults={{ name: user.name, email: user.email, birthDate: user.birthDate, timezone: profile.timezone, ...bodyOf(user.id, profile) }} minor={minor} />
           {(mailOn || account?.emailVerifiedAt) && (
@@ -415,6 +416,10 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
           <FoodForm defaults={{ dietaryPattern: profile.dietaryPattern, allergies: profile.allergies, dislikes: profile.dislikes, likes: profile.likes, hydrationGoalMl: profile.hydrationGoalMl }} />
         </Section>
 
+        <Section id="marco" title="Marco pessoal" description="Opcional: uma data importante para você (uma prova, uma viagem, o fim do primeiro mês). O painel mostra a contagem regressiva.">
+          <MilestoneForm today={today} defaults={{ returnDate: profile.returnDate, returnTime: profile.returnTime, returnLabel: profile.returnLabel }} />
+        </Section>
+
         <Section id="notificacoes" title="Notificações e lembretes" description="Lembretes no celular mesmo com o app fechado: água, refeições, treino, alongamento, hábitos, compromissos e sono.">
           <PushControl publicKey={publicKey} deviceCount={deviceCount} />
           {publicKey && (
@@ -424,7 +429,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
                 {schedulerReady
                   ? lastReminder
                     ? `Último lembrete enviado em ${when.format(lastReminder.sentAt)}.`
-                    : "Nenhum lembrete enviado ainda. Eles saem no horário de cada item do seu dia (o agendador externo chama o app a cada 15 minutos; veja o README)."
+                    : "Nenhum lembrete enviado ainda. Eles saem no horário de cada item do seu dia (o app confere a cada 15 minutos)."
                   : "Os lembretes ainda não estão agendados: defina CRON_SECRET na Vercel e configure o agendador externo (passo a passo no README). Sem o CRON_SECRET, nenhum lembrete é enviado."}
               </span>
             </p>
@@ -444,10 +449,6 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
             <h3 className="mb-3 text-[15px] font-semibold text-fg">O que lembrar</h3>
             <NotificationPrefsForm prefs={{ ...DEFAULT_NOTIFICATION_PREFS, ...profile.notificationPrefs }} wakeTime={profile.wakeTime} />
           </div>
-        </Section>
-
-        <Section id="marco" title="Marco pessoal" description="Opcional: uma data importante para você (uma prova, uma viagem, o fim do primeiro mês). O painel mostra a contagem regressiva.">
-          <MilestoneForm today={today} defaults={{ returnDate: profile.returnDate, returnTime: profile.returnTime, returnLabel: profile.returnLabel }} />
         </Section>
 
         <Section id="integracoes" title="Integrações · Google Agenda" description="Opcional. Veja seus eventos do Google dentro do app e envie compromissos do app para o Google Agenda.">
@@ -801,12 +802,12 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
                 <Link href="/ajuda" className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
                   central de ajuda
                 </Link>{" "}
-                ou fale com a equipe. Versão {appVersion()}.
+                ou fale com a equipe. Versão {RELEASE} ({appVersion()}).
               </span>
             </li>
           </ul>
         </Section>
-      </div>
+      </SettingsSections>
     </div>
   );
 }

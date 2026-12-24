@@ -79,7 +79,7 @@ async function UpcomingToday() {
           <p className="label-caps flex items-center gap-1.5">
             <Clock className="size-3.5" aria-hidden /> A seguir hoje
           </p>
-          <Link href="/ajustes/lembretes" className="text-xs font-semibold text-accent-bright hover:underline">
+          <Link href="/ajustes/lembretes" className="-my-3.5 -mr-2 inline-flex min-h-11 shrink-0 items-center px-2 text-xs font-semibold text-accent-bright hover:underline">
             Adiar ou pular
           </Link>
         </div>
@@ -151,7 +151,8 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/no
         </Suspense>
       )}
 
-      <nav aria-label="Filtros" className="no-scrollbar -mx-4 mb-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
+      {/* relative: os textos só para leitor de tela ficam presos nesta faixa (sem isso, a página inteira rolava para o lado). */}
+      <nav aria-label="Filtros" className="no-scrollbar relative -mx-4 mb-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
         <Chip href={filterHref({ unread: false, category: null })} active={!filtered}>
           Todas
         </Chip>

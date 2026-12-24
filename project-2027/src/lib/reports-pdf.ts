@@ -291,7 +291,7 @@ export async function renderReportPdf(report: PeriodReport, person: { firstName:
     { label: "Hábitos cumpridos", value: c.habitsTarget > 0 ? `${Math.round((c.habitsDone / c.habitsTarget) * 100)}%` : "-" },
     { label: "Tarefas concluídas", value: String(c.tasksCompleted) },
     { label: "Dias de descanso", value: String(c.restDays) },
-    { label: "Mobilidade", value: `${c.mobilityMinutes} min` },
+    { label: "Mobilidade", value: `${c.mobilityMinutes.toLocaleString("pt-BR")} min` },
   ]);
   if (period.kind === "semana" && report.sleepByDay.some((d) => d.hours !== null)) {
     caption(ctx, "Horas de sono por noite (faixa recomendada em destaque)");

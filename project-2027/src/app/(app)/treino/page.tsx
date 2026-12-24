@@ -13,6 +13,7 @@ import { getAgendaRange } from "@/lib/data/agenda";
 import { ActiveSessionNotice } from "@/components/features/active-session";
 import { getActiveSession, getPlansWithItems, getRecentSessions, getSessionDetail, type SetView } from "@/lib/data/training";
 import { addDays, formatDateShort, formatDuration, relativeDayLabel, startOfWeek, weekdayOf, weekdayShort } from "@/lib/dates";
+import { plural } from "@/lib/plural";
 import { describeScheme, schemeOf } from "@/lib/training/set-scheme";
 import { isTimedExercise, isTimedSet } from "@/lib/training/completion";
 import { setsText } from "@/lib/training/live";
@@ -165,9 +166,9 @@ export default async function TrainingPage() {
             ) : day.gymDay && plan && !day.sessionDone ? (
               <>
                 <p className="text-sm text-muted">
-                  {plan.reminderTime ?? profile.gymTime} · {formatDuration(profile.gymDurationMin)} · {plan.items.length} exercícios{plan.focus ? ` · ${plan.focus}` : ""}
+                  {plan.reminderTime ?? profile.gymTime} · {formatDuration(profile.gymDurationMin)} · {plural(plan.items.length, "exercício", "exercícios")}{plan.focus ? ` · ${plan.focus}` : ""}
                 </p>
-                <div className="mb-5 mt-3 flex gap-2">
+                <div className="mb-5 mt-3 flex flex-wrap gap-2">
                   <StartWorkoutButton planId={plan.id} label="Começar treino" size="lg" className="flex-1" />
                   <LinkButton href={`/treino/fichas/${plan.id}`} variant="secondary" size="lg">
                     Ver ficha
@@ -277,7 +278,7 @@ export default async function TrainingPage() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[15px] font-medium text-fg">{s.planName}</p>
                     <p className="text-xs text-muted">
-                      {relativeDayLabel(s.date, today)} · {s.summary.completedSets} séries
+                      {relativeDayLabel(s.date, today)} · {plural(s.summary.completedSets, "série", "séries")}
                       {s.summary.volumeKg > 0 ? ` · ${s.summary.volumeKg.toLocaleString("pt-BR")} kg` : ""}
                       {s.perceivedEffort ? ` · esforço ${s.perceivedEffort}/10` : ""}
                     </p>

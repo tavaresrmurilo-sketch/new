@@ -7,7 +7,9 @@ import { createStarterProfile } from "@/lib/auth/signup";
 import { db } from "@/lib/db";
 import { exercises, habits, profiles, users, workoutPlanExercises, workoutPlans, workoutSessions } from "@/lib/db/schema";
 import { assignWeekdays, templateSetFor, TEMPLATE_BY_KEY } from "@/lib/training/templates";
+import { minutesToTime } from "@/lib/dates";
 import { wantsFirstSteps } from "@/lib/first-steps";
+import { DEFAULT_MEAL_TIMES } from "@/lib/nutrition/slots";
 import { starterHabits } from "@/lib/profile-options";
 import { firstSteps } from "@/lib/support";
 import { actAs, birthDateForAge, createUser, expectRedirect, onboardingForm, register, signOut, today } from "./helpers";
@@ -102,7 +104,15 @@ describe("configuração inicial personalizada", () => {
     await expectRedirect(completeOnboarding(onboardingForm({ goals: ["energia"], gymTime: "07:00" })), "/hoje?personalizado=1");
     expect((await db.select().from(habits).where(eq(habits.userId, user.id))).length).toBe(before.habits);
     expect((await plansOf(user.id)).length).toBe(before.plans);
-    expect((await profileOf(user.id)).gymTime).toBe("07:00");
+    const { gymTime, gymDurationMin, mealTimes } = await profileOf(user.id);
+    expect(gymTime).toBe("07:00");
+    // O pré e o pós-treino vão com o treino; as outras refeições ficam.
+    expect([mealTimes.pre_treino.time, mealTimes.pos_treino.time]).toEqual(["06:00", minutesToTime(7 * 60 + gymDurationMin + 30)]);
+    expect(mealTimes.jantar).toEqual(DEFAULT_MEAL_TIMES.jantar);
+    // Um horário escolhido pela pessoa não muda ao refazer a configuração.
+    await db.update(profiles).set({ mealTimes: { ...mealTimes, pre_treino: { time: "06:40", enabled: true } } }).where(eq(profiles.userId, user.id));
+    await expectRedirect(completeOnboarding(onboardingForm({ goals: ["energia"], gymTime: "20:00" })), "/hoje?personalizado=1");
+    expect((await profileOf(user.id)).mealTimes.pre_treino.time).toBe("06:40");
   });
 
   it("valida a rotina (horários válidos; dias de treino opcionais) e exige login", async () => {

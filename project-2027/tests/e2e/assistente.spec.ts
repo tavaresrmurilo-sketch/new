@@ -54,6 +54,42 @@ test.describe("Assistente (modo básico, sem chave de IA)", () => {
     await expect(page.getByText(/Estudar matemática/i).first()).toBeVisible();
   });
 
+  test("a tela acompanha a resposta: leitura do começo, caixa de uma linha logo acima do menu", async ({ page }) => {
+    const input = page.locator("#assistant-input");
+    const height = async () => Math.round((await input.boundingBox())!.height);
+    // Ou a conversa aparece até o fim, ou a pergunta está no alto da tela para a leitura começar por ela.
+    const readable = () =>
+      page.evaluate(() => {
+        const top = [...document.querySelectorAll("[data-asked]")].at(-1)!.getBoundingClientRect().top;
+        const hidden = document.documentElement.scrollHeight - innerHeight - scrollY;
+        return top >= 0 && (hidden <= 1 || top <= 24);
+      });
+    const gap = () =>
+      page.evaluate(() => {
+        const box = document.querySelector("#assistant-input")!.closest(".sticky")!.getBoundingClientRect();
+        const menu = [...document.querySelectorAll<HTMLElement>('nav[aria-label="Principal"]')].find((n) => n.offsetHeight > 0)!;
+        return Math.round(menu.getBoundingClientRect().top - box.bottom);
+      });
+
+    await page.goto("/assistente");
+    const oneLine = await height();
+    for (const question of ["Qual é meu treino de hoje, e o que eu preciso fazer depois dele para descansar bem?", "Como foi minha semana?", "O que falta fazer hoje?"]) {
+      await ask(page, question);
+      await expect.poll(readable, { message: question }).toBe(true);
+      expect(await height()).toBe(oneLine);
+      expect(Math.abs(await gap())).toBeLessThanOrEqual(1);
+    }
+    // Depois de a página se atualizar com o endereço da conversa, e ao reabri-la, a leitura não volta ao topo.
+    await page.waitForTimeout(800);
+    expect(await readable()).toBe(true);
+    await page.reload();
+    await expect.poll(readable).toBe(true);
+    // Quem sobe a tela para reler fica onde está, mesmo com o menu e as sugestões se atualizando.
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+  });
+
   test("continua a conversa: próximo passo, troca do horário e nova tentativa depois de uma falha", async ({ page }) => {
     await page.goto("/assistente");
     const items = page.locator("ol[aria-live] > li");

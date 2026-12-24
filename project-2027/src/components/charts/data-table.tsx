@@ -2,12 +2,12 @@
 export function DataTable({ caption, columns, rows }: { caption: string; columns: string[]; rows: Array<Array<string | number>> }) {
   if (rows.length === 0) return null;
   return (
-    <details className="group mt-3">
-      <summary className="cursor-pointer list-none text-[11px] font-semibold text-dim hover:text-muted [&::-webkit-details-marker]:hidden">
+    <details className="group mt-1">
+      <summary className="-mb-2 flex min-h-11 cursor-pointer list-none items-center text-[11px] group-open:mb-0 font-semibold text-dim hover:text-muted [&::-webkit-details-marker]:hidden">
         <span className="group-open:hidden">Ver dados em tabela</span>
         <span className="hidden group-open:inline">Ocultar tabela</span>
       </summary>
-      <div className="mt-2 max-h-64 overflow-auto rounded-xl border border-line">
+      <div className="max-h-64 overflow-auto rounded-xl border border-line">
         <table className="w-full text-left text-xs">
           <caption className="sr-only">{caption}</caption>
           <thead className="sticky top-0 bg-surface-2 text-muted">

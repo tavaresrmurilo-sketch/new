@@ -91,14 +91,16 @@ export default async function EvolutionOverviewPage() {
           <p className="mt-2 text-sm text-muted">
             {journey.daysToReturn !== null && profile.returnDate
               ? journey.daysToReturn > 0
-                ? `Faltam ${journey.daysToReturn} ${journey.daysToReturn === 1 ? "dia" : "dias"} para: ${profile.returnLabel}.`
+                ? `${journey.daysToReturn === 1 ? "Falta 1 dia" : `Faltam ${journey.daysToReturn} dias`} para: ${profile.returnLabel}.`
                 : journey.daysToReturn === 0
                   ? `Hoje: ${profile.returnLabel}.`
                   : `${profile.returnLabel} · ${formatDateBr(profile.returnDate)}.`
               : "Desde o início da sua jornada no PROJECT 2027."}
           </p>
           {journey.progress !== null && journey.daysToReturn !== null && journey.daysToReturn >= 0 && (
-            <Meter value={journey.progress} max={1} className="mt-auto pt-4" label="Progresso até o marco" />
+            <div className="mt-auto pt-4">
+              <Meter value={journey.progress} max={1} label="Progresso até o marco" />
+            </div>
           )}
           {journey.daysToReturn === null && (
             <div className="mt-auto pt-4">
@@ -212,7 +214,7 @@ export default async function EvolutionOverviewPage() {
                   <p className="line-clamp-2 text-[15px] font-semibold leading-snug text-fg">{g.title}</p>
                   {daysLeft !== null && (
                     <p className={daysLeft < 0 ? "mt-1 text-xs font-semibold text-warn" : "mt-1 text-xs text-dim"}>
-                      {daysLeft > 0 ? `Faltam ${daysLeft} dias` : daysLeft === 0 ? "Prazo hoje" : "Prazo vencido"}
+                      {daysLeft === 1 ? "Falta 1 dia" : daysLeft > 0 ? `Faltam ${daysLeft} dias` : daysLeft === 0 ? "Prazo hoje" : "Prazo vencido"}
                     </p>
                   )}
                   {ratio !== null ? (

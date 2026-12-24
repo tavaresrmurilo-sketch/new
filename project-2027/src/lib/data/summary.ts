@@ -1,6 +1,6 @@
 import "server-only";
 import { and, count, eq, gte, isNotNull, lte } from "drizzle-orm";
-import { addDays, diffDays, eachDay, startOfWeek, weekdayOf, zonedToUtc } from "@/lib/dates";
+import { addDays, diffDays, eachDay, startOfWeek, zonedToUtc } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { tasks, type Profile } from "@/lib/db/schema";
 import { computeReadiness } from "@/lib/recovery/readiness";
@@ -121,7 +121,7 @@ export async function getPeriodSummary(
       return computeReadiness({ ...c, sleepMinutes: sleep?.durationMin, sleepQuality: sleep?.quality, sleepMinHours: sleepRef.min }).score;
     })
     .filter((s): s is number => s !== null);
-  const habits = habitCompletion(habitList, elapsed, weekdayOf);
+  const habits = habitCompletion(habitList, elapsed, profile.timezone);
   const efforts = sessions.map((s) => s.perceivedEffort).filter((e): e is number => e !== null);
 
   return {

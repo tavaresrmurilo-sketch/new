@@ -30,6 +30,7 @@ import {
   organizeDay,
   profileInfo,
   progress,
+  recap,
   recovery,
   screenInfo,
   scheduleOf,
@@ -394,7 +395,7 @@ export async function answer(ctx: ToolContext, ask: Ask, thread: Thread): Promis
     case "treino":
       return say(await workout(ctx, ask.date));
     case "proximo-treino":
-      return say(await nextWorkout(ctx));
+      return say(await nextWorkout(ctx, ask.group ?? null));
     case "treinei":
       return say(await justTrained(ctx));
     case "ultimo-treino":
@@ -434,7 +435,7 @@ export async function answer(ctx: ToolContext, ask: Ask, thread: Thread): Promis
     case "horario":
       return say(scheduleOf(ctx, ask.of));
     case "tarefas":
-      return say(await openTasks(ctx));
+      return say(await openTasks(ctx, ask.date ?? null));
     case "pendencias":
       return say(await leftToday(ctx));
     case "organizar-dia":
@@ -475,7 +476,7 @@ export async function answer(ctx: ToolContext, ask: Ask, thread: Thread): Promis
     case "hoje":
       return say(todayInfo(ctx));
     case "mes":
-      return say(await monthly(ctx));
+      return say(await (ask.span ? recap(ctx, ask.span) : monthly(ctx)));
     case "ajuda":
       return say(help(ask.slug, ask.contact));
     case "tela":

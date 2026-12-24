@@ -17,6 +17,12 @@ test.describe("Central de notificações", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Notificações" })).toBeVisible();
     await snap(page, "central-notificacoes");
 
+    // Não lidas em filtros fora da vista não podem fazer a página inteira rolar para o lado.
+    const size = page.viewportSize()!;
+    await page.setViewportSize({ width: 320, height: size.height });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    await page.setViewportSize(size);
+
     // Controle de duplicidade: o aviso de água mais novo fica não lido; o anterior, substituído, fica lido.
     const water = page.locator("li[data-notification]", { hasText: "Hora de beber água" });
     await expect(water).toHaveCount(2);

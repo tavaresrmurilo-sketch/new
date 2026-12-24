@@ -338,7 +338,7 @@ export function reportHighlights(w: HighlightInput, goalMl: number, sleep: { min
   }
   if (w.painDays > 0) out.push({ tone: "warn", text: `Dor registrada em ${w.painDays} ${w.painDays === 1 ? "dia" : "dias"}. Pegue leve e, se continuar, procure um profissional de saúde.` });
   if (w.habitsTarget > 0)
-    out.push({ tone: w.habitsDone / w.habitsTarget >= 0.7 ? "ok" : "info", text: `Hábitos: ${Math.round((w.habitsDone / w.habitsTarget) * 100)}% cumpridos (${w.habitsDone} de ${w.habitsTarget}).` });
-  if (w.mobilityMinutes > 0) out.push({ tone: "ok", text: `${w.mobilityMinutes} min de mobilidade.` });
+    out.push({ tone: w.habitsDone / w.habitsTarget >= 0.7 ? "ok" : "info", text: `Hábitos: ${Math.round((w.habitsDone / w.habitsTarget) * 100)}% cumpridos (${w.habitsDone.toLocaleString("pt-BR")} de ${w.habitsTarget.toLocaleString("pt-BR")}).` });
+  if (w.mobilityMinutes > 0) out.push({ tone: "ok", text: `${w.mobilityMinutes.toLocaleString("pt-BR")} min de mobilidade.` });
   return out;
 }

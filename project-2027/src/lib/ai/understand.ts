@@ -4,7 +4,8 @@ import { detectAllergensInText, resolveIngredientKey, type Allergen, type Dietar
 import { bestHelpArticle } from "@/lib/help/content";
 import { EXERCISE_LIBRARY, type MuscleGroup } from "@/lib/training/exercise-library";
 import { bestExerciseMatch } from "@/lib/training/exercise-search";
-import { aboutHistory, inSubject, MUSCLES, sameHistory, type HistoryAsk } from "./history-ask";
+import { aboutHistory, inSubject, MUSCLES, named, sameHistory, type HistoryAsk } from "./history-ask";
+import { findPastSpan, type PastSpan } from "./past-span";
 import { combinedRoutineQuery, isMemoryListQuestion, localSocialReply, recallQuery } from "./recall";
 import { findTerm } from "./terms";
 import { findDate, findDelay, findTime, findTimeRange, normalizeMessage, parseWeekdays, type Span } from "./text-parse";
@@ -21,7 +22,8 @@ export type Ask =
   | { do: "social"; reply: string }
   // Consultas
   | { do: "treino"; date: string }
-  | { do: "proximo-treino" }
+  /** `group`: "quando treino pernas?". */
+  | { do: "proximo-treino"; group?: MuscleGroup }
   /** "terminei o treino". */
   | { do: "treinei" }
   | { do: "ultimo-treino"; date: string | null }
@@ -34,7 +36,8 @@ export type Ask =
   | { do: "agenda"; start: string; days: number; part: DayPart | null; free: boolean }
   | { do: "evento"; query: string }
   | { do: "horario"; of: MealSlot | "dormir" | "acordar" }
-  | { do: "tarefas" }
+  /** `date`: "quais tarefas tenho amanhã?". */
+  | { do: "tarefas"; date?: string }
   | { do: "pendencias" }
   | { do: "organizar-dia" }
   | { do: "refeicao"; slot: MealSlot | null; date: string | null; quick: boolean; more: boolean }
@@ -55,7 +58,8 @@ export type Ask =
   | { do: "sono" }
   | { do: "recuperacao"; pain: boolean; tired: boolean }
   | { do: "semana"; date: string; focus: "treinos" | null }
-  | { do: "mes" }
+  /** `span`: outro período que não o mês de hoje ("resumo de novembro", "como foi meu ano?"). */
+  | { do: "mes"; span?: PastSpan }
   | { do: "evolucao" }
   | { do: "habitos" }
   | { do: "peso" }
@@ -664,11 +668,21 @@ const EXPLAIN_FILLER = /\b(?:corretamente|direito|certo|certinho|correto|correta
 const WHEN_IS = /^(?:e )?(?:a |em )?(?:que horas?|quando|que dia|qual (?:e )?(?:o )?(?:dia|horario|data)|onde)(?: (?:e|sera|vai ser|fica|comeca|eu tenho|tenho|eu vou|vou|esta marcad[oa]|vai ter|foi|mesmo|que|eu))*(?: (?:o|a|os|as|meu|minha|no|na|ao|do|da|aquele|aquela|esse|essa|de))* (.+)$/;
 const COOK = /\b(?:o que|que) (?:eu )?(?:(?:posso|da para|consigo|podemos|devo|vou) (?:fazer|preparar|cozinhar)|faco|preparo|cozinho)\b/;
 
+/** "posso subir a carga?", "quando devo aumentar o peso no supino?": pede orientação, não o histórico. */
+const MORE_LOAD = /\b(?:aumentar|aumento|subir|subo|progredir|mudar|mudo|acrescentar|(?:colocar|botar|por|pegar|usar|levantar) mais)\b.*\b(?:cargas?|peso)\b/;
+const WANTS = /\b(?:devo|deveria|posso|preciso|quero|queria|hora|quando|como|vale a pena|sera que|da para)\b/;
+
 const EATING = /\b(?:comer|como|beber|bebo|tomar|tomo|lanche|lanchar|alimento\w*|refeic\w+|antes d[eo]|depois d[eo])\b/;
 
 function aboutTraining(r: Reading): Ask | null {
   const { u, today, original, thread } = r;
   if (combinedRoutineQuery(original)) return { do: "treino-e-agenda", date: findDate(u, today)?.date ?? today };
+  if (MORE_LOAD.test(u) && WANTS.test(u) && !/\b(?:meu|de) peso\b/.test(u)) {
+    const exercise = named(u).exercise ?? (wordsOf(u).length <= 8 ? inSubject(thread.last) : null);
+    if (exercise) return { do: "carga", exercise };
+    // "quero aumentar o peso", sozinho, pode ser o do corpo.
+    if (/\bcargas?\b|\b(?:quando|hora)\b|\b(?:trein\w+|academia|exercicios?|series?|ficha)\b/.test(u)) return { do: "orientar", about: "ajustar-carga" };
+  }
   const load = LOAD.exec(u);
   if (load) {
     const name = load[1].replace(/\b(?:meu|minha|o|a|ultimo|treino)\b/g, " ").trim();
@@ -688,11 +702,14 @@ function aboutTraining(r: Reading): Ask | null {
   if (/\bquant[oa]s? (?:series?|exercicios?|repeticoes)\b.*\b(?:fiz|completei|marquei)\b/.test(u)) return { do: "ultimo-treino", date: pastDate(u, today) };
   if (/\bquant[oa]s (?:dias|vezes|treinos)\b/.test(u) && /\b(?:trein\w+|academia)\b/.test(u)) return { do: "semana", date: /\bsemana passada\b/.test(u) ? addDays(today, -7) : today, focus: "treinos" };
   if (/\bultim[oa]s? (?:treinos?|vez que (?:eu )?(?:treinei|fui))\b|\btreinos? (?:de ontem|passado|anterior|da semana passada)\b|\b(?:o que|como|quanto) (?:foi |eu )?(?:que )?(?:eu )?(?:treinei|treino foi)\b|\bcomo (?:foi|foram) (?:o |os |meu |meus )?treinos?\b|^(?:eu )?treinei (?:na |no )?(?:ontem|anteontem|domingo|segunda|terca|quarta|quinta|sexta|sabado)\b/.test(u)) return { do: "ultimo-treino", date: pastDate(u, today) };
-  if (/\b(?:que horas|horario|quando|que dias?|quais (?:os )?dias)\b.*\b(?:treino|treinos|treinar|academia)\b|\bproximo treino\b|\bquanto (?:tempo )?falta\w*\b.*\btrein\w+\b/.test(u)) return { do: "proximo-treino" };
   const group = MUSCLES.find(([re]) => re.test(u))?.[1];
+  if (/\b(?:que horas|horario|quando|que dias?|quais (?:os )?dias)\b.*\b(?:treino|treinos|treinar|academia)\b|\bproximo treino\b|\bquanto (?:tempo )?falta\w*\b.*\btrein\w+\b/.test(u)) return { do: "proximo-treino", ...(group && { group }) };
   if (group && (/\bexercicios?\b/.test(u) || (/\btreino (?:de|para) \w+/.test(u) && !/\b(?:meu|minha|hoje|amanha|quando|qual)\b/.test(u))) && !bestExerciseMatch(EXERCISE_LIBRARY, u)) return { do: "exercicios-de", group };
   const swap = /\b(?:substitu\w+|troc\w+|no lugar d[eoa]s?|em vez d[eoa]s?|alternativ\w+ (?:para|a|ao|d[eoa])|parecid\w+ com)\s+(?:o |a |ao )?(.+?)(?: por .*)?$/.exec(u)?.[1];
   if (swap && !isFood(swap) && bestExerciseMatch(EXERCISE_LIBRARY, swap)) return { do: "exercicio", name: swap, focus: "alternativas", sure: true };
+  // "não consigo fazer barra fixa", "barra fixa é difícil, tem outra opção?".
+  const hard = /\bnao (?:consigo|aguento|dou conta de)(?: (?:fazer|executar|terminar))?(?: (?:o|a|os|as|uma?|nenhuma?))? (.+?)(?: (?:direito|ainda|sozinh[oa]|o que (?:eu )?(?:faco|posso)).*)?$/.exec(u)?.[1] ?? /^(?:o |a |acho (?:o |a )?)?(.+?) (?:e |esta |fica )?(?:muito |bem )?dificil\b/.exec(u)?.[1];
+  if (hard && !isFood(hard) && bestExerciseMatch(EXERCISE_LIBRARY, hard)) return { do: "exercicio", name: hard, focus: "alternativas", sure: true };
   if (/\b(?:nao tenho|sem) (?:\w+ )?(?:halter\w*|barras?|equipamentos?|aparelhos?|maquinas?|pesos?|elasticos?|kettlebell|banco)\b|\btrein\w*\b.*\bem casa\b(?!.*\b(?:hoje|amanha)\b)/.test(u)) return { do: "orientar", about: "equipamento" };
   if (/\b(?:troc|mud|atualiz|renov)\w* (?:de |a |minha |essa |esta )*ficha\b|\b(?:enjoei|cansei|nao gosto|nao gostei) (?:d[ae] )?(?:minha |dessa |desta )?ficha\b/.test(u)) return { do: "orientar", about: "trocar-ficha" };
   if (/\b(?:ficha|treino|exercicios?|carga|series?)\b/.test(u) && /\b(?:pesad[oa]s?|puxad[oa]s?|dificil|dificeis|facil demais|muito facil|leve demais|muito leve|nao aguento|nao consigo (?:terminar|completar))\b/.test(u) && !thread.last?.do.startsWith("receita")) return { do: "orientar", about: "ajustar-carga" };
@@ -768,7 +785,7 @@ function aboutFood({ u, original, n, today, thread }: Reading): Ask | null {
   if (/\b(?:doces?|sobremesas?|docinho)\b/.test(u) && !/\bbatata doce\b/.test(u)) return { do: "refeicao", slot: "lanche_tarde", date: null, quick, more: false };
 
   const hungry = /\b(?:fome|comer|comida|refeic\w+|cardapio|lanch\w+|almoc\w+|jantar|ceia|receitas?|cozinhar|alimentacao|petisco|larica)\b/.test(u) || slot !== null;
-  if (hungry && !/^(?:que horas|quando|qual (?:o )?horario)\b/.test(u)) return { do: "refeicao", slot, date: findDate(u, today)?.date ?? null, quick, more: false };
+  if (hungry && (!/^(?:que horas|quando|qual (?:o )?horario)\b/.test(u) || (slot === null && /^(?:que horas|quando) (?:eu )?(?:devo|posso|preciso)\b/.test(u)))) return { do: "refeicao", slot, date: findDate(u, today)?.date ?? null, quick, more: false };
   return thread.last?.do === "refeicao" && quick && wordsOf(u).length <= 4 ? { ...thread.last, quick, more: true } : null;
 }
 
@@ -776,7 +793,10 @@ function aboutAgenda(r: Reading): Ask | null {
   const { u, today, question } = r;
   if (/\b(?:organiz|planej|mont|arrum)\w*\b.*\b(?:dia|rotina|tarde|manha|hoje|agenda|semana)\b|\bmeu dia\b|\bo que (?:eu )?(?:faco|devo fazer|fazer) (?:hoje|agora)\b/.test(u)) return { do: "organizar-dia" };
   if (/\b(?:o que|que|quanto|quais)\b.*\b(?:falta|preciso|tenho que|devo|ficou|resta|restam)\b.*\b(?:fazer|terminar|concluir|acabar|fechar)\b|\bfalta fazer\b/.test(u)) return { do: "pendencias" };
-  if (/\b(?:tarefas?|pendencias?|pendentes?|afazeres|devendo)\b|\b(?:algo|alguma coisa|o que)\b.*\batrasad[oa]s?\b|\batrasad[oa]s? (?:com|em) (?:algo|alguma coisa)\b/.test(u)) return { do: "tarefas" };
+  if (/\b(?:tarefas?|pendencias?|pendentes?|afazeres|devendo)\b|\b(?:algo|alguma coisa|o que)\b.*\batrasad[oa]s?\b|\batrasad[oa]s? (?:com|em) (?:algo|alguma coisa)\b/.test(u)) {
+    const date = findDate(u, today)?.date;
+    return { do: "tarefas", ...(date && { date }) };
+  }
   if (/\b(?:me acord\w+|despertador|alarme)\b/.test(u)) return { do: "orientar", about: "despertador" };
   if (/\b(?:o que|que) (?:rola|vai rolar|temos|teremos|vai ter)\b|\bqual (?:e )?a boa\b/.test(u)) return agendaAsk(u, today);
   const until = /\b(?:quant[oa]s (?:dias|semanas|meses)|quanto tempo) (?:faltam?|restam?|tem)\b.*?\b(?:para|ate) (?:o |a |os |as )?(.+)$/.exec(u)?.[1];
@@ -794,11 +814,22 @@ function aboutAgenda(r: Reading): Ask | null {
     if (/\b(?:dormir|deitar|durmo|deito)\b/.test(when)) return { do: "horario", of: "dormir" };
     if (/\b(?:acordar|levantar|acordo|levanto)\b/.test(when)) return { do: "horario", of: "acordar" };
     const query = when.replace(/\b(?:hoje|amanha|mesmo|essa semana|esta semana|de novo|marcad[oa]|agora)\b/g, " ").replace(/\s+/g, " ").trim();
-    if (query && wordsOf(query).length <= 6) return { do: "evento", query };
+    // "quando devo descansar?" pede orientação; não é um compromisso.
+    const advice = /^(?:devo|deveria|posso|preciso|tenho que|tenho de|da para|e (?:bom|melhor|hora)|vale a pena)\b/.test(when);
+    if (query && !advice && wordsOf(query).length <= 6) return { do: "evento", query };
   }
   if (question && EVENT_NOUN.test(u) && /^(?:eu )?(?:tenho|tem|vou ter|vai ter)\b/.test(u)) return { do: "evento", query: EVENT_NOUN.exec(u)![0] };
   if (/\b(?:o que|que|qual|quais)\b.*\b(?:tenho|tem|vou fazer|vai ter)\b|\btenho (?:algo|alguma coisa|nada)\b|^(?:tem|tenho) algo\b/.test(u) && (findDate(u, today) || /\b(?:semana|proximos dias|agora|para fazer|marcad\w+)\b/.test(u))) return agendaAsk(u, today);
   return null;
+}
+
+/** O período dito na frase: "resumo de novembro", "como foi meu ano?". A semana, a semana passada e o mês de hoje têm regra própria. */
+function recapOf(u: string, today: string): Ask | null {
+  const { span } = findPastSpan(u, today);
+  if (!span?.start || span.start === span.end || ["nesta semana", "na semana passada", "neste mês"].includes(span.text)) return null;
+  const asked = /\b(?:resumo|relatorio|balanco|retrospectiva)\b|^(?:e )?(?:me (?:diz|conta|fala) )?como (?:que )?(?:foi|foram|esta|estao|anda|vai)\b/.test(u) || (/\b(?:mes|semana)\b/.test(u) && /\b(?:como|foi|passad[oa]|anterior|retrasad[oa])\b/.test(u));
+  if (!asked) return null;
+  return span.report?.startsWith("periodo=semana") ? { do: "semana", date: span.end, focus: null } : { do: "mes", span };
 }
 
 function aboutSelf({ u, today, question }: Reading): Ask | null {
@@ -811,6 +842,8 @@ function aboutSelf({ u, today, question }: Reading): Ask | null {
   if (/\bhabitos?\b/.test(u)) return { do: "habitos" };
   if (/\b(?:emagrec\w*|perder (?:peso|barriga|gordura)|secar a barriga)\b/.test(u)) return { do: "orientar", about: "emagrecer" };
   if (/\b(?:ganhar (?:massa|musculos?|peso)|hipertrofia|ficar (?:mais )?forte|engordar)\b/.test(u)) return { do: "orientar", about: "massa" };
+  const recap = recapOf(u, today);
+  if (recap) return recap;
   if (/\b(?:mes|mensal)\b/.test(u) && /\b(?:como|resumo|relatorio|balanco|meu|foi|evolu\w+)\b/.test(u)) return { do: "mes" };
   if (/\bsemana\b/.test(u) && (/\b(?:como|resumo|relatorio|balanco|evolu\w+|minha|foi)\b/.test(u) || /\bpassada\b/.test(u))) return { do: "semana", date: /\b(?:passada|anterior)\b/.test(u) ? addDays(today, -7) : today, focus: null };
   if (/\b(?:resumo|relatorio|balanco)\b/.test(u)) return { do: "semana", date: today, focus: null };

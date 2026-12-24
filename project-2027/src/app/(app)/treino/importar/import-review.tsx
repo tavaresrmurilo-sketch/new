@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { buttonClasses } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { WEEKDAY_OPTIONS } from "@/lib/labels";
+import { plural } from "@/lib/plural";
 import type { MatchCandidate } from "@/lib/training/exercise-match";
 import {
   addLoose,
@@ -30,7 +31,6 @@ import type { Picture } from "./photo-strip";
 
 export type Source = "texto" | "foto" | "pdf" | "ia" | "zero";
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const ON_DEVICE: Record<Source, string | null> = {
   texto: null,
   zero: null,

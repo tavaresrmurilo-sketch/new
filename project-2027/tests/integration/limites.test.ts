@@ -167,10 +167,10 @@ describe("fichas e treinos", () => {
   });
 
   it("no máximo 20 treinos registrados no mesmo dia", async () => {
-    await db.insert(t.workoutSessions).values(Array.from({ length: LIMITS.workoutsPerDay - 1 }, () => ({ userId: A.id, planName: "Treino livre", date: today(), status: "concluido" })));
+    await db.insert(t.workoutSessions).values(Array.from({ length: LIMITS.workoutsPerDay - 1 }, () => ({ userId: A.id, planName: "Treino livre", date: today(), status: "concluida" })));
     const last = await openSessionForPlan(A.id, null, today());
     expect(last).toMatchObject({ ok: true });
-    await db.update(t.workoutSessions).set({ status: "concluido" }).where(eq(t.workoutSessions.userId, A.id));
+    await db.update(t.workoutSessions).set({ status: "concluida" }).where(eq(t.workoutSessions.userId, A.id));
     expect(await openSessionForPlan(A.id, null, today())).toEqual({ ok: false, error: WORKOUTS_FULL });
   });
 });

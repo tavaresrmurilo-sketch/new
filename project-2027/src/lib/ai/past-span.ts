@@ -101,6 +101,31 @@ const unitOf = (word: string) => (word.startsWith("dia") ? "dia" : word.startsWi
 /** Do que sobra na frase, some também a preposição do período ("nos últimos 3 meses" inteiro). */
 const LEAD = "(?:(?:n[oa]s?|d[oa]s?|em|de|durante|ness[ea]s?|nest[ea]s?|n?aquel[ea]s?|ao longo d[oae]s?) )?";
 
+/** De um mês ao outro ("entre agosto e dezembro") ou dois meses frente a frente ("o supino de agosto com o de dezembro"). */
+const MONTH_PAIR = new RegExp(`\\b${LEAD}(entre )?(?:o )?(?:mes de )?(${MONTH_WORDS})(?: de (\\d{4}))? (e|a|ate|para|com|x|vs|versus)(?: o| a)?(?: mes)?(?: d[eo])? (${MONTH_WORDS})(?: de (\\d{4}))?\\b`);
+
+function monthPair(u: string, today: string): { at: number; length: number; from: string; to: string } | null {
+  const m = MONTH_PAIR.exec(u);
+  const second = m && monthStart(m[5]!, m[6], today);
+  if (!m || !second) return null;
+  // "de novembro a fevereiro" anda no tempo; "novembro com fevereiro" são dois meses soltos, em qualquer ordem.
+  const running = Boolean(m[1]) || /^(?:a|ate|para)$/.test(m[4]!);
+  const first = monthStart(m[2]!, m[3], running ? second : today);
+  if (!first || first === second) return null;
+  return { at: m.index, length: m[0].length, from: first < second ? first : second, to: first < second ? second : first };
+}
+
+/** "compare agosto com dezembro": o mais recente, tendo o outro como comparação (nos mesmos dias, se o mês ainda não acabou). */
+export function twoMonths(u: string, today: string): PastSpan | null {
+  const pair = monthPair(u, today);
+  if (!pair) return null;
+  const span = month(pair.to, today, `em ${monthName(pair.to, today)}`);
+  const last = endOfMonth(pair.from);
+  const sameDay = addDays(pair.from, diffDays(pair.to, span.end));
+  const running = endOfMonth(pair.to) >= today && sameDay < last;
+  return { ...span, before: { start: pair.from, end: running ? sameDay : last, text: `${running ? "nos mesmos dias de" : "em"} ${monthName(pair.from, today)}` } };
+}
+
 const RULES: Rule[] = [
   [
     new RegExp(`\\b(?:desde|a partir de|de)(?: o)?(?: mes de)? (${MONTH_WORDS})(?: de (\\d{4}))?(?: (?:para ca|ate (?:hoje|agora)))?\\b`),
@@ -146,7 +171,7 @@ const RULES: Rule[] = [
   ],
   [/\b(?:n?ess[ea]|n?est[ea]|na|da) (?:minha )?semana(?: (?:toda|inteira))?\b(?! (?:que vem|passada|anterior))/, (_, today) => week(startOfWeek(today), today, "nesta semana")],
   [/\b(?:n?esse|n?este|no|do) mes(?: (?:todo|inteiro))?\b(?! (?:que vem|passado|anterior))/, (_, today) => month(startOfMonth(today), today, "neste mês")],
-  [/\b(?:n?esse|n?este|no|do) ano(?: (?:todo|inteiro))?\b(?! (?:que vem|passado|anterior))/, (_, today) => year(Number(today.slice(0, 4)), today, "neste ano")],
+  [/\b(?:n?esse|n?este|no|do|meu) ano(?: (?:todo|inteiro))?\b(?! (?:que vem|passado|anterior))/, (_, today) => year(Number(today.slice(0, 4)), today, "neste ano")],
   [/\banteontem\b/, (_, today) => day(addDays(today, -2), "anteontem")],
   [/\bontem\b/, (_, today) => day(addDays(today, -1), "ontem")],
   [/(?<!\bate )\bhoje\b/, (_, today) => day(today, "hoje")],
@@ -166,6 +191,12 @@ type Found = { at: number; length: number; span: PastSpan };
 
 /** O primeiro período dito na frase; no empate, vale a ordem das regras. */
 function firstSpan(u: string, today: string): Found | null {
+  const pair = monthPair(u, today);
+  if (pair) {
+    const end = endOfMonth(pair.to);
+    const text = `de ${monthName(pair.from, today)} a ${monthName(pair.to, today)}`;
+    return { at: pair.at, length: pair.length, span: { start: pair.from, end: end > today ? today : end, text, before: null } };
+  }
   let first: Found | null = null;
   for (const [re, make] of RULES) {
     const m = re.exec(u);

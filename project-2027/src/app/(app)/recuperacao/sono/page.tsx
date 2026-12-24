@@ -107,21 +107,19 @@ export default async function SleepPage() {
       ) : (
         <Card className="divide-y divide-line">
           {recent.map((l) => (
-            <div key={l.id} className="flex items-center gap-4 px-4 py-3">
-              <div className="w-20 shrink-0">
+            <div key={l.id} className="grid grid-cols-[2.75rem_1fr_auto_auto] items-center gap-x-3 gap-y-1 px-4 py-3 sm:grid-cols-[4rem_1fr_auto_auto]">
+              <div>
                 <p className="text-sm font-semibold capitalize text-fg">{weekdayShort(weekdayOf(l.date))}</p>
                 <p className="text-[11px] text-dim">{formatDateShort(l.date)}</p>
               </div>
-              <div className="min-w-0 flex-1">
-                <p className="num text-xl font-bold leading-none text-fg">{formatDuration(l.durationMin)}</p>
-                <p className="mt-1 truncate text-xs text-muted">
-                  {l.bedtime} → {l.wakeTime} · qualidade {l.quality}/5{l.notes ? ` · ${l.notes}` : ""}
-                </p>
-              </div>
+              <p className="num whitespace-nowrap text-xl font-bold leading-none text-fg">{formatDuration(l.durationMin)}</p>
               <Badge tone={inRange(l.durationMin) ? "ok" : l.durationMin < sleep.min * 60 ? "warn" : "neutral"}>{inRange(l.durationMin) ? "Na faixa" : l.durationMin < sleep.min * 60 ? "Pouco" : `Acima de ${sleep.max} h`}</Badge>
               <ConfirmButton action={deleteSleep.bind(null, l.id)} size="icon-sm" confirmLabel="Excluir?" ariaLabel={`Excluir sono de ${formatDateShort(l.date)}`}>
                 <Trash2 className="size-4" />
               </ConfirmButton>
+              <p className="col-span-3 col-start-2 line-clamp-2 text-xs leading-relaxed text-muted">
+                {l.bedtime} → {l.wakeTime} · qualidade {l.quality}/5{l.notes ? ` · ${l.notes}` : ""}
+              </p>
             </div>
           ))}
         </Card>

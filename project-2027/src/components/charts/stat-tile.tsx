@@ -31,7 +31,7 @@ export function StatTile({
         {icon}
         {label}
       </p>
-      <p className="mt-2 flex items-baseline gap-1">
+      <p className="mt-2 flex flex-wrap items-baseline gap-x-1">
         <span className="num text-[30px] font-bold leading-none text-fg">{value}</span>
         {unit && <span className="text-sm font-medium text-muted">{unit}</span>}
       </p>

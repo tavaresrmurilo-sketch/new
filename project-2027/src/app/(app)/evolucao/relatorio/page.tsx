@@ -16,6 +16,7 @@ import { cn } from "@/lib/cn";
 import { getContext } from "@/lib/context";
 import { getPeriodReport, type PeriodReport } from "@/lib/data/reports";
 import { formatDateShort, formatDuration, weekdayOf, weekdayShort } from "@/lib/dates";
+import { plural } from "@/lib/plural";
 import { isMinorOrUnknown } from "@/lib/profile-options";
 import { PERIOD, periodFrom, reportHighlights, type PeriodKind } from "@/lib/reports";
 import { formatKg } from "@/lib/training/progress";
@@ -156,7 +157,7 @@ export default async function ReportPage({ searchParams }: PageProps<"/evolucao/
               ))}
             </ul>
           )}
-          <Link href="/evolucao/conquistas" className="mt-3 inline-block text-sm font-semibold text-accent-bright hover:underline">
+          <Link href="/evolucao/conquistas" className="-mb-2 mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-accent-bright hover:underline">
             Ver nível, medalhas e desafios
           </Link>
         </CardBody>
@@ -208,15 +209,15 @@ export default async function ReportPage({ searchParams }: PageProps<"/evolucao/
           value={current.readinessAvg !== null ? Math.round(current.readinessAvg) : "—"}
           unit={current.readinessAvg !== null ? "/100" : undefined}
           delta={delta(current.readinessAvg, previous.readinessAvg)}
-          hint={`${current.checkins} check-ins`}
+          hint={plural(current.checkins, "check-in", "check-ins")}
         />
         <StatTile
           label="Água (média)"
           value={current.hydrationAvgMl !== null ? (current.hydrationAvgMl / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) : "—"}
           unit={current.hydrationAvgMl !== null ? "L/dia" : undefined}
-          hint={`${current.hydrationDaysOnGoal} dias na meta`}
+          hint={`${plural(current.hydrationDaysOnGoal, "dia", "dias")} na meta`}
         />
-        <StatTile label="Mobilidade" value={current.mobilityMinutes} unit="min" delta={delta(current.mobilityMinutes, previous.mobilityMinutes)} hint={current.painDays ? `${current.painDays} dia(s) com dor` : undefined} />
+        <StatTile label="Mobilidade" value={count(current.mobilityMinutes)} unit="min" delta={delta(current.mobilityMinutes, previous.mobilityMinutes)} hint={current.painDays ? `${plural(current.painDays, "dia", "dias")} com dor` : undefined} />
       </div>
 
       <SectionTitle>Rotina e hábitos</SectionTitle>
@@ -262,7 +263,7 @@ function ExerciseTable({ exercises }: { exercises: PeriodReport["exercises"] }) 
   return (
     <details className="group mt-3">
       <summary className="inline-flex min-h-8 cursor-pointer items-center text-xs font-semibold text-muted hover:text-fg">Ver exercícios do período em tabela</summary>
-      <div className="-mx-1 mt-1 overflow-x-auto">
+      <div className="relative -mx-1 mt-1 overflow-x-auto">
         <table className="w-full min-w-[520px] text-sm">
           <caption className="sr-only">Melhor carga e força estimada de cada exercício, comparadas ao período anterior</caption>
           <thead>

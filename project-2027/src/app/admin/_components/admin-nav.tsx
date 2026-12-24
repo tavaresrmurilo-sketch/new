@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useTabScroller } from "@/components/ui/use-tab-scroller";
 import { cn } from "@/lib/cn";
 
 const ITEMS = [
@@ -21,8 +22,9 @@ const ITEMS = [
 
 export function AdminNav() {
   const pathname = usePathname();
+  const row = useTabScroller(pathname);
   return (
-    <nav aria-label="Administração" className="no-scrollbar mx-auto flex max-w-[1240px] gap-1 overflow-x-auto px-3 pb-2 sm:px-5">
+    <nav {...row} aria-label="Administração" className="edge-fade no-scrollbar mx-auto flex max-w-[1240px] gap-1 overflow-x-auto px-3 pb-2 sm:px-5">
       {ITEMS.map((item) => {
         const active = item.href === "/admin" ? pathname === "/admin" : pathname.startsWith(item.href);
         return (
@@ -31,7 +33,7 @@ export function AdminNav() {
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "shrink-0 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors",
+              "shrink-0 rounded-full px-3.5 py-2.5 text-[13px] font-semibold transition-colors lg:py-1.5",
               active ? "bg-accent-soft text-accent-bright" : "text-muted hover:bg-surface-2 hover:text-fg",
             )}
           >

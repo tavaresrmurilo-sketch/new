@@ -91,7 +91,7 @@ export function exerciseEvolution(current: ExerciseTrend[], previous: ExerciseTr
 }
 
 /** Dia em que a pessoa começou no app: o cadastro ou, se houver, um treino registrado antes dele. */
-async function firstDay(userId: string, timezone: string, today: string): Promise<string> {
+export async function firstDay(userId: string, timezone: string, today: string): Promise<string> {
   const [[user], [first]] = await Promise.all([
     db.select({ createdAt: users.createdAt }).from(users).where(eq(users.id, userId)).limit(1),
     db.select({ date: min(workoutSessions.date) }).from(workoutSessions).where(and(eq(workoutSessions.userId, userId), eq(workoutSessions.status, "concluida"))),

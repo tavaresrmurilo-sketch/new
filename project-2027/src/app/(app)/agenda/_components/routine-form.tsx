@@ -41,7 +41,7 @@ export function RoutineForm({
       </div>
       <div>
         <p className="label-caps mb-1">Refeições</p>
-        <p className="mb-3 text-xs text-dim">Pré e pós-treino aparecem só nos dias de treino.</p>
+        <p className="mb-3 text-xs text-dim">Pré e pós-treino aparecem só nos dias de treino e acompanham o horário dele, se você não escolher outro.</p>
         <ul className="divide-y divide-line rounded-2xl border border-line bg-surface-2">
           {MEAL_SLOTS.map((slot) => (
             <li key={slot} className="flex items-center gap-3 px-4 py-2.5">

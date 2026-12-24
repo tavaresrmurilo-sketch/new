@@ -10,6 +10,8 @@ import { Sheet } from "@/components/ui/sheet";
 import { BOTTOM_ITEMS, isActive, NAV_ITEMS, unreadLabel } from "./nav-items";
 
 const EXTRA_LINKS = [
+  { href: "/treino/importar", label: "Importar ficha (PDF ou foto)" },
+  { href: "/treino/evolucao", label: "Evolução dos treinos" },
   { href: "/evolucao/diario", label: "Diário de treino" },
   { href: "/evolucao/relatorio", label: "Relatórios (semana e mês)" },
   { href: "/nutricao/compras", label: "Lista de compras" },

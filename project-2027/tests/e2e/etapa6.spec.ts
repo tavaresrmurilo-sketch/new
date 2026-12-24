@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { E2E } from "./env";
-import { expect, serverAction, snap, test } from "./fixtures";
+import { expect, serverAction, SETTINGS_PATHS, snap, test } from "./fixtures";
 
 /** Envia uma mensagem e espera a resposta do assistente terminar. */
 async function ask(page: Page, text: string, timeout = 30_000) {
@@ -92,7 +92,7 @@ test.describe("Etapa 6: aparência", () => {
       "/recuperacao/sono",
       "/recuperacao/mobilidade",
       "/assistente",
-      "/ajustes",
+      ...SETTINGS_PATHS,
       "/ajustes/lembretes",
     ];
     // Telas de detalhe: a primeira receita, ficha e rotina de mobilidade, e o treino ao vivo.

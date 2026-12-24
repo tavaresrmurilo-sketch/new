@@ -15,6 +15,12 @@ async function streamed(page: Page): Promise<void> {
   await page.waitForFunction(() => !document.querySelector('div[hidden][id^="S:"]'), undefined, { timeout: 30_000 }).catch(() => {});
 }
 
+/** No celular, os Ajustes mostram um índice e uma seção por vez: as verificações de tela passam por todas. */
+export const SETTINGS_PATHS = [
+  "/ajustes",
+  ...["perfil", "aparencia", "objetivos", "rotina", "alimentacao", "marco", "notificacoes", "integracoes", "profissional", "assistente", "seguranca", "dados", "sobre"].map((id) => `/ajustes#${id}`),
+];
+
 export const test = base.extend<{ failOnPageError: void }>({
   page: async ({ page }, provide) => {
     const session = async () => (await page.context().cookies()).find((c) => c.name === "p27_session")?.value;

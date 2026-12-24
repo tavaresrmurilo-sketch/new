@@ -35,7 +35,7 @@ import { googleAccounts, notifications, oauthAccounts, profiles, shareLinks, use
 import { aiConfig } from "@/lib/env";
 import { disconnectGoogle, getGoogleAccount } from "@/lib/google";
 import { ALLERGEN_LABEL, DIET_LABEL } from "@/lib/nutrition/ingredients";
-import { MEAL_SLOTS } from "@/lib/nutrition/slots";
+import { followWorkoutInForm, MEAL_SLOTS } from "@/lib/nutrition/slots";
 import { DEFAULT_NOTIFICATION_PREFS, isValidTimezone } from "@/lib/profile-defaults";
 import { ACTIVITIES, ADULT_AGE, ageOn, isLevel, isPlace, sanitizeGoals } from "@/lib/profile-options";
 import { redeemCoupon, startTrial } from "@/lib/monetization";
@@ -130,7 +130,7 @@ const routineSchema = z.object({
 });
 
 export async function updateRoutine(formData: FormData): Promise<ActionResult> {
-  const { user } = await getActionContext();
+  const { user, profile } = await getActionContext();
   const parsed = parse(routineSchema, formToObject(formData, ["gymDays"]));
   if (!parsed.ok) return fail(parsed.error);
   const mealTimes = {} as MealTimes;
@@ -140,7 +140,7 @@ export async function updateRoutine(formData: FormData): Promise<ActionResult> {
     mealTimes[slot] = { time: time.data, enabled: checkbox(formData, `meal_${slot}_on`) };
   }
   if (!Object.values(mealTimes).some((m) => m.enabled)) return fail("Deixe pelo menos uma refeição ativa.");
-  await saveProfile(user.id, { ...parsed.data, mealTimes });
+  await saveProfile(user.id, { ...parsed.data, mealTimes: followWorkoutInForm(mealTimes, profile, parsed.data) });
   return done("Rotina atualizada.");
 }
 

@@ -1,14 +1,9 @@
 import { addDays, eachDay, formatDateShort, startOfWeek, weekdayShort } from "@/lib/dates";
 import { dayIntensity, type DayFacts } from "@/lib/gamification/engine";
+import { plural } from "@/lib/plural";
 
 /** Escala de uma só cor (do fundo ao acento): mais forte = mais cuidados registrados no dia. */
-const LEVEL_STYLE = [
-  { background: "var(--color-surface-3)" },
-  { background: "rgb(20 190 200 / 0.28)" },
-  { background: "rgb(20 190 200 / 0.48)" },
-  { background: "rgb(20 190 200 / 0.72)" },
-  { background: "var(--color-accent-bright)" },
-] as const;
+const LEVEL_COLOR = ["var(--color-surface-3)", "rgb(20 190 200 / 0.28)", "rgb(20 190 200 / 0.48)", "rgb(20 190 200 / 0.72)", "var(--color-accent-bright)"] as const;
 
 const LABEL = ["nada registrado", "1 cuidado", "2 cuidados", "3 cuidados", "4 cuidados"];
 
@@ -46,7 +41,7 @@ export function ConsistencyCalendar({ days, start, today }: { days: ReadonlyMap<
               if (d > today || d < start) return null;
               const level = dayIntensity(days.get(d));
               return (
-                <rect key={d} x={left + w * (cell + gap)} y={r * (cell + gap)} width={cell} height={cell} rx={3.5} style={LEVEL_STYLE[level]}>
+                <rect key={d} x={left + w * (cell + gap)} y={r * (cell + gap)} width={cell} height={cell} rx={3.5} style={{ fill: LEVEL_COLOR[level] }}>
                   <title>{`${formatDateShort(d)}: ${describe(days.get(d))}`}</title>
                 </rect>
               );
@@ -55,11 +50,11 @@ export function ConsistencyCalendar({ days, start, today }: { days: ReadonlyMap<
         </svg>
       </div>
       <figcaption className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-dim">
-        <span>{active} dias com cuidado registrado</span>
+        <span>{plural(active, "dia", "dias")} com cuidado registrado</span>
         <span className="flex items-center gap-1" aria-hidden>
           menos
-          {LEVEL_STYLE.map((style, i) => (
-            <span key={i} className="inline-block size-2.5 rounded-[3px]" style={style} />
+          {LEVEL_COLOR.map((background, i) => (
+            <span key={i} className="inline-block size-2.5 rounded-[3px]" style={{ background }} />
           ))}
           mais
         </span>

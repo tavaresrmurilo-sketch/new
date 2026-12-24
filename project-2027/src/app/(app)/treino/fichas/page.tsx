@@ -11,6 +11,7 @@ import { SheetButton } from "@/components/ui/sheet";
 import { getContext } from "@/lib/context";
 import { getPlansWithItems } from "@/lib/data/training";
 import { weekdayLong, weekdayShort } from "@/lib/dates";
+import { plural } from "@/lib/plural";
 import { LEVEL_LABEL, PLACE_LABEL } from "@/lib/profile-options";
 import { TEMPLATE_BY_KEY, TEMPLATE_SETS, templateSetFor, type TemplateSet } from "@/lib/training/templates";
 import { importSuggestedPlans } from "../actions";
@@ -92,17 +93,17 @@ function WeekOverview({ plans, gymDays }: { plans: Array<{ id: string; name: str
             return (
               <li
                 key={d.day}
-                className="flex min-h-[86px] flex-col items-center gap-1.5 rounded-2xl border border-line bg-surface-2/50 px-1 py-2.5 text-center"
+                className="flex min-h-[86px] flex-col items-center gap-1.5 rounded-2xl border border-line bg-surface-2/50 px-1 py-2.5 text-center max-[374px]:min-h-14"
               >
                 <span className="sr-only">{`${weekdayLong(d.day)}: ${plan ? "" : d.gym ? "treino livre" : "descanso"}`}</span>
                 <span aria-hidden className={d.gym ? "text-[11px] font-semibold uppercase text-accent-bright" : "text-[11px] font-semibold uppercase text-dim"}>{weekdayShort(d.day)}</span>
                 {plan ? (
                   <>
                     <span className="h-1.5 w-6 rounded-full" style={{ background: planColor(plan.color) }} aria-hidden />
-                    <span className="line-clamp-3 text-[11px] font-medium leading-tight text-fg">{plan.name}</span>
+                    <span className="line-clamp-3 text-[11px] font-medium leading-tight text-fg max-[374px]:sr-only">{plan.name}</span>
                   </>
                 ) : (
-                  <span aria-hidden className="mt-auto text-[10.5px] leading-tight text-dim">{d.gym ? "Livre" : "Descanso"}</span>
+                  <span aria-hidden className="mt-auto text-[10.5px] leading-tight text-dim max-[374px]:hidden">{d.gym ? "Livre" : "Descanso"}</span>
                 )}
               </li>
             );
@@ -228,7 +229,7 @@ export default async function PlansPage({ searchParams }: PageProps<"/treino/fic
                           </Badge>
                         ))
                       )}
-                      <Badge>{p.items.length} exercícios</Badge>
+                      <Badge>{plural(p.items.length, "exercício", "exercícios")}</Badge>
                     </div>
                     <p className="mt-4 flex items-center gap-1.5 text-[11px] text-dim">
                       {p.updatedBy === "instrutor" && <UserRound className="size-3" />}
@@ -241,10 +242,12 @@ export default async function PlansPage({ searchParams }: PageProps<"/treino/fic
             ))}
           </div>
 
-          <div className="mt-6 flex flex-wrap items-center gap-3 rounded-[var(--radius-card)] border border-line bg-surface px-5 py-4">
-            <UserRound className="size-5 text-accent" />
-            <p className="min-w-0 flex-1 text-sm text-muted">Treina com personal ou professor? Gere um link para ele ajustar suas fichas (acesso só a fichas e histórico de treinos).</p>
-            <LinkButton href="/ajustes#profissional" variant="secondary" size="sm">
+          <div className="mt-6 rounded-[var(--radius-card)] border border-line bg-surface px-5 py-4 sm:flex sm:items-center sm:gap-4">
+            <p className="flex items-start gap-3 text-sm leading-relaxed text-muted sm:flex-1">
+              <UserRound className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden />
+              Treina com personal ou professor? Gere um link para ele ajustar suas fichas (acesso só a fichas e histórico de treinos).
+            </p>
+            <LinkButton href="/ajustes#profissional" variant="secondary" size="sm" className="mt-3 max-sm:ml-8 sm:mt-0">
               Compartilhar
             </LinkButton>
           </div>

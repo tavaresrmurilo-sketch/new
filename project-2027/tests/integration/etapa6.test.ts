@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
-import { setThemeAction } from "@/app/(app)/ajustes/actions";
+import { updateRoutine as updateAgendaRoutine } from "@/app/(app)/agenda/actions";
+import { setThemeAction, updateRoutine } from "@/app/(app)/ajustes/actions";
 import { clearAssistantMemories, deleteAssistantMemory } from "@/app/(app)/assistente/actions";
 import * as recuperacao from "@/app/(app)/recuperacao/actions";
 import { GET as exportData } from "@/app/api/export/route";
@@ -15,6 +16,7 @@ import { addDays, zonedNow } from "@/lib/dates";
 import { sealFor } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
 import * as t from "@/lib/db/schema";
+import { MEAL_SLOTS } from "@/lib/nutrition/slots";
 import { THEME_COOKIE } from "@/lib/theme";
 import { request } from "./request";
 import { actAs, birthDateForAge, createUser, form, today, TZ, type TestUser } from "./helpers";
@@ -154,7 +156,29 @@ describe("fichas, rotina e lembretes pelo assistente", () => {
   it("rotina de treino: muda dias, horário e duração", async () => {
     const { result } = await proposeAndConfirm(A, "propor_rotina_treino", { dias: [6, 2, 4, 2], horario: "06:30", duracao_min: 45 });
     expect(result).toMatchObject({ ok: true });
-    expect(await getProfile(A.id)).toMatchObject({ gymDays: [2, 4, 6], gymTime: "06:30", gymDurationMin: 45 });
+    expect(await getProfile(A.id)).toMatchObject({ gymDays: [2, 4, 6], gymTime: "06:30", gymDurationMin: 45, mealTimes: { pre_treino: { time: "05:30" }, pos_treino: { time: "07:45" } } });
+  });
+
+  it("rotina nos formulários: o pré e o pós-treino acompanham o treino, menos o que a pessoa escolheu", async () => {
+    const user = await createUser();
+    actAs(user);
+    const send = async (save: typeof updateRoutine, changes: Record<string, string>) => {
+      const p = (await getProfile(user.id))!;
+      const fields: Record<string, string | string[]> = { wakeTime: p.wakeTime, sleepTime: p.sleepTime, gymDays: p.gymDays.map(String), gymTime: p.gymTime, gymDurationMin: String(p.gymDurationMin) };
+      for (const slot of MEAL_SLOTS) {
+        fields[`meal_${slot}`] = p.mealTimes[slot].time;
+        if (p.mealTimes[slot].enabled) fields[`meal_${slot}_on`] = "on";
+      }
+      expect(await save(form({ ...fields, ...changes }))).toMatchObject({ ok: true });
+      const { mealTimes } = (await getProfile(user.id))!;
+      return [mealTimes.pre_treino.time, mealTimes.pos_treino.time, mealTimes.jantar.time];
+    };
+    expect(await send(updateRoutine, { gymTime: "19:00", gymDurationMin: "60" })).toEqual(["18:00", "20:30", "19:30"]);
+    expect(await send(updateAgendaRoutine, { gymTime: "07:00", meal_pos_treino: "09:15" })).toEqual(["06:00", "09:15", "19:30"]);
+    // Sem mudar o treino, vale exatamente o que foi enviado.
+    expect(await send(updateRoutine, { meal_pre_treino: "15:00" })).toEqual(["15:00", "09:15", "19:30"]);
+    // O horário escolhido (09:15) fica; o que é o padrão do app (15:00) volta a acompanhar.
+    expect(await send(updateAgendaRoutine, { gymTime: "12:00" })).toEqual(["11:00", "09:15", "19:30"]);
   });
 
   it("lembretes: muda só o que foi pedido e preserva o resto", async () => {

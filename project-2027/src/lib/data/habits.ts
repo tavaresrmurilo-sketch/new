@@ -1,5 +1,6 @@
 import "server-only";
 import { and, asc, eq, gte, isNull, lte } from "drizzle-orm";
+import { weekdayOf, zonedNow } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { batchedByRange, batchedPerUser } from "./batch";
 import { habitLogs, habits, type Habit } from "@/lib/db/schema";
@@ -29,13 +30,14 @@ export async function getHabitsWithLogs(userId: string, start: string, end: stri
   return list.map((h) => ({ ...h, doneDates: logs.filter((l) => l.habitId === h.id).map((l) => l.date) }));
 }
 
-/** Percentual de hábitos cumpridos nos dias-alvo do intervalo (null se não havia nenhum alvo). */
-export function habitCompletion(list: HabitWithLogs[], days: string[], weekdayOf: (d: string) => number): { done: number; target: number } {
+/** Hábitos cumpridos e previstos nos dias-alvo do intervalo. Cada um conta do dia em que foi criado em diante. */
+export function habitCompletion(list: HabitWithLogs[], days: string[], timezone: string): { done: number; target: number } {
   let done = 0;
   let target = 0;
   for (const h of list) {
+    const since = zonedNow(timezone, h.createdAt).date;
     for (const d of days) {
-      if (!h.targetDays.includes(weekdayOf(d))) continue;
+      if (d < since || !h.targetDays.includes(weekdayOf(d))) continue;
       target++;
       if (h.doneDates.includes(d)) done++;
     }

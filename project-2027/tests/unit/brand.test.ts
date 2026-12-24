@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { iconSvg, markSvg } from "@/lib/brand";
+import { RELEASE } from "@/lib/env";
+import pkg from "../../package.json";
 
 describe("marca e ícones", () => {
   it("o ícone tem fundo escuro, gradientes esmeralda/turquesa e nenhum texto", () => {
@@ -23,4 +25,8 @@ describe("marca e ícones", () => {
     expect(mono).not.toContain("url(#");
     expect(mono.match(/<path/g)).toHaveLength(3);
   });
+});
+
+it("a versão mostrada às pessoas é a do pacote", () => {
+  expect(pkg.version.startsWith(`${RELEASE}.`)).toBe(true);
 });

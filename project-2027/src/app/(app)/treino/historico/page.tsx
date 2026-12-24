@@ -176,12 +176,12 @@ export default async function HistoryPage({ searchParams }: PageProps<"/treino/h
                   </div>
                   {s.notes && <p className="mt-3 whitespace-pre-line rounded-xl bg-surface-2 px-3 py-2 text-[13px] leading-relaxed text-muted">{s.notes}</p>}
                   {s.exercises.length > 0 && (
-                    <details className="group mt-3">
-                      <summary className="cursor-pointer list-none text-[13px] font-semibold text-accent-bright marker:hidden">
+                    <details className="group mt-1">
+                      <summary className="-mb-2 flex min-h-11 cursor-pointer list-none items-center text-[13px] font-semibold text-accent-bright marker:hidden">
                         <span className="group-open:hidden">Ver séries</span>
                         <span className="hidden group-open:inline">Ocultar séries</span>
                       </summary>
-                      <ul className="mt-3 divide-y divide-line rounded-2xl border border-line">
+                      <ul className="mt-2 divide-y divide-line rounded-2xl border border-line">
                         {s.exercises.map((ex, i) => (
                           <li key={`${ex.exerciseId}-${i}`} className="px-4 py-3">
                             <p className="text-sm font-medium text-fg">{ex.name}</p>

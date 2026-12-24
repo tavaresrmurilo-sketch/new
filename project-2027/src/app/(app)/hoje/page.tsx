@@ -33,6 +33,7 @@ import { DEFAULT_WATER_CONTAINERS } from "@/lib/hydration";
 import { wantsFirstSteps } from "@/lib/first-steps";
 import { countUnread } from "@/lib/notifications";
 import { daySchedule, nextMeal, SLOT_LABEL } from "@/lib/nutrition/slots";
+import { plural } from "@/lib/plural";
 import { firstSteps } from "@/lib/support";
 import { RecipeThumb } from "../nutricao/_components/recipe-art";
 import { FirstStepsCard } from "./_cards/first-steps";
@@ -178,7 +179,7 @@ export default async function TodayPage() {
                   <p className="num text-3xl font-bold uppercase leading-none">{todayPlan?.name ?? "Treino livre"}</p>
                   <p className="mt-2 text-sm text-muted">
                     Hoje às {profile.gymTime} · {formatDuration(profile.gymDurationMin)}
-                    {todayPlan ? ` · ${todayPlan.items.length} exercícios` : ""}
+                    {todayPlan ? ` · ${plural(todayPlan.items.length, "exercício", "exercícios")}` : ""}
                   </p>
                   {todayPlan?.focus && <p className="mt-1 text-sm text-dim">{todayPlan.focus}</p>}
                   <div className="mt-4 flex flex-wrap gap-2">
@@ -212,7 +213,7 @@ export default async function TodayPage() {
                     {doneSession.planName}
                   </Link>
                   <p className="mt-2 text-sm text-muted">
-                    {doneSession.summary.completedSets} séries · {doneSession.summary.exercises} exercícios
+                    {plural(doneSession.summary.completedSets, "série", "séries")} · {plural(doneSession.summary.exercises, "exercício", "exercícios")}
                     {doneSession.summary.volumeKg > 0 ? ` · ${doneSession.summary.volumeKg.toLocaleString("pt-BR")} kg de volume` : ""}
                   </p>
                   {nextGym && (
@@ -359,7 +360,7 @@ export default async function TodayPage() {
               <AgendaTimeline items={remainingItems.slice(0, 8)} nowTime={now.time} compact emptyText="Nada mais para hoje. Bom descanso!" />
               {remainingItems.length > 8 && (
                 <Link href={`/agenda?d=${today}`} className="mt-2 block text-center text-xs font-semibold text-accent-bright">
-                  +{remainingItems.length - 8} itens
+                  +{plural(remainingItems.length - 8, "item", "itens")}
                 </Link>
               )}
             </CardBody>
@@ -593,7 +594,7 @@ export default async function TodayPage() {
                   ))}
                 </div>
               )}
-              {focusTasks.length > visibleTasks.length && <p className="mt-2 text-xs text-dim">+{focusTasks.length - visibleTasks.length} tarefas pendentes</p>}
+              {focusTasks.length > visibleTasks.length && <p className="mt-2 text-xs text-dim">+{plural(focusTasks.length - visibleTasks.length, "tarefa pendente", "tarefas pendentes")}</p>}
               <LinkButton href="/agenda/tarefas?nova=1" variant="ghost" size="sm" className="-ml-2 mt-2">
                 <Plus className="size-4" /> Nova tarefa
               </LinkButton>

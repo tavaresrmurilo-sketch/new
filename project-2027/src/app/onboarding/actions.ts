@@ -11,9 +11,9 @@ import { createStarterProfile, parseBody } from "@/lib/auth/signup";
 import { minutesToTime, timeToMinutes, zonedNow } from "@/lib/dates";
 import { sealFor } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
-import { habits, profiles, users, workoutPlans } from "@/lib/db/schema";
+import { habits, profiles, users, workoutPlans, type Profile } from "@/lib/db/schema";
 import { ALLERGEN_LABEL, DIET_LABEL } from "@/lib/nutrition/ingredients";
-import { DEFAULT_MEAL_TIMES } from "@/lib/nutrition/slots";
+import { DEFAULT_MEAL_TIMES, followWorkout } from "@/lib/nutrition/slots";
 import { DEFAULT_NOTIFICATION_PREFS, isValidTimezone } from "@/lib/profile-defaults";
 import { ACTIVITIES, ADULT_AGE, ageOn, birthDateProblem, isLevel, isPlace, sanitizeGoals, starterHabits } from "@/lib/profile-options";
 import { importTemplateSet } from "@/lib/training/service";
@@ -55,7 +55,7 @@ function readAnswers(formData: FormData): { data: Answers } | { error: string } 
 }
 
 /** Colunas do perfil a partir das respostas. Tudo é opcional: sem objetivos ou sem dias de treino, o app só não sugere nem lembra disso. */
-function profileValues(userId: string, data: Answers, age: number | null): { goals: ReturnType<typeof sanitizeGoals>; values: Partial<typeof profiles.$inferInsert> } | { error: string } {
+function profileValues(userId: string, data: Answers, age: number | null, before: Pick<Profile, "mealTimes" | "gymTime" | "gymDurationMin"> | null): { goals: ReturnType<typeof sanitizeGoals>; values: Partial<typeof profiles.$inferInsert> & Pick<Profile, "mealTimes"> } | { error: string } {
   const goals = sanitizeGoals(data.goals, age);
   const waterRange = waterGoalRange(age);
   if (data.hydrationGoalMl > waterRange.max) return { error: `Para a sua idade, a meta de água vai até ${waterRange.max} ml por dia.` };
@@ -70,6 +70,7 @@ function profileValues(userId: string, data: Answers, age: number | null): { goa
       gymDays: data.gymDays,
       gymTime: data.gymTime,
       gymDurationMin: data.gymDurationMin,
+      mealTimes: followWorkout(before?.mealTimes ?? DEFAULT_MEAL_TIMES, before ?? data, data),
       wakeTime: data.wakeTime,
       sleepTime: data.sleepTime,
       hydrationGoalMl: data.hydrationGoalMl,
@@ -99,7 +100,7 @@ export async function saveOnboardingProgress(formData: FormData): Promise<Action
   }
   const read = readAnswers(formData);
   if ("error" in read) return fail(read.error);
-  const answers = profileValues(session.id, read.data, age);
+  const answers = profileValues(session.id, read.data, age, profile);
   if ("error" in answers) return fail(answers.error);
   await db.update(profiles).set(answers.values).where(eq(profiles.userId, session.id));
   if (read.data.name !== session.name) await db.update(users).set({ name: read.data.name }).where(eq(users.id, session.id));
@@ -146,7 +147,12 @@ export async function completeOnboarding(formData: FormData): Promise<ActionResu
     userUpdate.healthConsentAt = account.healthConsentAt ?? new Date();
   }
 
-  const answers = profileValues(session.id, data, age);
+  const [current] = await db
+    .select({ onboardedAt: profiles.onboardedAt, mealTimes: profiles.mealTimes, gymTime: profiles.gymTime, gymDurationMin: profiles.gymDurationMin })
+    .from(profiles)
+    .where(eq(profiles.userId, session.id))
+    .limit(1);
+  const answers = profileValues(session.id, data, age, current ?? null);
   if ("error" in answers) return fail(answers.error);
   const goals = answers.goals;
   const values = { ...answers.values, timezone, onboardedAt: new Date() };
@@ -157,12 +163,11 @@ export async function completeOnboarding(formData: FormData): Promise<ActionResu
   };
 
   // Conta que já usava o app (anterior ao cadastro público): mantém o início da jornada, os
-  // horários das refeições e as preferências de notificação já ajustadas.
-  const [current] = await db.select({ onboardedAt: profiles.onboardedAt }).from(profiles).where(eq(profiles.userId, session.id)).limit(1);
+  // horários de refeição que a pessoa escolheu e as preferências de notificação já ajustadas.
   const startsNow = !current?.onboardedAt;
   await db
     .insert(profiles)
-    .values({ userId: session.id, mealTimes: DEFAULT_MEAL_TIMES, notificationPrefs, returnLabel: "Meu marco", prepStartDate: today, ...values })
+    .values({ userId: session.id, notificationPrefs, returnLabel: "Meu marco", prepStartDate: today, ...values })
     .onConflictDoUpdate({ target: profiles.userId, set: startsNow ? { ...values, prepStartDate: today } : values });
   await db.update(users).set(userUpdate).where(eq(users.id, session.id));
   await db

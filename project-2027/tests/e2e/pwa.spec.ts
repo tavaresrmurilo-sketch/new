@@ -73,6 +73,7 @@ test.describe("App instalável (PWA)", () => {
       await expect(push.getByText("Notificações não configuradas no servidor")).toBeVisible();
     }
 
+    await page.goto("/ajustes#integracoes");
     const google = page.locator("#integracoes");
     if (E2E.expect.google) {
       await expect(google.getByRole("link", { name: "Conectar Google Agenda" })).toBeVisible();

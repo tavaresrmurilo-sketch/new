@@ -141,9 +141,10 @@ export default async function RecipePage({ params }: PageProps<"/nutricao/receit
         <FavoriteButton recipeId={recipe.id} favorite={favorites.has(recipe.id)} withLabel />
       </div>
 
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 gap-4">
         <Card>
           <CardHeader
+            className="flex-wrap"
             label="Ingredientes"
             title={evaluation.missing.length === 0 ? "Você tem tudo" : `Você tem ${evaluation.haveCount} de ${evaluation.requiredCount}`}
             action={
@@ -193,7 +194,7 @@ export default async function RecipePage({ params }: PageProps<"/nutricao/receit
             label="Modo de preparo"
             title={`${recipe.steps.length} ${recipe.steps.length === 1 ? "passo" : "passos"}`}
             action={
-              <Link href={`/nutricao/receitas/${recipe.id}/cozinhar`} className="text-sm font-semibold text-accent-bright hover:underline">
+              <Link href={`/nutricao/receitas/${recipe.id}/cozinhar`} className="-my-3 inline-flex min-h-11 items-center text-right text-sm font-semibold text-accent-bright hover:underline">
                 Passo a passo com cronômetro
               </Link>
             }

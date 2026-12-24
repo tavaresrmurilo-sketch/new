@@ -2,7 +2,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { runTool } from "@/lib/ai/tools";
 import type { ToolContext } from "@/lib/ai/types";
-import { addDays, formatDateBr, zonedNow } from "@/lib/dates";
+import { addDays, addMonths, formatDateBr, startOfMonth, zonedNow } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { actionQuota, authAttempts, exercises, profiles, workoutSessions, workoutSets } from "@/lib/db/schema";
 import { estimatedOneRepMax } from "@/lib/training/progress";
@@ -153,7 +153,43 @@ describe("totais, músculos e treinos", () => {
   });
 });
 
+describe("o resumo de um período", () => {
+  it("responde o mês pedido, e não o de hoje, e só compara com o que a pessoa já registrava", async () => {
+    const lastMonth = addMonths(startOfMonth(today), -1);
+    const [past, year, week] = await said(ana, "resumo do mês passado", "como foi meu ano?", "como foi a semana retrasada?");
+    expect(past).toMatch(new RegExp(`^\\*\\*No mês passado\\*\\* \\(01/${lastMonth.slice(5, 7)} a `));
+    expect(past).toContain(`(/evolucao/relatorio?periodo=mes&mes=${lastMonth.slice(0, 7)})`);
+    expect(year).toMatch(/^\*\*Neste ano\*\* \(01\/01 a /);
+    expect(year).not.toMatch(/a mais|a menos/);
+    expect(week).toMatch(/^\*\*Semana de /);
+  });
+
+  it("de um mês ao outro, soma o período inteiro do exercício", async () => {
+    const months = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+    const name = (date: string) => months[Number(date.slice(5, 7)) - 1]!;
+    // Do mês do primeiro treino ao de hoje.
+    const [text] = await said(ana, `compare meu supino de ${name(day(60))} com o de ${name(today)}`);
+    expect(text).toContain("**Treinos com ele:** 5");
+    expect(text).toContain(`**Carga:** 40 kg em ${br(day(60))} → 50 kg em ${br(day(2))}`);
+  });
+
+  it("“posso aumentar a carga?” traz a ficha e a regra, sem inventar um número", async () => {
+    const [named, following] = await said(ana, "quero aumentar a carga do supino, quanto coloco?", "e quando devo aumentar a carga?");
+    const [open] = await said(ana, "quando devo aumentar a carga?");
+    expect(following).toBe(named);
+    expect(named).toMatch(/Aumente a carga só quando completar todas as repetições com boa técnica/);
+    expect(open).toContain("**Leve demais:**");
+  });
+});
+
 describe("menores de 18 anos", () => {
+  it("quem pergunta se já pode aumentar a carga é levado ao professor", async () => {
+    for (const text of await said(teo, "quando devo aumentar a carga?", "meu treino está muito leve", "quero aumentar a carga do supino, quanto coloco?")) {
+      expect(text).toMatch(/[Aa]umentar peso não é meta/);
+      expect(text).not.toMatch(/suba um pouco|aumente a carga|suba (?:a carga|o peso)/i);
+    }
+  });
+
   it("veem os próprios números, sem elogio por aumentar carga nem incentivo a subir o peso", async () => {
     const texts = await said(teo, "evoluí no supino?", "onde eu mais evoluí?", "minhas cargas estão subindo?", "onde estou parado?", "quanto peguei no supino?", "quais são meus recordes?");
     for (const text of texts) {

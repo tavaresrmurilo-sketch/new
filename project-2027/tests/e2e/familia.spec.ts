@@ -81,8 +81,9 @@ test.describe("Painel da família", () => {
       await expect(family.getByText(/Ninguém ainda/)).toBeVisible();
       await expect(teen.getByTestId("supervisao-ativa")).toHaveCount(0);
       await expect(family.getByText("Precisa de autorização", { exact: true })).toHaveCount(3);
-      await expect(teen.getByText(/Criar links para profissionais precisa da autorização/)).toBeVisible();
       await shot(teen, "1-adolescente-familia-sem-responsavel", family);
+      await teen.goto("/ajustes#profissional");
+      await expect(teen.getByText(/Criar links para profissionais precisa da autorização/)).toBeVisible();
       await teen.goto("/convites");
       await expect(teen.getByText("Indisponível para menores de 18 anos")).toBeVisible();
 
@@ -132,6 +133,7 @@ test.describe("Painel da família", () => {
       await expect(family.getByText(/^Permissões alteradas/)).toBeVisible();
       await expect(family.getByText("Não vê", { exact: true })).toBeVisible();
       await shot(teen, "4-adolescente-familia-com-responsavel", family);
+      await teen.goto("/ajustes#profissional");
       await teen.fill("#share-label", "Personal Rui");
       await serverAction(teen, () => teen.getByRole("button", { name: "Gerar link" }).click());
       await expect(teen.getByRole("textbox", { name: "Link do profissional" })).toHaveValue(/\/instrutor\//);

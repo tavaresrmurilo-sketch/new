@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { toast } from "sonner";
 import { Markdown } from "@/components/assistant/markdown";
 import { Spinner } from "@/components/ui/spinner";
@@ -259,6 +259,15 @@ function VoiceInputButton({ disabled, onInterim, onFinal }: { disabled: boolean;
   );
 }
 
+/** Desce até a última pergunta ficar no alto da tela, ou até o fim, se a resposta couber. Sem mensagens, fica na saudação. */
+function showLastQuestion(list: HTMLElement | null) {
+  const asked = [...(list?.querySelectorAll<HTMLElement>("[data-asked]") ?? [])].at(-1);
+  if (!asked) return;
+  const end = document.documentElement.scrollHeight - window.innerHeight;
+  const top = Math.min(end, asked.getBoundingClientRect().top + window.scrollY - parseFloat(getComputedStyle(asked).scrollMarginTop));
+  if (top > window.scrollY) window.scrollTo({ top });
+}
+
 const CHIP = "inline-flex min-h-11 items-center gap-2 rounded-full border bg-surface px-4 py-2 text-left text-[14px] font-medium leading-snug transition-colors hover:border-accent-line hover:bg-surface-2 hover:text-fg";
 const OFFLINE = "Sem conexão com a internet. Sua mensagem não se perdeu: toque em “Tentar de novo” quando voltar.";
 
@@ -307,19 +316,39 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
   }, [epoch]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const sentInitial = useRef(false);
-  const stickToBottom = useRef(true);
+  const listRef = useRef<HTMLOListElement>(null);
+  const following = useRef(true);
 
+  // A tela acompanha a resposta até a pergunta chegar ao topo, para a leitura começar pelo começo. Só
+  // a pessoa subindo a tela interrompe: a conversa crescer não conta como se ela tivesse rolado.
   useEffect(() => {
+    let last = window.scrollY;
     const onScroll = () => {
-      stickToBottom.current = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 240;
+      const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 240;
+      if (atEnd) following.current = true;
+      else if (window.scrollY < last) following.current = false;
+      last = window.scrollY;
     };
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  useEffect(() => {
-    if (stickToBottom.current) window.scrollTo({ top: document.documentElement.scrollHeight });
+  useLayoutEffect(() => {
+    if (following.current) showLastQuestion(listRef.current);
   }, [messages, activity, next]);
+  // Conversa aberta agora, ou nova que acabou de ganhar endereço: o roteador já voltou ao topo.
+  useEffect(() => {
+    following.current = true;
+    showLastQuestion(listRef.current);
+  }, [shownConversation]);
+
+  // A caixa cresce com o texto e volta a uma linha quando ele sai.
+  useLayoutEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "";
+    if (input) el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }, [input]);
 
   function patchLast(update: (m: ChatMessageView) => ChatMessageView) {
     setMessages((list) => {
@@ -341,7 +370,7 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
     setStreaming(true);
     setNext([]);
     setActivity(null);
-    stickToBottom.current = true;
+    following.current = true;
     const stamp = Date.now();
     setMessages((list) => [
       // Tentar de novo troca a pergunta e a resposta que falhou, sem repetir na tela.
@@ -446,7 +475,7 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
   const lastAsked = messages.at(-1)?.failed ? messages.at(-2)?.content : undefined;
 
   return (
-    <div className="flex min-h-[calc(100dvh-220px)] flex-col lg:min-h-[calc(100dvh-140px)]">
+    <div className="flex flex-1 flex-col lg:min-h-[calc(100dvh-140px)]">
       <div className="flex-1">
         {empty ? (
           <div className="mx-auto max-w-2xl pt-6 lg:pt-14">
@@ -486,11 +515,11 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
             </ul>
           </div>
         ) : (
-          <ol className="mx-auto max-w-2xl space-y-6 pb-4" aria-live="polite">
+          <ol ref={listRef} className="mx-auto max-w-2xl space-y-6 pb-4" aria-live="polite">
             <AnimatePresence initial={false}>
               {messages.map((m) =>
                 m.role === "user" ? (
-                  <motion.li key={m.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex justify-end">
+                  <motion.li key={m.id} data-asked initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex scroll-mt-[calc(1rem+env(safe-area-inset-top))] justify-end">
                     <p className="max-w-[85%] whitespace-pre-wrap rounded-[22px] rounded-br-md bg-accent px-4 py-2.5 text-[15px] leading-relaxed text-white shadow-[0_10px_30px_-18px_rgb(16_185_170/0.9)]">{m.content}</p>
                   </motion.li>
                 ) : (
@@ -549,11 +578,7 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
             ref={textareaRef}
             id="assistant-input"
             value={input}
-            onChange={(e) => {
-              setInput(e.target.value);
-              e.target.style.height = "auto";
-              e.target.style.height = `${Math.min(e.target.scrollHeight, 160)}px`;
-            }}
+            onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
@@ -563,7 +588,7 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
             rows={1}
             maxLength={2000}
             placeholder={streaming ? "Respondendo…" : "Pergunte ou peça algo…"}
-            className="max-h-40 min-h-[44px] flex-1 resize-none bg-transparent py-2.5 text-base leading-relaxed text-fg placeholder:text-dim focus:outline-none"
+            className="max-h-40 min-h-[44px] flex-1 resize-none bg-transparent py-2.5 text-base leading-relaxed text-fg placeholder:whitespace-nowrap placeholder:text-dim focus:outline-none"
           />
           <VoiceInputButton disabled={streaming} onInterim={setInput} onFinal={(text) => void send(text)} />
           <button

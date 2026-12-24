@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { E2E } from "./env";
-import { expect, test } from "./fixtures";
+import { expect, serverAction, SETTINGS_PATHS, test } from "./fixtures";
 
 /**
  * iPhone 13 Pro Max emulado no Chromium: tela de 428 pt de largura (viewport do Safari: 428 × 746),
@@ -87,7 +87,7 @@ test.describe("iPhone 13 Pro Max", () => {
 
   test("telas cabem na largura e respeitam o entalhe e a barra de início", async ({ page }) => {
     await emulateNotch(page);
-    const paths = ["/hoje", "/agenda", "/agenda/tarefas", "/treino", "/treino/fichas", "/nutricao", "/nutricao/receitas", "/evolucao", "/recuperacao", "/assistente", "/ajustes"];
+    const paths = ["/hoje", "/agenda", "/agenda/tarefas", "/treino", "/treino/fichas", "/nutricao", "/nutricao/receitas", "/evolucao", "/recuperacao", "/assistente", ...SETTINGS_PATHS];
     for (const path of paths) {
       await page.goto(path);
       await expect(page.locator("main")).toBeVisible();
@@ -127,11 +127,58 @@ test.describe("iPhone 13 Pro Max", () => {
     expect(bodyPadding).toBeGreaterThanOrEqual(SAFE_AREA.bottom + 16);
   });
 
+  test("Ajustes: índice, uma seção por vez, voltar e links diretos", async ({ page }) => {
+    // Também em iPhones sem a Navigation API (versões mais antigas do iOS).
+    await page.addInitScript(() => Object.defineProperty(window, "navigation", { value: undefined }));
+    const index = page.getByRole("navigation", { name: "Seções dos ajustes" });
+    const open = () => page.locator("main [data-secao]").evaluateAll((all) => all.filter((s) => (s as HTMLElement).offsetParent !== null).map((s) => s.id));
+    await page.goto("/ajustes");
+    await expect(index.getByRole("link", { name: /^Segurança/ })).toBeVisible();
+    expect(await open()).toEqual([]);
+
+    // O que foi digitado e ainda não foi salvo continua lá ao ir para outra seção e voltar.
+    await index.getByRole("link", { name: /^Perfil/ }).click();
+    await expect(page.locator("#s-name")).toBeVisible();
+    await page.locator("#s-name").fill("Nome ainda não salvo");
+    await page.locator("main").getByRole("link", { name: "Ajustes", exact: true }).click();
+    await index.getByRole("link", { name: /^Segurança/ }).click();
+    await expect(page.getByRole("button", { name: "Sair deste aparelho" })).toBeVisible();
+    expect(await open()).toEqual(["seguranca"]);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    await page.goBack();
+    await expect(index.getByRole("link", { name: /^Perfil/ })).toBeVisible();
+    await index.getByRole("link", { name: /^Perfil/ }).click();
+    await expect(page.locator("#s-name")).toHaveValue("Nome ainda não salvo");
+
+    // "Mais › Ajustes" volta ao índice mesmo com uma seção aberta.
+    await page.getByRole("button", { name: /^Mais/ }).click();
+    await page.getByRole("dialog").getByRole("link", { name: "Ajustes", exact: true }).click();
+    await expect(index.getByRole("link", { name: /^Segurança/ })).toBeVisible();
+    // Endereço de um item dentro de uma seção: abre a seção certa.
+    await page.goto("/ajustes#memoria");
+    await expect(page.locator("#memoria")).toBeInViewport();
+    expect(await open()).toEqual(["assistente"]);
+  });
+
+  test("Ajustes: salvar mantém a seção aberta", async ({ page }) => {
+    // O toque no índice muda o endereço sem passar pelo Next: ao salvar, ele devolvia o endereço de antes.
+    const open = () => page.locator("main [data-secao]").evaluateAll((all) => all.filter((s) => (s as HTMLElement).offsetParent !== null).map((s) => s.id));
+    await page.goto("/ajustes");
+    await page.getByRole("navigation", { name: "Seções dos ajustes" }).getByRole("link", { name: /^Perfil/ }).click();
+    await serverAction(page, () => page.getByRole("button", { name: "Salvar perfil" }).click());
+    await expect(page.getByText("Perfil atualizado.")).toBeVisible();
+    expect(await open()).toEqual(["perfil"]);
+    await expect(page).toHaveURL(/\/ajustes#perfil$/);
+    await page.goBack();
+    await expect(page.getByRole("navigation", { name: "Seções dos ajustes" })).toBeVisible();
+    expect(await open()).toEqual([]);
+  });
+
   test("campos de texto não fazem o Safari dar zoom ao tocar (fonte ≥ 16 px)", async ({ page }) => {
     const offenders: string[] = [];
     const check = async (label: string) => offenders.push(...(await smallFields(page)).map((f) => `${label}: ${f}`));
 
-    for (const path of ["/ajustes", "/assistente", "/nutricao/geladeira", "/nutricao/compras", "/nutricao/receitas", "/evolucao/diario", "/treino/exercicios"]) {
+    for (const path of [...SETTINGS_PATHS, "/assistente", "/nutricao/geladeira", "/nutricao/compras", "/nutricao/receitas", "/evolucao/diario", "/treino/exercicios"]) {
       await page.goto(path);
       await expect(page.locator("main")).toBeVisible();
       await check(path);

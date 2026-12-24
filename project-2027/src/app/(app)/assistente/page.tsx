@@ -60,8 +60,9 @@ export default async function AssistantPage({ searchParams }: PageProps<"/assist
   });
 
   return (
-    <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_260px] lg:gap-8">
-      <div className="min-w-0">
+    // No celular, a caixa de mensagem descansa logo acima do menu, com conversa curta ou no fim de uma longa.
+    <div className="max-lg:-mb-14 max-lg:flex max-lg:min-h-[calc(100dvh-84px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] max-lg:flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_260px] lg:gap-8">
+      <div className="min-w-0 max-lg:flex max-lg:flex-1 max-lg:flex-col">
         <div className="mb-2 flex items-center justify-between gap-3 lg:hidden">
           <p className="label-caps">Assistente</p>
           <SheetButton title="Conversas" label="Histórico" icon={<History className="size-4" />} variant="ghost" size="sm">

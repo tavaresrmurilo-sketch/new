@@ -12,6 +12,7 @@ import { getContext } from "@/lib/context";
 import { cn } from "@/lib/cn";
 import { getPreviousPlanSession, getRecentExerciseSessions, getSessionDetail } from "@/lib/data/training";
 import { formatDateLong, formatDateShort, formatDuration } from "@/lib/dates";
+import { plural } from "@/lib/plural";
 import { isTimedSet } from "@/lib/training/completion";
 import { compareWithLast, setsText, type DoneSet } from "@/lib/training/live";
 import { formatRecord, parseStoredRecords } from "@/lib/training/records";
@@ -28,7 +29,7 @@ const RECORD_LABEL: Record<string, string> = { carga: "Maior carga", repeticoes:
 function comparedToPlan(current: number, previous: { date: string; summary: { volumeKg: number; completedSets: number } }): string {
   const when = formatDateLong(previous.date).toLowerCase();
   const before = previous.summary.volumeKg;
-  if (before <= 0 || current <= 0) return `Na última vez desta ficha (${when}): ${previous.summary.completedSets} séries.`;
+  if (before <= 0 || current <= 0) return `Na última vez desta ficha (${when}): ${plural(previous.summary.completedSets, "série", "séries")}.`;
   const pct = Math.round(((current - before) / before) * 100);
   return pct === 0 ? `Mesmo volume da última vez desta ficha (${when}).` : `Volume ${Math.abs(pct)}% ${pct > 0 ? "maior" : "menor"} que na última vez desta ficha (${when}).`;
 }
@@ -63,7 +64,7 @@ export default async function SessionSummaryPage({ params }: PageProps<"/treino/
   const { summary } = session;
   const shareText = [
     `Treino concluído no PROJECT 2027: ${session.planName}`,
-    `${formatDuration(minutes)} · ${summary.completedSets} séries · ${summary.exercises} exercícios${summary.volumeKg > 0 ? ` · ${summary.volumeKg.toLocaleString("pt-BR")} kg de volume` : ""}`,
+    `${formatDuration(minutes)} · ${plural(summary.completedSets, "série", "séries")} · ${plural(summary.exercises, "exercício", "exercícios")}${summary.volumeKg > 0 ? ` · ${summary.volumeKg.toLocaleString("pt-BR")} kg de volume` : ""}`,
     records.length > 0 ? `${records.length} ${records.length === 1 ? "recorde pessoal" : "recordes pessoais"}!` : "",
   ]
     .filter(Boolean)

@@ -6,8 +6,8 @@ import { GET as reportPdf } from "@/app/api/relatorios/pdf/route";
 import { addDays, startOfWeek, zonedNow } from "@/lib/dates";
 import { getPeriodReport } from "@/lib/data/reports";
 import { db } from "@/lib/db";
-import { exercises, hydrationLogs, profiles, sleepLogs, workoutSessions, workoutSets } from "@/lib/db/schema";
-import { monthPeriod, weekPeriod } from "@/lib/reports";
+import { exercises, habitLogs, habits, hydrationLogs, profiles, sleepLogs, workoutSessions, workoutSets } from "@/lib/db/schema";
+import { monthPeriod, weekPeriod, yearPeriod } from "@/lib/reports";
 import { actAs, createUser, signOut, TZ, type TestUser } from "./helpers";
 
 let ana: TestUser;
@@ -44,6 +44,18 @@ beforeAll(async () => {
 });
 
 describe("relatórios semanais e mensais", () => {
+  it("um hábito só é cobrado do dia em que foi criado em diante", async () => {
+    const user = await createUser();
+    await db.delete(habits).where(eq(habits.userId, user.id));
+    const [h] = await db
+      .insert(habits)
+      .values({ userId: user.id, name: "Ler dez minutos", createdAt: new Date(`${addDays(today(), -9)}T21:30:00-03:00`) })
+      .returning({ id: habits.id });
+    await db.insert(habitLogs).values([0, 2, 5].map((n) => ({ userId: user.id, habitId: h!.id, date: addDays(today(), -n) })));
+    const year = await getPeriodReport(user.id, await profileOf(user), yearPeriod(null, today()), { min: 7, max: 9 });
+    expect(year.current).toMatchObject({ habitsDone: 3, habitsTarget: 10 });
+  });
+
   it("semana: treinos, evolução por exercício, recordes, dias ativos, sono e sugestões, só com os dados da própria pessoa", async () => {
     const [bench] = await db.select({ id: exercises.id, name: exercises.name }).from(exercises).where(and(isNull(exercises.userId), eq(exercises.slug, "supino-reto-barra")));
     const weekStart = startOfWeek(today());

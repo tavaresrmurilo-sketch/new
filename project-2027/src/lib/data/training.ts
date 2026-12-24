@@ -183,8 +183,9 @@ export async function getRecentSessions(userId: string, limit = 20): Promise<Ses
 export async function getLastPerformance(userId: string, exerciseIds: string[]): Promise<Map<string, { loadKg: number | null; reps: number | null; date: string }>> {
   const out = new Map<string, { loadKg: number | null; reps: number | null; date: string }>();
   if (exerciseIds.length === 0) return out;
+  // Uma linha por exercício, escolhida no banco: com um ano de treinos seriam milhares de séries.
   const rows = await db
-    .select({ exerciseId: workoutSets.exerciseId, loadKg: workoutSets.loadKg, reps: workoutSets.reps, date: workoutSessions.date, completedAt: workoutSets.completedAt })
+    .selectDistinctOn([workoutSets.exerciseId], { exerciseId: workoutSets.exerciseId, loadKg: workoutSets.loadKg, reps: workoutSets.reps, date: workoutSessions.date })
     .from(workoutSets)
     .innerJoin(workoutSessions, eq(workoutSessions.id, workoutSets.sessionId))
     .where(
@@ -195,8 +196,8 @@ export async function getLastPerformance(userId: string, exerciseIds: string[]):
         inArray(workoutSets.exerciseId, exerciseIds),
       ),
     )
-    .orderBy(desc(workoutSessions.date), desc(workoutSets.completedAt));
-  for (const r of rows) if (!out.has(r.exerciseId)) out.set(r.exerciseId, { loadKg: r.loadKg, reps: r.reps, date: r.date });
+    .orderBy(workoutSets.exerciseId, desc(workoutSessions.date), desc(workoutSets.completedAt));
+  for (const r of rows) out.set(r.exerciseId, { loadKg: r.loadKg, reps: r.reps, date: r.date });
   return out;
 }
 
@@ -272,11 +273,16 @@ export async function getHistory(userId: string, start: string, end: string): Pr
     .innerJoin(exercises, eq(exercises.id, workoutSets.exerciseId))
     .where(and(inArray(workoutSets.sessionId, sessions.map((s) => s.id)), eq(workoutSets.completed, true)))
     .orderBy(asc(workoutSets.position), asc(workoutSets.setNumber));
+  const bySession = new Map<string, typeof rows>();
+  for (const r of rows) {
+    const list = bySession.get(r.set.sessionId);
+    if (list) list.push(r);
+    else bySession.set(r.set.sessionId, [r]);
+  }
   return sessions.map((session) => {
     const groups: HistoryExercise[] = [];
     const byKey = new Map<string, HistoryExercise>();
-    for (const r of rows) {
-      if (r.set.sessionId !== session.id) continue;
+    for (const r of bySession.get(session.id) ?? []) {
       const key = `${r.set.position}:${r.set.exerciseId}`;
       let g = byKey.get(key);
       if (!g) {

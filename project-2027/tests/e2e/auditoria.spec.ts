@@ -1,5 +1,5 @@
 import { writeFileSync } from "node:fs";
-import { expect, snap, test } from "./fixtures";
+import { expect, SETTINGS_PATHS, snap, test } from "./fixtures";
 
 /**
  * Auditoria de todas as telas do app (no Android e no iPhone 13 Pro Max): sem erros de JavaScript,
@@ -34,7 +34,7 @@ const ROUTES = [
   "/evolucao/relatorio",
   "/evolucao/relatorio?periodo=mes",
   "/assistente",
-  "/ajustes",
+  ...SETTINGS_PATHS,
   "/ajustes/lembretes",
   "/convites",
   "/notificacoes",

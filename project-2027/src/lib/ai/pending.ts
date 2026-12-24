@@ -12,6 +12,7 @@ import { findTemplateSet } from "@/lib/training/templates";
 import { addMemory, deleteMemory, memoryKey, replaceMemory } from "./memory";
 import { ALLERGEN_LABEL, DIET_LABEL, type Allergen, type DietaryPattern } from "@/lib/nutrition/ingredients";
 import { addToPantry, addToShopping, planMealFor } from "@/lib/nutrition/service";
+import { followWorkout } from "@/lib/nutrition/slots";
 
 /**
  * Ações propostas pelo assistente. Nada é gravado nas tabelas da pessoa até ela confirmar.
@@ -233,9 +234,12 @@ async function execute(userId: string, profile: Profile, type: string, payload: 
     }
     case "rotina_treino": {
       const p = PAYLOADS.rotina_treino.parse(payload);
+      const [now] = await db.select({ mealTimes: profiles.mealTimes, gymTime: profiles.gymTime, gymDurationMin: profiles.gymDurationMin }).from(profiles).where(eq(profiles.userId, userId)).limit(1);
+      if (!now) return { ok: false, error: "Conclua primeiro a configuração inicial." };
+      const gymDurationMin = p.gymDurationMin ?? now.gymDurationMin;
       await db
         .update(profiles)
-        .set({ gymDays: [...new Set(p.gymDays)].sort((a, b) => a - b), gymTime: p.gymTime, ...(p.gymDurationMin ? { gymDurationMin: p.gymDurationMin } : {}), updatedAt: new Date() })
+        .set({ gymDays: [...new Set(p.gymDays)].sort((a, b) => a - b), gymTime: p.gymTime, gymDurationMin, mealTimes: followWorkout(now.mealTimes, now, { gymTime: p.gymTime, gymDurationMin }), updatedAt: new Date() })
         .where(eq(profiles.userId, userId));
       return { ok: true, message: "Dias e horário de treino atualizados." };
     }

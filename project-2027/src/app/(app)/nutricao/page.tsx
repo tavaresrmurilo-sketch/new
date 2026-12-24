@@ -107,7 +107,7 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
       <PageHeader eyebrow="Nutrição" title="Alimentação" subtitle="Comida de verdade, suficiente e variada: planeje a semana, registre o que comeu e mantenha a hidratação em dia." />
       <NutriNav />
 
-      <div className="mb-4 flex items-center gap-2">
+      <div className="mb-4 flex items-center gap-2 max-[374px]:-mx-2 max-[374px]:gap-0.5">
         {prevDay >= minDate ? (
           <Link href={`/nutricao?d=${prevDay}`} prefetch={false} className={buttonClasses("ghost", "icon-sm")} aria-label="Dia anterior">
             <ChevronLeft className="size-4" />
@@ -115,7 +115,7 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
         ) : (
           <span className="size-9" />
         )}
-        <ol className="no-scrollbar grid flex-1 grid-cols-7 gap-1.5">
+        <ol className="no-scrollbar grid flex-1 grid-cols-7 gap-1.5 max-[374px]:gap-1">
           {windowDays.map((d) => {
             const selected = d === day;
             const gym = isGymDay(profile, d, restDates);
@@ -185,14 +185,16 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
                     <li key={slot} className={cn("rounded-2xl border p-3.5 sm:p-4", isNext ? "border-accent-line bg-accent-soft/40" : "border-line bg-surface-2/50")}>
                       <div className="flex items-center gap-3">
                         <span className={cn("num w-12 shrink-0 text-lg font-bold tabular-nums", allDone ? "text-dim" : "text-fg")}>{time ?? "—"}</span>
-                        <p className={cn("flex-1 text-[15px] font-semibold", allDone ? "text-muted" : "text-fg")}>
-                          {SLOT_LABEL[slot]}
-                          {(slot === "pre_treino" || slot === "pos_treino") && <Dumbbell className="ml-1.5 inline size-3.5 text-accent-bright" aria-label="ligado ao treino" />}
+                        <p className={cn("flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-[15px] font-semibold", allDone ? "text-muted" : "text-fg")}>
+                          <span>
+                            {SLOT_LABEL[slot]}
+                            {(slot === "pre_treino" || slot === "pos_treino") && <Dumbbell className="ml-1.5 inline size-3.5 text-accent-bright" aria-label="ligado ao treino" />}
+                          </span>
+                          {isNext && <Badge tone="accent">{upcoming && Math.abs(upcoming.minutes - now.minutes) <= 45 ? "Agora" : "Próxima"}</Badge>}
                         </p>
-                        {isNext && <Badge tone="accent">{upcoming && Math.abs(upcoming.minutes - now.minutes) <= 45 ? "Agora" : "Próxima"}</Badge>}
                         {allDone && <Check className="size-4 text-ok" aria-label="concluída" />}
                         {canLog && (
-                          <SheetButton title="Adicionar alimento" ariaLabel={`Adicionar alimento em ${SLOT_LABEL[slot]}`} icon={<Plus className="size-4" />} variant="ghost" size="icon-sm">
+                          <SheetButton title="Adicionar alimento" ariaLabel={`Adicionar alimento em ${SLOT_LABEL[slot]}`} icon={<Plus className="size-4" />} variant="ghost" size="icon-sm" className="shrink-0">
                             <FoodLogger date={day} slot={slot} slots={MEAL_SLOTS} minor={minor} photoBlocked={blocked} />
                           </SheetButton>
                         )}

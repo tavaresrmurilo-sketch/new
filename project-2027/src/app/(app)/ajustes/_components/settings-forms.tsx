@@ -185,7 +185,7 @@ export function RoutineForm({
       </div>
       <fieldset>
         <legend className="mb-2 text-[13px] font-semibold text-fg">Horários das refeições</legend>
-        <p className="mb-3 text-xs leading-relaxed text-dim">Pré e pós-treino aparecem apenas nos dias de treino. Desative as refeições que você não faz.</p>
+        <p className="mb-3 text-xs leading-relaxed text-dim">Pré e pós-treino aparecem apenas nos dias de treino e acompanham o horário dele, se você não escolher outro. Desative as refeições que você não faz.</p>
         <div className="divide-y divide-line rounded-2xl border border-line bg-surface-2">
           {MEAL_SLOTS.map((slot) => (
             <label key={slot} className="flex items-center gap-3 px-4 py-2.5">
