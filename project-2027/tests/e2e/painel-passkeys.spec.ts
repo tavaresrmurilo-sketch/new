@@ -171,7 +171,7 @@ test.describe("Passkeys no painel administrativo", () => {
       // O código seguinte: o servidor aceita 30 s de diferença e nunca o mesmo código duas vezes.
       await laptop.page.fill("#mfa-code", totpAt(first, totpStep(Date.now()) + 1));
       await laptop.page.getByRole("button", { name: "Verificar código" }).click();
-      await expect(laptop.page.locator("[data-sonner-toast]").getByText(/Código incorreto ou já usado/)).toBeVisible();
+      await expect(laptop.page.getByRole("alert").filter({ hasText: /Código incorreto ou já usado/ })).toBeVisible();
       await laptop.page.fill("#mfa-code", totpAt(second, totpStep(Date.now()) + 1));
       await laptop.page.getByRole("button", { name: "Verificar código" }).click();
       await laptop.page.waitForURL(/\/admin$/);
@@ -252,7 +252,7 @@ test.describe("Passkeys no painel administrativo", () => {
       await phone.page.getByText("Usar outra forma de verificação").click();
       await phone.page.fill("#mfa-code", retired);
       await phone.page.getByRole("button", { name: "Verificar código" }).click();
-      await expect(phone.page.locator("[data-sonner-toast]").getByText(/Código incorreto ou já usado/)).toBeVisible();
+      await expect(phone.page.getByRole("alert").filter({ hasText: /Código incorreto ou já usado/ })).toBeVisible();
       await phone.page.fill("#mfa-code", recovery[0]!);
       await phone.page.getByRole("button", { name: "Verificar código" }).click();
       await phone.page.waitForURL(/\/admin$/);

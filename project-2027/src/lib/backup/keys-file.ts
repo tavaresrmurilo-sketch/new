@@ -8,6 +8,7 @@
  */
 import { createCipheriv, createDecipheriv, createHash, pbkdf2, randomBytes } from "node:crypto";
 import { promisify } from "node:util";
+import { KEY_FILE_BLOCK } from "./file-kind";
 
 const derive = promisify(pbkdf2);
 
@@ -75,7 +76,7 @@ const B64 = /^[A-Za-z0-9_-]+$/;
 
 /** Lê o arquivo .html (ou só o bloco JSON dele). null = não é uma cópia válida. */
 export function parseKeyFile(text: string): KeyFile | null {
-  const block = /<script type="application\/json" id="dados">([\s\S]*?)<\/script>/.exec(text)?.[1] ?? text;
+  const block = KEY_FILE_BLOCK.exec(text)?.[1] ?? text;
   let data: Partial<Record<keyof KeyFile, unknown>>;
   try {
     data = JSON.parse(block) as typeof data;
@@ -170,6 +171,7 @@ export function keyFilePage(file: KeyFile): string {
 <h1>Cópia cifrada das chaves</h1>
 <p class="leve">PROJECT 2027 · criada em ${when(file.criadoEm)} (horário de Brasília)</p>
 <p>Só abre com a senha escolhida na criação. Funciona sem internet e não envia nada para lugar nenhum. Guarde a senha em outro lugar: sem ela, este arquivo não serve para nada.</p>
+<p class="leve">Abrir aqui é para uma emergência e não avisa o painel. Para registrar que esta cópia está boa, use Administração › Cópias › Conferir o arquivo das chaves.</p>
 <form id="abrir">
 <label for="senha">Senha da cópia</label>
 <input id="senha" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" required>

@@ -76,8 +76,10 @@ export const SECURITY_EVENTS = {
   criou_copia_das_chaves: "Cópia cifrada das chaves criada",
   recusou_copia_das_chaves: "Cópia das chaves recusada (token incorreto)",
   conferiu_copia_das_chaves: "Cópia das chaves conferida",
+  recusou_conferencia_das_chaves: "Conferência da cópia das chaves recusada",
   criou_copia_do_banco: "Cópia cifrada do banco criada",
   conferiu_copia_do_banco: "Cópia do banco conferida",
+  recusou_conferencia_do_banco: "Conferência da cópia do banco recusada",
 } as const;
 
 export type SecurityEvent = keyof typeof SECURITY_EVENTS;

@@ -8,7 +8,7 @@ import { ConfirmButton } from "@/components/ui/confirm-button";
 import { Field, Input } from "@/components/ui/field";
 import { copyText } from "@/lib/copy-text";
 import { setUserRole } from "../actions";
-import { confirmMfaSetupAction, regenerateRecoveryCodesAction, renamePasskeyAction, verifyMfaAction, verifyServerTokenAction } from "../mfa-actions";
+import { confirmMfaSetupAction, confirmWithCodeAction, regenerateRecoveryCodesAction, renamePasskeyAction, verifyMfaAction, verifyServerTokenAction } from "../mfa-actions";
 
 function codesFrom(result: FormResult): string[] {
   const data = result.ok ? (result.data as { recoveryCodes?: string[] } | undefined) : undefined;
@@ -92,7 +92,7 @@ export function MfaSetupForm() {
     );
   }
   return (
-    <ActionForm action={confirmMfaSetupAction} onSuccess={setResult} keepOpen className="space-y-4">
+    <ActionForm action={confirmMfaSetupAction} onSuccess={setResult} keepOpen inlineErrors className="space-y-4">
       <CodeField id="mfa-code" label="Código de 6 dígitos do aplicativo" />
       <SubmitButton size="lg" className="w-full">
         Ativar esta chave
@@ -101,10 +101,13 @@ export function MfaSetupForm() {
   );
 }
 
-/** `app`: há um aplicativo autenticador ativo. Sem ele, a tela só fala nos códigos que de fato funcionam. */
-export function MfaVerifyForm({ next, primary, app }: { next: string; primary: boolean; app: boolean }) {
+/**
+ * `app`: há um aplicativo autenticador ativo. Sem ele, a tela só fala nos códigos que de fato
+ * funcionam. Com `onVerified`, confirma sem sair da tela em uso.
+ */
+export function MfaVerifyForm({ next = "/admin", primary, app, onVerified }: { next?: string; primary: boolean; app: boolean; onVerified?: () => void }) {
   return (
-    <ActionForm action={verifyMfaAction} keepOpen className="space-y-4">
+    <ActionForm action={onVerified ? confirmWithCodeAction : verifyMfaAction} onSuccess={onVerified && (() => onVerified())} keepOpen inlineErrors className="space-y-4">
       <input type="hidden" name="next" value={next} />
       {app ? (
         <CodeField id="mfa-code" label="Código" hint="Os 6 dígitos do aplicativo autenticador, um código de recuperação ou o código de ativação que você recebeu." />
@@ -121,7 +124,7 @@ export function MfaVerifyForm({ next, primary, app }: { next: string; primary: b
 /** Último recurso: prova de controle do servidor (primeira configuração ou perda de tudo). */
 export function ServerTokenForm({ next, primary }: { next: string; primary: boolean }) {
   return (
-    <ActionForm action={verifyServerTokenAction} keepOpen className="space-y-4">
+    <ActionForm action={verifyServerTokenAction} keepOpen inlineErrors className="space-y-4">
       <input type="hidden" name="next" value={next} />
       <Field label="Token do servidor" htmlFor="server-token" hint="O valor de ADMIN_SETUP_TOKEN, em Vercel › Settings › Environment Variables.">
         <Input id="server-token" name="token" type="password" autoComplete="off" spellCheck={false} required maxLength={300} />

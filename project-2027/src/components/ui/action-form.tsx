@@ -26,6 +26,7 @@ export function ActionForm({
   id,
   keepOpen = false,
   onSubmitStart,
+  inlineErrors = false,
 }: {
   action: (formData: FormData) => Promise<FormResult | void>;
   children: ReactNode;
@@ -38,6 +39,8 @@ export function ActionForm({
   keepOpen?: boolean;
   /** Chamado a cada envio, antes da ação (ex.: tirar da tela avisos da tentativa anterior). */
   onSubmitStart?: () => void;
+  /** Mostra o erro dentro do formulário, até a próxima tentativa (o aviso comum some em segundos). */
+  inlineErrors?: boolean;
 }) {
   const sheet = useSheet();
   const formRef = useRef<HTMLFormElement>(null);
@@ -68,10 +71,10 @@ export function ActionForm({
       if (resetOnSuccess) formRef.current?.reset();
       onSuccessRef.current?.(result);
       if (!keepOpen) sheet?.close();
-    } else {
+    } else if (!inlineErrors) {
       toast.error(result.error);
     }
-  }, [state, resetOnSuccess, keepOpen, sheet]);
+  }, [state, resetOnSuccess, keepOpen, sheet, inlineErrors]);
 
   return (
     <PendingContext.Provider value={pending}>
@@ -91,6 +94,11 @@ export function ActionForm({
         }}
       >
         {children}
+        {inlineErrors && !pending && state.result?.ok === false && (
+          <p key={state.n} className="rounded-2xl border border-danger/30 bg-danger-soft px-4 py-3 text-sm leading-relaxed text-fg" role="alert">
+            {state.result.error}
+          </p>
+        )}
       </form>
     </PendingContext.Provider>
   );

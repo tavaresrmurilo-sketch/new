@@ -20,7 +20,7 @@ test.describe("Painel administrativo", () => {
     await page.goto("/admin/ativar");
     await page.fill("#adm-token", "token-errado-0000000000000000");
     await page.getByRole("button", { name: "Ativar administração" }).click();
-    await expect(page.locator("[data-sonner-toast]").getByText("Token incorreto.")).toBeVisible();
+    await expect(page.getByRole("alert").filter({ hasText: "Token incorreto." })).toBeVisible();
     await page.fill("#adm-token", E2E.adminToken);
     await page.getByRole("button", { name: "Ativar administração" }).click();
 
@@ -38,7 +38,7 @@ test.describe("Painel administrativo", () => {
     const code = totpAt(secret, totpStep(Date.now()));
     await page.fill("#mfa-code", code === "000000" ? "111111" : "000000");
     await page.getByRole("button", { name: "Ativar esta chave" }).click();
-    await expect(page.locator("[data-sonner-toast]").getByText(/Código incorreto/)).toBeVisible();
+    await expect(page.getByRole("alert").filter({ hasText: /Código incorreto/ })).toBeVisible();
     await page.fill("#mfa-code", totpAt(secret, totpStep(Date.now())));
     await page.getByRole("button", { name: "Ativar esta chave" }).click();
     await expect(page.getByRole("list", { name: "Códigos de recuperação" }).getByRole("listitem")).toHaveCount(10);
@@ -161,7 +161,7 @@ test.describe("Painel administrativo", () => {
     await expect(second.getByText("Lista de contas")).toHaveCount(0);
     await second.fill("#mfa-code", "000000");
     await second.getByRole("button", { name: "Verificar código" }).click();
-    await expect(second.locator("[data-sonner-toast]").getByText(/Código incorreto ou já usado/)).toBeVisible();
+    await expect(second.getByRole("alert").filter({ hasText: /Código incorreto ou já usado/ })).toBeVisible();
     await second.fill("#mfa-code", recovery[0]!);
     await second.getByRole("button", { name: "Verificar código" }).click();
     await second.waitForURL(/\/admin$/);

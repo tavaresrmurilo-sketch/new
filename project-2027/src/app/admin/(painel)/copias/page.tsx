@@ -1,37 +1,31 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
-import { buttonClasses } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { requireAdmin } from "@/lib/admin/auth";
-import { BACKUP_KEYS, backupKeyNames, copiesStatus, DATABASE_COPY_MAX_AGE_DAYS, type CopiesStatus } from "@/lib/admin/backups";
-import { serverTokenConfigured } from "@/lib/admin/mfa";
+import { BACKUP_KEYS, backupKeyNames, copiesStatus, DATABASE_COPY_MAX_AGE_DAYS, isPreview } from "@/lib/admin/backups";
+import { copyHeadline, copySteps } from "@/lib/admin/copy-steps";
+import { recoveryCodesLeft, serverTokenConfigured } from "@/lib/admin/mfa";
+import { noticeTime } from "@/lib/auth/account-email";
 import { encryptionStatus } from "@/lib/data-crypto-job";
-import { CheckDatabaseCopy, CheckKeyCopyForm, CreateKeyCopyForm, DownloadDatabaseCopy } from "../../_components/copias-client";
+import { CopiesFlow } from "../../_components/copias-client";
 
 export const metadata: Metadata = { title: "Cópias de segurança" };
 export const dynamic = "force-dynamic";
 
-const CONFIRM = "/admin/verificar?confirmar=1&next=/admin/copias";
-const KEYS_STATE: Record<CopiesStatus["keys"], { tone: "ok" | "warn" | "danger"; label: string }> = {
-  conferida: { tone: "ok", label: "Conferida" },
-  desatualizada: { tone: "danger", label: "Desatualizada" },
-  nao_conferida: { tone: "warn", label: "Falta conferir" },
-  nenhuma: { tone: "danger", label: "Nenhuma cópia" },
-};
+const day = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "America/Sao_Paulo" });
+const clock = new Intl.DateTimeFormat("pt-BR", { timeStyle: "short", timeZone: "America/Sao_Paulo" });
 
 /** Cópias guardadas com quem administra: as chaves do servidor e o banco, sempre cifrados. */
 export default async function AdminBackupsPage() {
   // A checagem fica na própria página (o layout pode não rodar de novo numa navegação).
   const admin = await requireAdmin({ voltar: "/admin/copias" });
-  const [status, encryption] = await Promise.all([copiesStatus(), encryptionStatus()]);
-  const { recent } = admin.security;
-  const fmt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
+  const [status, encryption, codes] = await Promise.all([copiesStatus(), encryptionStatus(), recoveryCodesLeft(admin.id)]);
+  const { passkeys, totp, recentUntil } = admin.security;
   const n = (v: number) => v.toLocaleString("pt-BR");
   const present = new Set(backupKeyNames());
-  const late = status.databaseAgeDays === null || status.databaseAgeDays > DATABASE_COPY_MAX_AGE_DAYS;
-  const keysState = KEYS_STATE[status.keys];
+  const steps = copySteps(status, noticeTime);
+  const renewOn = status.databaseCheckedCopyAt ? new Date(status.databaseCheckedCopyAt.getTime() + DATABASE_COPY_MAX_AGE_DAYS * 86_400_000) : null;
   return (
     <div className="space-y-5">
       <PageHeader
@@ -40,68 +34,46 @@ export default async function AdminBackupsPage() {
         subtitle="Com estes dois arquivos guardados fora do servidor, dá para refazer o app mesmo perdendo a Vercel ou a Neon. Os dois são cifrados."
       />
 
-      {!recent && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-4 py-3">
-          <p className="text-sm text-muted">Para criar ou conferir cópias, confirme de novo que é você.</p>
-          <Link href={CONFIRM} className={buttonClasses("primary", "md")}>
-            Verificar identidade
-          </Link>
-        </div>
+      {isPreview() && (
+        <p className="rounded-2xl border border-warn/30 bg-warn-soft px-4 py-3 text-sm leading-relaxed text-fg" role="note">
+          Você está na prévia, com banco e chaves de teste. As cópias feitas aqui servem para experimentar e não valem para o app oficial.
+        </p>
       )}
 
       <Card>
-        <CardHeader label="Chaves do servidor" title="Cópia das chaves" />
-        <CardBody className="space-y-4">
-          <p className="flex flex-wrap items-center gap-2 text-sm text-muted" role="status">
-            <Badge tone={keysState.tone}>{keysState.label}</Badge>
-            {status.keys === "conferida" && status.keysCheckedAt && `Em ${fmt.format(status.keysCheckedAt)}. As chaves continuam as mesmas.`}
-            {status.keys === "desatualizada" && "As chaves mudaram depois da última cópia conferida: crie outra."}
-            {status.keys === "nao_conferida" && status.keysCreatedAt && `Criada em ${fmt.format(status.keysCreatedAt)}. Confira o arquivo guardado abaixo.`}
-            {status.keys === "nenhuma" && "Sem ela, perder a Vercel significa perder o que as chaves abrem."}
-          </p>
-          <ul className="space-y-1 text-[13px] text-muted" aria-label="Chaves incluídas na cópia">
-            {BACKUP_KEYS.filter((k) => present.has(k.name)).map((k) => (
-              <li key={k.name}>
-                <span className="font-mono text-xs text-fg">{k.name}</span> · {k.use}
-              </li>
-            ))}
-          </ul>
-          <p className="text-[13px] text-muted">As chaves da Brevo, do Google e da Cloudflare ficam de fora: cada serviço emite uma nova quando for preciso.</p>
-          {recent &&
-            (serverTokenConfigured() ? (
-              <>
-                <CreateKeyCopyForm />
-                <CheckKeyCopyForm />
-              </>
-            ) : (
-              <p className="text-sm text-muted">Para criar a cópia, cadastre o ADMIN_SETUP_TOKEN na Vercel e publique de novo.</p>
-            ))}
+        <CardHeader label="Passo a passo" />
+        <CardBody>
+          <CopiesFlow
+            steps={steps}
+            headline={copyHeadline(steps)}
+            nextDatabaseCopy={renewOn && day.format(renewOn)}
+            identity={{ methods: { passkey: passkeys > 0, app: totp === "ativo", codes: codes > 0 }, until: recentUntil?.getTime() ?? null, untilText: recentUntil && clock.format(recentUntil) }}
+            canCreateKeys={serverTokenConfigured()}
+            canCreateDatabase={encryption.kid !== null}
+          />
         </CardBody>
       </Card>
 
       <Card>
-        <CardHeader label="Contas e registros" title="Cópia do banco" />
-        <CardBody className="space-y-4">
-          <p className="flex flex-wrap items-center gap-2 text-sm text-muted" role="status">
-            <Badge tone={late ? "warn" : "ok"}>{status.databaseCreatedAt ? (late ? "Atrasada" : "Em dia") : "Nenhuma cópia"}</Badge>
-            {status.databaseCreatedAt
-              ? `Última em ${fmt.format(status.databaseCreatedAt)}${status.databaseRows !== null ? `, com ${n(status.databaseRows)} registros` : ""}.${status.databaseCheckedAt && status.databaseCheckedAt >= status.databaseCreatedAt ? " Arquivo conferido." : ""}`
-              : "A Neon guarda só as últimas horas, na mesma conta."}
-          </p>
-          <p className="text-[13px] leading-relaxed text-muted">
-            Crie uma por semana e guarde fora do celular (iCloud Drive, Google Drive ou computador). O arquivo só abre com a cópia das chaves. Ele tem dados pessoais de todas as contas: não envie a ninguém e apague as cópias
-            antigas depois de 30 dias.
-          </p>
-          {!encryption.kid ? (
-            <p className="text-sm text-muted">Para criar a cópia do banco, cadastre a DATA_ENCRYPTION_KEY na Vercel e publique de novo.</p>
-          ) : (
-            recent && (
-              <div className="space-y-4">
-                <DownloadDatabaseCopy />
-                <CheckDatabaseCopy />
-              </div>
-            )
-          )}
+        <CardHeader label="Os dois arquivos" title="O que cada um guarda" />
+        <CardBody className="space-y-4 text-[13px] leading-relaxed text-muted">
+          <div>
+            <p className="text-sm font-semibold text-fg">Arquivo das chaves (.html)</p>
+            <ul className="mt-1.5 space-y-1" aria-label="Chaves incluídas na cópia">
+              {BACKUP_KEYS.filter((k) => present.has(k.name)).map((k) => (
+                <li key={k.name}>
+                  <span className="break-all font-mono text-xs text-fg">{k.name}</span> · {k.use}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-1.5">As chaves da Brevo, do Google e da Cloudflare ficam de fora: cada serviço emite uma nova quando for preciso. Só é preciso refazer este arquivo se alguma chave mudar.</p>
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-fg">Cópia do banco (.p27)</p>
+            <p className="mt-1.5">
+              Todas as contas e registros. A Neon guarda só as últimas horas, na mesma conta, então crie uma por semana e guarde fora do celular (iCloud Drive, Google Drive ou computador). Apague as antigas depois de 30 dias.
+            </p>
+          </div>
         </CardBody>
       </Card>
 
@@ -117,7 +89,8 @@ export default async function AdminBackupsPage() {
           </p>
           <p className="text-[13px] leading-relaxed text-muted">
             Diário, conversas com o assistente, peso, altura, sono, check-ins, anotações de saúde, alergias, suporte, tarefas e compromissos são gravados cifrados: quem só tiver acesso ao banco não lê nada disso.{" "}
-            {encryption.mode !== "ativa" && "Para ligar, confira a cópia das chaves e defina DATA_ENCRYPTION=ativa na Vercel. "}O que já existe é convertido na tarefa diária.
+            {encryption.mode !== "ativa" && (status.dataKeyVerified ? "O arquivo das chaves já foi conferido: para ligar, defina DATA_ENCRYPTION=ativa na Vercel. " : "Para ligar, confira o arquivo das chaves (etapa 2) e defina DATA_ENCRYPTION=ativa na Vercel. ")}O que já existe é
+            convertido na tarefa diária.
           </p>
         </CardBody>
       </Card>

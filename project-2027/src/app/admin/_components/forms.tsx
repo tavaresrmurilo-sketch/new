@@ -51,7 +51,7 @@ export function AnnouncementForm() {
 
 export function ClaimAdminForm() {
   return (
-    <ActionForm action={claimFirstAdmin} className="space-y-4">
+    <ActionForm action={claimFirstAdmin} inlineErrors className="space-y-4">
       <Field label="Token de ativação" htmlFor="adm-token" hint="Valor da variável ADMIN_SETUP_TOKEN no painel da Vercel (Settings → Environment Variables).">
         <Input id="adm-token" name="token" type="password" autoComplete="off" required />
       </Field>

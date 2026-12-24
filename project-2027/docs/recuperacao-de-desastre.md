@@ -6,15 +6,16 @@ O que fazer se a Vercel, a Neon, o GitHub ou uma das chaves do PROJECT 2027 se p
 
 | O quê | De onde sai | Onde guardar | Quando refazer |
 |---|---|---|---|
-| **Cópia das chaves** (`project-2027-chaves-AAAA-MM-DD.html`) | Administração › Cópias › Criar cópia das chaves | Nuvem pessoal ou pen drive | Sempre que uma chave mudar (o painel avisa) |
+| **Cópia das chaves** (`project-2027-chaves-AAAA-MM-DD-HHhMM.html`) | Administração › Cópias › Criar o arquivo das chaves | Nuvem pessoal ou pen drive | Sempre que uma chave mudar (o painel avisa) |
 | **Senha dessa cópia** | Escolhida ou gerada na criação | Gerenciador de senhas ou papel, **longe** do arquivo | Junto com a cópia |
-| **Cópia do banco** (`project-2027-banco-AAAA-MM-DD-HHhMM.p27`) | Administração › Cópias › Criar cópia do banco | Nuvem pessoal ou computador, em lugar diferente da cópia das chaves | Uma por semana (o painel avisa depois de 7 dias) |
+| **Cópia do banco** (`project-2027-banco-AAAA-MM-DD-HHhMM.p27`) | Administração › Cópias › Criar a cópia do banco | Nuvem pessoal ou computador, em lugar diferente da cópia das chaves | Uma por semana (o painel avisa depois de 7 dias) |
 | **`ADMIN_SETUP_TOKEN`** | Vercel | Gerenciador de senhas | Quando for trocado |
 | **Este guia** | Este arquivo | Junto com as cópias | Quando mudar |
 
 Regras simples:
 
-- **Confira cada cópia** logo depois de guardar, na mesma tela. Uma cópia que ninguém abriu não conta.
+- **Confira cada cópia** logo depois de guardar, na mesma tela. Uma cópia que ninguém abriu não conta. A tela mostra quatro etapas e diz quando está tudo pronto; enquanto faltar uma, ela diz qual é e o que houve na última tentativa.
+- **Abrir o arquivo das chaves fora do app não vale como conferência:** é para uma emergência, e o painel não fica sabendo.
 - **Nunca apague a única cópia de uma chave.** Ao trocar uma chave, só descarte a anterior depois que a nova cópia estiver conferida.
 - **A cópia do banco tem dados pessoais de todas as contas.** Não envie a ninguém. Apague as cópias com mais de 30 dias: quem excluiu a conta não pode continuar existindo em arquivos antigos.
 - Cópia das chaves e senha juntas abrem tudo. Separe os dois.

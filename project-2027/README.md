@@ -267,7 +267,7 @@ O que o painel mostra (só números agregados e dados de cadastro, nunca dados d
   - prazos vencidos voltam sozinhos para o Free na tarefa diária, sem perder nada;
   - **métricas de conversão** (Premium por origem, testes, cupons, vencimentos; só contas reais);
   - para as pessoas, o plano, o teste e o cupom só aparecem com a funcionalidade **"Planos para as pessoas"** ligada (padrão: desligada).
-- **Cópias:** cópia cifrada das chaves do servidor (com senha própria, abre sem internet) e do banco, para guardar fora da infraestrutura, com conferência na própria tela. Um aviso aparece quando falta uma cópia ou a última tem mais de 7 dias. Como usar numa emergência: [`docs/recuperacao-de-desastre.md`](docs/recuperacao-de-desastre.md).
+- **Cópias:** cópia cifrada das chaves do servidor (com senha própria, abre sem internet) e do banco, para guardar fora da infraestrutura. São quatro etapas (criar e conferir cada uma), com o que já está pronto, o que falta e o motivo da última recusa sempre na tela; se a confirmação de identidade vencer no meio, ela é pedida ali mesmo, sem perder o que foi preenchido. Um aviso aparece quando falta uma cópia ou a última tem mais de 7 dias. Como usar numa emergência: [`docs/recuperacao-de-desastre.md`](docs/recuperacao-de-desastre.md).
 - **Versões:** cada deploy na Vercel registra o commit publicado (`app_releases`, gravado pelo `scripts/migrate.ts` no build); o painel mostra a versão no ar, o histórico e um campo para as **novidades** em linguagem simples, que aparecem na central de ajuda.
 - **Sistema:**
   - status dos serviços (banco, agendador, e-mail, notificações, IA, Google);

@@ -564,7 +564,7 @@ describe("painel administrativo", () => {
     // claimFirstAdmin é a exceção: só vale sem nenhum administrador e com o token do servidor (admin.test.ts).
     const actions = Object.entries({ ...adminActions, ...copiasActions, ...mfaActions }).filter(([name]) => name !== "claimFirstAdmin") as Array<[string, (...args: unknown[]) => Promise<unknown>]>;
     /** Usadas pela própria tela de verificação, antes de a sessão estar verificada. */
-    const VERIFYING = ["verifyMfaAction", "verifyServerTokenAction", "passkeyLoginOptionsAction", "passkeyLoginAction"];
+    const VERIFYING = ["verifyMfaAction", "confirmWithCodeAction", "verifyServerTokenAction", "passkeyLoginOptionsAction", "passkeyLoginAction"];
     let person: TestUser;
     /** Os mesmos argumentos servem para as ações que recebem um formulário e para as que recebem o id. */
     const outcome = async (run: (...args: unknown[]) => Promise<unknown>) => {

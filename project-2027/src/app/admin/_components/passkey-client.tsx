@@ -53,8 +53,11 @@ function ErrorText({ children }: { children: string }) {
   );
 }
 
-/** Botão principal da verificação: Face ID, digital, Windows Hello ou bloqueio de tela do aparelho. */
-export function VerifyIdentity({ next }: { next: string }) {
+/**
+ * Botão principal da verificação: Face ID, digital, Windows Hello ou bloqueio de tela do aparelho.
+ * Leva a `next` ou, com `onVerified`, avisa a tela em uso sem sair dela.
+ */
+export function VerifyIdentity({ next, onVerified }: { next: string; onVerified?: undefined } | { next?: undefined; onVerified: () => void }) {
   const supported = usePasskeySupport();
   const { prepare, take } = usePreparedOptions(passkeyLoginOptionsAction);
   const [busy, setBusy] = useState(false);
@@ -70,6 +73,11 @@ export function VerifyIdentity({ next }: { next: string }) {
     const response = await startAuthentication({ optionsJSON: ready.options });
     const result = await passkeyLoginAction(response);
     if (!result.ok) return result.error;
+    if (onVerified) {
+      setBusy(false);
+      onVerified();
+      return null;
+    }
     // Carga completa: o roteador ainda guarda que o painel levava a esta tela.
     window.location.assign(next);
     return null;

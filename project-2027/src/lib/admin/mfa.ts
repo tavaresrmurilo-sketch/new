@@ -73,6 +73,8 @@ export type AdminSecurity = {
   gate: MfaGate;
   /** Verificada há no máximo MFA_RECENT_MINUTES: pode mudar aparelhos, chaves e códigos. */
   recent: boolean;
+  /** Quando essa confirmação recente vence (null = já venceu). */
+  recentUntil: Date | null;
   verified: boolean;
   totp: TotpState;
   totpSince: Date | null;
@@ -106,6 +108,7 @@ export async function adminSecurity(userId: string, sessionId: string, now = new
   return {
     gate: !verified ? "verificar" : totp === "ativo" || passkeys > 0 ? "ok" : "configurar",
     recent: age < MFA_RECENT_MINUTES * 60_000,
+    recentUntil: row?.at && age < MFA_RECENT_MINUTES * 60_000 ? new Date(row.at.getTime() + MFA_RECENT_MINUTES * 60_000) : null,
     verified,
     totp,
     totpSince: totp === "ativo" ? (row?.confirmedAt ?? null) : null,

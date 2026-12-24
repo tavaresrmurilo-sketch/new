@@ -18,7 +18,7 @@ const calm = {
   compute: { hours: 20, limit: 100, share: 0.2, projected: 0.6 },
   emailConfigured: true,
   emailErrors24h: 0,
-  copies: { keys: "conferida", databaseAgeDays: 2 } as Parameters<typeof evaluateSignals>[0]["copies"],
+  copies: { keys: "conferida", database: "conferida", databaseAgeDays: 2 } as Parameters<typeof evaluateSignals>[0]["copies"],
   adminRefused24h: 1,
   adminFailed24h: 2,
 };
@@ -39,7 +39,7 @@ describe("monitoramento de incidentes", () => {
     expect(kinds({ dbBytes: 430 * 1024 * 1024 })).toEqual(["armazenamento:aviso"]);
     expect(kinds({ dbBytes: 500 * 1024 * 1024 })).toEqual(["armazenamento:grave"]);
     expect(kinds({ emailErrors24h: 6 })).toEqual(["email:aviso"]);
-    expect(kinds({ copies: { keys: "conferida", databaseAgeDays: 8 } })).toEqual(["copias:aviso"]);
+    expect(kinds({ copies: { keys: "conferida", database: "atrasada", databaseAgeDays: 8 } })).toEqual(["copias:aviso"]);
     expect(kinds({ compute: { hours: 81, limit: 100, share: 0.81, projected: 0.9 } })).toEqual(["processamento:aviso"]);
     expect(kinds({ compute: { hours: 30, limit: 100, share: 0.3, projected: 1.1 } })).toEqual(["processamento:aviso"]);
     expect(kinds({ compute: { hours: 96, limit: 100, share: 0.96, projected: 1 } })).toEqual(["processamento:grave"]);
@@ -67,10 +67,11 @@ describe("monitoramento de incidentes", () => {
 
   it("cópias de segurança: diz o que falta e some quando está em dia", () => {
     const detail = (copies: (typeof calm)["copies"]) => evaluateSignals({ ...calm, copies })[0]?.detail;
-    expect(detail({ keys: "nenhuma", databaseAgeDays: null })).toMatch(/Falta uma cópia conferida das chaves.*Ainda não há cópia do banco/);
-    expect(detail({ keys: "desatualizada", databaseAgeDays: 1 })).toMatch(/^As chaves do servidor mudaram/);
-    expect(detail({ keys: "conferida", databaseAgeDays: 30 })).toMatch(/^A última cópia do banco foi há 30 dias/);
-    expect(detail({ keys: "conferida", databaseAgeDays: 7 })).toBeUndefined();
+    expect(detail({ keys: "nenhuma", database: "nenhuma", databaseAgeDays: null })).toMatch(/Falta uma cópia conferida das chaves.*Ainda não há cópia do banco/);
+    expect(detail({ keys: "desatualizada", database: "conferida", databaseAgeDays: 1 })).toMatch(/^As chaves do servidor mudaram/);
+    expect(detail({ keys: "conferida", database: "atrasada", databaseAgeDays: 30 })).toMatch(/^A última cópia do banco foi há 30 dias/);
+    expect(detail({ keys: "conferida", database: "nao_conferida", databaseAgeDays: 0 })).toMatch(/^A cópia do banco mais recente ainda não foi conferida/);
+    expect(detail({ keys: "conferida", database: "conferida", databaseAgeDays: 7 })).toBeUndefined();
     // Sem a chave de dados no servidor não há como criar cópias: nenhum aviso.
     expect(detail(null)).toBeUndefined();
   });

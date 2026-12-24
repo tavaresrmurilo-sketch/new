@@ -98,7 +98,8 @@ describe("cada tela, rota e ação confere o acesso por conta própria", () => {
     for (const file of files) {
       for (const { name, body } of exportedFunctions(read(file))) {
         // Ativação do primeiro administrador: exige login e o token do servidor (testada em admin.test.ts).
-        const guard = name === "claimFirstAdmin" ? /await getSession\(\)/ : /^[^\n]*\n\s*const admin = await requireAdmin\(/;
+        // adminOrConfirm devolve null quando falta confirmar a identidade: a linha seguinte precisa parar ali.
+        const guard = name === "claimFirstAdmin" ? /await getSession\(\)/ : /^[^\n]*\n\s*(?:(?:const admin = )?await requireAdmin\(|const admin = await adminOrConfirm\(\w+\);\n\s*if \(!admin\) return )/;
         expect(body, `${file}: ${name}`).toMatch(guard);
       }
     }
