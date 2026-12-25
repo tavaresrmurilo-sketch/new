@@ -8,6 +8,15 @@ const cardIds = (page: Page) =>
 const card = (page: Page, id: string) => page.locator(`main [data-card="${id}"]`).filter({ visible: true });
 const box = async (target: Locator) => (await target.boundingBox())!;
 
+/** Tela inteira e parada: a entrada desliza por um instante, e medir antes disso dá posições de passagem. */
+async function settled(page: Page) {
+  await expect(card(page, "progresso")).toBeVisible();
+  await page.evaluate(async () => {
+    const running = document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity);
+    await Promise.allSettled(running.map((a) => a.finished));
+  });
+}
+
 /** Caixa na unidade da imagem de referência (941 de largura), que acompanha a largura do celular. */
 async function onReference(page: Page, target: Locator) {
   const unit = Math.min(page.viewportSize()!.width, 432) / 941;
@@ -29,6 +38,7 @@ test.describe("Painel Hoje", () => {
     const bar = page.locator("[data-brand-bar]");
     // Eletrocardiograma duplo: um traçado azul e um verde.
     await expect(bar.locator("[data-ecg] path")).toHaveCount(2);
+    await settled(page);
 
     // Medidas da imagem, com folga de 8 unidades (menos de 4 pixels no celular).
     const parts: Array<[string, Locator, Partial<Record<"left" | "top" | "right" | "bottom", number>>]> = [
@@ -60,6 +70,7 @@ test.describe("Painel Hoje", () => {
   test("computador: a rotina de um lado, ações e acompanhamento do outro", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 860 });
     await page.goto("/hoje");
+    await settled(page);
     const [greeting, points, profile, water, meals, routine, actions, progress] = [
       await box(page.getByRole("heading", { level: 1 })),
       await box(page.getByTestId("botao-pontos")),
