@@ -71,7 +71,7 @@ const SECURITY = [
 /** Exemplos reais de lembretes do app (os textos são os mesmos das notificações). */
 function HeroVisual() {
   return (
-    <figure className="relative mx-auto w-full max-w-[380px]">
+    <figure className="relative mx-auto w-full max-w-[380px] pt-4 lg:pt-0">
       <div className="relative">
         <PhoneScreen
           src={TOUR[0]!.image.src}
@@ -80,7 +80,7 @@ function HeroVisual() {
           className="mx-auto w-[min(70vw,290px)]"
         />
       </div>
-      <div aria-hidden className="toast-in absolute -top-4 left-0 w-[min(230px,62vw)] rounded-2xl border border-line-strong bg-surface p-3 shadow-float sm:-left-8">
+      <div aria-hidden className="toast-in absolute -top-11 left-0 w-[min(230px,62vw)] rounded-2xl border border-line-strong bg-surface p-3 shadow-float sm:-left-8">
         <p className="flex items-center gap-2 text-[13px] font-semibold text-fg">
           <Droplets className="size-4 text-accent-bright" />
           Hora de beber água

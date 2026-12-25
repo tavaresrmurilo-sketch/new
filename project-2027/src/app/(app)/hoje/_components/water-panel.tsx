@@ -20,7 +20,7 @@ export function WaterPanel({ total, goal, containers }: { total: number; goal: n
       <Link href="/nutricao/agua" className="-m-1 flex min-h-9 items-center gap-1.5 rounded-lg p-1 text-[15px] font-bold text-accent-bright max-[359px]:gap-1">
         <Droplet className="size-4 shrink-0" aria-hidden />
         Água
-        <ChevronRight className="ml-auto size-4 shrink-0 text-dim" aria-hidden />
+        <ChevronRight className="ml-auto size-4 shrink-0 text-dim max-[359px]:hidden" aria-hidden />
       </Link>
       <div className="relative mt-2 flex justify-center">
         <ProgressRing value={ratio} size={104} stroke={9} track="var(--color-accent-soft)" label={`Água de hoje: ${Math.round(ratio * 100)}% da meta, ${liters(value)} de ${liters(goal)} litros`}>

@@ -26,14 +26,14 @@ export function StatTile({
   const good = delta && !delta.neutral ? (delta.value === 0 ? null : (delta.value > 0) === (delta.goodWhenUp ?? true)) : null;
   const fmt = delta?.format ?? ((v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 1 }));
   return (
-    <div className={cn("rounded-2xl border border-line bg-surface-2/60 p-4", className)}>
+    <div className={cn("rounded-2xl border border-line bg-surface-2/60 p-4 max-[374px]:p-3", className)}>
       <p className="flex items-center gap-1.5 text-xs font-medium text-muted">
         {icon}
         {label}
       </p>
       <p className="mt-2 flex flex-wrap items-baseline gap-x-1">
         <span className="num text-[30px] font-bold leading-none text-fg">{value}</span>
-        {unit && <span className="text-sm font-medium text-muted">{unit}</span>}
+        {unit && <span className="text-sm font-medium text-muted max-[374px]:text-xs">{unit}</span>}
       </p>
       {delta && (
         <p className="mt-2 text-[11px] leading-tight">

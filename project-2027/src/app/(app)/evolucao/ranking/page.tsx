@@ -164,7 +164,7 @@ function Summary({ mine }: { mine: PointsSummary }) {
             </p>
           </div>
         </div>
-        <dl className="grid min-w-0 flex-1 grid-cols-2 gap-x-6 gap-y-1 sm:max-w-xs">
+        <dl className="grid w-full min-w-0 grid-cols-2 gap-x-6 gap-y-1 sm:w-auto sm:max-w-xs sm:flex-1">
           <div>
             <dt className="text-xs text-muted">Esta semana</dt>
             <dd className="num text-2xl font-bold text-fg" data-testid="pontos-semana">

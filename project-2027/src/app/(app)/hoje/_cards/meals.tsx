@@ -35,7 +35,7 @@ export function MealsPanel({ views, next, fallback, today }: { views: MealView[]
       <Link href="/nutricao" className="-m-1 flex min-h-9 items-center gap-1.5 rounded-lg p-1 text-[15px] font-bold text-ok max-[359px]:gap-1">
         <UtensilsCrossed className="size-4 shrink-0" aria-hidden />
         Alimentação
-        <ChevronRight className="ml-auto size-4 shrink-0 text-dim" aria-hidden />
+        <ChevronRight className="ml-auto size-4 shrink-0 text-dim max-[359px]:hidden" aria-hidden />
       </Link>
       <div className="mt-2 flex justify-center">
         <ProgressRing value={views.length > 0 ? done / views.length : 0} size={104} stroke={9} color="var(--color-leaf)" track="var(--color-leaf-soft)" label={`Refeições de hoje: ${done} de ${views.length} registradas`}>

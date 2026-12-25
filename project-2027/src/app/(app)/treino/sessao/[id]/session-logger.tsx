@@ -456,7 +456,7 @@ export function SessionLogger({
                     title={exerciseDone ? "Desfazer conclusão" : "Marcar o exercício inteiro como feito"}
                     className={cn(
                       "num flex size-11 shrink-0 items-center justify-center rounded-2xl border text-sm font-bold transition-all active:scale-90",
-                      exerciseDone ? "border-ok bg-ok text-white" : "border-line-strong bg-surface-2 text-muted hover:text-fg",
+                      exerciseDone ? "border-ok bg-ok text-bg" : "border-line-strong bg-surface-2 text-muted hover:text-fg",
                     )}
                   >
                     {exerciseDone ? <CheckCheck className="check-pop size-5" strokeWidth={2.5} /> : index + 1}

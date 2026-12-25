@@ -72,7 +72,7 @@ export function TodayChecklist({ planId, sessionId, rows }: { planId: string | n
                 aria-label={done ? `Desfazer conclusão de ${row.name}` : `${i + 1}. Marcar ${row.name} como concluído`}
                 className={cn(
                   "num flex size-11 shrink-0 items-center justify-center rounded-2xl border text-sm font-bold transition-all active:scale-90",
-                  done ? "border-ok bg-ok text-white" : partial ? "border-accent-line bg-accent-soft text-accent-bright" : "border-line-strong bg-surface-2 text-muted hover:text-fg",
+                  done ? "border-ok bg-ok text-bg" : partial ? "border-accent-line bg-accent-soft text-accent-bright" : "border-line-strong bg-surface-2 text-muted hover:text-fg",
                 )}
               >
                 {done ? <CheckCheck className="check-pop size-5" strokeWidth={2.5} /> : i + 1}

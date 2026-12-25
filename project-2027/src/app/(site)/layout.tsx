@@ -26,8 +26,8 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
             </Link>
           ))}
         </nav>
-        <nav className="flex items-center gap-2" aria-label="Conta">
-          <LinkButton href="/entrar" variant="ghost" size="sm">
+        <nav className="flex items-center gap-2 max-[429px]:gap-1" aria-label="Conta">
+          <LinkButton href="/entrar" variant="ghost" size="sm" className="max-[429px]:px-2">
             Entrar
           </LinkButton>
           <LinkButton href="/cadastro" size="sm" data-cta="cabecalho">

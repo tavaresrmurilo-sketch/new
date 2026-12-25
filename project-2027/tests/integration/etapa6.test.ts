@@ -264,9 +264,9 @@ describe("água registrada offline", () => {
 describe("tema", () => {
   it("guarda a escolha num cookie de preferência e ignora valores desconhecidos", async () => {
     actAs(A);
-    expect(await setThemeAction(form({ theme: "claro" }))).toMatchObject({ ok: true, message: "Tema claro ativado." });
-    expect(request.cookies.get(THEME_COOKIE)).toBe("claro");
-    await setThemeAction(form({ theme: "roxo" }));
+    expect(await setThemeAction(form({ theme: "escuro" }))).toMatchObject({ ok: true, message: "Tema escuro ativado." });
     expect(request.cookies.get(THEME_COOKIE)).toBe("escuro");
+    await setThemeAction(form({ theme: "roxo" }));
+    expect(request.cookies.get(THEME_COOKIE)).toBe("claro"); // o padrão: fundo branco
   });
 });

@@ -8,6 +8,7 @@ import { ActionButton, ConfirmButton } from "@/components/ui/confirm-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader, SectionTitle } from "@/components/ui/page-header";
 import { SheetButton } from "@/components/ui/sheet";
+import { cn } from "@/lib/cn";
 import { getContext } from "@/lib/context";
 import { getPlansWithItems } from "@/lib/data/training";
 import { weekdayLong, weekdayShort } from "@/lib/dates";
@@ -24,6 +25,9 @@ export const metadata: Metadata = { title: "Fichas de treino" };
 function sortWeekdays(days: number[]) {
   return [...days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
 }
+
+/** A letra de "Treino A · Peito e tríceps": no celular, cada dia da semana só tem a largura de uma palavra curta. */
+const planLetter = (name: string) => name.match(/^\S+ ([A-Z])(?=\W|$)/)?.[1];
 
 function setPlans(set: TemplateSet) {
   return [...set.rotation, ...set.extras.filter((k) => !set.rotation.includes(k))]
@@ -93,17 +97,22 @@ function WeekOverview({ plans, gymDays }: { plans: Array<{ id: string; name: str
             return (
               <li
                 key={d.day}
-                className="flex min-h-[86px] flex-col items-center gap-1.5 rounded-2xl border border-line bg-surface-2/50 px-1 py-2.5 text-center max-[374px]:min-h-14"
+                className="flex min-h-[86px] flex-col items-center gap-1.5 rounded-2xl border border-line bg-surface-2/50 px-1 py-2.5 text-center max-[374px]:min-h-14 max-[374px]:px-0"
               >
-                <span className="sr-only">{`${weekdayLong(d.day)}: ${plan ? "" : d.gym ? "treino livre" : "descanso"}`}</span>
-                <span aria-hidden className={d.gym ? "text-[11px] font-semibold uppercase text-accent-bright" : "text-[11px] font-semibold uppercase text-dim"}>{weekdayShort(d.day)}</span>
+                <span className="sr-only">{`${weekdayLong(d.day)}: ${plan ? plan.name : d.gym ? "treino livre" : "descanso"}`}</span>
+                <span aria-hidden className={cn("text-[11px] font-semibold uppercase max-[374px]:text-[10px]", d.gym ? "text-accent-bright" : "text-dim")}>{weekdayShort(d.day)}</span>
                 {plan ? (
                   <>
                     <span className="h-1.5 w-6 rounded-full" style={{ background: planColor(plan.color) }} aria-hidden />
-                    <span className="line-clamp-3 text-[11px] font-medium leading-tight text-fg max-[374px]:sr-only">{plan.name}</span>
+                    <span aria-hidden className="line-clamp-3 text-[11px] font-medium leading-tight text-fg max-sm:hidden">{plan.name}</span>
+                    <span aria-hidden className={cn("text-fg sm:hidden", planLetter(plan.name) ? "text-[15px] font-semibold leading-tight" : "line-clamp-3 w-full text-[11px] leading-tight break-words hyphens-auto max-[374px]:hidden")}>
+                      {planLetter(plan.name) ?? plan.name}
+                    </span>
                   </>
                 ) : (
-                  <span aria-hidden className="mt-auto text-[10.5px] leading-tight text-dim max-[374px]:hidden">{d.gym ? "Livre" : "Descanso"}</span>
+                  <span aria-hidden className="mt-auto text-[10.5px] leading-tight text-dim max-[374px]:hidden">
+                    {d.gym ? "Livre" : <><span className="sm:hidden">Folga</span><span className="max-sm:hidden">Descanso</span></>}
+                  </span>
                 )}
               </li>
             );

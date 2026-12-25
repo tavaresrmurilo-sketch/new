@@ -142,7 +142,7 @@ export function MobilityPlayer({ routine }: { routine: MobilityRoutine }) {
 
   return (
     <div className="mx-auto max-w-2xl pb-10">
-      <div className="mb-5 flex items-center justify-between gap-3">
+      <div className="mb-5 flex items-center justify-between gap-3 lg:max-xl:pr-40">
         <Link href="/recuperacao/mobilidade" className={buttonClasses("ghost", "sm", "-ml-2")}>
           <ArrowLeft className="size-4" /> Mobilidade
         </Link>
