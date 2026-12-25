@@ -31,11 +31,10 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           ))}
         </ul>
       </section>
-      <main className="flex min-h-dvh flex-col justify-center px-5 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-[calc(2.5rem+env(safe-area-inset-top))] sm:px-10">
-        <div className="mx-auto w-full max-w-[400px]">
-          <BrandRow id="principal" className="mb-10 lg:hidden" />
-          {children}
-        </div>
+      {/* A marca e o eletrocardiograma ficam no alto da tela; o conteúdo, no meio do espaço que sobra. */}
+      <main className="flex min-h-dvh flex-col px-5 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-[calc(1.25rem+env(safe-area-inset-top))] sm:px-10 lg:pt-10">
+        <BrandRow id="principal" className="lg:hidden" />
+        <div className="mx-auto my-auto w-full max-w-[400px] pt-9 lg:pt-0">{children}</div>
       </main>
     </div>
   );

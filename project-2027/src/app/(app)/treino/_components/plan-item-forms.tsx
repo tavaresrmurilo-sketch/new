@@ -226,7 +226,7 @@ export function PlanItemRow({
   /** Sugestões para corrigir o nome do exercício. */
   options?: ExerciseOption[];
 }) {
-  const details = [describeScheme(item.scheme), item.restSeconds > 0 ? `${item.restSeconds} s de descanso` : "sem descanso"].filter(Boolean);
+  const details = [describeScheme(item.scheme), item.restSeconds > 0 ? `${item.restSeconds}\u00a0s de descanso` : "sem descanso"].filter(Boolean);
   return (
     <div className="flex items-start gap-3 rounded-card border border-line bg-surface p-4">
       <span className="num flex size-8 shrink-0 items-center justify-center rounded-xl bg-surface-3 text-sm font-bold text-muted">{index + 1}</span>

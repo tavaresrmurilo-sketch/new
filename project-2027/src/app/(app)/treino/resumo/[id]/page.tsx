@@ -71,7 +71,8 @@ export default async function SessionSummaryPage({ params }: PageProps<"/treino/
     .join("\n");
 
   return (
-    <div className="mx-auto max-w-3xl">
+    // No computador, o cartão começa abaixo do eletrocardiograma do canto.
+    <div className="mx-auto max-w-3xl lg:pt-14">
       <SummaryHero planName={session.planName} records={records.length} />
 
       <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">

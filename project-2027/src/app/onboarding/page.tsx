@@ -25,9 +25,9 @@ export default async function OnboardingPage() {
     .where(eq(users.id, user.id))
     .limit(1);
   return (
-    <main className="bg-bg min-h-dvh px-5 pb-[calc(4rem+env(safe-area-inset-bottom))] pt-[calc(2rem+env(safe-area-inset-top))] sm:px-8">
+    <main className="bg-bg min-h-dvh px-5 pb-[calc(4rem+env(safe-area-inset-bottom))] pt-[calc(1.25rem+env(safe-area-inset-top))] sm:px-8">
+      <BrandRow id="inicio" className="mb-10" />
       <div className="mx-auto max-w-md">
-        <BrandRow id="inicio" className="mb-10" />
         <h1 className="title text-[34px] leading-[1.08]">Falta pouco</h1>
         <p className="mt-3 text-base leading-relaxed text-muted">Só o essencial para começar. O resto você ajusta depois, quando quiser.</p>
         <div className="mt-8">

@@ -79,7 +79,7 @@ export function TodayChecklist({ planId, sessionId, rows }: { planId: string | n
               </button>
               <div className="min-w-0 flex-1">
                 <p className={cn("truncate text-[15px] font-medium", done ? "text-ok" : "text-fg")}>{row.name}</p>
-                <p className="text-xs text-muted">
+                <p className="text-pretty text-xs text-muted">
                   <span className="font-medium text-fg">Planejado:</span> {row.planned}
                 </p>
                 {row.realized && row.doneSets > 0 && (

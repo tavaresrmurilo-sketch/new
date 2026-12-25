@@ -470,15 +470,15 @@ export function SessionLogger({
                       )
                     )}
                     <h2 className="text-[16px] font-semibold leading-snug text-fg">{exercise.name}</h2>
-                    <p className="mt-0.5 text-xs text-muted">
+                    <p className="mt-0.5 text-pretty text-xs text-muted">
                       <span className="font-medium text-fg">Planejado:</span> {plannedSummary(exercise, timed)}
-                      {exercise.sets[0] && exercise.sets[0].restSeconds > 0 ? ` · descanso ${exercise.sets[0].restSeconds} s` : ""}
+                      {exercise.sets[0] && exercise.sets[0].restSeconds > 0 ? ` · descanso ${exercise.sets[0].restSeconds}\u00a0s` : ""}
                     </p>
                     <p className={cn("mt-0.5 text-xs", exerciseDone ? "text-ok" : "text-muted")}>
                       <span className="font-medium text-fg">Feito:</span> {done.length} de {exercise.sets.length} {exercise.sets.length === 1 ? "série" : "séries"}{doneText ? ` · ${doneText}` : ""}
                     </p>
                     {last && lastText && (
-                      <p className="mt-0.5 text-xs text-dim">
+                      <p className="mt-0.5 text-pretty text-xs text-dim">
                         Última vez, {formatDateShort(last.date)}: {lastText}
                       </p>
                     )}

@@ -71,7 +71,7 @@ function rowsFromSession(sets: SetView[]): ChecklistRow[] {
       return {
         position,
         name: first.exercise.name,
-        planned: `${scheme}${first.restSeconds > 0 ? ` · descanso ${first.restSeconds} s` : ""}`,
+        planned: `${scheme}${first.restSeconds > 0 ? ` · descanso ${first.restSeconds}\u00a0s` : ""}`,
         totalSets: list.length,
         doneSets: done.length,
         realized: done.length > 0 ? `${done.length} de ${list.length} ${list.length === 1 ? "série" : "séries"}${realized ? ` · ${realized}` : ""}` : null,
@@ -98,7 +98,7 @@ export default async function TrainingPage() {
       ? plan.items.map((item, position) => ({
           position,
           name: item.exercise.name,
-          planned: `${describeScheme(schemeOf(item))}${item.restSeconds > 0 ? ` · descanso ${item.restSeconds} s` : ""}`,
+          planned: `${describeScheme(schemeOf(item))}${item.restSeconds > 0 ? ` · descanso ${item.restSeconds}\u00a0s` : ""}`,
           totalSets: schemeOf(item).length,
           doneSets: 0,
           realized: null,
