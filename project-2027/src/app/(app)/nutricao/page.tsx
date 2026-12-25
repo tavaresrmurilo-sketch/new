@@ -150,7 +150,7 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="space-y-4 lg:col-span-8">
+        <div className="space-y-4 lg:col-span-7 xl:col-span-8">
           <Card>
             <CardBody className="pt-5">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -317,7 +317,7 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
           )}
         </div>
 
-        <div className="space-y-4 lg:col-span-4">
+        <div className="space-y-4 lg:col-span-5 xl:col-span-4">
           <Card>
             <CardHeader label="Próximos 7 dias" title="Planejamento da semana" icon={<CalendarRange className="size-3.5" />} />
             <CardBody>

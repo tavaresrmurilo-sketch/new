@@ -80,6 +80,8 @@ export function SettingsSections({ groups, intro, children }: { groups: Settings
   // coisa ele devolveria o endereço anterior e a tela pularia para outra seção.
   useEffect(() => {
     const tellRouter = () => window.history.replaceState(window.history.state, "", window.location.href);
+    // Toque dado antes de a tela acordar: o aviso daquele momento já passou (o endereço novo ainda não tem os dados do Next).
+    if (window.history.state === null) tellRouter();
     window.addEventListener("hashchange", tellRouter);
     return () => window.removeEventListener("hashchange", tellRouter);
   }, []);

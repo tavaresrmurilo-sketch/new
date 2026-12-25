@@ -65,6 +65,7 @@ Escala: probabilidade (P) e impacto (I) baixo, médio ou alto. O risco residual 
 | R19 | Perda da chave que abre os dados cifrados | Baixa | Alto | A cifragem só é ligada depois de o painel conferir a cópia da chave; cópia cifrada com senha própria; a troca de chave mantém a anterior até nada depender dela | Baixo, se a cópia e a senha estiverem guardadas em lugares separados |
 | R20 | Cópia do banco guardada fora do servidor cair em mãos erradas | Baixa | Alto | Arquivo inteiro cifrado com AES-256-GCM; a chave fica em outra cópia, protegida por senha; só um administrador com verificação recente cria a cópia, e a criação fica na auditoria; prazo de 30 dias | Baixo |
 | R21 | Restaurar uma cópia traz de volta contas já excluídas | Baixa | Médio | Procedimento para refazer as exclusões ([guia](../recuperacao-de-desastre.md)); cópias semanais e no máximo 30 dias de guarda | Médio (depende do procedimento) |
+| R22 | Ranking revelar quem é a pessoa, expor adolescentes ou estimular excessos | Baixa | Médio | Participação por escolha própria, só para maiores de 18 anos, com a idade conferida em cada leitura; apelido sorteado, sem texto livre; só posição, apelido e total saem do servidor; lista fechada com menos de três pessoas; pontos por organização e constância, com teto diário, em que descansar vale o mesmo que treinar e comida, peso e carga não contam | Baixo |
 
 ## 5. Plano de ação
 

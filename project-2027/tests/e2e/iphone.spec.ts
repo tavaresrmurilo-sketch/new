@@ -175,6 +175,27 @@ test.describe("iPhone 13 Pro Max", () => {
     expect(await open()).toEqual([]);
   });
 
+  test("Ajustes: a seção trocada enquanto a tela ainda carrega continua aberta ao salvar", async ({ page }) => {
+    // Troca o endereço logo depois de o Next assumir a página e antes de a tela acordar.
+    await page.addInitScript(() => {
+      const original = window.history.replaceState;
+      let changed = false;
+      window.history.replaceState = function (this: History, data: unknown, unused: string, url?: string | URL | null) {
+        original.call(this, data, unused, url);
+        if (changed || !(data as { __NA?: boolean } | null)?.__NA) return;
+        changed = true;
+        window.location.hash = "#perfil";
+      };
+    });
+    await page.goto("/ajustes#aparencia");
+    await expect(page.locator("#s-name")).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await serverAction(page, () => page.getByRole("button", { name: "Salvar perfil" }).click());
+    await expect(page.getByText("Perfil atualizado.")).toBeVisible();
+    await expect(page.locator("#s-name")).toBeVisible();
+    await expect(page).toHaveURL(/\/ajustes#perfil$/);
+  });
+
   test("campos de texto não fazem o Safari dar zoom ao tocar (fonte ≥ 16 px)", async ({ page }) => {
     const offenders: string[] = [];
     const check = async (label: string) => offenders.push(...(await smallFields(page)).map((f) => `${label}: ${f}`));

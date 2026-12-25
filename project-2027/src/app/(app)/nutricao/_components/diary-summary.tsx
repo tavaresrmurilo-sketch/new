@@ -34,14 +34,14 @@ function AdultTotals({ entries }: { entries: FoodEntry[] }) {
   );
   const partial = incomplete.filter((k) => k === "kcal" || SHOWN.includes(k));
   return (
-    <div>
+    <div className="@container">
       <p className="flex items-baseline gap-1.5">
         <span className="num text-4xl font-bold leading-none text-fg">≈ {Math.round(totals.kcal).toLocaleString("pt-BR")}</span>
         <span className="text-sm text-muted">kcal{partial.includes("kcal") ? " (mínimo)" : ""}</span>
       </p>
-      <dl className="mt-4 grid grid-cols-3 gap-2">
+      <dl className="mt-4 grid grid-cols-2 gap-2 @[16.5rem]:grid-cols-3">
         {SHOWN.map((k) => (
-          <div key={k} className="min-w-0 rounded-2xl border border-line bg-surface-2 px-2.5 py-2 max-[374px]:px-1.5">
+          <div key={k} className="min-w-0 rounded-2xl border border-line bg-surface-2 px-2 py-2 max-[374px]:px-1.5">
             <dt className="text-xs text-dim max-[374px]:text-[11px]">{NUTRIENT_INFO[k].label}</dt>
             <dd className="num mt-0.5 text-[15px] font-semibold text-fg">
               {formatNutrient(k, totals[k])}

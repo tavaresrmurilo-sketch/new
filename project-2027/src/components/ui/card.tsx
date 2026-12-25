@@ -33,13 +33,13 @@ export function CardHeader({
     <div className={cn("flex items-start justify-between gap-3 px-5 pt-5", className)}>
       <div className="min-w-0">
         {label && (
-          <div className="label-caps flex items-center gap-1.5">
+          <div className="label-caps flex items-center gap-1.5 [&>svg]:shrink-0">
             {icon}
             {label}
           </div>
         )}
         {/* Cabeçalho de verdade: quem usa leitor de tela pula de cartão em cartão. */}
-        {title && <h2 className="title mt-1 truncate text-[19px] leading-snug">{title}</h2>}
+        {title && <h2 className="title mt-1 line-clamp-2 break-words text-[19px] leading-snug">{title}</h2>}
       </div>
       {action}
       {href && (

@@ -1,6 +1,6 @@
 import { Dumbbell, Link2Off, Pencil, Plus, ShieldCheck, Trophy } from "lucide-react";
 import type { Metadata } from "next";
-import { LogoMark, Wordmark } from "@/components/shell/logo";
+import { BrandRow } from "@/components/shell/brand-row";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -33,16 +33,15 @@ const HISTORY_DAYS = 42;
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="bg-bg min-h-dvh">
-      <header className="safe-top border-b border-line">
-        <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-4 sm:px-6">
-          <LogoMark className="size-8" />
-          <Wordmark className="text-[18px]" />
-          <Badge tone="accent" className="ml-auto">
-            Acesso do profissional
-          </Badge>
-        </div>
+      <header className="safe-top">
+        <BrandRow id="instrutor" className="mx-auto max-w-3xl px-4 pt-3 sm:px-6" />
       </header>
-      <main className="mx-auto w-full max-w-3xl px-4 pb-[calc(48px+env(safe-area-inset-bottom))] pt-6 sm:px-6">{children}</main>
+      <main className="mx-auto w-full max-w-3xl px-4 pb-[calc(48px+env(safe-area-inset-bottom))] pt-5 sm:px-6">
+        <Badge tone="accent" className="mb-4">
+          Acesso do profissional
+        </Badge>
+        {children}
+      </main>
     </div>
   );
 }

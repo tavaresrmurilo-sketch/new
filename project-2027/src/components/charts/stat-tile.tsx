@@ -27,7 +27,7 @@ export function StatTile({
   const fmt = delta?.format ?? ((v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 1 }));
   return (
     <div className={cn("rounded-2xl border border-line bg-surface-2/60 p-4 max-[374px]:p-3", className)}>
-      <p className="flex items-center gap-1.5 text-xs font-medium text-muted">
+      <p className="flex items-center gap-1.5 text-xs font-medium text-muted [&>svg]:shrink-0 max-[374px]:[&>svg]:hidden">
         {icon}
         {label}
       </p>
