@@ -126,6 +126,11 @@ test.describe("Painel da família", () => {
       // 5) O adolescente vê o aviso de supervisão ativa, quem acompanha, o que mudou e já pode criar o link do profissional.
       await teen.goto("/hoje");
       await expect(teen.getByTestId("supervisao-ativa")).toBeVisible();
+      // Os pontos do adolescente são só dele: sem ranking e sem convite para entrar, com qualquer permissão.
+      await teen.goto("/evolucao/ranking");
+      await expect(teen.getByTestId("pontos-hoje")).toBeVisible();
+      await expect(teen.getByTestId("ranking-fechado")).toContainText("O ranking é só para maiores de 18 anos.");
+      await expect(teen.getByRole("button", { name: "Participar do ranking" })).toHaveCount(0);
       await teen.goto("/ajustes#familia");
       await expect(family.getByText(E2E.person.name, { exact: true })).toBeVisible();
       await expect(family.getByText("Liberado", { exact: true })).toHaveCount(1);

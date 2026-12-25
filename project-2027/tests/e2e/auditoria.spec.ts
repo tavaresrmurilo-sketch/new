@@ -28,6 +28,7 @@ const ROUTES = [
   "/recuperacao/mobilidade",
   "/evolucao",
   "/evolucao/conquistas",
+  "/evolucao/ranking",
   "/evolucao/diario",
   "/evolucao/metas",
   "/evolucao/recordes",

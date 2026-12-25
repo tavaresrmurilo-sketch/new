@@ -101,12 +101,12 @@ describe("dias da semana em pedidos ao assistente", () => {
 });
 
 describe("tema e voz", () => {
-  it("tema escolhido no cookie, escuro por padrão", () => {
+  it("tema escolhido no cookie, claro (fundo branco) por padrão", () => {
     expect(parseTheme("claro")).toBe("claro");
     expect(parseTheme("auto")).toBe("auto");
     expect(parseTheme("escuro")).toBe("escuro");
-    expect(parseTheme(undefined)).toBe("escuro");
-    expect(parseTheme("<script>")).toBe("escuro");
+    expect(parseTheme(undefined)).toBe("claro");
+    expect(parseTheme("<script>")).toBe("claro");
   });
 
   it("mensagens claras para erros do reconhecimento de fala", () => {

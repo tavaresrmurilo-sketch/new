@@ -40,9 +40,8 @@ export default async function InvitesPage() {
     <div className="mx-auto max-w-3xl space-y-5">
       <PageHeader eyebrow="Convites" title="Convidar amigos" subtitle="Saúde fica mais fácil em boa companhia. Convide quem você quiser: o app é grátis para todo mundo." />
 
-      <Card className="relative overflow-hidden">
-        <div className="pointer-events-none absolute -right-16 -top-20 size-64 rounded-full bg-accent/12 blur-3xl" aria-hidden />
-        <CardBody className="relative space-y-5 pt-5">
+      <Card>
+        <CardBody className="space-y-5 pt-5">
           <div>
             <p className="label-caps">Seu link de convite</p>
             <p className="mt-2 break-all rounded-2xl border border-line bg-surface-2 px-4 py-3 font-mono text-sm text-fg" data-testid="link-convite">

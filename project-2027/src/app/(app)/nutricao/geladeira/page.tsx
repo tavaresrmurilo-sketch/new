@@ -79,7 +79,7 @@ export default async function PantryPage() {
           </Card>
 
           {useSoon.length > 0 && (
-            <div className="rounded-card border border-warn/30 bg-warn/10 p-4">
+            <div className="rounded-card border border-warn-line bg-warn-soft p-4">
               <p className="text-sm font-semibold text-fg">Use logo</p>
               <p className="mt-1 text-sm text-muted">{useSoon.map((i) => i.name).join(", ")}</p>
             </div>
@@ -103,7 +103,7 @@ export default async function PantryPage() {
                     <CardBody className="pt-2">
                       {categories.map((cat) => (
                         <div key={cat} className="py-2">
-                          <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-dim">{PANTRY_CATEGORY_LABEL[cat] ?? cat}</p>
+                          <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.07em] text-dim">{PANTRY_CATEGORY_LABEL[cat] ?? cat}</p>
                           <ul className="divide-y divide-line">
                             {list
                               .filter((i) => i.category === cat)

@@ -60,16 +60,17 @@ export function Meter({
 }: {
   value: number;
   max: number;
-  tone?: "accent" | "ok" | "warn" | "danger";
+  tone?: "accent" | "ok" | "warn" | "danger" | "gold";
   label?: string;
   className?: string;
 }) {
   const ratio = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
   const colors = {
-    accent: ["bg-accent", "bg-accent/18"],
-    ok: ["bg-ok", "bg-ok/18"],
-    warn: ["bg-warn", "bg-warn/18"],
-    danger: ["bg-danger", "bg-danger/18"],
+    accent: ["bg-accent", "bg-accent-soft"],
+    ok: ["bg-ok", "bg-ok-soft"],
+    warn: ["bg-warn", "bg-warn-soft"],
+    danger: ["bg-danger", "bg-danger-soft"],
+    gold: ["bg-gold", "bg-gold-soft"],
   }[tone];
   return (
     <div

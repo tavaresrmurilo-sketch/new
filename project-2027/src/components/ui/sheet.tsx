@@ -126,7 +126,7 @@ export function Sheet({
       {open && (
         <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-6" style={keyboard > 0 ? { paddingBottom: keyboard } : undefined}>
           <m.div
-            className="absolute inset-0 bg-black/70 backdrop-blur-[2px]"
+            className="absolute inset-0 bg-[#0a1f3d]/55 backdrop-blur-[2px]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -167,7 +167,7 @@ export function Sheet({
             </div>
             <div className="flex shrink-0 items-start justify-between gap-4 px-6 pb-2 pt-2 sm:pt-6">
               <div className="min-w-0">
-                <h2 id={titleId} className="num text-2xl font-bold uppercase tracking-tight text-fg">
+                <h2 id={titleId} className="title text-2xl leading-tight">
                   {title}
                 </h2>
                 {description && <p className="mt-1 text-sm leading-relaxed text-muted">{description}</p>}

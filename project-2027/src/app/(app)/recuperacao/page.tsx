@@ -63,7 +63,7 @@ export default async function RecoveryPage() {
       <RecNav />
 
       {painToday && (
-        <div className="mb-4 flex gap-3 rounded-card border border-danger/40 bg-danger/10 p-4">
+        <div className="mb-4 flex gap-3 rounded-card border border-danger-line bg-danger-soft p-4">
           <AlertTriangle className="mt-0.5 size-5 shrink-0 text-danger" />
           <div className="text-sm leading-relaxed">
             <p className="font-semibold text-fg">Você registrou dor hoje</p>

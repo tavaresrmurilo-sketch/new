@@ -38,7 +38,7 @@ function Chip({ href, active, children }: { href: string; active: boolean; child
       prefetch={false}
       scroll={false}
       aria-current={active ? "true" : undefined}
-      className={cn("inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold transition-colors", active ? "bg-fg text-bg" : "bg-surface-3 text-muted hover:text-fg")}
+      className={cn("inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold transition-colors", active ? "bg-accent text-white" : "bg-surface-3 text-muted hover:text-fg")}
     >
       {children}
     </Link>
@@ -134,7 +134,7 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/no
       />
 
       {devices === 0 && (
-        <div className="mb-4 flex items-start gap-3 rounded-card border border-warn/30 bg-warn/10 p-4">
+        <div className="mb-4 flex items-start gap-3 rounded-card border border-warn-line bg-warn-soft p-4">
           <BellOff className="mt-0.5 size-5 shrink-0 text-warn" aria-hidden />
           <p className="text-sm text-fg">
             Os avisos ficam guardados aqui, mas os lembretes só chegam ao celular com as notificações ativas.{" "}

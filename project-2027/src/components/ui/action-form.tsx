@@ -19,7 +19,7 @@ export function FormError() {
   const problem = useContext(ErrorContext);
   if (!problem) return null;
   return (
-    <p key={problem.n} className="rounded-2xl border border-danger/30 bg-danger-soft px-4 py-3 text-sm leading-relaxed text-fg" role="alert">
+    <p key={problem.n} className="rounded-2xl border border-danger-line bg-danger-soft px-4 py-3 text-sm leading-relaxed text-fg" role="alert">
       {problem.error}
     </p>
   );

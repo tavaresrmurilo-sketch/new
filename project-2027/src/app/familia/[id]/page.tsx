@@ -73,7 +73,7 @@ export default async function TeenPanelPage({ params }: { params: Promise<{ id: 
       />
 
       {teen.deletionScheduledFor && (
-        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-danger/30 bg-danger/10 px-4 py-3" role="status">
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-danger-line bg-danger-soft px-4 py-3" role="status">
           <TriangleAlert className="size-4 shrink-0 text-danger" aria-hidden />
           <p className="min-w-0 flex-1 text-sm text-fg">
             A conta e todos os dados serão excluídos em <strong>{dateTime.format(teen.deletionScheduledFor)}</strong>. Até lá, {teen.firstName} pode baixar uma cópia dos dados.

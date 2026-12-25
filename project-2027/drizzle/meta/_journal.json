@@ -211,6 +211,13 @@
       "when": 1797983395779,
       "tag": "0029_dados_de_saude_lacrados",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798170466374,
+      "tag": "0030_pontos_e_ranking",
+      "breakpoints": true
     }
   ]
 }

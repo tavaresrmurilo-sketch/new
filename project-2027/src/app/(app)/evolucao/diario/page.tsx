@@ -53,14 +53,14 @@ export default async function JournalPage({ searchParams }: PageProps<"/evolucao
         <div className="lg:col-span-7">
           {allTags.length > 0 && (
             <div className="no-scrollbar mb-4 flex gap-1.5 overflow-x-auto pb-1">
-              <Link href="/evolucao/diario" className={tag ? "h-8 shrink-0 rounded-full bg-surface-3 px-3 text-xs font-semibold leading-8 text-muted" : "h-8 shrink-0 rounded-full bg-fg px-3 text-xs font-semibold leading-8 text-bg"}>
+              <Link href="/evolucao/diario" className={tag ? "h-8 shrink-0 rounded-full bg-surface-3 px-3 text-xs font-semibold leading-8 text-muted" : "h-8 shrink-0 rounded-full bg-accent px-3 text-xs font-semibold leading-8 text-white"}>
                 Todos
               </Link>
               {allTags.map((t) => (
                 <Link
                   key={t}
                   href={`/evolucao/diario?tag=${encodeURIComponent(t)}`}
-                  className={tag === t ? "h-8 shrink-0 rounded-full bg-fg px-3 text-xs font-semibold leading-8 text-bg" : "h-8 shrink-0 rounded-full bg-surface-3 px-3 text-xs font-semibold leading-8 text-muted"}
+                  className={tag === t ? "h-8 shrink-0 rounded-full bg-accent px-3 text-xs font-semibold leading-8 text-white" : "h-8 shrink-0 rounded-full bg-surface-3 px-3 text-xs font-semibold leading-8 text-muted"}
                 >
                   #{t}
                 </Link>

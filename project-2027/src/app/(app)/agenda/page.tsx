@@ -76,7 +76,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
         <Card>
           <CardBody className="pt-5">
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="num text-2xl font-bold uppercase tracking-tight">{formatMonthYear(anchor)}</h2>
+              <h2 className="title text-[23px]">{formatMonthYear(anchor)}</h2>
               <div className="flex items-center gap-1">
                 <Link href={`/agenda?m=${prevMonth}&d=${selected}`} prefetch={false} scroll={false} className="flex size-9 items-center justify-center rounded-xl text-muted hover:bg-surface-2 hover:text-fg" aria-label="Mês anterior">
                   <ChevronLeft className="size-5" />
@@ -111,12 +111,11 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
                     aria-current={isSelected ? "date" : undefined}
                     className={cn(
                       "relative flex aspect-square flex-col items-center justify-start rounded-2xl pt-1.5 transition-colors sm:pt-2",
-                      isSelected ? "bg-accent text-white" : isToday ? "bg-accent-soft text-accent-bright" : "hover:bg-surface-2",
-                      !inMonth && !isSelected && "opacity-55",
+                      isSelected ? "bg-accent text-white" : isToday ? "bg-accent-soft text-accent-bright" : inMonth ? "hover:bg-surface-2" : "text-dim hover:bg-surface-2",
                     )}
                   >
-                    <span className="num text-[17px] font-semibold leading-none tabular-nums">{parseDate(date).d}</span>
-                    <span className="mt-1.5 flex h-1.5 items-center gap-0.5">
+                    <span className={cn("num text-[17px] leading-none tabular-nums", inMonth && "font-semibold")}>{parseDate(date).d}</span>
+                    <span className={cn("mt-1.5 flex h-1.5 items-center gap-0.5", !inMonth && !isSelected && "opacity-55")}>
                       {info?.gymDay && <span className={cn("h-1 w-2.5 rounded-full", isSelected ? "bg-white" : info.sessionDone ? "bg-ok" : "bg-accent")} />}
                       {markers.slice(0, 3).map((m) => (
                         <span key={m.key} className="size-1.5 rounded-full" style={{ background: isSelected ? "#fff" : m.kind === "google" ? "var(--color-silver)" : categoryColor(m.category) }} />

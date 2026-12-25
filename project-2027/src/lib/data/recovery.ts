@@ -42,6 +42,16 @@ const checkinsByRange = batchedByRange(
   (row) => row.date,
 );
 
+const mobilityByRange = batchedByRange(
+  (userId: string, start: string, end: string) =>
+    db
+      .select()
+      .from(mobilityLogs)
+      .where(and(eq(mobilityLogs.userId, userId), gte(mobilityLogs.date, start), lte(mobilityLogs.date, end)))
+      .orderBy(desc(mobilityLogs.date), desc(mobilityLogs.createdAt)),
+  (row) => row.date,
+);
+
 export async function getSleepLogs(userId: string, start: string, end: string) {
   return sleepByRange(userId, start, end);
 }
@@ -107,11 +117,7 @@ export async function getUpcomingRestDays(userId: string, from: string, to: stri
 }
 
 export async function getMobilityLogs(userId: string, start: string, end: string) {
-  return db
-    .select()
-    .from(mobilityLogs)
-    .where(and(eq(mobilityLogs.userId, userId), gte(mobilityLogs.date, start), lte(mobilityLogs.date, end)))
-    .orderBy(desc(mobilityLogs.date), desc(mobilityLogs.createdAt));
+  return mobilityByRange(userId, start, end);
 }
 
 /** Prontidão de cada dia com check-in ou sono registrado (para a tendência). */

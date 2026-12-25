@@ -187,14 +187,16 @@ describe("aparência dos e-mails (identidade do app)", () => {
     const mail = verificationEmail("Ana", "https://app.test/verificar-email?token=abc");
     expect(mail.html).toContain('<html lang="pt-BR">');
     expect(mail.html).toContain('src="https://app.test/icons/icon-192.png"');
-    expect(mail.html).toContain("#40e0d0");
-    expect(mail.html).toContain("#08808a");
+    // Azul do botão, verde do "2027" e Times New Roman: a mesma identidade das telas.
+    expect(mail.html).toContain("#0f5bd0");
+    expect(mail.html).toContain('PROJECT <span style="color:#0a7238">2027</span>');
+    expect(mail.html).toContain("'Times New Roman'");
     expect(mail.html).toContain("Confirme seu endereço para ativar a conta. O link vale por 24 horas.");
     expect(mail.html).toContain('href="https://app.test/privacidade"');
     expect(mail.html).toContain('href="https://app.test/termos"');
     expect(mail.html).toContain("Se o botão não funcionar");
     // O endereço por extenso é texto (não link): fica fora do rastreio de cliques do provedor.
-    expect(mail.html).toContain('<span style="color:#0a6b74;word-break:break-all">https://app.test/verificar-email?token=abc</span>');
+    expect(mail.html).toContain('<span style="color:#0b4bb0;word-break:break-all">https://app.test/verificar-email?token=abc</span>');
     expect(mail.html.match(/href="https:\/\/app\.test\/verificar-email\?token=abc"/g)).toHaveLength(1);
     expect(mail.text).toContain("Abrir o PROJECT 2027: https://app.test");
   });

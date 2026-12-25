@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { AccountNotices } from "@/components/shell/account-notices";
 import { Announcements } from "@/components/shell/announcements";
 import { AssistantFab } from "@/components/shell/assistant-fab";
+import { BrandBar } from "@/components/shell/brand-bar";
 import { FlashMessages } from "@/components/shell/flash-messages";
 import { OfflineSync } from "@/components/shell/offline-sync";
 import { BottomNav } from "@/components/shell/bottom-nav";
@@ -34,10 +35,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     minor ? isSupervised(user.id) : false,
   ]);
   return (
-    <div className="app-backdrop min-h-dvh">
+    <div className="min-h-dvh bg-bg">
       <Sidebar userName={user.name} logout={logoutAction} unread={unread} />
       <div className="lg:pl-[248px]">
-        <main className="mx-auto w-full max-w-[1180px] px-4 pb-[calc(120px+env(safe-area-inset-bottom))] pt-[calc(1.25rem+env(safe-area-inset-top))] sm:px-6 lg:px-10 lg:pb-16 lg:pt-10">
+        <main className="relative mx-auto w-full max-w-[1180px] px-4 pb-[calc(120px+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))] sm:px-6 lg:px-10 lg:pb-16 lg:pt-10">
+          <BrandBar />
           <AccountNotices user={user} />
           {supervised && (
             <Link

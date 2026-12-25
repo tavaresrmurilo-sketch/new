@@ -73,7 +73,7 @@ export const config = {
       source:
         // Arquivos públicos ficam fora do middleware, inclusive os de verificação de propriedade do
         // Google Search Console (google + código + .html, em public/), que não podem redirecionar.
-        "/((?!api|_next/static|_next/image|favicon.ico|sw.js|offline.html|icons/|landing/|ocr/|manifest.webmanifest|robots.txt|sitemap.xml|google[0-9a-f]+\\.html|apple-icon|icon).*)",
+        "/((?!api|_next/static|_next/image|favicon.ico|sw.js|offline.html|icons/|landing/|fonts/|ocr/|manifest.webmanifest|robots.txt|sitemap.xml|google[0-9a-f]+\\.html|apple-icon|icon).*)",
       missing: [
         { type: "header", key: "next-router-prefetch" },
         { type: "header", key: "purpose", value: "prefetch" },

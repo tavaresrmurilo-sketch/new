@@ -25,7 +25,7 @@ export default async function AssistantPage({ searchParams }: PageProps<"/assist
   if (!(await isEnabled("assistente"))) {
     return (
       <div className="max-w-xl">
-        <h1 className="num text-[34px] font-bold uppercase leading-none tracking-tight">Assistente</h1>
+        <h1 className="title text-[31px] leading-[1.08]">Assistente</h1>
         <p className="mt-4 rounded-2xl border border-line bg-surface px-4 py-3 text-sm text-muted" role="status">
           O assistente está temporariamente desativado. Os demais recursos do app funcionam normalmente.
         </p>
@@ -80,7 +80,8 @@ export default async function AssistantPage({ searchParams }: PageProps<"/assist
           firstName={user.name.split(" ")[0] ?? user.name}
         />
       </div>
-      <aside className="hidden lg:block">
+      {/* Começa abaixo do eletrocardiograma do canto. */}
+      <aside className="hidden pt-16 lg:block">
         <div className="sticky top-10">
           <p className="label-caps mb-3">Conversas</p>
           <ConversationList items={items} activeId={c} />

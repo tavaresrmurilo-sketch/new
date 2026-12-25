@@ -44,7 +44,7 @@ export default async function MonthPlanPage({ searchParams }: PageProps<"/nutric
           <ChevronLeft className="size-4" />
         </Link>
         <div className="text-center">
-          <p className="num text-xl font-bold uppercase text-fg">{label}</p>
+          <p className="title text-[20px]">{label}</p>
           <p className="text-xs text-muted">
             {planned} planejadas · {done} feitas · {distinct} {distinct === 1 ? "prato diferente" : "pratos diferentes"}
           </p>
@@ -78,19 +78,19 @@ export default async function MonthPlanPage({ searchParams }: PageProps<"/nutric
               const outside = !inMonth(d);
               const isToday = d === today;
               return (
-                <li key={d} className={cn("min-h-[5.5rem] rounded-xl border p-1 text-left sm:min-h-[7rem] sm:p-1.5", outside ? "border-transparent opacity-40" : "border-line bg-surface-2", isToday && "border-accent-line")}>
+                <li key={d} className={cn("min-h-[5.5rem] rounded-xl border p-1 text-left sm:min-h-[7rem] sm:p-1.5", outside ? "border-transparent" : "border-line bg-surface-2", isToday && "border-accent-line")}>
                   <Link href={`/nutricao?d=${d}`} className="block h-full" aria-label={`${parseDate(d).d}: ${list.length ? list.map((m) => `${SLOT_LABEL[m.slot as MealSlot] ?? m.slot} ${m.title}`).join(", ") : "nada planejado"}`}>
-                    <span className={cn("num text-xs font-bold", isToday ? "text-accent-bright" : "text-fg")}>{parseDate(d).d}</span>
+                    <span className={cn("num text-xs", !outside && "font-bold", isToday ? "text-accent-bright" : outside ? "text-dim" : "text-fg")}>{parseDate(d).d}</span>
                     <span className="mt-0.5 hidden space-y-0.5 sm:block">
                       {list.slice(0, 3).map((m) => (
-                        <span key={m.id} className={cn("block truncate text-[10.5px] leading-tight", m.status === "feita" ? "text-ok" : m.status === "pulada" ? "text-dim line-through" : "text-muted")}>
+                        <span key={m.id} className={cn("block truncate text-[10.5px] leading-tight", m.status === "pulada" ? "text-dim line-through" : outside ? "text-dim" : m.status === "feita" ? "text-ok" : "text-muted")}>
                           {m.title}
                         </span>
                       ))}
                       {list.length > 3 && <span className="block text-[10px] text-dim">+{list.length - 3}</span>}
                     </span>
                     {list.length > 0 && (
-                      <span className="mt-1 flex flex-wrap gap-0.5 sm:hidden" aria-hidden>
+                      <span className={cn("mt-1 flex flex-wrap gap-0.5 sm:hidden", outside && "opacity-55")} aria-hidden>
                         {list.slice(0, 5).map((m) => (
                           <span key={m.id} className={cn("size-1.5 rounded-full", m.status === "feita" ? "bg-ok" : m.status === "pulada" ? "bg-line-strong" : "bg-accent")} />
                         ))}

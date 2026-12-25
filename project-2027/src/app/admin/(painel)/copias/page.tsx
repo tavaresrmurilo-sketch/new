@@ -35,7 +35,7 @@ export default async function AdminBackupsPage() {
       />
 
       {isPreview() && (
-        <p className="rounded-2xl border border-warn/30 bg-warn-soft px-4 py-3 text-sm leading-relaxed text-fg" role="note">
+        <p className="rounded-2xl border border-warn-line bg-warn-soft px-4 py-3 text-sm leading-relaxed text-fg" role="note">
           Você está na prévia, com banco e chaves de teste. As cópias feitas aqui servem para experimentar e não valem para o app oficial.
         </p>
       )}

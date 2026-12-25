@@ -101,7 +101,7 @@ export function CookingMode({
         <span className="flex size-16 items-center justify-center rounded-full bg-ok-soft text-ok">
           <ChefHat className="size-8" aria-hidden />
         </span>
-        <h2 className="num mt-4 text-3xl font-bold uppercase text-fg">Bom apetite!</h2>
+        <h2 className="title mt-4 text-[26px]">Bom apetite!</h2>
         <p className="mt-2 text-sm text-muted">{title} pronto.</p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button type="button" onClick={registerMeal} disabled={saving} className={buttonClasses("primary", "lg")}>
@@ -122,7 +122,7 @@ export function CookingMode({
     // Espaço no fim da página para a barra fixa (maior quando há cronômetros na barra).
     <div className={cn("mx-auto max-w-2xl", timers.length === 0 ? "pb-40" : timers.length === 1 ? "pb-56" : "pb-72")}>
       <div className="mb-3 flex items-center gap-3">
-        <p className="num text-sm font-bold uppercase tracking-wide text-accent-bright">
+        <p className="title text-sm text-accent-bright">
           Passo {step + 1} de {steps.length}
         </p>
         <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-label="Passos concluídos" aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={step + 1}>
@@ -191,7 +191,7 @@ export function CookingMode({
               {timers.map((t) => {
                 const secs = left(t);
                 return (
-                  <li key={t.id} className={cn("flex items-center gap-2 rounded-2xl border px-3 py-1.5", t.done ? "border-ok/50 bg-ok-soft" : "border-line bg-surface")} role="timer" aria-label={t.label}>
+                  <li key={t.id} className={cn("flex items-center gap-2 rounded-2xl border px-3 py-1.5", t.done ? "border-leaf-line bg-ok-soft" : "border-line bg-surface")} role="timer" aria-label={t.label}>
                     <span className="min-w-0 flex-1 truncate text-xs text-muted">{t.label}</span>
                     <span className={cn("num text-xl font-bold tabular-nums", t.done ? "text-ok" : "text-fg")}>{t.done ? "Pronto!" : formatClock(secs)}</span>
                     {!t.done && (

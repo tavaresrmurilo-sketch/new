@@ -20,8 +20,8 @@ function Limb({ from, to, width, color }: { from: Vec; to: Vec; width: number; c
 }
 
 function Figure({ sk, gradientId, ghost = false }: { sk: Skeleton; gradientId: string; ghost?: boolean }) {
-  const near = ghost ? "rgb(64 224 208 / 0.2)" : `url(#${gradientId})`;
-  const far = ghost ? "rgb(64 224 208 / 0.12)" : FAR;
+  const near = ghost ? "var(--color-accent-line)" : `url(#${gradientId})`;
+  const far = ghost ? "var(--color-accent-soft)" : FAR;
   const [nearLeg, farLeg] = sk.legs;
   const [nearArm, farArm] = sk.arms;
   return (
@@ -54,7 +54,7 @@ function Figure({ sk, gradientId, ghost = false }: { sk: Skeleton; gradientId: s
           <Limb from={nearArm.elbow} to={nearArm.hand} width={7} color={near} />
         </>
       )}
-      <circle cx={sk.head[0]} cy={sk.head[1]} r={9} style={{ fill: ghost ? "rgb(64 224 208 / 0.16)" : `url(#${gradientId})` }} />
+      <circle cx={sk.head[0]} cy={sk.head[1]} r={9} style={{ fill: ghost ? "var(--color-accent-line)" : `url(#${gradientId})` }} />
     </g>
   );
 }
@@ -172,12 +172,12 @@ export function ExerciseDemo({
 
   return (
     <figure className={className}>
-      <div ref={box} className="relative overflow-hidden rounded-2xl border border-line bg-[radial-gradient(120%_90%_at_50%_0%,rgb(16_185_129/0.10),transparent_70%)] bg-surface-2">
+      <div ref={box} className="relative overflow-hidden rounded-2xl border border-line bg-surface-2">
         <svg viewBox="0 0 200 200" className="mx-auto block aspect-square h-auto w-full max-w-[260px]" role="img" aria-label={`Demonstração animada de ${name}: ${pattern.cue}`}>
           <defs>
             {/* Coordenadas absolutas: com "objectBoundingBox", linhas retas na vertical ou na horizontal sumiriam. */}
             <linearGradient id={gradientId} gradientUnits="userSpaceOnUse" x1="40" y1="20" x2="160" y2="190">
-              <stop offset="0" style={{ stopColor: "var(--color-emerald)" }} />
+              <stop offset="0" style={{ stopColor: "var(--color-leaf)" }} />
               <stop offset="1" style={{ stopColor: NEAR }} />
             </linearGradient>
           </defs>
@@ -190,7 +190,7 @@ export function ExerciseDemo({
           <button
             type="button"
             onClick={() => setPaused((p) => !p)}
-            className="absolute right-2 top-2 flex size-9 items-center justify-center rounded-full bg-black/45 text-muted transition-colors hover:text-fg"
+            className="absolute right-2 top-2 flex size-9 items-center justify-center rounded-full border border-line bg-surface/90 text-muted transition-colors hover:text-fg"
             aria-label={paused ? "Continuar a demonstração" : "Pausar a demonstração"}
             aria-pressed={paused}
           >

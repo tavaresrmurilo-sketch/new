@@ -66,7 +66,7 @@ export default async function ReportPage({ searchParams }: PageProps<"/evolucao/
           <ChevronLeft className="size-4" />
         </Link>
         <div className="text-center">
-          <p className="num text-xl font-bold uppercase text-fg">{period.label}</p>
+          <p className="title text-[20px]">{period.label}</p>
           <p className="text-xs text-muted">{period.complete ? words.done : `Em andamento · ${period.elapsedDays} de ${period.totalDays} dias`}</p>
         </div>
         {period.nextQuery ? (

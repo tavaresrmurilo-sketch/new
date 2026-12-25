@@ -1,7 +1,7 @@
 /**
  * Gera os ícones do app (PWA, Apple e favicon) a partir da marca em SVG.
  * Uso: npm run icons  → grava em public/icons/ e public/favicon.ico
- * A marca (coração em duas fitas que sobe) está em src/lib/brand.ts.
+ * A marca (coração azul com o pulso verde) está em src/lib/brand.ts.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -11,16 +11,16 @@ import { iconSvg, markSvg } from "../src/lib/brand";
 const OUT = path.join(process.cwd(), "public", "icons");
 mkdirSync(OUT, { recursive: true });
 
-/** Ícone "any": quadrado arredondado com a marca inteira. */
-const roundedSvg = iconSvg({ radius: 14, border: true });
-/** Favicon: sem brilho e com traço mais grosso, para continuar nítido em 16–48 px. */
-const faviconSvg = iconSvg({ radius: 14, border: true, glow: false, stroke: 8, scale: 1.06 });
+/** Ícone "any": quadrado branco arredondado com a marca inteira. */
+const roundedSvg = iconSvg({ radius: 14, border: true, scale: 0.82 });
+/** Favicon: só a marca, sem fundo e com o pulso mais grosso, para continuar nítida em 16–48 px. */
+const faviconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${markSvg({ stroke: 5.4 })}</svg>`;
 /** "maskable" (Android): fundo cheio e marca dentro do círculo seguro de 80%. */
-const maskableSvg = iconSvg({ scale: 0.74 });
+const maskableSvg = iconSvg({ scale: 0.66 });
 /** Apple Touch Icon: fundo cheio (o iOS arredonda os cantos) e marca um pouco maior. */
-const appleSvg = iconSvg({ scale: 0.84 });
+const appleSvg = iconSvg({ scale: 0.78 });
 /** Selo monocromático para a barra de status do Android (só o alfa importa). */
-const badgeSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><g transform="translate(-1 0)">${markSvg({ mono: "#fff", stroke: 8 })}</g></svg>`;
+const badgeSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${markSvg({ mono: "#fff", stroke: 5 })}</svg>`;
 
 async function png(svg: string, size: number): Promise<Buffer> {
   return sharp(Buffer.from(svg), { density: Math.ceil((72 * size) / 64) * 2 })

@@ -25,7 +25,7 @@ export default async function RegisterPage({ searchParams }: PageProps<"/cadastr
   return (
     <div>
       {deleted && <p className="mb-6 rounded-2xl border border-line bg-surface px-4 py-3 text-sm text-muted">Conta excluída. Todos os dados foram apagados.</p>}
-      <h1 className="num text-[40px] font-bold uppercase leading-none tracking-tight">Criar conta</h1>
+      <h1 className="title text-[34px] leading-[1.08]">Criar conta</h1>
       <p className="mt-3 text-base leading-relaxed text-muted">
         {state === "closed"
           ? "Novos cadastros estão temporariamente fechados. Tente novamente mais tarde."

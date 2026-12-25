@@ -15,7 +15,7 @@ export default async function GuardianPage({ searchParams }: PageProps<"/respons
   const [teen] = pending ? await db.select({ name: users.name }).from(users).where(eq(users.id, pending.userId)).limit(1) : [];
   return (
     <div>
-      <h1 className="num text-[38px] font-bold uppercase leading-none tracking-tight">Autorização do responsável</h1>
+      <h1 className="title text-[33px] leading-[1.08]">Autorização do responsável</h1>
       {pending && teen ? (
         <>
           <p className="mt-3 text-base leading-relaxed text-muted">

@@ -1,10 +1,11 @@
 import "server-only";
-import { and, count, eq, gte, isNotNull, lte } from "drizzle-orm";
+import { and, eq, gte, lte } from "drizzle-orm";
 import { addDays, diffDays, eachDay, startOfWeek, zonedToUtc } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { tasks, type Profile } from "@/lib/db/schema";
 import { computeReadiness } from "@/lib/recovery/readiness";
 import { getRestDaysBetween, isGymDay } from "./agenda";
+import { batchedByRange } from "./batch";
 import { getHabitsWithLogs, habitCompletion } from "./habits";
 import { getCheckinsBetween, getHydrationByDay, getMobilityLogs, getSleepLogs } from "./recovery";
 import { getJournalBetween } from "./sports";
@@ -44,6 +45,18 @@ function avg(values: number[]): number | null {
   return values.length === 0 ? null : values.reduce((a, b) => a + b, 0) / values.length;
 }
 
+/** Conclusões de tarefas entre dois instantes (ISO, UTC): a semana atual e a anterior saem na mesma consulta. */
+const completionsByInstant = batchedByRange(
+  async (userId: string, start: string, end: string) => {
+    const rows = await db
+      .select({ at: tasks.completedAt })
+      .from(tasks)
+      .where(and(eq(tasks.userId, userId), gte(tasks.completedAt, new Date(start)), lte(tasks.completedAt, new Date(end))));
+    return rows.map((r) => r.at!.toISOString());
+  },
+  (at) => at,
+);
+
 /** Resumo de qualquer período (semana ou mês): os mesmos números, de `weekStart` a `weekEnd`. */
 export type PeriodSummary = WeeklySummary;
 
@@ -80,7 +93,7 @@ export async function getPeriodSummary(
   const elapsed = lastDay < weekStart ? [] : eachDay(weekStart, lastDay);
   const dataEnd = lastDay < weekStart ? addDays(weekStart, -1) : lastDay;
 
-  const [sessions, rests, sleeps, hydration, checkins, habitList, journal, mobility, taskRow] = await Promise.all([
+  const [sessions, rests, sleeps, hydration, checkins, habitList, journal, mobility, completions] = await Promise.all([
     getSessionsBetween(userId, weekStart, dataEnd),
     getRestDaysBetween(userId, weekStart, weekEnd),
     getSleepLogs(userId, weekStart, dataEnd),
@@ -89,17 +102,7 @@ export async function getPeriodSummary(
     getHabitsWithLogs(userId, weekStart, dataEnd),
     getJournalBetween(userId, weekStart, dataEnd),
     getMobilityLogs(userId, weekStart, dataEnd),
-    db
-      .select({ total: count() })
-      .from(tasks)
-      .where(
-        and(
-          eq(tasks.userId, userId),
-          isNotNull(tasks.completedAt),
-          gte(tasks.completedAt, zonedToUtc(weekStart, "00:00", profile.timezone)),
-          lte(tasks.completedAt, zonedToUtc(addDays(dataEnd, 1), "00:00", profile.timezone)),
-        ),
-      ),
+    completionsByInstant(userId, zonedToUtc(weekStart, "00:00", profile.timezone).toISOString(), zonedToUtc(addDays(dataEnd, 1), "00:00", profile.timezone).toISOString()),
   ]);
 
   const restDates = new Set(rests.map((r) => r.date));
@@ -147,7 +150,7 @@ export async function getPeriodSummary(
     painDays: checkins.filter((c) => c.pain).length,
     habitsDone: habits.done,
     habitsTarget: habits.target,
-    tasksCompleted: taskRow[0]?.total ?? 0,
+    tasksCompleted: completions.length,
     journalEntries: journal.length,
     mobilityMinutes: mobility.reduce((a, m) => a + m.durationMin, 0),
     restDays: rests.length,

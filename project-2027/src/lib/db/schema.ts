@@ -1332,6 +1332,53 @@ export const dailyActivity = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.date] }), index("daily_activity_date_idx").on(t.date)],
 );
 
+/* -------------------------------------------------------------------------- */
+/* Pontos e ranking (regras em lib/points/engine; cálculo em lib/data/points)   */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Pontuação de cada pessoa. `carried` guarda o que ela já tinha antes de os pontos existirem: ninguém
+ * perde nível com a mudança. Os dias a partir de `since` ficam em point_days.
+ */
+export const pointAccounts = pgTable("point_accounts", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  since: date("since", { mode: "string" }).notNull(),
+  carried: integer("carried").notNull().default(0),
+  /** Último dia calculado: o próximo cálculo parte daqui. */
+  computedThrough: date("computed_through", { mode: "string" }).notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+/**
+ * Pontos de cada dia, calculados no servidor a partir dos registros. Só o total: de onde ele veio
+ * (água, sono, refeições...) não é guardado.
+ */
+export const pointDays = pgTable(
+  "point_days",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    date: date("date", { mode: "string" }).notNull(),
+    points: smallint("points").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.date] })],
+);
+
+/**
+ * Quem escolheu participar do ranking, com o apelido sorteado pelo app. Sair apaga a linha. Menores de
+ * 18 anos não entram (a conferência é feita ao entrar e de novo em cada leitura).
+ */
+export const rankingMembers = pgTable("ranking_members", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  nickname: text("nickname").notNull().unique(),
+  joinedAt: timestamp("joined_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
 /**
  * Indicações: quem convidou quem (pelo link ou código). Quem convidou vê só contagens, nunca o nome
  * nem os dados de quem entrou. O convite vale depois que a pessoa usa o app de verdade (lib/referrals).

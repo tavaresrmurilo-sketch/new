@@ -18,7 +18,7 @@ export function PageHeader({
     <header className={cn("mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-3", className)}>
       <div className="min-w-0">
         {eyebrow && <p className="label-caps mb-1.5">{eyebrow}</p>}
-        <h1 className="num text-[34px] font-bold uppercase leading-[0.95] tracking-tight text-fg sm:text-[40px]">{title}</h1>
+        <h1 className="title text-[32px] leading-[1.05] sm:text-[38px]">{title}</h1>
         {subtitle && <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">{subtitle}</p>}
       </div>
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}

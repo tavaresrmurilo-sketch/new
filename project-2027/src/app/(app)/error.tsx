@@ -9,7 +9,7 @@ export default function AppError({ error, reset }: { error: Error & { digest?: s
   return (
     <div className="flex min-h-[50dvh] flex-col items-center justify-center text-center">
       <p className="label-caps">Algo deu errado</p>
-      <h1 className="num mt-2 text-4xl font-bold uppercase">{dailyLimit ? "Muitas alterações hoje" : "Não foi possível carregar"}</h1>
+      <h1 className="title mt-2 text-[32px]">{dailyLimit ? "Muitas alterações hoje" : "Não foi possível carregar"}</h1>
       <p className="mt-3 max-w-md text-sm leading-relaxed text-muted">
         {dailyLimit
           ? "Por segurança, cada conta tem um limite de alterações por dia. O que já estava salvo continua salvo; tente de novo mais tarde."

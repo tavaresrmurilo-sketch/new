@@ -33,7 +33,7 @@ function Result({ ok, title, children }: { ok: boolean; title: string; children?
   }, []);
   const Icon = ok ? CircleCheck : CircleAlert;
   return (
-    <div ref={ref} role={ok ? "status" : "alert"} className={cn("flex scroll-mb-28 scroll-mt-32 items-start gap-3 rounded-2xl border p-4 text-sm leading-relaxed", ok ? "border-ok/30 bg-ok-soft" : "border-danger/30 bg-danger-soft")}>
+    <div ref={ref} role={ok ? "status" : "alert"} className={cn("flex scroll-mb-28 scroll-mt-32 items-start gap-3 rounded-2xl border p-4 text-sm leading-relaxed", ok ? "border-leaf-line bg-ok-soft" : "border-danger-line bg-danger-soft")}>
       <Icon className={cn("mt-0.5 size-5 shrink-0", ok ? "text-ok" : "text-danger")} aria-hidden />
       <div className="min-w-0 space-y-1">
         <p className="font-semibold text-fg">{title}</p>
@@ -560,7 +560,7 @@ export function CopiesFlow({
   return (
     <div className="space-y-4">
       {finished === steps.length ? (
-        <div className="flex items-start gap-3 rounded-2xl border border-ok/30 bg-ok-soft p-4" role="status">
+        <div className="flex items-start gap-3 rounded-2xl border border-leaf-line bg-ok-soft p-4" role="status">
           <CircleCheck className="mt-0.5 size-6 shrink-0 text-ok" aria-hidden />
           <div>
             <p className="text-lg font-semibold tracking-tight text-fg">{headline}</p>

@@ -73,12 +73,12 @@ export default async function EvolutionOverviewPage() {
 
   return (
     <div>
-      <PageHeader eyebrow="Evolução" title="Sua evolução" subtitle="Constância, metas e recordes — comparando você só com você." />
+      <PageHeader eyebrow="Evolução" title="Sua evolução" subtitle="Constância, metas e recordes, sempre em relação a você." />
       <EvoNav />
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <Card className="flex flex-col p-5">
-          <p className="label-caps flex items-center gap-2 text-muted">
+          <p className="label-caps flex items-center gap-2">
             <Flag className="size-3.5" /> Jornada
           </p>
           {journey.dayNumber !== null ? (
@@ -112,7 +112,7 @@ export default async function EvolutionOverviewPage() {
         </Card>
 
         <Card className="flex flex-col p-5">
-          <p className="label-caps flex items-center gap-2 text-muted">
+          <p className="label-caps flex items-center gap-2">
             <Flame className="size-3.5" /> Constância
           </p>
           <p className="num mt-2 text-4xl font-bold leading-none text-fg">
@@ -129,7 +129,7 @@ export default async function EvolutionOverviewPage() {
         </Card>
 
         <Card className="flex flex-col p-5">
-          <p className="label-caps flex items-center gap-2 text-muted">
+          <p className="label-caps flex items-center gap-2">
             <CalendarCheck className="size-3.5" /> Esta semana
           </p>
           <dl className="mt-3 grid grid-cols-3 gap-3">
@@ -260,7 +260,7 @@ export default async function EvolutionOverviewPage() {
 
       <div className="mt-8 grid gap-3 md:grid-cols-2">
         <Link href="/evolucao/relatorio" className="flex flex-col rounded-card border border-line bg-surface p-5 transition-colors hover:border-line-strong">
-          <p className="label-caps text-muted">Relatório da semana</p>
+          <p className="label-caps">Relatório da semana</p>
           <p className="mt-2 text-sm text-muted">Treinos, sono, hidratação, hábitos e bem-estar, comparados com a semana anterior.</p>
           <span className="mt-auto inline-flex items-center gap-1 pt-4 text-xs font-semibold text-accent-bright">
             Abrir relatório <ArrowRight className="size-3.5" />
@@ -269,7 +269,7 @@ export default async function EvolutionOverviewPage() {
 
         <Card className="flex flex-col p-5">
           <div className="flex items-center justify-between gap-3">
-            <p className="label-caps flex items-center gap-2 text-muted">
+            <p className="label-caps flex items-center gap-2">
               <BookOpen className="size-3.5" /> Diário
             </p>
             <SeeAll href="/evolucao/diario">Diário</SeeAll>

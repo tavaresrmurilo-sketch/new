@@ -21,7 +21,7 @@ export default async function CompleteSignupPage() {
   return (
     <div>
       {pending && state !== "closed" && <p className="label-caps mb-2">Passo 3 de 3</p>}
-      <h1 className="num text-[40px] font-bold uppercase leading-none tracking-tight">Quase lá</h1>
+      <h1 className="title text-[34px] leading-[1.08]">Quase lá</h1>
       {!pending ? (
         <div className="mt-6 space-y-4">
           <p className="rounded-2xl border border-line bg-surface px-4 py-3 text-sm text-muted" role="status">

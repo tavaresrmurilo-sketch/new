@@ -1,33 +1,26 @@
+import { MARK_COLORS, MARK_HALO, MARK_HEART, MARK_PULSE, MARK_STROKE, type MarkTone } from "@/lib/brand";
 import { cn } from "@/lib/cn";
-import { BRAND, MARK_LEFT, MARK_LOBE, MARK_RISE } from "@/lib/brand";
 
 /**
- * Marca do PROJECT 2027: coração em duas fitas (esmeralda e turquesa) cujo traço direito sobe —
- * saúde, movimento e evolução. Mesmo desenho do ícone do app (src/lib/brand.ts).
+ * Marca do PROJECT 2027: coração azul com o pulso verde. Em `tone="ouro"` é o símbolo dos pontos.
+ * Mesmo desenho do ícone do app (src/lib/brand.ts). Cada uso na mesma página precisa de um `id` só seu:
+ * o navegador não pinta o gradiente de um desenho escondido.
  */
-export function LogoMark({ className, id = "logo" }: { className?: string; id?: string }) {
+export function LogoMark({ className, id = "logo", tone = "cor", halo = "var(--color-bg)" }: { className?: string; id?: string; tone?: MarkTone; /** Cor em volta do pulso: a do fundo onde a marca está. */ halo?: string }) {
+  const { heart, pulse } = MARK_COLORS[tone];
   return (
-    <svg viewBox="0 0 64 64" className={cn("size-9", className)} aria-hidden>
+    <svg viewBox="0 0 64 64" className={cn("size-9 shrink-0", className)} aria-hidden>
       <defs>
-        <linearGradient id={`${id}-bg`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor={BRAND.bgFrom} />
-          <stop offset="1" stopColor={BRAND.bgTo} />
-        </linearGradient>
-        <linearGradient id={`${id}-em`} x1="0.2" y1="1" x2="0.5" y2="0">
-          <stop offset="0" stopColor={BRAND.emeraldDeep} />
-          <stop offset="1" stopColor={BRAND.emeraldLight} />
-        </linearGradient>
-        <linearGradient id={`${id}-tq`} x1="0.5" y1="1" x2="0.9" y2="0">
-          <stop offset="0" stopColor={BRAND.teal} />
-          <stop offset="1" stopColor={BRAND.turquoise} />
+        <linearGradient id={`${id}-coracao`} x1="0.15" y1="0" x2="0.8" y2="1">
+          <stop offset="0" stopColor={heart[0]} />
+          <stop offset="0.5" stopColor={heart[1]} />
+          <stop offset="1" stopColor={heart[2]} />
         </linearGradient>
       </defs>
-      <rect width="64" height="64" rx="16" fill={`url(#${id}-bg)`} />
-      <rect x="0.5" y="0.5" width="63" height="63" rx="15.5" fill="none" stroke="rgb(255 255 255 / 0.10)" />
-      <g fill="none" strokeWidth="7.5" strokeLinecap="round" strokeLinejoin="round">
-        <path d={MARK_LEFT} stroke={`url(#${id}-em)`} />
-        <path d={MARK_LOBE} stroke={`url(#${id}-tq)`} />
-        <path d={MARK_RISE} stroke={`url(#${id}-tq)`} />
+      <path d={MARK_HEART} fill={`url(#${id}-coracao)`} />
+      <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+        <path d={MARK_PULSE} strokeWidth={MARK_HALO} style={{ stroke: halo }} />
+        <path d={MARK_PULSE} strokeWidth={MARK_STROKE} style={{ stroke: tone === "cor" ? "var(--mark-pulse)" : pulse }} />
       </g>
     </svg>
   );
@@ -35,7 +28,7 @@ export function LogoMark({ className, id = "logo" }: { className?: string; id?: 
 
 export function Wordmark({ className }: { className?: string }) {
   return (
-    <span className={cn("num text-[19px] font-extrabold uppercase leading-none tracking-[0.04em] text-fg", className)}>
+    <span className={cn("num whitespace-nowrap text-[20px] font-bold uppercase leading-none tracking-[0.01em] text-fg", className)}>
       Project <span className="text-brand">2027</span>
     </span>
   );

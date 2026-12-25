@@ -11,7 +11,7 @@ export default function ResetRequestPage() {
   const contact = privacyContact();
   return (
     <div>
-      <h1 className="num text-[40px] font-bold uppercase leading-none tracking-tight">Esqueci minha senha</h1>
+      <h1 className="title text-[34px] leading-[1.08]">Esqueci minha senha</h1>
       {available ? (
         <>
           <p className="mt-3 text-base leading-relaxed text-muted">Informe o e-mail da sua conta. Enviaremos um link para você criar uma nova senha.</p>

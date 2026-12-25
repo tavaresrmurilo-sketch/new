@@ -34,7 +34,7 @@ function NutrientPreview({ per100, grams, label }: { per100: Nutrients; grams: n
   const scaled = scaleNutrients(per100, grams);
   return (
     <div className="rounded-2xl border border-line bg-surface-2 px-4 py-3">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-dim">{label}</p>
+      <p className="text-[11px] font-semibold uppercase tracking-[0.07em] text-dim">{label}</p>
       <dl className="mt-2 grid grid-cols-4 gap-2 text-center">
         {PREVIEW.map((k) => (
           <div key={k}>

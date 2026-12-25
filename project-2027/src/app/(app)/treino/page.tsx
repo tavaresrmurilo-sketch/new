@@ -153,7 +153,7 @@ export default async function TrainingPage() {
               );
             })}
           </div>
-          <p className="mt-3 text-[11px] text-dim">Turquesa: treino previsto · verde: treino registrado · vermelho: previsto e não registrado.</p>
+          <p className="mt-3 text-[11px] text-dim">Azul: treino previsto · verde: treino registrado · vermelho: previsto e não registrado.</p>
         </CardBody>
       </Card>
 

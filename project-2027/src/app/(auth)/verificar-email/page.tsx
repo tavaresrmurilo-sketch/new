@@ -20,7 +20,7 @@ export default async function VerifyEmailPage({ searchParams }: PageProps<"/veri
   const login = account ? await confirmationNeedsLogin(account) : false;
   return (
     <div>
-      <h1 className="num text-[40px] font-bold uppercase leading-none tracking-tight">Confirmar e-mail</h1>
+      <h1 className="title text-[34px] leading-[1.08]">Confirmar e-mail</h1>
       {pending && login ? (
         <div className="mt-6 space-y-4">
           <p className="rounded-2xl border border-line bg-surface px-4 py-3 text-sm leading-relaxed text-muted" role="status">

@@ -68,7 +68,7 @@ type SectionLink = SettingsGroup["items"][number];
 /** Índice dos ajustes: o que existe em cada seção, na ordem em que aparecem. */
 const YOU: SectionLink[] = [
   { id: "perfil", label: "Perfil", text: "Nome, nascimento, peso, altura e fuso horário", icon: <UserRound /> },
-  { id: "aparencia", label: "Aparência", text: "Tema escuro, claro ou automático", icon: <Palette /> },
+  { id: "aparencia", label: "Aparência", text: "Tema claro, escuro ou automático", icon: <Palette /> },
   { id: "objetivos", label: "Objetivos", text: "O que você busca, nível, local e equipamentos", icon: <Target /> },
   { id: "rotina", label: "Rotina", text: "Dias e horários de treino, sono e refeições", icon: <Clock /> },
   { id: "alimentacao", label: "Alimentação", text: "Padrão alimentar, alergias e preferências", icon: <UtensilsCrossed /> },
@@ -274,7 +274,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
         {family && (
           <Section id="familia" title="Família" description="Pelo painel da família, seu responsável acompanha a segurança da sua conta. Aqui você vê tudo o que ele pode ver e mudar.">
             {user.deletionScheduledFor && (
-              <div className="mb-5 flex gap-3 rounded-2xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-fg" role="status">
+              <div className="mb-5 flex gap-3 rounded-2xl border border-danger-line bg-danger-soft px-4 py-3 text-sm text-fg" role="status">
                 <TriangleAlert className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden />
                 <p>
                   Seu responsável pediu a exclusão da conta. Ela e todos os dados serão apagados em <strong>{when.format(user.deletionScheduledFor)}</strong>. Até lá, você pode baixar seus dados em{" "}
@@ -389,7 +389,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
           </Section>
         )}
 
-        <Section id="aparencia" title="Aparência" description="Tema escuro (padrão), claro ou automático, conforme o aparelho.">
+        <Section id="aparencia" title="Aparência" description="Tema claro (padrão), escuro ou automático, conforme o aparelho.">
           <ThemeForm current={parseTheme((await cookies()).get(THEME_COOKIE)?.value)} />
         </Section>
 
@@ -453,7 +453,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
 
         <Section id="integracoes" title="Integrações · Google Agenda" description="Opcional. Veja seus eventos do Google dentro do app e envie compromissos do app para o Google Agenda.">
           {googleStatus && (
-            <p className={googleStatus.tone === "ok" ? "mb-4 rounded-2xl border border-ok/30 bg-ok/10 px-4 py-3 text-sm text-ok" : "mb-4 rounded-2xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-warn"} role="status">
+            <p className={googleStatus.tone === "ok" ? "mb-4 rounded-2xl border border-leaf-line bg-ok-soft px-4 py-3 text-sm text-ok" : "mb-4 rounded-2xl border border-warn-line bg-warn-soft px-4 py-3 text-sm text-warn"} role="status">
               {googleStatus.text}
             </p>
           )}
@@ -761,9 +761,9 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
           <a href="/api/export" className={buttonClasses("secondary")} download>
             <Download className="size-4" /> Baixar meus dados (JSON)
           </a>
-          <details className="group mt-6 rounded-2xl border border-danger/30 bg-danger/5">
+          <details className="group mt-6 rounded-2xl border border-danger-line bg-danger-soft">
             <summary className="cursor-pointer list-none px-4 py-3 text-sm font-semibold text-danger marker:content-none">Excluir conta</summary>
-            <div className="border-t border-danger/20 px-4 pb-4 pt-3">
+            <div className="border-t border-danger-line px-4 pb-4 pt-3">
               <DeleteAccountForm passwordSet={user.passwordSet} needsCode={needsCode} />
             </div>
           </details>

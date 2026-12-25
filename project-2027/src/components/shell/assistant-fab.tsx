@@ -19,7 +19,7 @@ export function AssistantFab() {
       <Link
         href="/assistente"
         aria-label="Abrir assistente"
-        className="flex size-14 items-center justify-center rounded-full bg-accent text-white shadow-[0_12px_32px_-8px_rgb(16_185_170/0.7)] ring-1 ring-white/15 transition-transform active:scale-95"
+        className="flex size-14 items-center justify-center rounded-full bg-accent bg-brand text-white shadow-[0_12px_28px_-8px_rgb(15_91_208/0.65)] ring-1 ring-white/20 transition-transform active:scale-95"
       >
         <MessageCircle className="size-6" strokeWidth={2.2} />
       </Link>

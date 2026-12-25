@@ -123,7 +123,7 @@ export function summaryMinutes(prefs: Pick<NotificationPrefs, "summaryTime">, wa
   return prefs.summaryTime ? Math.max(wake, timeToMinutes(prefs.summaryTime)) : wake + 5;
 }
 
-const liters = (ml: number) => (ml / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+const liters = (ml: number) => (ml / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 
 function habitList(names: string[]): string {
   const shown = names.slice(0, 3);

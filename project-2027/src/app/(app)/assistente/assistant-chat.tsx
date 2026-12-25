@@ -111,14 +111,14 @@ function ActionCard({ action, onChange }: { action: AssistantActionView; onChang
       animate={{ opacity: 1, y: 0 }}
       className={cn(
         "overflow-hidden rounded-2xl border",
-        action.status === "pendente" ? "border-accent-line bg-[linear-gradient(135deg,rgb(16_185_129/0.12),rgb(34_211_238/0.02))]" : "border-line bg-surface",
+        action.status === "pendente" ? "border-accent-line tint-brand" : "border-line bg-surface",
       )}
     >
       <div className="flex items-start gap-3 p-4">
         <span
           className={cn(
             "flex size-9 shrink-0 items-center justify-center rounded-xl",
-            action.status === "confirmada" ? "bg-ok/15 text-ok" : action.status === "pendente" ? "bg-accent/20 text-accent-bright" : "bg-surface-3 text-dim",
+            action.status === "confirmada" ? "bg-ok-soft text-ok" : action.status === "pendente" ? "bg-accent-soft text-accent-bright" : "bg-surface-3 text-dim",
           )}
         >
           {action.status === "confirmada" ? <Check className="size-4.5" strokeWidth={2.6} /> : <Icon className="size-4.5" />}
@@ -482,10 +482,10 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
         {empty ? (
           <div className="mx-auto max-w-2xl pt-6 lg:pt-14">
             <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.07em] text-muted">
                 <span className={cn("size-1.5 rounded-full", basic ? "bg-warn" : "bg-ok")} /> {modeLabel}
               </span>
-              <h1 className="num mt-5 text-[44px] font-bold uppercase leading-[0.95] tracking-tight text-fg sm:text-[56px]">
+              <h1 className="title mt-5 text-[36px] leading-[1.08] sm:text-[48px]">
                 Como posso
                 <br />
                 <span className="text-accent-bright">ajudar, {firstName}?</span>
@@ -506,7 +506,7 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
                       disabled={streaming}
                       className="group flex w-full items-center gap-3 rounded-2xl border border-line bg-surface p-4 text-left transition-colors hover:border-accent-line hover:bg-surface-2"
                     >
-                      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-surface-3 text-accent-bright transition-colors group-hover:bg-accent/20">
+                      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-surface-3 text-accent-bright transition-colors group-hover:bg-accent-soft">
                         <Icon className="size-4.5" />
                       </span>
                       <span className="text-[14px] font-medium leading-snug text-fg">{s.text}</span>
@@ -522,7 +522,7 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
               {messages.map((m) =>
                 m.role === "user" ? (
                   <motion.li key={m.id} data-asked initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex scroll-mt-[calc(1rem+env(safe-area-inset-top))] justify-end">
-                    <p className="max-w-[85%] whitespace-pre-wrap rounded-[22px] rounded-br-md bg-accent px-4 py-2.5 text-[15px] leading-relaxed text-white shadow-[0_10px_30px_-18px_rgb(16_185_170/0.9)]">{m.content}</p>
+                    <p className="max-w-[85%] whitespace-pre-wrap rounded-[22px] rounded-br-md bg-accent px-4 py-2.5 text-[15px] leading-relaxed text-white">{m.content}</p>
                   </motion.li>
                 ) : (
                   <motion.li key={m.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex gap-3">
@@ -539,7 +539,7 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
                           ))}
                         </div>
                       )}
-                      {m.engine === "local" && !m.pending && <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-dim">Modo básico</p>}
+                      {m.engine === "local" && !m.pending && <p className="text-[11px] font-medium uppercase tracking-[0.07em] text-dim">Modo básico</p>}
                     </div>
                   </motion.li>
                 ),
@@ -571,7 +571,7 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
             e.preventDefault();
             void send(input);
           }}
-          className="flex items-end gap-2 rounded-[26px] border border-line-strong bg-surface-2/95 p-2 pl-4 shadow-[0_20px_50px_-20px_rgb(0_0_0/0.9)] backdrop-blur-xl focus-within:border-accent-line"
+          className="flex items-end gap-2 rounded-[26px] border border-line-strong bg-surface/95 p-2 pl-4 shadow-float backdrop-blur-xl focus-within:border-accent-line"
         >
           <label htmlFor="assistant-input" className="sr-only">
             Mensagem para o assistente

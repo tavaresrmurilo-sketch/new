@@ -34,7 +34,7 @@ export default async function AdminOverviewPage() {
     <div className="space-y-5">
       <PageHeader eyebrow="Administração" title="Visão geral" subtitle="Indicadores agregados do app. Nenhum dado de saúde, conversa ou anotação aparece aqui." />
       {incidents.length > 0 && (
-        <Link href="/admin/sistema#incidentes" className="flex items-center gap-3 rounded-card border border-danger/40 bg-danger/10 px-4 py-3 text-sm font-semibold text-fg" role="alert">
+        <Link href="/admin/sistema#incidentes" className="flex items-center gap-3 rounded-card border border-danger-line bg-danger-soft px-4 py-3 text-sm font-semibold text-fg" role="alert">
           {incidents.length === 1 ? `Incidente aberto: ${incidents[0]!.title}` : `${incidents.length} incidentes abertos`} — ver em Sistema
         </Link>
       )}
@@ -150,7 +150,7 @@ export default async function AdminOverviewPage() {
                           {r === null ? (
                             <span className="text-dim">—</span>
                           ) : (
-                            <span className="rounded-md px-1.5 py-0.5 text-fg" style={{ background: `rgb(24 170 180 / ${0.08 + r * 0.5})` }}>
+                            <span className="rounded-md px-1.5 py-0.5 text-fg" style={{ background: `rgb(15 91 208 / ${0.06 + r * 0.32})` }}>
                               {pct(r)}
                             </span>
                           )}

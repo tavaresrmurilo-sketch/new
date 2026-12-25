@@ -78,14 +78,14 @@ export function FinishSheet({
         )}
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded-2xl border border-line bg-surface-2 px-4 py-3">
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-dim">Séries feitas</p>
+            <p className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-dim">Séries feitas</p>
             <p className="num text-2xl font-bold text-fg">
               {completed}
               <span className="text-base text-dim">/{total}</span>
             </p>
           </div>
           <div className="rounded-2xl border border-line bg-surface-2 px-4 py-3">
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-dim">Volume</p>
+            <p className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-dim">Volume</p>
             <p className="num text-2xl font-bold text-fg">{volume > 0 ? `${Math.round(volume).toLocaleString("pt-BR")} kg` : "—"}</p>
           </div>
         </div>
@@ -98,7 +98,7 @@ export function FinishSheet({
                 <span
                   className={cn(
                     "num flex h-12 items-center justify-center rounded-2xl border border-line bg-surface-2 text-xl font-bold text-muted transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-accent",
-                    n >= 9 ? "peer-checked:border-warn/50 peer-checked:bg-warn/15 peer-checked:text-warn" : "peer-checked:border-accent-line peer-checked:bg-accent-soft peer-checked:text-accent-bright",
+                    n >= 9 ? "peer-checked:border-warn-line peer-checked:bg-warn-soft peer-checked:text-warn" : "peer-checked:border-accent-line peer-checked:bg-accent-soft peer-checked:text-accent-bright",
                   )}
                 >
                   {n}
@@ -136,7 +136,7 @@ export function FinishSheet({
             negativo desconta o espaço que o painel deixa embaixo (o "sticky" para antes dele). */}
         <div className="sticky -bottom-[calc(1.5rem+env(safe-area-inset-bottom))] -mx-6 -mb-[calc(1.5rem+env(safe-area-inset-bottom))] space-y-2 border-t border-line bg-surface px-6 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3">
           {completed === 0 ? (
-            <p className="rounded-xl bg-warn/10 px-3 py-2 text-[13px] text-warn">Nenhuma série marcada como feita. Marque as séries ou descarte o treino.</p>
+            <p className="rounded-xl bg-warn-soft px-3 py-2 text-[13px] text-warn">Nenhuma série marcada como feita. Marque as séries ou descarte o treino.</p>
           ) : (
             completed < total && (
               <p className="text-center text-xs text-dim">

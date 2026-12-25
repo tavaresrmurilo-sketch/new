@@ -17,7 +17,7 @@ export function AccountNotices({ user }: { user: SessionUser }) {
   return (
     <div className="mb-5 space-y-2" role="region" aria-label="Avisos da conta">
       {deletion && (
-        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-danger/30 bg-danger/10 px-4 py-3">
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-danger-line bg-danger-soft px-4 py-3">
           <TriangleAlert className="size-4 shrink-0 text-danger" aria-hidden />
           <p className="min-w-0 flex-1 text-sm text-fg">Seu responsável pediu a exclusão da conta: ela e os dados serão apagados em {deletionDate.format(deletion)}. Baixe seus dados antes, se quiser.</p>
           <Link href="/ajustes#familia" className="text-sm font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
@@ -26,7 +26,7 @@ export function AccountNotices({ user }: { user: SessionUser }) {
         </div>
       )}
       {showEmail && (
-        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-warn/30 bg-warn/10 px-4 py-3">
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-warn-line bg-warn-soft px-4 py-3">
           <MailWarning className="size-4 shrink-0 text-warn" aria-hidden />
           <p className="min-w-0 flex-1 text-sm text-fg">Confirme seu e-mail pelo link que enviamos para proteger sua conta e poder recuperar a senha.</p>
           <ActionButton action={resendVerificationEmail} variant="secondary" size="sm">

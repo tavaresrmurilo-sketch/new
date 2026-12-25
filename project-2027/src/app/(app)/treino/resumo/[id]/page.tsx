@@ -95,7 +95,7 @@ export default async function SessionSummaryPage({ params }: PageProps<"/treino/
           <CardBody className="pt-3">
             <ul className="space-y-2">
               {records.map((r, i) => (
-                <li key={`${r.exerciseId}-${r.kind}-${i}`} className="flex items-start gap-3 rounded-2xl bg-warn/10 px-3 py-2.5">
+                <li key={`${r.exerciseId}-${r.kind}-${i}`} className="flex items-start gap-3 rounded-2xl bg-warn-soft px-3 py-2.5">
                   <Trophy className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden />
                   <span className="text-sm text-fg">
                     <span className="font-semibold">{r.name}</span> · {RECORD_LABEL[r.kind] ?? "Recorde"}: {formatRecord(r)}
@@ -172,7 +172,7 @@ export default async function SessionSummaryPage({ params }: PageProps<"/treino/
 function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
     <div className="rounded-2xl border border-line bg-surface px-4 py-3">
-      <p className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-dim">
+      <p className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-dim">
         <span className="text-accent-bright">{icon}</span>
         {label}
       </p>

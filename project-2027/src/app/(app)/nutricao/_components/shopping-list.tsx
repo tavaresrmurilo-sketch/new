@@ -114,13 +114,13 @@ export function ShoppingList({ items }: { items: ShoppingItemView[] }) {
       )}
       {groups.map((g) => (
         <section key={g.cat} className="mb-4 rounded-card border border-line bg-surface px-4 py-2">
-          <h2 className="pt-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-dim">{PANTRY_CATEGORY_LABEL[g.cat]}</h2>
+          <h2 className="pt-2 text-[11px] font-semibold uppercase tracking-[0.07em] text-dim">{PANTRY_CATEGORY_LABEL[g.cat]}</h2>
           <ul className="divide-y divide-line">{g.list.map(row)}</ul>
         </section>
       ))}
       {done.length > 0 && (
         <section className="rounded-card border border-line bg-surface/50 px-4 py-2">
-          <h2 className="pt-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-dim">No carrinho · {done.length}</h2>
+          <h2 className="pt-2 text-[11px] font-semibold uppercase tracking-[0.07em] text-dim">No carrinho · {done.length}</h2>
           <ul className="divide-y divide-line">{done.map(row)}</ul>
         </section>
       )}

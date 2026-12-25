@@ -147,8 +147,8 @@ export default async function GoalsPage() {
           <SectionTitle>Conquistadas</SectionTitle>
           <ul className="space-y-2">
             {completed.map((g) => (
-              <li key={g.id} className="flex items-center gap-3 rounded-2xl border border-ok/25 bg-ok/5 px-4 py-3">
-                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-ok/20 text-ok">
+              <li key={g.id} className="flex items-center gap-3 rounded-2xl border border-leaf-line bg-ok-soft px-4 py-3">
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-ok-soft text-ok">
                   <Check className="size-4" strokeWidth={3} />
                 </span>
                 <div className="min-w-0 flex-1">

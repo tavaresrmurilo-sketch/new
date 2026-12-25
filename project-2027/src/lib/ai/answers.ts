@@ -978,7 +978,9 @@ export function profileInfo(ctx: ToolContext, what: ProfileTopic): string {
 
 const SCREEN: Record<ScreenKey, string> = {
   convites: "Convide pelo seu link em [Convidar amigos](/convites): lá também estão as regras de quando um convite vale. Para menores de 18 anos, os convites ficam desligados.",
-  conquistas: "Pontos, níveis, missões e medalhas ficam em [Conquistas](/evolucao/conquistas), com o que falta para a próxima. Eles valorizam a constância, inclusive os dias de descanso, e nada ali premia peso ou dieta.",
+  pontos:
+    "Seus pontos ficam em [Evolução › Pontos e ranking](/evolucao/ranking), com o que cada parte do dia vale. Eles medem organização e constância: descansar vale o mesmo que treinar, o dia tem um teto, e peso, cargas e calorias não contam. O ranking é opcional, só para maiores de 18 anos, e mostra um apelido sorteado no lugar do nome.",
+  conquistas: "Níveis, missões e medalhas ficam em [Conquistas](/evolucao/conquistas), com o que falta para a próxima. Eles valorizam a constância, inclusive os dias de descanso, e nada ali premia peso ou dieta.",
   relatorio: "O relatório da semana e o do mês ficam em [Evolução › Relatório](/evolucao/relatorio), com comparação e PDF para guardar ou enviar. Se quiser o resumo aqui, pergunte **como foi minha semana?** ou **como foi meu mês?**",
   metas: "Suas metas ficam em [Evolução › Metas](/evolucao/metas). Lá você cria, atualiza e conclui.",
   recordes: "Suas melhores marcas ficam em [Evolução › Recordes](/evolucao/recordes). Para um exercício, pergunte **qual meu recorde no supino?**",
@@ -987,7 +989,7 @@ const SCREEN: Record<ScreenKey, string> = {
   receitas: "As receitas ficam em [Alimentação › Receitas](/nutricao/receitas), com busca e filtros.",
   lembretes: "Os lembretes ficam em [Ajustes › Lembretes](/ajustes/lembretes): escolha quais quer e em que horários.",
   ajustes: "Seu perfil, a aparência e a conta ficam em [Ajustes](/ajustes).",
-  aparencia: "Em [Ajustes › Aparência](/ajustes#aparencia) você escolhe o tema escuro, o claro ou o automático, que acompanha o aparelho.",
+  aparencia: "Em [Ajustes › Aparência](/ajustes#aparencia) você escolhe o tema claro, o escuro ou o automático, que acompanha o aparelho.",
   plano: `O app é gratuito hoje e não faz nenhuma cobrança. O Premium está previsto por ${PREMIUM_PRICE_LABEL}, ainda não é vendido, e o que é gratuito hoje continua gratuito. Veja em [Ajustes › Seu plano](/ajustes#plano).`,
 };
 /** Onde fica uma tela do app. */

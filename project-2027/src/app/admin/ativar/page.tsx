@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { LogoMark, Wordmark } from "@/components/shell/logo";
+import { BrandRow } from "@/components/shell/brand-row";
 import { adminCount } from "@/lib/admin/auth";
 import { serverTokenConfigured } from "@/lib/admin/mfa";
 import { getSession } from "@/lib/auth/session";
@@ -17,13 +17,10 @@ export default async function ClaimAdminPage() {
   const exists = (await adminCount()) > 0;
   const configured = serverTokenConfigured();
   return (
-    <div className="app-backdrop flex min-h-dvh items-center justify-center px-5 py-10">
+    <div className="bg-bg flex min-h-dvh items-center justify-center px-5 py-10">
       <div className="w-full max-w-md">
-        <div className="mb-8 flex items-center gap-3">
-          <LogoMark id="logo-ativar" className="size-10" />
-          <Wordmark className="text-[22px]" />
-        </div>
-        <h1 className="num text-[34px] font-bold uppercase leading-none tracking-tight">Ativar administração</h1>
+        <BrandRow id="ativar" className="mb-8" />
+        <h1 className="title text-[31px] leading-[1.08]">Ativar administração</h1>
         {exists ? (
           <p className="mt-4 rounded-2xl border border-line bg-surface px-4 py-3 text-sm text-muted" role="status">
             A administração já foi ativada. Peça a um administrador para conceder o acesso à sua conta.

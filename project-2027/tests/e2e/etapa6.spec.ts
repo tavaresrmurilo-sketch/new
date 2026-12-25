@@ -35,27 +35,27 @@ async function a11yProblems(page: Page) {
 test.describe("Etapa 6: aparência", () => {
   test("tema claro vale em todas as telas, fica salvo e o automático segue o aparelho", async ({ page }) => {
     await chooseTheme(page, "Claro");
-    for (const path of ["/hoje", "/treino", "/nutricao/agua", "/evolucao/conquistas", "/assistente"]) {
+    for (const path of ["/hoje", "/treino", "/nutricao/agua", "/evolucao/conquistas", "/evolucao/ranking", "/assistente"]) {
       await page.goto(path);
       await expect(page.locator("html")).toHaveAttribute("data-theme", "claro");
-      expect(await bodyBackground(page)).toBe("rgb(244, 246, 248)");
+      expect(await bodyBackground(page)).toBe("rgb(255, 255, 255)");
       await snap(page, `tema-claro${path.replace(/\//g, "-")}`);
     }
     // A cor da barra do navegador acompanha o tema.
-    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#f4f6f8");
+    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#ffffff");
 
     await chooseTheme(page, "Automático");
     await page.emulateMedia({ colorScheme: "dark" });
     await page.goto("/hoje");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "auto");
-    expect(await bodyBackground(page)).toBe("rgb(0, 0, 0)");
+    expect(await bodyBackground(page)).toBe("rgb(7, 18, 36)");
     await page.emulateMedia({ colorScheme: "light" });
-    expect(await bodyBackground(page)).toBe("rgb(244, 246, 248)");
+    expect(await bodyBackground(page)).toBe("rgb(255, 255, 255)");
 
     await chooseTheme(page, "Escuro");
     await page.goto("/hoje");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "escuro");
-    expect(await bodyBackground(page)).toBe("rgb(0, 0, 0)");
+    expect(await bodyBackground(page)).toBe("rgb(7, 18, 36)");
   });
 
   test("acessibilidade: telas do app sem problemas sérios, nos temas escuro e claro", async ({ page }) => {
@@ -84,6 +84,7 @@ test.describe("Etapa 6: aparência", () => {
       "/nutricao/compras",
       "/evolucao",
       "/evolucao/conquistas",
+      "/evolucao/ranking",
       "/evolucao/metas",
       "/evolucao/recordes",
       "/evolucao/diario",
@@ -120,7 +121,7 @@ test.describe("Etapa 6: aparência", () => {
         for (const p of await a11yProblems(page)) problems.push(`[${theme}] ${path}: ${p}`);
       }
     }
-    await chooseTheme(page, "Escuro");
+    await chooseTheme(page, "Claro");
     // Descarta o treino aberto só para a verificação.
     await page.goto(pages[pages.length - 1]!);
     await page.getByRole("button", { name: "Descartar treino" }).click();

@@ -34,7 +34,7 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/a
       </Link>
       <PageHeader eyebrow={SUPPORT_KINDS[ticket.kind]?.label ?? "Solicitação"} title={ticket.subject} />
       {sp.nova === "1" && (
-        <div className="mb-4 flex items-start gap-3 rounded-card border border-ok/30 bg-ok-soft p-4" role="status">
+        <div className="mb-4 flex items-start gap-3 rounded-card border border-leaf-line bg-ok-soft p-4" role="status">
           <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-ok" aria-hidden />
           <p className="text-sm text-fg">Solicitação enviada. A resposta da equipe aparece aqui e na central de notificações.</p>
         </div>

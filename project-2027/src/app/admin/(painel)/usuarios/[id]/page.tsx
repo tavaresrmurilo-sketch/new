@@ -183,9 +183,9 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/usuari
               </div>
             )}
             {!self && u.role !== "admin" && (
-              <details className="rounded-2xl border border-danger/30 bg-danger/5">
+              <details className="rounded-2xl border border-danger-line bg-danger-soft">
                 <summary className="cursor-pointer list-none px-4 py-3 text-sm font-semibold text-danger marker:content-none">Excluir conta</summary>
-                <div className="border-t border-danger/20 px-4 pb-4 pt-3">
+                <div className="border-t border-danger-line px-4 pb-4 pt-3">
                   <DeleteUserForm id={u.id} />
                 </div>
               </details>

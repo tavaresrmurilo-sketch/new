@@ -32,7 +32,7 @@ const HISTORY_DAYS = 42;
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="app-backdrop min-h-dvh">
+    <div className="bg-bg min-h-dvh">
       <header className="safe-top border-b border-line">
         <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-4 sm:px-6">
           <LogoMark className="size-8" />
@@ -105,7 +105,7 @@ export default async function InstructorPage({ params }: PageProps<"/instrutor/[
   return (
     <Shell>
       <p className="label-caps text-accent-bright">Fichas de treino</p>
-      <h1 className="num mt-2 text-[40px] font-bold uppercase leading-none tracking-tight text-fg">{link.athleteName}</h1>
+      <h1 className="title mt-2 text-[34px] leading-[1.08]">{link.athleteName}</h1>
       <p className="mt-3 text-sm text-muted">
         Nível {(LEVEL_LABEL[link.experienceLevel] ?? "iniciante").toLowerCase()} · treina {placePhrase(link.trainingPlace)}
       </p>

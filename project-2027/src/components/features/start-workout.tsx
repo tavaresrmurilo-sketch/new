@@ -16,7 +16,7 @@ export function StartWorkoutButton({
   icon,
 }: {
   planId?: string | null;
-  label?: string;
+  label?: ReactNode;
   variant?: ButtonVariant;
   size?: ButtonSize;
   className?: string;

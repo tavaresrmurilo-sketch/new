@@ -1,43 +1,49 @@
 import type { UiPrefs } from "@/lib/db/schema";
 
 /**
- * Cartões da tela Hoje. A pessoa escolhe quais aparecem e em que ordem (Ajustes do painel); a
- * escolha fica em profiles.ui_prefs. Cartões novos de versões futuras entram na posição padrão.
+ * Partes da tela Hoje. No alto ficam água e alimentação; no meio, a rotina do dia em ordem de
+ * horário; embaixo, os cartões de acompanhamento, na ordem que a pessoa quiser. Cada parte pode ser
+ * escondida, e a escolha fica em profiles.ui_prefs. Partes novas entram na posição padrão.
  */
+export type DashboardZone = "topo" | "rotina" | "abaixo";
+
 export const DASHBOARD_CARDS = [
-  { id: "progresso", label: "Progresso do dia", hint: "Água, hábitos, refeições e treino de hoje" },
-  { id: "acoes", label: "Ações rápidas", hint: "Água, treino, refeição e check-in em um toque" },
-  { id: "marco", label: "Marco pessoal", hint: "Contagem regressiva, quando houver um marco definido" },
-  { id: "treino", label: "Próximo treino", hint: "Ficha do dia ou o próximo dia de treino" },
-  { id: "refeicao", label: "Próxima refeição", hint: "O que está planejado ou uma sugestão" },
-  { id: "agua", label: "Água", hint: "Copo do dia e registro rápido" },
-  { id: "habitos", label: "Hábitos", hint: "Pendentes de hoje e a semana" },
-  { id: "agenda", label: "Compromissos", hint: "O que ainda falta hoje na agenda" },
-  { id: "sono", label: "Sono e disposição", hint: "Última noite, check-in e prontidão" },
-  { id: "conquistas", label: "Missões e conquistas", hint: "Missões do dia, nível e conquistas recentes" },
-  { id: "semana", label: "Resumo da semana", hint: "Treinos, hábitos, água e sono vs. semana passada" },
-  { id: "tarefas", label: "Tarefas", hint: "Atrasadas, de hoje e sem data" },
-] as const;
+  { id: "agua", zone: "topo", label: "Água", hint: "Meta do dia e registro em um toque" },
+  { id: "refeicao", zone: "topo", label: "Alimentação", hint: "Refeições do dia no alto e na rotina" },
+  { id: "acoes", zone: "rotina", label: "Ações rápidas", hint: "Treino, check-in, tarefa e compromisso" },
+  { id: "treino", zone: "rotina", label: "Treino", hint: "Ficha do dia ou o próximo dia de treino" },
+  { id: "sono", zone: "rotina", label: "Sono e disposição", hint: "Acordar, dormir, última noite e prontidão" },
+  { id: "agenda", zone: "rotina", label: "Compromissos", hint: "O que está na sua agenda de hoje" },
+  { id: "tarefas", zone: "rotina", label: "Tarefas", hint: "Com hora marcada, atrasadas e sem data" },
+  { id: "habitos", zone: "rotina", label: "Hábitos", hint: "Os hábitos de hoje, para marcar" },
+  { id: "progresso", zone: "abaixo", label: "Progresso do dia", hint: "Água, hábitos, refeições e treino de hoje" },
+  { id: "marco", zone: "abaixo", label: "Marco pessoal", hint: "Contagem regressiva, quando houver um marco definido" },
+  { id: "conquistas", zone: "abaixo", label: "Missões e conquistas", hint: "Missões do dia, nível e conquistas recentes" },
+  { id: "semana", zone: "abaixo", label: "Resumo da semana", hint: "Treinos, hábitos, água e sono vs. semana passada" },
+] as const satisfies ReadonlyArray<{ id: string; zone: DashboardZone; label: string; hint: string }>;
 
 export type DashboardCardId = (typeof DASHBOARD_CARDS)[number]["id"];
 
 export const DASHBOARD_IDS: DashboardCardId[] = DASHBOARD_CARDS.map((c) => c.id);
 
+/** Só os cartões de baixo mudam de lugar: o alto é fixo e a rotina segue o relógio. */
+const isMovable = (id: DashboardCardId) => DASHBOARD_CARDS.find((c) => c.id === id)!.zone === "abaixo";
+
 export function isDashboardCardId(value: unknown): value is DashboardCardId {
   return typeof value === "string" && (DASHBOARD_IDS as string[]).includes(value);
 }
 
-/** Ordem e cartões escondidos, a partir das preferências salvas (ignora valores desconhecidos). */
+/** Ordem e partes escondidas, a partir das preferências salvas (ignora valores desconhecidos). */
 export function dashboardLayout(prefs: UiPrefs | null | undefined): { order: DashboardCardId[]; hidden: Set<DashboardCardId> } {
-  const order = [...new Set((prefs?.dashboardOrder ?? []).filter(isDashboardCardId))];
-  DASHBOARD_IDS.forEach((id, index) => {
-    if (!order.includes(id)) order.splice(Math.min(index, order.length), 0, id);
+  const saved = [...new Set((prefs?.dashboardOrder ?? []).filter(isDashboardCardId))].filter(isMovable);
+  DASHBOARD_IDS.filter(isMovable).forEach((id, index) => {
+    if (!saved.includes(id)) saved.splice(Math.min(index, saved.length), 0, id);
   });
   const hidden = new Set((prefs?.dashboardHidden ?? []).filter(isDashboardCardId));
-  return { order, hidden };
+  return { order: [...DASHBOARD_IDS.filter((id) => !isMovable(id)), ...saved], hidden };
 }
 
-/** Cartões visíveis, na ordem escolhida. */
+/** Partes visíveis, na ordem em que aparecem. */
 export function visibleDashboardCards(prefs: UiPrefs | null | undefined): DashboardCardId[] {
   const { order, hidden } = dashboardLayout(prefs);
   return order.filter((id) => !hidden.has(id));

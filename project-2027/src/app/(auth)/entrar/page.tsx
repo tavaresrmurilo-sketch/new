@@ -38,7 +38,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/entrar">) 
           {googleMessage}
         </p>
       )}
-      <h1 className="num text-[40px] font-bold uppercase leading-none tracking-tight">Bem-vindo de volta</h1>
+      <h1 className="title text-[34px] leading-[1.08]">Bem-vindo de volta</h1>
       <p className="mt-3 text-base text-muted">
         {codeLogin ? "Digite seu e-mail e use o código que vamos enviar. Sem senha." : "Entre para ver seu dia, seus treinos, sua alimentação e sua evolução."}
       </p>

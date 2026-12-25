@@ -15,9 +15,9 @@ export const TOUR: TourItem[] = [
     id: "hoje",
     tab: "Hoje",
     title: "Seu dia em uma tela",
-    text: "Progresso do dia, próximo treino, próxima refeição, água, hábitos e agenda. Escolha os cartões e a ordem que fazem sentido para a sua rotina.",
-    points: ["Progresso diário de água, hábitos, refeições e treino", "Ações rápidas: registrar água, concluir hábitos, começar o treino", "Painel personalizável: mostre só o que importa"],
-    image: { src: "/landing/tela-hoje.webp", alt: "Tela Hoje do PROJECT 2027 com o progresso do dia, água, treino e hábitos (dados de exemplo)" },
+    text: "Água e alimentação no alto da tela e a sua rotina em ordem, do acordar ao dormir: refeições, treino, compromissos, tarefas e hábitos.",
+    points: ["Toque num horário para abrir os detalhes e marcar o que já fez", "Ações rápidas: registrar água e refeição, começar o treino, criar tarefa", "Painel personalizável: mostre só o que importa"],
+    image: { src: "/landing/tela-hoje.webp", alt: "Tela Hoje do PROJECT 2027 com água, alimentação e a rotina do dia (dados de exemplo)" },
   },
   {
     id: "treino",
@@ -47,8 +47,8 @@ export const TOUR: TourItem[] = [
     id: "evolucao",
     tab: "Evolução",
     title: "Veja a sua constância crescer",
-    text: "Relatório da semana, metas, recordes pessoais e conquistas mostram o quanto você já avançou, sem comparação com ninguém.",
-    points: ["Relatórios da semana e do mês, com PDF", "Metas e recordes pessoais", "Conquistas, missões do dia e desafios da semana"],
+    text: "Relatórios, metas e recordes mostram o quanto você já avançou. Os pontos valorizam a organização e a constância, inclusive nos dias de descanso.",
+    points: ["Relatórios da semana e do mês, com PDF", "Metas, recordes pessoais e conquistas", "Ranking opcional, só para adultos: aparece um apelido sorteado, nunca o seu nome"],
     image: { src: "/landing/tela-evolucao.webp", alt: "Tela Evolução do PROJECT 2027 com constância, metas e conquistas (dados de exemplo)" },
   },
   {

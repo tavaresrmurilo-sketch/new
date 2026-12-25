@@ -17,7 +17,7 @@ export function Countdown({ targetIso, initialNowIso }: { targetIso: string; ini
   const { days, hours, minutes } = parts(target - now);
   const reached = target - now <= 0;
   if (reached) {
-    return <p className="num text-[64px] font-extrabold uppercase leading-none text-accent">Chegou o dia</p>;
+    return <p className="title text-[52px] leading-[1.08] text-accent">Chegou o dia</p>;
   }
   return (
     <div className="flex items-end gap-5">

@@ -55,6 +55,11 @@ const nextConfig: NextConfig = {
         source: "/ocr/:path*",
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },
+      {
+        // Fonte dos aparelhos sem a Times New Roman: a versão está no nome do arquivo.
+        source: "/fonts/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
     ];
   },
 };

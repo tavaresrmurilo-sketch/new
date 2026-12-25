@@ -47,7 +47,7 @@ function usePreparedOptions<T>(load: () => Promise<ActionResult<{ options: T }>>
 
 function ErrorText({ children }: { children: string }) {
   return (
-    <p className="rounded-2xl border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-fg" role="alert">
+    <p className="rounded-2xl border border-danger-line bg-danger-soft px-4 py-3 text-sm text-fg" role="alert">
       {children}
     </p>
   );

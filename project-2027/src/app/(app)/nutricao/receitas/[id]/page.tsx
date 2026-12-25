@@ -72,7 +72,7 @@ export default async function RecipePage({ params }: PageProps<"/nutricao/receit
             {recipe.source === "usuario" && <Badge tone="accent">Minha receita</Badge>}
             {recipe.source === "ia" && <Badge tone="accent">Criada pela IA</Badge>}
           </div>
-          <h1 className="num text-[30px] font-bold uppercase leading-[0.95] text-fg sm:text-[40px]">{recipe.title}</h1>
+          <h1 className="title text-[28px] leading-[1.08] sm:text-[34px]">{recipe.title}</h1>
         </RecipeHero>
         {recipe.description && <p className="mt-3 text-[15px] leading-relaxed text-muted">{recipe.description}</p>}
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted">
@@ -104,7 +104,7 @@ export default async function RecipePage({ params }: PageProps<"/nutricao/receit
         </p>
       )}
       {!evaluation.allowed && (
-        <div className="mb-4 flex gap-3 rounded-card border border-danger/40 bg-danger/10 p-4">
+        <div className="mb-4 flex gap-3 rounded-card border border-danger-line bg-danger-soft p-4">
           <ShieldAlert className="mt-0.5 size-5 shrink-0 text-danger" />
           <div>
             <p className="text-sm font-semibold text-fg">Não recomendada para você</p>
@@ -117,7 +117,7 @@ export default async function RecipePage({ params }: PageProps<"/nutricao/receit
         </div>
       )}
       {evaluation.warnings.length > 0 && (
-        <div className="mb-4 flex gap-3 rounded-card border border-warn/30 bg-warn/10 p-4">
+        <div className="mb-4 flex gap-3 rounded-card border border-warn-line bg-warn-soft p-4">
           <AlertTriangle className="mt-0.5 size-5 shrink-0 text-warn" />
           <ul className="space-y-1 text-sm text-fg">
             {evaluation.warnings.map((w) => (

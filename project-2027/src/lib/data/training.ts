@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, lte, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db";
+import { getActivePlans } from "./agenda";
 import { batchedByRange } from "./batch";
 import { e1rmSql, setTotals } from "./evolution";
 import {
@@ -31,11 +32,9 @@ const exerciseCols = {
 };
 
 export async function getPlansWithItems(userId: string, onlyActive = false): Promise<PlanView[]> {
-  const plans = await db
-    .select()
-    .from(workoutPlans)
-    .where(onlyActive ? and(eq(workoutPlans.userId, userId), eq(workoutPlans.isActive, true)) : eq(workoutPlans.userId, userId))
-    .orderBy(asc(workoutPlans.sortOrder), asc(workoutPlans.createdAt));
+  const plans = onlyActive
+    ? await getActivePlans(userId)
+    : await db.select().from(workoutPlans).where(eq(workoutPlans.userId, userId)).orderBy(asc(workoutPlans.sortOrder), asc(workoutPlans.createdAt));
   if (plans.length === 0) return [];
   const items = await db
     .select({ item: workoutPlanExercises, exercise: exerciseCols })

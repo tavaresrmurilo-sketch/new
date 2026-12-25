@@ -19,7 +19,7 @@ export default async function GoogleSignupPage() {
   return (
     <div>
       {identity && state !== "closed" && <p className="label-caps mb-2">Último passo</p>}
-      <h1 className="num text-[40px] font-bold uppercase leading-none tracking-tight">Quase lá</h1>
+      <h1 className="title text-[34px] leading-[1.08]">Quase lá</h1>
       {!identity ? (
         <div className="mt-6 space-y-4">
           <p className="rounded-2xl border border-line bg-surface px-4 py-3 text-sm text-muted" role="status">

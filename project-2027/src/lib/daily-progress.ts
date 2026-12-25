@@ -29,7 +29,7 @@ export type ProgressPart = {
 export type DailyProgress = { parts: ProgressPart[]; overall: number | null; completed: number };
 
 const clamp = (v: number) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0);
-const liters = (ml: number) => (ml / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+const liters = (ml: number) => (ml / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 
 export function computeDailyProgress(input: DailyProgressInput): DailyProgress {
   const parts: ProgressPart[] = [];

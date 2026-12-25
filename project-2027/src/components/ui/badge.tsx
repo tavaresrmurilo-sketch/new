@@ -9,7 +9,7 @@ const tones: Record<Tone, string> = {
   ok: "bg-ok-soft text-ok",
   warn: "bg-warn-soft text-warn",
   danger: "bg-danger-soft text-danger",
-  gold: "bg-gold/15 text-gold",
+  gold: "bg-gold-soft text-gold",
   silver: "bg-silver/15 text-silver",
   bronze: "bg-bronze/15 text-bronze",
 };

@@ -10,7 +10,7 @@ export default async function ResetPasswordPage({ searchParams }: PageProps<"/re
   const valid = typeof token === "string" && (await peekEmailToken(token, "senha")) !== null;
   return (
     <div>
-      <h1 className="num text-[40px] font-bold uppercase leading-none tracking-tight">Nova senha</h1>
+      <h1 className="title text-[34px] leading-[1.08]">Nova senha</h1>
       {valid ? (
         <>
           <p className="mt-3 text-base text-muted">Escolha uma senha nova para a sua conta.</p>

@@ -94,7 +94,7 @@ export default async function SleepPage() {
       </Card>
 
       {bedSpread !== null && bedSpread > 45 && (
-        <p className="mt-4 rounded-2xl border border-warn/30 bg-warn/5 px-4 py-3 text-sm leading-relaxed text-fg/90">
+        <p className="mt-4 rounded-2xl border border-warn-line bg-warn-soft px-4 py-3 text-sm leading-relaxed text-fg/90">
           Seu horário de dormir variou cerca de ±{Math.round(bedSpread)} minutos nas últimas duas semanas. Horários regulares (inclusive nas férias) ajudam a dormir mais rápido e acordar mais disposto.
         </p>
       )}

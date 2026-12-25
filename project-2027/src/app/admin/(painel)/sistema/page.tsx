@@ -70,7 +70,7 @@ export default async function AdminSystemPage() {
           {incidentsOpen.length > 0 && (
             <ul className="mb-3 space-y-2">
               {incidentsOpen.map((i) => (
-                <li key={i.id} className="rounded-2xl border border-danger/30 bg-danger/5 px-3 py-2 text-sm">
+                <li key={i.id} className="rounded-2xl border border-danger-line bg-danger-soft px-3 py-2 text-sm">
                   <p className="flex flex-wrap items-center gap-2 font-semibold text-fg">
                     <Badge tone={i.severity === "grave" ? "danger" : "warn"}>{i.severity === "grave" ? "Grave" : "Atenção"}</Badge>
                     {i.title}

@@ -1,5 +1,6 @@
 import { CalendarCheck2, Check, Droplet, Dumbbell, Flame, Gift, Heart, Leaf, Moon, NotebookPen, Scale, Swords, Trophy } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Meter } from "@/components/charts/stat-tile";
 import { ConsistencyCalendar } from "@/components/gamification/consistency-calendar";
 import { MissionsCard } from "@/components/gamification/missions-card";
@@ -102,7 +103,10 @@ export default async function AchievementsPage() {
         </Card>
       </div>
       <p className="mt-6 text-[11px] leading-relaxed text-dim">
-        O XP conta dias: treino {50} · mobilidade ou descanso planejado {20} · água na meta {10} · check-in, sono ou diário {5} · hábito {4} · recorde {25}. Treinar duas vezes no mesmo dia não vale mais — descansar também faz parte.
+        O nível vem dos seus pontos, que medem constância e têm teto por dia: descansar vale o mesmo que treinar, e treinar duas vezes não soma.{" "}
+        <Link href="/evolucao/ranking" className="font-semibold text-accent-bright hover:underline">
+          Ver como os pontos funcionam
+        </Link>
       </p>
     </div>
   );

@@ -1,5 +1,6 @@
 import "server-only";
-import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from "pdf-lib";
+import { LineCapStyle, PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from "pdf-lib";
+import { BRAND, ECG_BLUE, ECG_BOX, ECG_GREEN, MARK_HALO, MARK_HEART, MARK_PULSE, MARK_STROKE } from "@/lib/brand";
 import type { PeriodReport } from "@/lib/data/reports";
 import { formatDateShort, formatDuration, weekdayOf, weekdayShort } from "@/lib/dates";
 import { PERIOD, pdfSafe, reportHighlights } from "@/lib/reports";
@@ -9,16 +10,38 @@ import { formatRecord } from "@/lib/training/records";
 
 /**
  * Relatório em PDF (A4), feito no servidor só com texto, números e gráficos simples desenhados
- * (sem imagens externas). As fontes padrão do PDF cobrem o português (acentos e cedilha).
+ * (sem imagens externas), com a marca e a Times New Roman do app: ela é uma das fontes padrão do PDF e
+ * cobre o português (acentos e cedilha).
  */
 
 const A4 = { w: 595.28, h: 841.89 };
 const M = 48;
-const ACCENT = rgb(0.031, 0.502, 0.541); // #08808a
-const INK = rgb(0.09, 0.1, 0.12);
-const MUTED = rgb(0.38, 0.41, 0.45);
-const LINE = rgb(0.86, 0.88, 0.9);
-const SOFT = rgb(0.93, 0.97, 0.97);
+const hex = (value: string) => {
+  const n = Number.parseInt(value.slice(1), 16);
+  return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
+};
+const ACCENT = hex("#0f5bd0");
+const GREEN = hex(BRAND.greenDeep);
+const INK = hex("#0a1f3d");
+const MUTED = hex("#42536b");
+const LINE = hex("#cfdcee");
+const SOFT = hex("#e4effc");
+
+/** Alto da primeira página: o coração, o nome e o eletrocardiograma duplo, como nas telas. */
+function letterhead(page: PDFPage, bold: PDFFont): void {
+  const top = A4.h - 34;
+  const mark = 30 / 64;
+  page.drawSvgPath(MARK_HEART, { x: M - 2, y: top, scale: mark, color: hex(BRAND.blue) });
+  const pulse = { x: M - 2, y: top, scale: mark, borderLineCap: LineCapStyle.Round } as const;
+  page.drawSvgPath(MARK_PULSE, { ...pulse, borderColor: rgb(1, 1, 1), borderWidth: MARK_HALO });
+  page.drawSvgPath(MARK_PULSE, { ...pulse, borderColor: hex(BRAND.green), borderWidth: MARK_STROKE });
+  const name = "PROJECT ";
+  page.drawText(name, { x: M + 36, y: top - 20, size: 15, font: bold, color: INK });
+  page.drawText("2027", { x: M + 36 + bold.widthOfTextAtSize(name, 15), y: top - 20, size: 15, font: bold, color: GREEN });
+  const ecg = { x: A4.w - M - ECG_BOX.width * 0.8, y: top + 2, scale: 0.8, borderWidth: 2, borderLineCap: LineCapStyle.Round } as const;
+  page.drawSvgPath(ECG_BLUE, { ...ecg, borderColor: hex(BRAND.blue) });
+  page.drawSvgPath(ECG_GREEN, { ...ecg, borderColor: hex(BRAND.green) });
+}
 
 type Ctx = { doc: PDFDocument; page: PDFPage; y: number; font: PDFFont; bold: PDFFont; pages: PDFPage[] };
 
@@ -50,7 +73,7 @@ function ensure(ctx: Ctx, height: number): void {
 }
 
 function text(ctx: Ctx, value: string, opts: { size?: number; bold?: boolean; color?: ReturnType<typeof rgb>; x?: number; width?: number; gap?: number } = {}): void {
-  const size = opts.size ?? 10.5;
+  const size = opts.size ?? 11.5;
   const font = opts.bold ? ctx.bold : ctx.font;
   const x = opts.x ?? M;
   const lines = wrap(value, font, size, opts.width ?? A4.w - M - x);
@@ -65,7 +88,7 @@ function text(ctx: Ctx, value: string, opts: { size?: number; bold?: boolean; co
 function heading(ctx: Ctx, value: string, keep = 40): void {
   ensure(ctx, 32 + keep);
   ctx.y -= 14;
-  ctx.page.drawText(pdfSafe(value.toUpperCase()), { x: M, y: ctx.y - 11, size: 11, font: ctx.bold, color: ACCENT });
+  ctx.page.drawText(pdfSafe(value.toUpperCase()), { x: M, y: ctx.y - 11, size: 12, font: ctx.bold, color: ACCENT });
   ctx.y -= 17;
   ctx.page.drawLine({ start: { x: M, y: ctx.y }, end: { x: A4.w - M, y: ctx.y }, thickness: 0.7, color: LINE });
   ctx.y -= 8;
@@ -78,8 +101,8 @@ function stats(ctx: Ctx, items: Array<{ label: string; value: string }>, cols = 
     ensure(ctx, 38);
     items.slice(i, i + cols).forEach((it, j) => {
       const x = M + j * colW;
-      ctx.page.drawText(pdfSafe(it.label), { x, y: ctx.y - 9, size: 8.5, font: ctx.font, color: MUTED });
-      ctx.page.drawText(pdfSafe(it.value), { x, y: ctx.y - 25, size: 14, font: ctx.bold, color: INK });
+      ctx.page.drawText(pdfSafe(it.label), { x, y: ctx.y - 9, size: 9.5, font: ctx.font, color: MUTED });
+      ctx.page.drawText(pdfSafe(it.value), { x, y: ctx.y - 26, size: 15.5, font: ctx.bold, color: INK });
     });
     ctx.y -= 38;
   }
@@ -105,12 +128,12 @@ function bars(ctx: Ctx, data: Array<{ label: string; value: number | null; ahead
       const h = scale(d.value);
       ctx.page.drawRectangle({ x: cx - bw / 2, y: bottom, width: bw, height: h, color: ACCENT });
       const label = `${d.value.toLocaleString("pt-BR")}${opts.unit}`;
-      ctx.page.drawText(pdfSafe(label), { x: cx - ctx.font.widthOfTextAtSize(pdfSafe(label), 8) / 2, y: bottom + h + 3, size: 8, font: ctx.font, color: INK });
+      ctx.page.drawText(pdfSafe(label), { x: cx - ctx.font.widthOfTextAtSize(pdfSafe(label), 9) / 2, y: bottom + h + 3, size: 9, font: ctx.font, color: INK });
     } else if (!d.ahead) {
-      ctx.page.drawText("-", { x: cx - 2, y: bottom + 3, size: 8, font: ctx.font, color: MUTED });
+      ctx.page.drawText("-", { x: cx - 2, y: bottom + 3, size: 9, font: ctx.font, color: MUTED });
     }
     const l = pdfSafe(d.label);
-    ctx.page.drawText(l, { x: cx - ctx.font.widthOfTextAtSize(l, 8) / 2, y: bottom - 12, size: 8, font: ctx.font, color: MUTED });
+    ctx.page.drawText(l, { x: cx - ctx.font.widthOfTextAtSize(l, 9) / 2, y: bottom - 12, size: 9, font: ctx.font, color: MUTED });
   });
   ctx.y = bottom - 22;
 }
@@ -127,7 +150,7 @@ function trend(ctx: Ctx, data: Array<{ label: string; value: number | null }>, b
   const [lo, hi] = [Math.min(base, ...values), Math.max(base, ...values)];
   const room = Math.max(2, (hi - lo) * 0.12);
   const yOf = (v: number) => bottom + ((v - lo + room) / (hi - lo + 2 * room)) * height;
-  const write = (value: string, x: number, y: number, color = INK) => ctx.page.drawText(pdfSafe(value), { x: x - ctx.font.widthOfTextAtSize(pdfSafe(value), 8) / 2, y, size: 8, font: ctx.font, color });
+  const write = (value: string, x: number, y: number, color = INK) => ctx.page.drawText(pdfSafe(value), { x: x - ctx.font.widthOfTextAtSize(pdfSafe(value), 9) / 2, y, size: 9, font: ctx.font, color });
   ctx.page.drawLine({ start: { x: M, y: bottom }, end: { x: M + width, y: bottom }, thickness: 0.7, color: LINE });
   ctx.page.drawLine({ start: { x: M, y: yOf(base) }, end: { x: M + width, y: yOf(base) }, thickness: 0.8, color: MUTED, dashArray: [3, 3] });
   const points = data.flatMap((d, i) => (d.value === null ? [] : [{ x: M + i * slot + slot / 2, y: yOf(d.value), value: d.value }]));
@@ -150,8 +173,8 @@ function table(ctx: Ctx, header: string[], rows: string[][], widths: number[]): 
       const font = bold ? ctx.bold : ctx.font;
       let value = pdfSafe(c);
       const max = widths[i]! * total - 6;
-      while (value.length > 1 && font.widthOfTextAtSize(value, 9) > max) value = `${value.slice(0, -2)}…`;
-      ctx.page.drawText(value, { x: xs[i]!, y: ctx.y - 10, size: 9, font, color: bold ? MUTED : INK });
+      while (value.length > 1 && font.widthOfTextAtSize(value, 10) > max) value = `${value.slice(0, -2)}…`;
+      ctx.page.drawText(value, { x: xs[i]!, y: ctx.y - 10, size: 10, font, color: bold ? MUTED : INK });
     });
     ctx.y -= 15;
     ctx.page.drawLine({ start: { x: M, y: ctx.y + 2 }, end: { x: A4.w - M, y: ctx.y + 2 }, thickness: 0.4, color: LINE });
@@ -163,7 +186,7 @@ function table(ctx: Ctx, header: string[], rows: string[][], widths: number[]): 
 
 const caption = (ctx: Ctx, value: string) => {
   ensure(ctx, 165); // título e gráfico sempre na mesma página
-  text(ctx, value, { size: 9, bold: true, color: MUTED });
+  text(ctx, value, { size: 10, bold: true, color: MUTED });
 };
 
 const difference = (cur: number | null, prev: number | null, unit = ""): string => {
@@ -181,25 +204,23 @@ export async function renderReportPdf(report: PeriodReport, person: { firstName:
   doc.setCreator("PROJECT 2027");
   doc.setProducer("PROJECT 2027");
   doc.setLanguage("pt-BR");
-  const ctx: Ctx = { doc, page: doc.addPage([A4.w, A4.h]), y: A4.h - M, font: await doc.embedFont(StandardFonts.Helvetica), bold: await doc.embedFont(StandardFonts.HelveticaBold), pages: [] };
+  const ctx: Ctx = { doc, page: doc.addPage([A4.w, A4.h]), y: A4.h - M, font: await doc.embedFont(StandardFonts.TimesRoman), bold: await doc.embedFont(StandardFonts.TimesRomanBold), pages: [] };
   ctx.pages.push(ctx.page);
   const { current: c, previous: p, period } = report;
   // Conta nova: sem o período anterior no app, não há com o que comparar.
   const delta: typeof difference = (...args) => (report.comparable ? difference(...args) : "");
   const count = (v: number) => v.toLocaleString("pt-BR");
 
-  // Cabeçalho.
-  ctx.page.drawRectangle({ x: 0, y: A4.h - 92, width: A4.w, height: 92, color: rgb(0.02, 0.02, 0.03) });
-  ctx.page.drawText("PROJECT 2027", { x: M, y: A4.h - 40, size: 12, font: ctx.bold, color: rgb(0.25, 0.88, 0.82) });
-  ctx.page.drawText(pdfSafe(`${title} · ${period.label}`), { x: M, y: A4.h - 64, size: 18, font: ctx.bold, color: rgb(1, 1, 1) });
+  letterhead(ctx.page, ctx.bold);
+  ctx.page.drawText(pdfSafe(`${title} · ${period.label}`), { x: M, y: A4.h - 92, size: 21, font: ctx.bold, color: INK });
   ctx.page.drawText(pdfSafe(`${person.firstName} · ${period.complete ? "período completo" : `em andamento (${period.elapsedDays} de ${period.totalDays} dias)`} · gerado em ${generatedAt}`), {
     x: M,
-    y: A4.h - 82,
-    size: 9,
+    y: A4.h - 108,
+    size: 10,
     font: ctx.font,
-    color: rgb(0.75, 0.78, 0.8),
+    color: MUTED,
   });
-  ctx.y = A4.h - 110;
+  ctx.y = A4.h - 116;
 
   heading(ctx, "Destaques");
   const highlights = reportHighlights(c, person.hydrationGoalMl, person.sleep);
@@ -222,12 +243,12 @@ export async function renderReportPdf(report: PeriodReport, person: { firstName:
   const buckets = report.training.map((b) => ({ ...b, ahead: b.sessions === null }));
   if (period.kind === "semana") {
     const done = report.days.filter((d) => d.done).map((d) => `${weekdayShort(weekdayOf(d.date))} (${formatDateShort(d.date)})`);
-    if (done.length > 0) text(ctx, `Dias de treino: ${done.join(", ")}.`, { size: 9.5, color: MUTED });
+    if (done.length > 0) text(ctx, `Dias de treino: ${done.join(", ")}.`, { size: 10.5, color: MUTED });
   } else {
     caption(ctx, `Treinos ${each}`);
     bars(ctx, buckets.map((b) => ({ label: b.label, value: b.sessions, ahead: b.ahead })), { max: Math.max(4, ...buckets.map((b) => b.sessions ?? 0)), unit: "" });
     const favorite = favoriteDays(report.weekdays);
-    if (favorite) text(ctx, `Dias em que você mais treina: ${favorite}.`, { size: 9.5, color: MUTED });
+    if (favorite) text(ctx, `Dias em que você mais treina: ${favorite}.`, { size: 10.5, color: MUTED });
   }
   if (report.repsDone > 0) {
     caption(ctx, `Repetições ${each}`);
@@ -243,14 +264,14 @@ export async function renderReportPdf(report: PeriodReport, person: { firstName:
       caption(ctx, "Desempenho médio dos exercícios (100 = começo do período)");
       trend(ctx, report.training.map((b, i) => ({ label: b.label, value: report.performance[i] ?? null })), 100);
     }
-    text(ctx, report.changesFrom === "periodo-anterior" ? `Melhor marca de cada exercício, em relação à ${PERIOD[period.kind].before}` : "Melhor marca de cada exercício, do primeiro ao último treino do período", { size: 9, bold: true, color: MUTED });
+    text(ctx, report.changesFrom === "periodo-anterior" ? `Melhor marca de cada exercício, em relação à ${PERIOD[period.kind].before}` : "Melhor marca de cada exercício, do primeiro ao último treino do período", { size: 10, bold: true, color: MUTED });
     table(
       ctx,
       ["Exercício", "Medida", "Mudança"],
       report.changes.slice(0, 10).map((ch) => [ch.name, changeDetail(ch), `${ch.percent > 0 ? "+" : ""}${ch.percent.toLocaleString("pt-BR")}%`]),
       [0.4, 0.46, 0.14],
     );
-    text(ctx, "Cada exercício é comparado só com ele mesmo. Força estimada: cálculo aproximado a partir da carga e das repetições. Não faça testes de carga máxima sem a supervisão de um profissional.", { size: 8.5, color: MUTED });
+    text(ctx, "Cada exercício é comparado só com ele mesmo. Força estimada: cálculo aproximado a partir da carga e das repetições. Não faça testes de carga máxima sem a supervisão de um profissional.", { size: 9.5, color: MUTED });
   }
 
   heading(ctx, "Cargas e repetições por exercício");
@@ -277,9 +298,9 @@ export async function renderReportPdf(report: PeriodReport, person: { firstName:
     // O programa de convites é só para adultos.
     ...(person.minor ? [] : [{ label: "Convites validados", value: String(report.invitesValidated) }]),
   ]);
-  if (report.records.length > 12) text(ctx, `Os 12 recordes mais recentes, de ${count(report.records.length)} no período:`, { size: 9.5, color: MUTED });
+  if (report.records.length > 12) text(ctx, `Os 12 recordes mais recentes, de ${count(report.records.length)} no período:`, { size: 10.5, color: MUTED });
   for (const r of report.records.slice(-12).reverse()) {
-    text(ctx, `• ${formatDateShort(r.date)}: ${r.name}: ${formatRecord(r)}`, { size: 9.5 });
+    text(ctx, `• ${formatDateShort(r.date)}: ${r.name}: ${formatRecord(r)}`, { size: 10.5 });
   }
 
   heading(ctx, "Recuperação e hábitos", 114);
@@ -305,7 +326,7 @@ export async function renderReportPdf(report: PeriodReport, person: { firstName:
   // Rodapé em todas as páginas.
   ctx.pages.forEach((pg, i) => {
     const note = pdfSafe(`Feito só com o que você registrou no PROJECT 2027. Não é um documento médico.   Página ${i + 1} de ${ctx.pages.length}`);
-    pg.drawText(note, { x: M, y: 26, size: 8, font: ctx.font, color: MUTED });
+    pg.drawText(note, { x: M, y: 26, size: 9, font: ctx.font, color: MUTED });
   });
   return doc.save();
 }

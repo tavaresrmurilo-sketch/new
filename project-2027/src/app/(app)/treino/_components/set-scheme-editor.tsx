@@ -85,7 +85,7 @@ export function SetSchemeEditor({ initial, measure = "reps", idPrefix }: { initi
         </div>
       ) : (
         <div>
-          <div className="grid grid-cols-[3.5rem_1fr_1fr_2.75rem] gap-2 px-1 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-dim">
+          <div className="grid grid-cols-[3.5rem_1fr_1fr_2.75rem] gap-2 px-1 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-dim">
             <span>Série</span>
             <span>{repsLabel}</span>
             <span>Carga (kg)</span>

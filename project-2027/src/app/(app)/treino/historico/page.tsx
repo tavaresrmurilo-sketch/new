@@ -68,11 +68,11 @@ export default async function HistoryPage({ searchParams }: PageProps<"/treino/h
       <TreinoNav />
 
       {justDone && justDone.status === "concluida" && (
-        <div className="mb-5 overflow-hidden rounded-card border border-accent-line bg-[linear-gradient(135deg,rgb(16_185_129/0.18),rgb(34_211_238/0.04))] p-5">
+        <div className="mb-5 overflow-hidden rounded-card border border-accent-line tint-brand p-5">
           <p className="label-caps flex items-center gap-2 text-accent-bright">
             <PartyPopper className="size-4" /> Treino salvo
           </p>
-          <p className="num mt-1 text-[26px] font-bold uppercase leading-tight text-fg">{justDone.planName}</p>
+          <p className="title mt-1 text-[25px] leading-[1.08]">{justDone.planName}</p>
           <p className="mt-1 text-sm text-muted">
             {justDone.summary.completedSets} {justDone.summary.completedSets === 1 ? "série" : "séries"} · {justDone.summary.exercises}{" "}
             {justDone.summary.exercises === 1 ? "exercício" : "exercícios"}
@@ -113,7 +113,7 @@ export default async function HistoryPage({ searchParams }: PageProps<"/treino/h
         <Link href={`/treino/historico?m=${prevMonth}`} className={buttonClasses("secondary", "icon")} aria-label="Mês anterior">
           <ChevronLeft className="size-4" />
         </Link>
-        <h2 className="num text-xl font-bold uppercase tracking-wide text-fg">{capitalize(formatMonthYear(start))}</h2>
+        <h2 className="title text-[20px]">{capitalize(formatMonthYear(start))}</h2>
         {isCurrentMonth ? (
           <span className="size-11" aria-hidden />
         ) : (
@@ -163,7 +163,7 @@ export default async function HistoryPage({ searchParams }: PageProps<"/treino/h
                       {records.length > 0 && (
                         <p className="mt-1.5 flex flex-wrap gap-1.5">
                           {records.map((r) => (
-                            <span key={`${r.exerciseId}-${r.kind}`} className="inline-flex items-center gap-1 rounded-full bg-gold/15 px-2.5 py-1 text-[11px] font-semibold text-gold" title={`${RECORD_LABEL[r.kind]}: ${formatRecord(r)}`}>
+                            <span key={`${r.exerciseId}-${r.kind}`} className="inline-flex items-center gap-1 rounded-full bg-gold-soft px-2.5 py-1 text-[11px] font-semibold text-gold" title={`${RECORD_LABEL[r.kind]}: ${formatRecord(r)}`}>
                               <Trophy className="size-3" aria-hidden /> {r.name}: {formatRecord(r).replace(/ \(antes.*\)$/, "")}
                             </span>
                           ))}

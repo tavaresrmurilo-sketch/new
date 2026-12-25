@@ -114,7 +114,7 @@ export function BarcodeScanner({ onDetected }: { onDetected: (code: string) => v
       {state === "starting" && <p className="mt-2 text-center text-xs text-muted">Abrindo a câmera…</p>}
       {state === "scanning" && <p className="mt-2 text-center text-xs text-muted">Aponte para o código de barras da embalagem.</p>}
       {error && (
-        <p role="alert" className="mt-2 rounded-xl bg-warn/10 px-3 py-2 text-[13px] text-warn">
+        <p role="alert" className="mt-2 rounded-xl bg-warn-soft px-3 py-2 text-[13px] text-warn">
           {error}
         </p>
       )}

@@ -152,12 +152,12 @@ export function MobilityPlayer({ routine }: { routine: MobilityRoutine }) {
       </div>
 
       <p className="label-caps text-accent-bright">Mobilidade guiada · {routineDurationMin(routine)} min</p>
-      <h1 className="num mt-1 text-[34px] font-bold uppercase leading-none text-fg sm:text-[40px]">{routine.name}</h1>
+      <h1 className="title mt-1 text-[31px] leading-[1.08] sm:text-[34px]">{routine.name}</h1>
       <p className="mt-2 text-sm leading-relaxed text-muted">{routine.focus}</p>
 
       {phase === "done" ? (
-        <m.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mt-8 rounded-card border border-ok/40 bg-ok/5 p-6 text-center">
-          <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-ok/20 text-ok">
+        <m.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mt-8 rounded-card border border-leaf-line bg-ok-soft p-6 text-center">
+          <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-ok-soft text-ok">
             <Check className="size-7" strokeWidth={3} />
           </span>
           <p className="mt-4 text-xl font-semibold text-fg">Rotina concluída</p>

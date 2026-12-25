@@ -303,7 +303,7 @@ export function SessionLogger({
           </span>
           Treino em andamento
         </p>
-        <h1 className="num mt-1 line-clamp-2 text-[24px] font-bold uppercase leading-[1.05] text-fg sm:text-[32px]">{planName}</h1>
+        <h1 className="title mt-1 line-clamp-2 text-[23px] leading-[1.08] sm:text-[28px]">{planName}</h1>
         <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-dim">
           <p>Iniciado {startedLabel}</p>
           {volume > 0 && <p className="num">{Math.round(volume).toLocaleString("pt-BR")} kg de volume</p>}
@@ -342,7 +342,7 @@ export function SessionLogger({
           </span>
         </div>
         {problem && (
-          <p role="alert" className="mt-2 rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-xs leading-relaxed text-fg">
+          <p role="alert" className="mt-2 rounded-xl border border-danger-line bg-danger-soft px-3 py-2 text-xs leading-relaxed text-fg">
             {problem}
           </p>
         )}
@@ -366,7 +366,7 @@ export function SessionLogger({
       />
 
       {showForgotten && forgotten && (
-        <section role="alert" className="mb-5 rounded-card border border-warn/40 bg-warn/10 p-4 sm:p-5">
+        <section role="alert" className="mb-5 rounded-card border border-warn-line bg-warn-soft p-4 sm:p-5">
           <p className="flex items-center gap-2 text-[15px] font-semibold text-fg">
             <AlarmClockOff className="size-4.5 text-warn" aria-hidden /> Treino esquecido em andamento?
           </p>
@@ -444,7 +444,7 @@ export function SessionLogger({
                 aria-label={exercise.name}
                 className={cn(
                   "scroll-mt-[calc(5.75rem+env(safe-area-inset-top))] rounded-card border bg-surface p-4 transition-colors sm:p-5 lg:scroll-mt-6",
-                  exerciseDone ? "border-ok/40 bg-ok-soft/40" : isCurrent ? "border-accent ring-1 ring-accent/40" : "border-line",
+                  exerciseDone ? "border-leaf-line bg-ok-soft/40" : isCurrent ? "border-accent ring-1 ring-accent/40" : "border-line",
                 )}
               >
                 <div className="flex items-start gap-3">
@@ -463,10 +463,10 @@ export function SessionLogger({
                   </button>
                   <div className="min-w-0 flex-1">
                     {exerciseDone ? (
-                      <p className="mb-0.5 text-[10.5px] font-bold uppercase tracking-[0.14em] text-ok">Concluído</p>
+                      <p className="mb-0.5 text-[10.5px] font-bold uppercase tracking-[0.07em] text-ok">Concluído</p>
                     ) : (
                       (isCurrent || isNext) && (
-                        <p className={cn("mb-0.5 text-[10.5px] font-bold uppercase tracking-[0.14em]", isCurrent ? "text-accent-bright" : "text-dim")}>{isCurrent ? "Agora" : "Próximo"}</p>
+                        <p className={cn("mb-0.5 text-[10.5px] font-bold uppercase tracking-[0.07em]", isCurrent ? "text-accent-bright" : "text-dim")}>{isCurrent ? "Agora" : "Próximo"}</p>
                       )
                     )}
                     <h2 className="text-[16px] font-semibold leading-snug text-fg">{exercise.name}</h2>
@@ -483,7 +483,7 @@ export function SessionLogger({
                       </p>
                     )}
                     {record && (
-                      <p role="status" className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-warn/15 px-2.5 py-1 text-xs font-semibold text-warn">
+                      <p role="status" className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-warn-soft px-2.5 py-1 text-xs font-semibold text-warn">
                         <Trophy className="size-3.5" aria-hidden /> Recorde: {formatRecord(record)}
                       </p>
                     )}
@@ -502,7 +502,7 @@ export function SessionLogger({
                 {exercise.notes && <p className="mt-3 rounded-xl bg-surface-2 px-3 py-2 text-[13px] leading-relaxed text-muted">{exercise.notes}</p>}
 
                 <div className="mt-4">
-                  <div className={cn("grid items-center gap-2 px-1 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-dim max-[359px]:tracking-normal", setGrid(timed))}>
+                  <div className={cn("grid items-center gap-2 px-1 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-dim max-[359px]:tracking-normal", setGrid(timed))}>
                     <span>
                       <span className="max-[359px]:sr-only">Série</span>
                     </span>
@@ -563,7 +563,7 @@ export function SessionLogger({
       </ol>
 
       {allDone && (
-        <section id="treino-feito" className="mt-5 scroll-mb-28 rounded-card border border-ok/40 bg-ok-soft/40 p-5 text-center">
+        <section id="treino-feito" className="mt-5 scroll-mb-28 rounded-card border border-leaf-line bg-ok-soft/40 p-5 text-center">
           <p className="flex items-center justify-center gap-2 text-[15px] font-semibold text-fg">
             <CheckCheck className="size-5 text-ok" aria-hidden /> Todas as séries feitas!
           </p>
@@ -663,7 +663,7 @@ export function SessionLogger({
 function HeaderStat({ label, value, highlight = false, className }: { label: string; value: string; highlight?: boolean; className?: string }) {
   return (
     <div className={className}>
-      <p className={cn("text-[10px] font-semibold uppercase tracking-[0.12em]", highlight ? "text-warn" : "text-dim")}>{label}</p>
+      <p className={cn("text-[10px] font-semibold uppercase tracking-[0.07em]", highlight ? "text-warn" : "text-dim")}>{label}</p>
       <p className={cn("num text-xl font-bold leading-tight tabular-nums", highlight ? "text-warn motion-safe:animate-pulse" : "text-fg")}>{value}</p>
     </div>
   );

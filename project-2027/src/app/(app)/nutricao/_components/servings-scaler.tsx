@@ -40,7 +40,7 @@ export function ServingsScaler({ recipeId, baseServings, ingredients }: { recipe
               role="img"
               className={cn(
                 "flex size-6 shrink-0 items-center justify-center rounded-full border",
-                ing.optional ? "border-line text-dim" : ing.missing ? "border-warn/50 text-warn" : "border-ok/40 bg-ok/15 text-ok",
+                ing.optional ? "border-line text-dim" : ing.missing ? "border-warn-line text-warn" : "border-leaf-line bg-ok-soft text-ok",
               )}
               aria-label={ing.optional ? "opcional" : ing.missing ? "falta" : "você tem"}
             >

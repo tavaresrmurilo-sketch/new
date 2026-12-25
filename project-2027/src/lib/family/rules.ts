@@ -4,7 +4,8 @@
  * Para menores de 18 anos, a conta começa no modo mais protetivo (ECA Digital, art. 7º): tudo o
  * que compartilha dados com terceiros ou envolve dinheiro fica desligado até o responsável
  * permitir no painel da família. Algumas proteções não dependem de ninguém e nunca são ligadas
- * para menores: IA externa, metas de emagrecimento e dietas restritivas, e o programa de convites.
+ * para menores: IA externa, metas de emagrecimento e dietas restritivas, o programa de convites e o
+ * ranking com outras pessoas.
  */
 
 export type TeenControls = {
@@ -20,16 +21,17 @@ export type TeenControls = {
 
 export const PROTECTIVE_DEFAULTS: TeenControls = { allowProfessionals: false, allowGoogleCalendar: false, allowPurchases: false, dailyLimitMin: null };
 
-export type FamilyFeature = "profissionais" | "google_agenda" | "compras" | "indicacoes";
+export type FamilyFeature = "profissionais" | "google_agenda" | "compras" | "indicacoes" | "ranking";
 
 export const BLOCKED_MESSAGE: Record<FamilyFeature, string> = {
   profissionais: "Compartilhar suas fichas com profissionais precisa da autorização do seu responsável, no painel da família.",
   google_agenda: "Conectar o Google Agenda precisa da autorização do seu responsável, no painel da família.",
   compras: "Compras e benefícios pagos precisam da autorização do seu responsável, no painel da família.",
   indicacoes: "O programa de convites não está disponível para menores de 18 anos.",
+  ranking: "O ranking é só para maiores de 18 anos.",
 };
 
-/** Adultos usam tudo; para menores, decide a permissão do responsável (convites ficam sempre desligados). */
+/** Adultos usam tudo; para menores, decide a permissão do responsável (convites e ranking ficam sempre desligados). */
 export function featureAllowed(minor: boolean, controls: TeenControls, feature: FamilyFeature): boolean {
   if (!minor) return true;
   switch (feature) {
@@ -40,6 +42,7 @@ export function featureAllowed(minor: boolean, controls: TeenControls, feature: 
     case "compras":
       return controls.allowPurchases;
     case "indicacoes":
+    case "ranking":
       return false;
   }
 }
@@ -114,6 +117,10 @@ export const FIXED_PROTECTIONS: ReadonlyArray<{ title: string; text: string }> =
   {
     title: "Programa de convites desligado",
     text: "Menores não participam do programa de indicações e não geram recompensas para quem convidou.",
+  },
+  {
+    title: "Fora do ranking",
+    text: "Menores somam os próprios pontos, mas não entram no ranking, não veem o de outras pessoas e não são comparados com ninguém.",
   },
   {
     title: "Sem anúncios e sem perfil para publicidade",

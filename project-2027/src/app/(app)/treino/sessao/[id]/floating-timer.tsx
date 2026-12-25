@@ -89,11 +89,11 @@ function TimerBar({
       <span className="sr-only" role="status">
         {tone === "fim" ? caption : ""}
       </span>
-      <div className={cn("overflow-hidden rounded-[1.25rem] border bg-surface-2/95 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.9)] backdrop-blur-xl", tone === "fim" ? "border-ok/40" : "border-accent-line")}>
+      <div className={cn("overflow-hidden rounded-[1.25rem] border bg-surface/95 shadow-float backdrop-blur-xl", tone === "fim" ? "border-leaf-line" : "border-accent-line")}>
         <div className="flex items-center gap-3 px-4 py-2.5 max-[359px]:gap-1.5 max-[359px]:px-3">
           <span className={cn("shrink-0 max-[359px]:hidden", tone === "fim" ? "text-ok" : "text-accent-bright")}>{icon}</span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[10.5px] font-semibold uppercase tracking-[0.14em] text-dim">{caption}</p>
+            <p className="truncate text-[10.5px] font-semibold uppercase tracking-[0.07em] text-dim">{caption}</p>
             <m.p
               key={tone === "fim" ? "fim" : "contando"}
               initial={tone === "fim" ? { scale: 0.9, opacity: 0.6 } : false}

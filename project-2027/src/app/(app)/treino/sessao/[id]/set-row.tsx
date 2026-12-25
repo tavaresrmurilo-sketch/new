@@ -148,7 +148,7 @@ function Stepper({ label, less, more, onStep }: { label: string; less: string; m
       <button type="button" onClick={() => onStep(-1)} aria-label={less} className={button}>
         <Minus className="size-4.5" aria-hidden />
       </button>
-      <span className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted" aria-hidden>
+      <span className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-muted" aria-hidden>
         {label}
       </span>
       <button type="button" onClick={() => onStep(1)} aria-label={more} className={button}>
@@ -200,7 +200,7 @@ function SetInput({
       }}
       className={cn(
         "num h-11 w-full min-w-0 rounded-xl border bg-surface-2 text-center text-lg font-semibold text-fg placeholder:text-[15px] placeholder:font-medium placeholder:text-dim focus:border-accent focus:outline-none",
-        invalid ? "border-danger bg-danger/10" : done ? "border-transparent bg-transparent" : "border-line-strong",
+        invalid ? "border-danger bg-danger-soft" : done ? "border-transparent bg-transparent" : "border-line-strong",
       )}
     />
   );

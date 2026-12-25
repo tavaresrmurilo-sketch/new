@@ -195,7 +195,7 @@ export function SheetImporter({ userId, library, saved, ai }: { userId: string; 
     </div>
   );
   const alert = errors.length > 0 && (
-    <div role="alert" className="flex gap-2.5 rounded-card border border-danger/35 bg-danger-soft px-4 py-3 text-sm text-fg">
+    <div role="alert" className="flex gap-2.5 rounded-card border border-danger-line bg-danger-soft px-4 py-3 text-sm text-fg">
       <AlertTriangle className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden />
       <div className="space-y-1">
         {errors.map((e) => (

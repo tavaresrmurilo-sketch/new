@@ -1,5 +1,5 @@
 /* PROJECT 2027 — service worker: instalação, tela offline e notificações. */
-const VERSION = "p27-v3";
+const VERSION = "p27-v4";
 const OFFLINE_URL = "/offline.html";
 const PRECACHE = [OFFLINE_URL, "/icons/icon-192.png", "/icons/badge-96.png"];
 const MAX_STATIC_ENTRIES = 250;
@@ -35,7 +35,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   // Arquivos estáticos com hash no nome: cache primeiro (nunca mudam).
-  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/")) {
+  if (["/_next/static/", "/icons/", "/fonts/"].some((p) => url.pathname.startsWith(p))) {
     event.respondWith(
       caches.open(VERSION).then(async (cache) => {
         const hit = await cache.match(request);

@@ -386,7 +386,7 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
 
           <Link
             href={`/assistente?q=${encodeURIComponent("O que posso comer agora?")}`}
-            className="flex items-center gap-3 rounded-card border border-accent-line bg-accent-soft/50 p-4 transition-colors hover:bg-accent-soft"
+            className="flex items-center gap-3 rounded-card border border-accent-line bg-accent-soft/50 p-4 transition-colors hover:bg-accent/16"
           >
             <span className="flex size-10 items-center justify-center rounded-2xl bg-accent text-white">
               <Sparkles className="size-5" />

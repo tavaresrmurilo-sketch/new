@@ -63,13 +63,13 @@ export function EmailCard({ recent }: { recent: RecentEmail[] }) {
 
         <ul className="mt-3 space-y-2 text-xs leading-relaxed">
           {fromVariable === "EMAIL_FORM" && (
-            <li className="rounded-xl border border-warn/30 bg-warn/10 px-3 py-2 text-fg">
+            <li className="rounded-xl border border-warn-line bg-warn-soft px-3 py-2 text-fg">
               O remetente está na variável <code>EMAIL_FORM</code> (com as letras trocadas). O app aceita esse nome, mas o certo é <code>EMAIL_FROM</code>. Para corrigir, crie EMAIL_FROM na Vercel com o mesmo valor,
               apague EMAIL_FORM e publique de novo (variáveis sensíveis não podem ser renomeadas).
             </li>
           )}
           {keyKind === "smtp" && (
-            <li className="rounded-xl border border-danger/30 bg-danger/10 px-3 py-2 text-fg">
+            <li className="rounded-xl border border-danger-line bg-danger-soft px-3 py-2 text-fg">
               BREVO_API_KEY contém a chave SMTP (começa com xsmtpsib-). Use a chave de API (começa com xkeysib-).
             </li>
           )}

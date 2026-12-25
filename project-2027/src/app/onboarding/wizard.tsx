@@ -477,7 +477,7 @@ export function OnboardingWizard({
 function Step({ index, step, title, subtitle, children }: { index: number; step: number; title: string; subtitle: string; children: React.ReactNode }) {
   return (
     <div data-onboarding-step={index} hidden={index !== step} className="animate-[stepIn_0.45s_var(--ease-out-expo)]">
-      <h1 tabIndex={-1} className="num text-[38px] font-bold uppercase leading-none tracking-tight outline-none">
+      <h1 tabIndex={-1} className="title text-[33px] leading-[1.08] outline-none">
         {title}
       </h1>
       <p className="mt-3 text-base leading-relaxed text-muted">{subtitle}</p>

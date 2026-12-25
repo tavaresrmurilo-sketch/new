@@ -13,7 +13,7 @@ function Choice({ type, name, value, defaultChecked, children }: { type: "radio"
   return (
     <label className="cursor-pointer">
       <input type={type} name={name} value={value} defaultChecked={defaultChecked} className="peer sr-only" />
-      <span className="inline-flex h-10 items-center rounded-full border border-line bg-surface-2 px-4 text-[13px] font-semibold text-muted transition-colors peer-checked:border-transparent peer-checked:bg-fg peer-checked:text-bg peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-bright">
+      <span className="inline-flex h-10 items-center rounded-full border border-line bg-surface-2 px-4 text-[13px] font-semibold text-muted transition-colors peer-checked:border-transparent peer-checked:bg-accent peer-checked:text-white peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-bright">
         {children}
       </span>
     </label>

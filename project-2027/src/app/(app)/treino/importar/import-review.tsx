@@ -233,7 +233,7 @@ export function ImportReview({
           <section key={sheet.key} id={`ficha-${sheet.key}`} className="scroll-mt-24 space-y-3 rounded-card border border-line bg-surface p-3.5 sm:p-4" aria-label={`Ficha ${sheet.name}`}>
             <SheetHeader sheet={sheet} removable={draft.length > 1} startOpen={!read} onChange={(patch) => updateSheet(sheet.key, patch)} onRemove={() => setDraft((d) => d.filter((s) => s.key !== sheet.key))} />
             {twin && (
-              <div className="space-y-2.5 rounded-2xl border border-warn/40 bg-warn-soft px-3.5 py-3 text-[13px] text-fg">
+              <div className="space-y-2.5 rounded-2xl border border-warn-line bg-warn-soft px-3.5 py-3 text-[13px] text-fg">
                 <p className="flex gap-2">
                   <FileStack className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden />
                   <span>
@@ -315,7 +315,7 @@ export function ImportReview({
         )}
       </div>
 
-      <div className="sticky bottom-[calc(80px+env(safe-area-inset-bottom))] z-20 space-y-2.5 rounded-[1.25rem] border border-line-strong bg-surface-2/95 p-3 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.9)] backdrop-blur-xl lg:bottom-5">
+      <div className="sticky bottom-[calc(80px+env(safe-area-inset-bottom))] z-20 space-y-2.5 rounded-[1.25rem] border border-line-strong bg-surface/95 p-3 shadow-float backdrop-blur-xl lg:bottom-5">
         {(problem ?? error) && (
           <p role="alert" className="flex gap-2 px-1 text-[13px] text-danger">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden /> {problem ?? error}

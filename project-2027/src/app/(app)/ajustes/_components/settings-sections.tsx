@@ -159,7 +159,7 @@ export function SettingsSections({ groups, intro, children }: { groups: Settings
 export function Section({ id, title, description, children }: { id: string; title: string; description?: string; children: ReactNode }) {
   const open = useContext(OpenSection);
   return (
-    <section id={id} data-secao className={cn("scroll-mt-24", open === null ? "max-lg:hidden max-lg:target:block max-lg:has-[:target]:block" : open !== id && "max-lg:hidden")}>
+    <section id={id} data-secao className={cn("scroll-mt-80 lg:scroll-mt-24", open === null ? "max-lg:hidden max-lg:target:block max-lg:has-[:target]:block" : open !== id && "max-lg:hidden")}>
       <Card className="p-5 sm:p-6">
         <h2 tabIndex={-1} className="text-lg font-semibold text-fg outline-none">
           {title}

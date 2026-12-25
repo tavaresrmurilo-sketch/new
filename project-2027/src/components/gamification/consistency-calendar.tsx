@@ -2,8 +2,8 @@ import { addDays, eachDay, formatDateShort, startOfWeek, weekdayShort } from "@/
 import { dayIntensity, type DayFacts } from "@/lib/gamification/engine";
 import { plural } from "@/lib/plural";
 
-/** Escala de uma só cor (do fundo ao acento): mais forte = mais cuidados registrados no dia. */
-const LEVEL_COLOR = ["var(--color-surface-3)", "rgb(20 190 200 / 0.28)", "rgb(20 190 200 / 0.48)", "rgb(20 190 200 / 0.72)", "var(--color-accent-bright)"] as const;
+/** Escala de uma só cor: mais forte = mais cuidados registrados no dia. */
+const LEVEL_COLOR = ["var(--color-surface-3)", "var(--heat-1)", "var(--heat-2)", "var(--heat-3)", "var(--heat-4)"] as const;
 
 const LABEL = ["nada registrado", "1 cuidado", "2 cuidados", "3 cuidados", "4 cuidados"];
 

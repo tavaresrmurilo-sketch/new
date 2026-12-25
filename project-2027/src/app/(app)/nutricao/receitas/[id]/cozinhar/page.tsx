@@ -29,9 +29,9 @@ export default async function CookingPage({ params, searchParams }: PageProps<"/
       <Link href={`/nutricao/receitas/${recipe.id}`} className="-ml-2 mb-1 inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2 text-sm font-medium text-muted hover:text-fg">
         <ArrowLeft className="size-4" /> Sair do modo de preparo
       </Link>
-      <h1 className="num mb-4 text-[26px] font-bold uppercase leading-tight text-fg sm:text-3xl">{recipe.title}</h1>
+      <h1 className="title mb-4 text-[25px] leading-[1.08] sm:text-[26px]">{recipe.title}</h1>
       {!evaluation.allowed && (
-        <div className="mb-4 flex gap-3 rounded-card border border-danger/40 bg-danger/10 p-4" role="alert">
+        <div className="mb-4 flex gap-3 rounded-card border border-danger-line bg-danger-soft p-4" role="alert">
           <ShieldAlert className="mt-0.5 size-5 shrink-0 text-danger" aria-hidden />
           <div>
             <p className="text-sm font-semibold text-fg">Não recomendada para você</p>

@@ -65,7 +65,8 @@ test.describe("iPhone 13 Pro Max", () => {
     });
     expect(head.webAppCapable).toBe("yes");
     expect(head.title).toBe("PROJECT 2027");
-    expect(head.statusBar).toBe("black-translucent");
+    // Fundo branco: o relógio do iPhone fica escuro, sobre a barra branca.
+    expect(head.statusBar).toBe("default");
     expect(head.viewport).toContain("viewport-fit=cover");
     // O zoom com os dedos continua permitido (acessibilidade).
     expect(head.viewport).not.toMatch(/user-scalable=(no|0)|maximum-scale=1(\.0)?(,|$)/);

@@ -2,51 +2,93 @@
 
 /*
  * PROJECT 2027 — sistema visual
- * Preto real + grafite, linhas finas, azul elétrico como única cor de destaque.
- * Números em Barlow Condensed (tabulares), texto em Barlow.
+ * Fundo branco, detalhes em azul e verde (o coração e o pulso da marca), dourado só para os pontos.
+ * Times New Roman em tudo.
  */
 
-@theme inline {
-  --font-sans: var(--font-barlow), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-barlow-condensed), var(--font-barlow), ui-sans-serif, sans-serif;
+/*
+ * A fonte: usa a Times New Roman do próprio aparelho (iPhone, Mac e Windows). O Android não a tem e
+ * trocaria o nome por outra serifada, mais larga; nele o navegador baixa a Tinos, livre e com as mesmas
+ * medidas. Os arquivos ficam em public/fonts/ (licença ao lado).
+ */
+@font-face {
+  font-family: "P27 Times";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src:
+    local("Times New Roman"),
+    local("TimesNewRomanPSMT"),
+    url("/fonts/tinos-5.3.1-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "P27 Times";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src:
+    local("Times New Roman Italic"),
+    local("TimesNewRomanPS-ItalicMT"),
+    url("/fonts/tinos-5.3.1-400-italic.woff2") format("woff2");
+}
+@font-face {
+  font-family: "P27 Times";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src:
+    local("Times New Roman Bold"),
+    local("TimesNewRomanPS-BoldMT"),
+    url("/fonts/tinos-5.3.1-700.woff2") format("woff2");
 }
 
 @theme {
-  --color-bg: #000000;
-  --color-surface: #0b0c0e;
-  --color-surface-2: #131417;
-  --color-surface-3: #1b1d21;
-  --color-surface-4: #24262b;
-  --color-line: rgb(255 255 255 / 0.07);
-  --color-line-strong: rgb(255 255 255 / 0.13);
+  --font-sans: "P27 Times", "Times New Roman", Times, serif;
+  --font-display: var(--font-sans);
+  --font-mono: var(--font-sans);
 
-  --color-fg: #f4f5f7;
-  --color-muted: #9ba1ab;
-  /* Contraste AA (≥ 4,5:1) sobre o fundo e as superfícies escuras. */
-  --color-dim: #858b95;
+  --color-bg: #ffffff;
+  --color-surface: #ffffff;
+  --color-surface-2: #f3f8fe;
+  --color-surface-3: #e6effb;
+  --color-surface-4: #d2e0f3;
+  --color-line: rgb(15 70 150 / 0.15);
+  --color-line-strong: rgb(15 70 150 / 0.3);
 
-  /* Identidade: esmeralda → turquesa. O acento sólido mantém contraste com texto branco. */
-  /* #08808a: texto branco sobre o destaque com contraste AA (4,7:1). */
-  --color-accent: #08808a;
-  --color-accent-bright: #40e0d0;
-  --color-accent-deep: #076d74;
-  --color-accent-soft: rgb(20 190 200 / 0.13);
-  --color-accent-line: rgb(20 190 200 / 0.36);
-  --color-emerald: #10b981;
+  /* Textos com contraste AA (≥ 4,5:1) sobre o fundo e todas as superfícies. */
+  --color-fg: #0a1f3d;
+  --color-muted: #42536b;
+  --color-dim: #52637a;
 
-  --color-cyan: #2ad1f4;
-  --color-ok: #34d27b;
-  --color-ok-soft: rgb(52 210 123 / 0.14);
-  --color-warn: #ffb224;
-  --color-warn-soft: rgb(255 178 36 / 0.14);
-  --color-danger: #ff5a5f;
-  --color-danger-soft: rgb(255 90 95 / 0.14);
+  /* Azul da marca. Texto branco sobre ele: 6,1:1. `bright` é o azul para textos e links. */
+  --color-accent: #0f5bd0;
+  --color-accent-bright: #0b4bb0;
+  --color-accent-deep: #083a8a;
+  --color-accent-soft: rgb(15 91 208 / 0.09);
+  --color-accent-line: rgb(15 91 208 / 0.32);
+  /* Verde do pulso, para traços e preenchimentos. Para texto, use `ok`. */
+  --color-leaf: #12a150;
+  --color-leaf-soft: rgb(18 161 80 / 0.1);
+  --color-leaf-line: rgb(18 161 80 / 0.34);
+  --color-cyan: #1583a8;
 
-  --color-gold: #f2c14e;
-  --color-silver: #c8d0da;
-  --color-bronze: #d08a58;
+  --color-ok: #0a7238;
+  --color-ok-soft: rgb(18 161 80 / 0.13);
+  --color-warn: #8a4b00;
+  --color-warn-soft: rgb(224 150 20 / 0.15);
+  --color-warn-line: rgb(199 119 0 / 0.42);
+  --color-danger: #b3201b;
+  --color-danger-soft: rgb(217 45 32 / 0.08);
+  --color-danger-line: rgb(217 45 32 / 0.34);
 
-  --radius-card: 1.375rem;
+  /* Dourado: pontos, ranking e conquistas. */
+  --color-gold: #7d5200;
+  --color-gold-soft: rgb(224 165 38 / 0.14);
+  --color-gold-line: rgb(190 130 10 / 0.42);
+  --color-silver: #52637a;
+  --color-bronze: #85491f;
+
+  --radius-card: 1.25rem;
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 
@@ -62,99 +104,157 @@
 }
 
 /*
- * Tema claro: as mesmas variáveis com outra paleta (contraste AA nos textos). Vale com a escolha
- * "Claro" (data-theme="claro") ou "Automático" quando o aparelho está no modo claro.
+ * Tema escuro: as mesmas variáveis em azul-noite (contraste AA nos textos). Vale com a escolha
+ * "Escuro" (data-theme="escuro") ou "Automático" quando o aparelho está no modo escuro.
  */
 @layer base {
-  /* Gráficos: três séries validadas (luminosidade, daltonismo e contraste) sobre o cartão de cada tema. */
+  /* Gráficos: azul, verde e dourado, validados (luminosidade, daltonismo e contraste) em cada tema. */
   :root {
-    --chart-1: #18aab4;
-    --chart-2: #e76624;
-    --chart-3: #9a7cf2;
-    --chart-off: #3a3f47;
-    --chart-grid: #1d1f23;
-    --chart-axis: #34373d;
-    --chart-band: rgb(24 170 180 / 0.1);
+    --chart-1: #1b66d9;
+    --chart-2: #159a4f;
+    --chart-3: #8a5a00;
+    --chart-off: #bccbdf;
+    --chart-grid: #e6eef8;
+    --chart-axis: #bccbdf;
+    --chart-band: rgb(27 102 217 / 0.1);
+    /* Pulso do coração e contorno que o separa do azul. */
+    --mark-pulse: #16a34a;
+    /* Contorno do pulso no símbolo dourado: a cor do fundo dourado-claro, sem transparência. */
+    --mark-gold-halo: #fbf3e0;
+    /* Cor que a pessoa escolhe para cada ficha de treino. */
+    --plan-blue: #1b66d9;
+    --plan-cyan: #1583a8;
+    --plan-green: #159a4f;
+    --plan-amber: #b87a00;
+    --plan-violet: #6f5fd3;
+    --plan-rose: #cf3f66;
+    /* Calendário de constância: um tom de azul, do mais claro ao mais forte. */
+    --heat-1: #cfe0f8;
+    --heat-2: #96bbf0;
+    --heat-3: #4d88e0;
+    --heat-4: #0b4bb0;
+    --shadow-float: 0 18px 44px -20px rgb(10 40 90 / 0.45), 0 2px 8px rgb(10 40 90 / 0.08);
+    --shadow-card: 0 1px 2px rgb(15 60 130 / 0.05), 0 10px 28px -22px rgb(15 60 130 / 0.45);
   }
-  :root[data-theme="claro"] {
-    color-scheme: light;
-    --chart-1: #00939e;
-    --chart-2: #c8501a;
-    --chart-3: #7a55dd;
-    --chart-off: #c3ccd5;
-    --chart-grid: #e6eaee;
-    --chart-axis: #c3ccd5;
-    --chart-band: rgb(0 147 158 / 0.1);
-    --color-bg: #f4f6f8;
-    --color-surface: #ffffff;
-    --color-surface-2: #eff2f5;
-    --color-surface-3: #e4e9ee;
-    --color-surface-4: #d5dce3;
-    --color-line: rgb(15 23 42 / 0.09);
-    --color-line-strong: rgb(15 23 42 / 0.17);
-    --color-fg: #0e1726;
-    --color-muted: #475263;
-    --color-dim: #5b6676;
-    --color-accent: #08808a;
-    --color-accent-bright: #0a6b74;
-    --color-accent-deep: #065a61;
-    --color-accent-soft: rgb(8 128 138 / 0.1);
-    --color-accent-line: rgb(8 128 138 / 0.32);
-    --color-emerald: #0b9467;
-    --color-cyan: #0b84a5;
-    --color-ok: #15803d;
-    --color-ok-soft: rgb(21 128 61 / 0.12);
-    --color-warn: #a35207;
-    --color-warn-soft: rgb(180 83 9 / 0.12);
-    --color-danger: #c81e1e;
-    --color-danger-soft: rgb(200 30 30 / 0.1);
-    --color-gold: #946000;
-    --color-silver: #5b6676;
-    --color-bronze: #8f5229;
+  :root[data-theme="escuro"] {
+    color-scheme: dark;
+    --chart-1: #4b8df5;
+    --chart-2: #1f8f52;
+    --chart-3: #c9921f;
+    --chart-off: #3a5378;
+    --chart-grid: #1a2c4a;
+    --chart-axis: #35507a;
+    --chart-band: rgb(75 141 245 / 0.14);
+    --mark-pulse: #22c55e;
+    --mark-gold-halo: #282b2a;
+    --plan-blue: #4b8df5;
+    --plan-cyan: #45b4da;
+    --plan-green: #35b56c;
+    --plan-amber: #e0a63a;
+    --plan-violet: #9a8cf0;
+    --plan-rose: #f0708f;
+    --heat-1: #1c3a6b;
+    --heat-2: #2a5cab;
+    --heat-3: #4b8df5;
+    --heat-4: #a9cbff;
+    --shadow-float: 0 20px 60px -20px rgb(0 0 0 / 0.85);
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35);
+    --color-bg: #071224;
+    --color-surface: #0c1a30;
+    --color-surface-2: #12233f;
+    --color-surface-3: #1a2e4f;
+    --color-surface-4: #243b61;
+    --color-line: rgb(148 184 240 / 0.15);
+    --color-line-strong: rgb(148 184 240 / 0.28);
+    --color-fg: #f2f6fc;
+    --color-muted: #a9b8ce;
+    --color-dim: #98a9c2;
+    --color-accent: #1f66d9;
+    --color-accent-bright: #8dbbff;
+    --color-accent-deep: #1750ad;
+    --color-accent-soft: rgb(75 141 245 / 0.18);
+    --color-accent-line: rgb(110 165 250 / 0.42);
+    --color-leaf: #2fc873;
+    --color-leaf-soft: rgb(47 200 115 / 0.15);
+    --color-leaf-line: rgb(47 200 115 / 0.38);
+    --color-cyan: #5cc4ea;
+    --color-ok: #4fd888;
+    --color-ok-soft: rgb(52 210 123 / 0.16);
+    --color-warn: #ffbe4d;
+    --color-warn-soft: rgb(255 178 36 / 0.15);
+    --color-warn-line: rgb(255 178 36 / 0.42);
+    --color-danger: #ff8a85;
+    --color-danger-soft: rgb(255 90 95 / 0.16);
+    --color-danger-line: rgb(255 90 95 / 0.42);
+    --color-gold: #f2c14e;
+    --color-gold-soft: rgb(242 193 78 / 0.14);
+    --color-gold-line: rgb(242 193 78 / 0.42);
+    --color-silver: #c8d0da;
+    --color-bronze: #e0a273;
   }
-  @media (prefers-color-scheme: light) {
+  @media (prefers-color-scheme: dark) {
     :root[data-theme="auto"] {
-      color-scheme: light;
-      --chart-1: #00939e;
-      --chart-2: #c8501a;
-      --chart-3: #7a55dd;
-      --chart-off: #c3ccd5;
-      --chart-grid: #e6eaee;
-      --chart-axis: #c3ccd5;
-      --chart-band: rgb(0 147 158 / 0.1);
-      --color-bg: #f4f6f8;
-      --color-surface: #ffffff;
-      --color-surface-2: #eff2f5;
-      --color-surface-3: #e4e9ee;
-      --color-surface-4: #d5dce3;
-      --color-line: rgb(15 23 42 / 0.09);
-      --color-line-strong: rgb(15 23 42 / 0.17);
-      --color-fg: #0e1726;
-      --color-muted: #475263;
-      --color-dim: #5b6676;
-      --color-accent: #08808a;
-      --color-accent-bright: #0a6b74;
-      --color-accent-deep: #065a61;
-      --color-accent-soft: rgb(8 128 138 / 0.1);
-      --color-accent-line: rgb(8 128 138 / 0.32);
-      --color-emerald: #0b9467;
-      --color-cyan: #0b84a5;
-      --color-ok: #15803d;
-      --color-ok-soft: rgb(21 128 61 / 0.12);
-      --color-warn: #a35207;
-      --color-warn-soft: rgb(180 83 9 / 0.12);
-      --color-danger: #c81e1e;
-      --color-danger-soft: rgb(200 30 30 / 0.1);
-      --color-gold: #946000;
-      --color-silver: #5b6676;
-      --color-bronze: #8f5229;
+      color-scheme: dark;
+      --chart-1: #4b8df5;
+      --chart-2: #1f8f52;
+      --chart-3: #c9921f;
+      --chart-off: #3a5378;
+      --chart-grid: #1a2c4a;
+      --chart-axis: #35507a;
+      --chart-band: rgb(75 141 245 / 0.14);
+      --mark-pulse: #22c55e;
+      --mark-gold-halo: #282b2a;
+      --plan-blue: #4b8df5;
+      --plan-cyan: #45b4da;
+      --plan-green: #35b56c;
+      --plan-amber: #e0a63a;
+      --plan-violet: #9a8cf0;
+      --plan-rose: #f0708f;
+      --heat-1: #1c3a6b;
+      --heat-2: #2a5cab;
+      --heat-3: #4b8df5;
+      --heat-4: #a9cbff;
+      --shadow-float: 0 20px 60px -20px rgb(0 0 0 / 0.85);
+      --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35);
+      --color-bg: #071224;
+      --color-surface: #0c1a30;
+      --color-surface-2: #12233f;
+      --color-surface-3: #1a2e4f;
+      --color-surface-4: #243b61;
+      --color-line: rgb(148 184 240 / 0.15);
+      --color-line-strong: rgb(148 184 240 / 0.28);
+      --color-fg: #f2f6fc;
+      --color-muted: #a9b8ce;
+      --color-dim: #98a9c2;
+      --color-accent: #1f66d9;
+      --color-accent-bright: #8dbbff;
+      --color-accent-deep: #1750ad;
+      --color-accent-soft: rgb(75 141 245 / 0.18);
+      --color-accent-line: rgb(110 165 250 / 0.42);
+      --color-leaf: #2fc873;
+      --color-leaf-soft: rgb(47 200 115 / 0.15);
+      --color-leaf-line: rgb(47 200 115 / 0.38);
+      --color-cyan: #5cc4ea;
+      --color-ok: #4fd888;
+      --color-ok-soft: rgb(52 210 123 / 0.16);
+      --color-warn: #ffbe4d;
+      --color-warn-soft: rgb(255 178 36 / 0.15);
+      --color-warn-line: rgb(255 178 36 / 0.42);
+      --color-danger: #ff8a85;
+      --color-danger-soft: rgb(255 90 95 / 0.16);
+      --color-danger-line: rgb(255 90 95 / 0.42);
+      --color-gold: #f2c14e;
+      --color-gold-soft: rgb(242 193 78 / 0.14);
+      --color-gold-line: rgb(242 193 78 / 0.42);
+      --color-silver: #c8d0da;
+      --color-bronze: #e0a273;
     }
   }
 }
 
 @layer base {
   html {
-    color-scheme: dark;
+    color-scheme: light;
     background: var(--color-bg);
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
@@ -165,13 +265,17 @@
     background: var(--color-bg);
     color: var(--color-fg);
     font-family: var(--font-sans);
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
+    /*
+     * A Times tem letras minúsculas baixas: num mesmo tamanho, o texto parece menor do que em outras
+     * fontes. O ajuste iguala a altura do "x" e mantém os tamanhos pequenos confortáveis de ler.
+     * Títulos e números (num) ficam no tamanho nominal.
+     */
+    font-size-adjust: 0.49;
     text-rendering: optimizeLegibility;
   }
 
   ::selection {
-    background: rgb(20 190 200 / 0.35);
+    background: var(--color-accent);
     color: #fff;
   }
 
@@ -189,12 +293,7 @@
 
   input[type="date"]::-webkit-calendar-picker-indicator,
   input[type="time"]::-webkit-calendar-picker-indicator {
-    filter: invert(0.7);
     cursor: pointer;
-  }
-  :root[data-theme="claro"] input[type="date"]::-webkit-calendar-picker-indicator,
-  :root[data-theme="claro"] input[type="time"]::-webkit-calendar-picker-indicator {
-    filter: none;
   }
 
   input[type="number"]::-webkit-inner-spin-button,
@@ -222,19 +321,34 @@
   }
 }
 
+/* Rótulo de seção: versaletes azuis. */
 @utility label-caps {
   font-size: 0.6875rem;
   line-height: 1rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
+  font-weight: 700;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
-  color: var(--color-muted);
+  color: var(--color-accent-bright);
 }
 
+/* Números e títulos: algarismos da mesma largura, no tamanho nominal. */
 @utility num {
-  font-family: var(--font-display);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
+  font-variant-numeric: lining-nums tabular-nums;
+  font-size-adjust: none;
+}
+
+/* Título de tela, de cartão e de folha. */
+@utility title {
+  font-weight: 700;
+  font-size-adjust: none;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+  color: var(--color-fg);
+}
+
+/* Preenchimento azul dos botões principais. */
+@utility bg-brand {
+  background-image: linear-gradient(135deg, #1a6ae6 0%, #0c50be 100%);
 }
 
 @utility hairline {
@@ -282,25 +396,61 @@
   border-radius: 0.75rem;
 }
 
-/* Brilho superior discreto nos cartões, como uma lente sobre o grafite. */
+/* Cartões: brancos, com contorno azul-claro e uma sombra quase imperceptível. */
 @utility card-sheen {
-  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.035), rgb(255 255 255 / 0) 42%);
+  box-shadow: var(--shadow-card);
 }
 
-/* Fundo do app: preto com um halo esmeralda/turquesa muito sutil no topo. */
-@utility app-backdrop {
-  background:
-    radial-gradient(700px 380px at 35% -220px, rgb(16 185 129 / 0.10), transparent 70%),
-    radial-gradient(700px 380px at 70% -240px, rgb(34 211 238 / 0.09), transparent 70%),
-    var(--color-bg);
+/* Sombra do que flutua sobre a tela (cronômetro, barra de confirmação, campo de conversa). */
+@utility shadow-float {
+  box-shadow: var(--shadow-float);
 }
 
-/* Gradiente da marca para textos de destaque (ex.: "2027" no logotipo). */
+/* Fundo de destaque: do azul ao verde, bem claros. */
+@utility tint-brand {
+  background-image: linear-gradient(130deg, var(--color-accent-soft), var(--color-leaf-soft));
+}
+
+/* Destaque da marca em textos (ex.: "2027" no logotipo). */
 @utility text-brand {
-  background-image: linear-gradient(120deg, #2bd49b 0%, #40e0d0 50%, #45e3f7 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--color-ok);
+}
+
+/*
+ * Faixa atrás do relógio e da bateria no iPhone. No app instalado antes desta versão, o iOS desenha essa
+ * barra em branco por cima da tela: sem a faixa, ela sumiria no fundo branco. Nas instalações novas (e
+ * nos outros aparelhos) a área segura do topo é zero e a faixa não aparece.
+ */
+@utility status-band {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 45;
+  height: env(safe-area-inset-top);
+  background: var(--color-accent-deep);
+  pointer-events: none;
+}
+
+/* Eletrocardiograma do alto das telas: os dois traços se desenham uma vez e param. */
+@keyframes ecg-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.ecg-line {
+  stroke-dasharray: 1;
+  animation: ecg-draw 1.5s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+.ecg-line + .ecg-line {
+  animation-delay: 0.25s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ecg-line {
+    animation: none;
+    stroke-dasharray: none;
+  }
 }
 
 /*
@@ -464,15 +614,6 @@
 }
 
 /* Celular flutuando de leve e notificações de exemplo surgindo em sequência. */
-@keyframes float-y {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-10px);
-  }
-}
 @keyframes toast-in {
   from {
     opacity: 0;
@@ -494,9 +635,6 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .float-y {
-    animation: float-y 7s ease-in-out infinite;
-  }
   .toast-in {
     animation: toast-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
@@ -510,14 +648,14 @@
   position: relative;
   border-radius: 46px;
   padding: 10px;
-  background: linear-gradient(160deg, #2a2d33, #0d0e10 55%, #1b1d21);
+  background: linear-gradient(160deg, #24406e, #0a1f3d 55%, #14305a);
   box-shadow:
-    0 0 0 1px rgb(255 255 255 / 0.08) inset,
-    0 50px 120px -50px rgb(16 185 170 / 0.55),
-    0 30px 60px -30px rgb(0 0 0 / 0.9);
+    0 0 0 1px rgb(255 255 255 / 0.14) inset,
+    0 50px 110px -50px rgb(15 91 208 / 0.5),
+    0 26px 50px -32px rgb(10 31 61 / 0.55);
 }
 .phone-frame > .phone-screen {
   overflow: hidden;
   border-radius: 37px;
-  background: #000;
+  background: #fff;
 }

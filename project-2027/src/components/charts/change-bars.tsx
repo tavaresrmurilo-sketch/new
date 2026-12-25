@@ -28,7 +28,7 @@ export function ChangeBars({ items }: { items: ChangeBar[] }) {
                 style={{
                   left: `${i.percent > 0 ? zero : zero + (i.percent / (left + right)) * 100}%`,
                   width: `${(Math.abs(i.percent) / (left + right)) * 100}%`,
-                  background: i.percent > 0 ? CHART.series[0] : CHART.series[1],
+                  background: i.percent > 0 ? CHART.series[0] : CHART.down,
                 }}
               />
             )}

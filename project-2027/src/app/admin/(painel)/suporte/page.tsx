@@ -18,7 +18,7 @@ function Chip({ href, active, children }: { href: string; active: boolean; child
     <Link
       href={href}
       aria-current={active ? "true" : undefined}
-      className={cn("inline-flex h-8 shrink-0 items-center rounded-full px-3.5 text-[13px] font-semibold", active ? "bg-fg text-bg" : "bg-surface-3 text-muted hover:text-fg")}
+      className={cn("inline-flex h-8 shrink-0 items-center rounded-full px-3.5 text-[13px] font-semibold", active ? "bg-accent text-white" : "bg-surface-3 text-muted hover:text-fg")}
     >
       {children}
     </Link>

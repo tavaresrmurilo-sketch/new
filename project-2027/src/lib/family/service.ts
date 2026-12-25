@@ -72,7 +72,7 @@ export async function isMinorAccount(userId: string): Promise<boolean> {
 export async function familyGate(userId: string, feature: FamilyFeature): Promise<{ ok: true } | { ok: false; error: string }> {
   const minor = await isMinorAccount(userId);
   if (!minor) return { ok: true };
-  const controls = feature === "indicacoes" ? PROTECTIVE_DEFAULTS : await controlsFor(userId);
+  const controls = feature === "indicacoes" || feature === "ranking" ? PROTECTIVE_DEFAULTS : await controlsFor(userId);
   return featureAllowed(minor, controls, feature) ? { ok: true } : { ok: false, error: BLOCKED_MESSAGE[feature] };
 }
 

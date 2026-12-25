@@ -42,7 +42,7 @@ export function TaskCheckbox({ task, today, children }: { task: TaskLite; today:
         className={cn(
           // A área de toque vai além da caixinha (44 px), sem mudar o visual.
           "relative mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-lg border-2 transition-colors before:absolute before:-inset-2.5 before:content-['']",
-          completed ? "border-accent bg-accent text-white" : task.priority === 1 ? "border-warn/70 hover:border-warn" : "border-line-strong hover:border-accent",
+          completed ? "border-accent bg-accent text-white" : task.priority === 1 ? "border-warn-line hover:border-warn" : "border-line-strong hover:border-accent",
         )}
       >
         {completed && <Check className="check-pop size-3.5" strokeWidth={3} />}

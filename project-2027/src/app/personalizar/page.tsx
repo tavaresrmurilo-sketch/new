@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { LogoMark, Wordmark } from "@/components/shell/logo";
+import { BrandRow } from "@/components/shell/brand-row";
 import { getProfile, needsOnboarding, requireUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { habits, users, workoutPlans } from "@/lib/db/schema";
@@ -29,12 +29,9 @@ export default async function PersonalizePage() {
     db.select({ one }).from(habits).where(eq(habits.userId, user.id)).limit(1),
   ]);
   return (
-    <main className="app-backdrop min-h-dvh px-5 pt-[calc(1.5rem+env(safe-area-inset-top))] sm:px-8">
+    <main className="bg-bg min-h-dvh px-5 pt-[calc(1.5rem+env(safe-area-inset-top))] sm:px-8">
       <div className="mx-auto max-w-xl">
-        <div className="mb-5 flex items-center gap-3">
-          <LogoMark className="size-10" />
-          <Wordmark className="text-[22px]" />
-        </div>
+        <BrandRow id="personalizar" className="mb-5" />
         <OnboardingWizard
           account={{
             name: user.name,

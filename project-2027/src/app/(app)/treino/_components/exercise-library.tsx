@@ -37,7 +37,7 @@ const categoryLabel = (c: string) => CATEGORY_LABEL[c as keyof typeof CATEGORY_L
 
 function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" onClick={onClick} aria-pressed={active} className={cn("h-9 shrink-0 rounded-full px-4 text-[13px] font-semibold transition-colors", active ? "bg-fg text-bg" : "bg-surface-3 text-muted hover:text-fg")}>
+    <button type="button" onClick={onClick} aria-pressed={active} className={cn("h-9 shrink-0 rounded-full px-4 text-[13px] font-semibold transition-colors", active ? "bg-accent text-white" : "bg-surface-3 text-muted hover:text-fg")}>
       {children}
     </button>
   );

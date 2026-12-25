@@ -37,7 +37,7 @@ function TemplatePicker({ recommended, compact = false }: { recommended: Templat
   return (
     <div className={compact ? "" : "mt-2"}>
       <div className="rounded-[var(--radius-card)] border border-accent/30 bg-accent-soft p-4">
-        <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-accent-bright">
+        <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.07em] text-accent-bright">
           <Sparkles className="size-3.5" aria-hidden /> Recomendado para você
         </p>
         <p className="mt-2 font-semibold text-fg">{recommended.name}</p>

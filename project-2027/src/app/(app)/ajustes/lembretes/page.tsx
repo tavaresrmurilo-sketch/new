@@ -39,7 +39,7 @@ export default async function TodayRemindersPage() {
       <PageHeader eyebrow="Notificações" title="Lembretes de hoje" subtitle="Ajuste só o dia de hoje: adie ou pule um lembrete. Os horários de sempre ficam em Ajustes › Notificações." />
 
       {devices === 0 && (
-        <div className="mb-4 flex items-start gap-3 rounded-card border border-warn/30 bg-warn/10 p-4">
+        <div className="mb-4 flex items-start gap-3 rounded-card border border-warn-line bg-warn-soft p-4">
           <BellOff className="mt-0.5 size-5 shrink-0 text-warn" aria-hidden />
           <p className="text-sm text-fg">
             Nenhum aparelho com notificações ativas nesta conta: os lembretes abaixo não vão chegar.{" "}

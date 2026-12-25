@@ -36,7 +36,7 @@ export function ShareLinkCreator({ disabled }: { disabled: boolean }) {
 
   if (url) {
     return (
-      <div className="rounded-2xl border border-accent/40 bg-accent/10 p-4">
+      <div className="rounded-2xl border border-accent/40 bg-accent-soft p-4">
         <p className="text-sm font-semibold text-fg">Link pronto</p>
         <p className="mt-1 text-xs leading-relaxed text-muted">Ele aparece só agora. Envie ao profissional por um canal privado: quem tiver o link pode editar suas fichas até a validade.</p>
         <input

@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, gte, lte } from "drizzle-orm";
 import { openRows } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
+import { batchedByRange } from "./batch";
 import { goals, journalEntries, personalRecords } from "@/lib/db/schema";
 
 /*
@@ -22,11 +23,19 @@ export async function getJournal(userId: string, limit = 100) {
   return openRows(userId, rows);
 }
 
+const journalByRange = batchedByRange(
+  async (userId: string, start: string, end: string) =>
+    openRows(
+      userId,
+      await db
+        .select()
+        .from(journalEntries)
+        .where(and(eq(journalEntries.userId, userId), gte(journalEntries.date, start), lte(journalEntries.date, end)))
+        .orderBy(asc(journalEntries.date)),
+    ),
+  (row) => row.date,
+);
+
 export async function getJournalBetween(userId: string, start: string, end: string) {
-  const rows = await db
-    .select()
-    .from(journalEntries)
-    .where(and(eq(journalEntries.userId, userId), gte(journalEntries.date, start), lte(journalEntries.date, end)))
-    .orderBy(asc(journalEntries.date));
-  return openRows(userId, rows);
+  return journalByRange(userId, start, end);
 }

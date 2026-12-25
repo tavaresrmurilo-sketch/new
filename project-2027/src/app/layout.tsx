@@ -1,20 +1,19 @@
 import type { Metadata, Viewport } from "next";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { preload } from "react-dom";
 import { Toaster } from "sonner";
 import { appUrl } from "@/lib/env";
-import { parseTheme, THEME_COOKIE } from "@/lib/theme";
+import { parseTheme, THEME_COLOR, THEME_COOKIE, type ThemeChoice } from "@/lib/theme";
 import { MotionProvider } from "@/components/motion-provider";
 import { OfflineBanner } from "@/components/shell/offline-banner";
 import { ServiceWorkerRegister } from "@/components/shell/sw-register";
-import { barlow, barlowCondensed } from "./fonts";
 import "./globals.css";
 
-export const metadata: Metadata = {
+const metadata: Metadata = {
   metadataBase: new URL(appUrl() ?? "http://localhost:3000"),
   title: { default: "PROJECT 2027", template: "%s · PROJECT 2027" },
   description: "Plataforma de saúde, alimentação, atividade física e hábitos saudáveis: planejamento de refeições, treinos para todos os níveis, lembretes inteligentes e acompanhamento da sua evolução.",
   applicationName: "PROJECT 2027",
-  appleWebApp: { capable: true, title: "PROJECT 2027", statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
   robots: { index: false, follow: false },
   icons: {
@@ -27,22 +26,27 @@ export const metadata: Metadata = {
   },
 };
 
-const DARK = "#000000";
-const LIGHT = "#f4f6f8";
+async function currentTheme(): Promise<ThemeChoice> {
+  return parseTheme((await cookies()).get(THEME_COOKIE)?.value);
+}
+
+/** No iPhone, a barra do relógio acompanha a aparência: texto escuro sobre branco ou claro sobre o azul-noite. */
+export async function generateMetadata(): Promise<Metadata> {
+  const theme = await currentTheme();
+  return { ...metadata, appleWebApp: { capable: true, title: "PROJECT 2027", statusBarStyle: theme === "escuro" ? "black-translucent" : "default" } };
+}
 
 /** Cor da barra do navegador conforme a aparência escolhida (Ajustes › Aparência). */
 export async function generateViewport(): Promise<Viewport> {
-  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
+  const theme = await currentTheme();
   return {
     themeColor:
       theme === "auto"
         ? [
-            { media: "(prefers-color-scheme: light)", color: LIGHT },
-            { media: "(prefers-color-scheme: dark)", color: DARK },
+            { media: "(prefers-color-scheme: light)", color: THEME_COLOR.claro },
+            { media: "(prefers-color-scheme: dark)", color: THEME_COLOR.escuro },
           ]
-        : theme === "claro"
-          ? LIGHT
-          : DARK,
+        : THEME_COLOR[theme],
     colorScheme: theme === "auto" ? "light dark" : theme === "claro" ? "light" : "dark",
     width: "device-width",
     initialScale: 1,
@@ -53,10 +57,15 @@ export async function generateViewport(): Promise<Viewport> {
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
+  const theme = await currentTheme();
+  // O Android não tem a Times New Roman: busca logo a equivalente, para o texto não trocar de letra na tela.
+  if (/Android/i.test((await headers()).get("user-agent") ?? "")) {
+    for (const weight of [400, 700]) preload(`/fonts/tinos-5.3.1-${weight}.woff2`, { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
+  }
   return (
-    <html lang="pt-BR" data-theme={theme} className={`${barlow.variable} ${barlowCondensed.variable}`}>
+    <html lang="pt-BR" data-theme={theme}>
       <body>
+        <div className="status-band" aria-hidden />
         <MotionProvider>
           <OfflineBanner />
           {children}
@@ -67,7 +76,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           offset={16}
           toastOptions={{
             classNames: {
-              toast: "!bg-surface-2 !border !border-line-strong !text-fg !rounded-2xl !font-sans",
+              toast: "!bg-surface !border !border-line-strong !text-fg !rounded-2xl !font-sans !shadow-float",
               description: "!text-muted",
             },
           }}

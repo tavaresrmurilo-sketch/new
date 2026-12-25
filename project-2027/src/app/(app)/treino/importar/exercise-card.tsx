@@ -57,14 +57,14 @@ export function ExerciseCard({
   const { key, name } = exercise;
   const pending = isPending(situation);
   const doubts = situation.kind === "duvida" || situation.kind === "repetido" ? situation.doubts : [];
-  const doubtful = (field: Field) => doubts.some((d) => d.field === field) && "border-warn/60 bg-warn-soft";
+  const doubtful = (field: Field) => doubts.some((d) => d.field === field) && "border-warn-line bg-warn-soft";
   const match = useMemo(() => (open && name.trim().length >= 3 ? matchExercise(name, library) : null), [open, name, library]);
   const known = name.trim().length < 3 ? "" : match ? `Com demonstração (${match.name})` : "Exercício novo, com o nome da sua ficha";
   const label = name.trim() || `exercício ${index + 1}`;
   const change = (patch: Partial<DraftExercise>, field?: Field) => actions.change(key, patch, field);
 
   return (
-    <li id={`exercicio-${key}`} className={cn("scroll-mt-24 rounded-2xl border bg-surface-2/60", pending ? "border-warn/40" : "border-line")}>
+    <li id={`exercicio-${key}`} className={cn("scroll-mt-24 rounded-2xl border bg-surface-2/60", pending ? "border-warn-line" : "border-line")}>
       <button type="button" aria-expanded={open} onClick={() => actions.toggle(key, !open)} className="flex w-full items-start gap-2.5 rounded-2xl p-3 text-left hover:bg-surface-3/50">
         <span className="num mt-0.5 w-6 shrink-0 text-center text-sm font-bold text-muted">{index + 1}</span>
         <span className="min-w-0 flex-1">

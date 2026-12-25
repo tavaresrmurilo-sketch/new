@@ -22,16 +22,16 @@ export function ActiveSessionNotice({ session, today, timeZone, nowMs: now, comp
       href={`/treino/sessao/${session.id}`}
       className={cn(
         "group flex items-center justify-between gap-3 rounded-[var(--radius-card)] border px-4 py-3.5 transition-colors",
-        reason ? "border-warn/40 bg-warn/10 hover:bg-warn/15" : "border-accent-line bg-accent-soft hover:bg-accent/20",
+        reason ? "border-warn-line bg-warn-soft hover:bg-warn/15" : "border-accent-line bg-accent-soft hover:bg-accent/16",
         compact ? "" : "sm:px-5 sm:py-4",
       )}
     >
       <span className="flex min-w-0 items-center gap-3">
-        <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-2xl", reason ? "bg-warn/20 text-warn" : "bg-accent text-white")} aria-hidden>
+        <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-2xl", reason ? "bg-warn-soft text-warn" : "bg-accent text-white")} aria-hidden>
           {reason ? <AlarmClockOff className="size-5" /> : <Dumbbell className="size-5" />}
         </span>
         <span className="min-w-0">
-          <span className={cn("block text-[11px] font-semibold uppercase tracking-[0.14em]", reason ? "text-warn" : "text-accent-bright")}>
+          <span className={cn("block text-[11px] font-semibold uppercase tracking-[0.07em]", reason ? "text-warn" : "text-accent-bright")}>
             {reason ? "Treino esquecido em andamento?" : "Treino em andamento"}
           </span>
           <span className="mt-0.5 block truncate text-[15px] font-semibold text-fg">{session.planName}</span>

@@ -17,7 +17,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="Política de Privacidade"
-      updated="22 de dezembro de 2026"
+      updated="25 de dezembro de 2026"
       intro={
         <p>
           Esta política explica quais dados o PROJECT 2027 coleta, para que eles servem, com quem são compartilhados e como você controla tudo isso, em linha com a Lei
@@ -72,6 +72,12 @@ export default function PrivacyPage() {
             cadastro.
           </li>
           <li>
+            <strong>Pontos e ranking:</strong> os pontos de cada dia, calculados no servidor a partir dos registros que você já faz (treino ou descanso, água, refeições,
+            hábitos, tarefas, sono e check-in). Eles medem organização e constância: peso, medidas, cargas, calorias e as suas respostas não entram na conta. Os pontos são
+            só seus. O ranking é opcional e só para maiores de 18 anos: quem escolhe participar aparece com um apelido sorteado pelo app, a posição e o total de pontos,
+            nunca com nome, foto, e-mail, idade ou registros, e pode sair quando quiser.
+          </li>
+          <li>
             <strong>Origem do cadastro:</strong> só a categoria do canal por onde você chegou (por exemplo, Google, Instagram, WhatsApp ou indicação), sem o endereço
             completo da página de origem. Serve para sabermos quais canais trazem novas pessoas.
           </li>
@@ -82,6 +88,7 @@ export default function PrivacyPage() {
         <ul>
           <li>Montar seu painel, planos de treino, sugestões de refeição, lista de compras, lembretes e relatórios de evolução.</li>
           <li>Adaptar as recomendações à sua idade, aos seus objetivos e às limitações que você informar.</li>
+          <li>Calcular os seus pontos, níveis e missões e, se você escolher participar, a sua posição no ranking.</li>
           <li>Enviar as notificações que você ativar, nos horários que escolher.</li>
           <li>Proteger contas e o serviço contra acessos indevidos, cadastros automatizados e abusos.</li>
           <li>Medir o uso de forma agregada (dias em que o app foi usado e quais funcionalidades), para melhorar o app e planejar a capacidade.</li>
@@ -99,7 +106,8 @@ export default function PrivacyPage() {
             anos, também pelo responsável). Você pode revogar a qualquer momento apagando a conta.
           </li>
           <li>
-            <strong>Consentimento</strong> (art. 7º, I): assistente de IA com provedor externo, Google Agenda e notificações — todos opcionais e revogáveis em Ajustes.
+            <strong>Consentimento</strong> (art. 7º, I): assistente de IA com provedor externo, Google Agenda, notificações e participação no ranking — todos opcionais e
+            revogáveis quando você quiser.
           </li>
           <li>
             <strong>Legítimo interesse e segurança</strong> (art. 7º, IX): registros de acesso e mecanismos antiabuso, mantidos pelo menor tempo possível.
@@ -112,7 +120,8 @@ export default function PrivacyPage() {
           O PROJECT 2027 é destinado a pessoas a partir de 13 anos. Entre 13 e 17 anos, o cadastro exige a confirmação de que o responsável legal está ciente e de
           acordo; quando o envio de e-mails está ativo, o próprio responsável recebe um link para autorizar — e, se não autorizar, a conta e todos os dados são
           excluídos na hora. Enquanto ele não responde, tudo o que compartilha dados com outras pessoas ou serviços fica desligado. O app aplica regras de proteção: nada de dietas restritivas, contagem de calorias, metas de emagrecimento ou comentários sobre peso e forma do
-          corpo; sono e treinos seguem referências da faixa etária; e o assistente com provedor externo de IA fica indisponível. O tratamento sempre considera o melhor
+          corpo; sono e treinos seguem referências da faixa etária; o assistente com provedor externo de IA fica indisponível; e o ranking de pontos não aceita menores de 18 anos, que
+          acompanham só a própria pontuação. O tratamento sempre considera o melhor
           interesse do adolescente (art. 14 da LGPD) e o Estatuto Digital da Criança e do Adolescente (Lei nº 15.211/2025).
         </p>
         <p>
@@ -246,6 +255,7 @@ export default function PrivacyPage() {
           <li>Links e códigos de acesso enviados por e-mail: apagados 1 dia depois de usados ou vencidos. Registro de e-mails enviados (sem o endereço em texto): até 90 dias.</li>
           <li>Cadastros que exigem confirmação de e-mail e não são confirmados em 7 dias são apagados.</li>
           <li>Painel da família: minutos de uso por dia até 90 dias; histórico da supervisão até 1 ano; vínculos e permissões enquanto as contas existirem. A exclusão pedida pelo responsável acontece 7 dias depois do pedido.</li>
+          <li>Pontos de cada dia: enquanto a conta existir. Participação no ranking (apelido e pontos): até você sair dele, o que apaga a participação na hora.</li>
           <li>Métricas de uso (dias de uso e funcionalidades usadas): até 400 dias. Registro de erros do servidor: 30 dias. Registro de ações, consultas e tentativas recusadas no painel administrativo: 1 ano.</li>
           <li>Durante a apuração de um incidente de segurança ou por obrigação legal, os registros técnicos (erros, envios de e-mail e painel administrativo) podem ser guardados por mais tempo, só para esse fim.</li>
           <li>

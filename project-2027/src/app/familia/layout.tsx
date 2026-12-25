@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: { template: "%s · Painel da família
 export default async function FamilyLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   return (
-    <div className="app-backdrop min-h-dvh">
+    <div className="bg-bg min-h-dvh">
       <header className="sticky top-0 z-30 border-b border-line bg-bg/85 pt-[env(safe-area-inset-top)] backdrop-blur-md">
         <div className="mx-auto flex max-w-[880px] items-center gap-2 px-4 py-3 sm:gap-3 sm:px-6">
           <Link href="/familia" className="flex items-center gap-2.5" aria-label="Painel da família">

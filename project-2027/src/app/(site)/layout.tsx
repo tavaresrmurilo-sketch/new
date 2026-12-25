@@ -8,11 +8,11 @@ export const metadata: Metadata = { robots: { index: true, follow: true } };
 /** Páginas públicas (apresentação, termos e privacidade): sem login. */
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="app-backdrop min-h-dvh">
+    <div className="bg-bg min-h-dvh">
       <header className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 pb-4 pt-[calc(1.25rem+env(safe-area-inset-top))] sm:px-8">
         <Link href="/" className="flex items-center gap-2.5" aria-label="PROJECT 2027 — início">
           <LogoMark className="size-9" id="logo-site" />
-          <Wordmark className="hidden text-[19px] min-[380px]:inline" />
+          <Wordmark className="hidden min-[380px]:inline" />
         </Link>
         <nav className="hidden items-center gap-1 md:flex" aria-label="Seções">
           {[

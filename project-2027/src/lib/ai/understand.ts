@@ -105,7 +105,7 @@ export type GuidanceTopic = "emagrecer" | "massa" | "culpa" | "registrar-comida"
 export type ExerciseFocus = "como" | "serve" | "alternativas" | "seguranca";
 export type ProfileTopic = "objetivos" | "restricoes" | "treino" | "agua" | "eu";
 /** Telas que a pessoa procura pelo nome ("como convido um amigo?", "onde vejo meus pontos?"). */
-export type ScreenKey = "convites" | "conquistas" | "relatorio" | "metas" | "recordes" | "historico" | "fichas" | "receitas" | "lembretes" | "ajustes" | "aparencia" | "plano";
+export type ScreenKey = "convites" | "pontos" | "conquistas" | "relatorio" | "metas" | "recordes" | "historico" | "fichas" | "receitas" | "lembretes" | "ajustes" | "aparencia" | "plano";
 
 /** O que já se sabe da conversa (montado por readThread). */
 export type Thread = {
@@ -896,7 +896,8 @@ const ASKS_HOW =
   /^(?:e )?(?:como (?:que )?(?:eu )?(?:(?:faco|fazer|faz|posso|consigo|devo)(?: para| pra)? )?|onde (?:que )?(?:eu )?(?:(?:fica|ficam|vejo|encontro|acho|mudo|troco|registro|coloco|consigo|posso) )?|(?:da|tem como|e possivel|consigo|posso) (?:para |pra )?)(.+)$/;
 const SCREENS: Array<[RegExp, ScreenKey]> = [
   [/\b(?:convid\w+|convites?|indic\w+ (?:o app|um amigo|uma amiga|amig\w+)|indicac\w+)\b/, "convites"],
-  [/\b(?:pontos?|pontuacao|xp|nivel|niveis|medalhas?|conquistas?|missoes|missao|sequencia)\b/, "conquistas"],
+  [/\b(?:pontos?|pontuacao|ranking|xp)\b/, "pontos"],
+  [/\b(?:nivel|niveis|medalhas?|conquistas?|missoes|missao|sequencia)\b/, "conquistas"],
   [/\brelatorios?\b/, "relatorio"],
   [/\bmetas?\b(?! de agua)/, "metas"],
   [/\brecordes?\b/, "recordes"],

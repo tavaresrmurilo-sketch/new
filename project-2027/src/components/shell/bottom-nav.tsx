@@ -12,6 +12,7 @@ import { BOTTOM_ITEMS, isActive, NAV_ITEMS, unreadLabel } from "./nav-items";
 const EXTRA_LINKS = [
   { href: "/treino/importar", label: "Importar ficha (PDF ou foto)" },
   { href: "/treino/evolucao", label: "Evolução dos treinos" },
+  { href: "/evolucao/ranking", label: "Pontos e ranking" },
   { href: "/evolucao/diario", label: "Diário de treino" },
   { href: "/evolucao/relatorio", label: "Relatórios (semana e mês)" },
   { href: "/nutricao/compras", label: "Lista de compras" },
@@ -87,7 +88,7 @@ export function BottomNav({ logout, unread = 0 }: { logout: () => Promise<void>;
               <span className="flex items-start justify-between gap-2">
                 <Icon className="size-6 text-accent" />
                 {href === "/notificacoes" && unread > 0 && (
-                  <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-accent px-1.5 text-xs font-bold text-bg">
+                  <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-accent px-1.5 text-xs font-bold text-white">
                     {unreadLabel(unread)}
                     <span className="sr-only"> não lidas</span>
                   </span>
