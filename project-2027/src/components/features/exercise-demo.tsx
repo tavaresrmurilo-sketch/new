@@ -197,7 +197,7 @@ export function ExerciseDemo({
             {paused ? <Play className="size-4" /> : <Pause className="size-4" />}
           </button>
         )}
-        {showStatic && <p className="absolute bottom-2 left-3 text-[10.5px] text-dim">Posição inicial (clara) e final</p>}
+        {showStatic && <p className="absolute bottom-2 left-3 text-xs text-dim">Posição inicial (clara) e final</p>}
       </div>
       <figcaption className="mt-2 text-xs leading-relaxed text-muted">{pattern.cue}</figcaption>
     </figure>

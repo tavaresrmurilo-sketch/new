@@ -45,12 +45,12 @@ function AdultTotals({ entries }: { entries: FoodEntry[] }) {
             <dt className="text-xs text-dim max-[374px]:text-[11px]">{NUTRIENT_INFO[k].label}</dt>
             <dd className="num mt-0.5 text-[15px] font-semibold text-fg">
               {formatNutrient(k, totals[k])}
-              {partial.includes(k) ? <span className="text-[11px] font-normal text-dim"> mín.</span> : null}
+              {partial.includes(k) ? <span className="text-xs font-normal text-dim"> mín.</span> : null}
             </dd>
           </div>
         ))}
       </dl>
-      <p className="mt-3 text-[11px] leading-relaxed text-dim">
+      <p className="mt-3 text-xs leading-relaxed text-dim">
         {entries.length} {entries.length === 1 ? "item" : "itens"}. Valores aproximados de tabela e de rótulos — não são medições do prato.
         {partial.length > 0 ? " Alguns itens não têm todos os valores: esses totais são um mínimo." : ""} Fontes: {TACO_CITATION}; {OFF_CITATION}. Para metas individuais, procure um nutricionista.
       </p>
@@ -66,7 +66,7 @@ function MinorVariety({ entries }: { entries: FoodEntry[] }) {
         {FOOD_GROUPS.map((g) => {
           const has = present.has(g.key);
           return (
-            <li key={g.key} className={cn("inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold", has ? "bg-ok-soft text-ok" : "bg-surface-3 text-dim")}>
+            <li key={g.key} className={cn("inline-flex h-8 items-center gap-1.5 rounded-xl px-3 text-[12.5px] font-semibold", has ? "bg-ok-soft text-ok" : "bg-surface-3 text-dim")}>
               {has && <Check className="size-3.5" aria-hidden />}
               {g.label}
               <span className="sr-only">{has ? ": registrado hoje" : ": ainda não"}</span>

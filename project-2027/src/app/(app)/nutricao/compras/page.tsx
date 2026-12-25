@@ -24,7 +24,7 @@ export default async function ShoppingPage() {
       <NutriNav />
 
       <Card className="mb-4">
-        <CardBody className="space-y-3 pt-5">
+        <CardBody className="space-y-3 pt-4">
           <ShoppingQuickAdd />
           <div className="flex flex-wrap gap-2">
             <ActionButton action={generateShoppingFromPlan} variant="soft" size="sm">

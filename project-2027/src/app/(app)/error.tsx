@@ -8,7 +8,7 @@ export default function AppError({ error, reset }: { error: Error & { digest?: s
   const dailyLimit = error.digest === DAILY_LIMIT_DIGEST;
   return (
     <div className="flex min-h-[50dvh] flex-col items-center justify-center text-center">
-      <p className="label-caps">Algo deu errado</p>
+      <p className="eyebrow">Algo deu errado</p>
       <h1 className="title mt-2 text-[32px]">{dailyLimit ? "Muitas alterações hoje" : "Não foi possível carregar"}</h1>
       <p className="mt-3 max-w-md text-sm leading-relaxed text-muted">
         {dailyLimit

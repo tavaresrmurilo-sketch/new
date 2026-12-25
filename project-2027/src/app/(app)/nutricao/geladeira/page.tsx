@@ -103,7 +103,7 @@ export default async function PantryPage() {
                     <CardBody className="pt-2">
                       {categories.map((cat) => (
                         <div key={cat} className="py-2">
-                          <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.07em] text-dim">{PANTRY_CATEGORY_LABEL[cat] ?? cat}</p>
+                          <p className="mb-1 text-xs font-semibold text-dim">{PANTRY_CATEGORY_LABEL[cat] ?? cat}</p>
                           <ul className="divide-y divide-line">
                             {list
                               .filter((i) => i.category === cat)

@@ -6,6 +6,7 @@ import { appUrl } from "@/lib/env";
 import { parseTheme, THEME_COLOR, THEME_COOKIE, type ThemeChoice } from "@/lib/theme";
 import { MotionProvider } from "@/components/motion-provider";
 import { OfflineBanner } from "@/components/shell/offline-banner";
+import { StartAtTop } from "@/components/shell/start-at-top";
 import { ServiceWorkerRegister } from "@/components/shell/sw-register";
 import "./globals.css";
 
@@ -56,16 +57,28 @@ export async function generateViewport(): Promise<Viewport> {
   };
 }
 
+/**
+ * Depois de mostrar o alto da página, o React segura o conteúdo por até 300 ms, para juntar revelações próximas.
+ * Aqui quase sempre há uma só, e essa espera era boa parte da abertura do app. O intervalo é medido por `$RT`, o
+ * horário da última revelação: sem esse valor, cada parte aparece no quadro seguinte. Se um React novo deixar de
+ * usar `$RT`, esta linha não faz nada, e o teste "abertura" avisa.
+ */
+const SHOW_CONTENT_AT_ONCE = `Object.defineProperty(window,"$RT",{configurable:true,get:function(){},set:function(){}})`;
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const theme = await currentTheme();
+  const [theme, request] = await Promise.all([currentTheme(), headers()]);
   // O Android não tem a Times New Roman: busca logo a equivalente, para o texto não trocar de letra na tela.
-  if (/Android/i.test((await headers()).get("user-agent") ?? "")) {
+  if (/Android/i.test(request.get("user-agent") ?? "")) {
     for (const weight of [400, 700]) preload(`/fonts/tinos-5.3.1-${weight}.woff2`, { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
   }
   return (
     <html lang="pt-BR" data-theme={theme}>
+      <head>
+        <script nonce={request.get("x-nonce") ?? undefined} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: SHOW_CONTENT_AT_ONCE }} />
+      </head>
       <body>
         <div className="status-band" aria-hidden />
+        <StartAtTop />
         <MotionProvider>
           <OfflineBanner />
           {children}

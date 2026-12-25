@@ -42,7 +42,7 @@ export default async function DiaryPage() {
             title="Nenhum alimento registrado"
             description="Registre o que comeu na tela Hoje (botão “Alimento”): pela busca na tabela brasileira de alimentos, pelo código de barras ou manualmente."
             action={
-              <Link href="/nutricao" className="text-sm font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
+              <Link href="/nutricao" className="text-sm font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
                 Ir para Hoje
               </Link>
             }
@@ -71,7 +71,7 @@ export default async function DiaryPage() {
                   <div className="mt-3 space-y-3">
                     {slots.map((slot) => (
                       <div key={slot}>
-                        <p className="label-caps mb-1">{SLOT_LABEL[slot as MealSlot]}</p>
+                        <p className="group-title mb-1">{SLOT_LABEL[slot as MealSlot]}</p>
                         <ul className="divide-y divide-line rounded-2xl border border-line">
                           {list
                             .filter((e) => e.slot === slot)
@@ -82,7 +82,7 @@ export default async function DiaryPage() {
                                     {e.name}
                                     {e.brand ? <span className="text-muted"> · {e.brand}</span> : null}
                                   </p>
-                                  <p className="text-[11px] text-dim">
+                                  <p className="text-xs text-dim">
                                     {[e.portionLabel, !minor && e.kcal !== null ? `≈ ${Math.round(e.kcal)} kcal` : null, SOURCE_LABEL[e.source] ?? e.source].filter(Boolean).join(" · ")}
                                   </p>
                                 </div>
@@ -101,7 +101,7 @@ export default async function DiaryPage() {
           })}
         </ol>
       )}
-      <p className="mt-6 text-[11px] leading-relaxed text-dim">
+      <p className="mt-6 text-xs leading-relaxed text-dim">
         Fontes: {TACO_CITATION}; medidas caseiras do IBGE (POF 2008-2009); {OFF_CITATION}. {minor ? "Sem contagem de calorias para menores de 18 anos." : "Valores aproximados, não medições."} O diário não substitui o acompanhamento de um nutricionista.
       </p>
     </div>

@@ -61,7 +61,7 @@ export default async function FamilyInvitePage({ searchParams }: { searchParams:
         ) : existing ? (
           <p className="rounded-2xl border border-line bg-surface px-4 py-3 text-sm leading-relaxed text-muted">
             Já existe uma conta com {maskGuardianEmail(invite.email)}.{" "}
-            <Link href={`/entrar?next=${encodeURIComponent(back)}`} className="font-semibold text-accent-bright underline-offset-2 hover:underline">
+            <Link href={`/entrar?next=${encodeURIComponent(back)}`} className="font-semibold text-go underline-offset-2 hover:underline">
               Entre com ela para vincular
             </Link>
             .

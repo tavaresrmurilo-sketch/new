@@ -59,9 +59,9 @@ const ICONS: Record<RecipeIcon, LucideIcon> = {
 };
 
 const TONE: Record<RecipeTone, { tile: string; hero: string; icon: string }> = {
-  warm: { tile: "bg-warn-soft", hero: "from-warn-soft via-warn-soft/40", icon: "text-warn" },
-  fresh: { tile: "bg-ok-soft", hero: "from-ok-soft via-ok-soft/40", icon: "text-ok" },
-  cool: { tile: "bg-accent-soft", hero: "from-accent-soft via-accent-soft/40", icon: "text-accent-bright" },
+  warm: { tile: "bg-tile", hero: "from-tile via-tile/40", icon: "text-accent" },
+  fresh: { tile: "bg-tile-green", hero: "from-tile-green via-tile-green/40", icon: "text-go" },
+  cool: { tile: "bg-tile-water", hero: "from-tile-water via-tile-water/40", icon: "text-accent-bright" },
 };
 
 type RecipeShape = { title: string; slots: readonly string[]; ingredients: RecipeIngredient[] };
@@ -82,9 +82,9 @@ export function RecipeHero({ recipe, children }: { recipe: RecipeShape; children
   const { icon, tone } = recipeVisual(recipe);
   const Icon = ICONS[icon];
   return (
-    <div className={cn("relative overflow-hidden rounded-card border border-line bg-gradient-to-br to-transparent", TONE[tone].hero)}>
+    <div className={cn("relative overflow-hidden rounded-card border border-card-line bg-gradient-to-br to-transparent", TONE[tone].hero)}>
       <Icon aria-hidden className={cn("pointer-events-none absolute -right-6 -top-6 size-40 opacity-[0.12]", TONE[tone].icon)} strokeWidth={1.25} />
-      <div className="relative flex items-center gap-4 p-5 sm:p-6">
+      <div className="relative flex items-center gap-4 p-4 sm:p-6">
         <span aria-hidden className={cn("flex size-16 shrink-0 items-center justify-center rounded-3xl bg-surface/70 shadow-sm ring-1 ring-line", TONE[tone].icon)}>
           <Icon className="size-8" strokeWidth={1.6} />
         </span>

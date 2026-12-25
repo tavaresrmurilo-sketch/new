@@ -9,7 +9,7 @@ export function ReadinessRing({ readiness, size = 112 }: { readiness: Readiness;
   return (
     <ProgressRing value={(readiness.score ?? 0) / 100} size={size} stroke={10} color={color} label={`Prontidão ${readiness.score ?? "sem dados"}`}>
       <span className="num text-[34px] font-bold leading-none text-fg">{readiness.score ?? "—"}</span>
-      <span className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted">
+      <span className="mt-0.5 text-xs font-semibold text-muted">
         {readiness.level ? READINESS_LABEL[readiness.level] : "Sem dados"}
       </span>
     </ProgressRing>
@@ -23,8 +23,8 @@ export function ReadinessBreakdown({ readiness, className }: { readiness: Readin
       {readiness.components.map((c) => (
         <li key={c.key} className="flex items-center gap-3 text-xs">
           <span className="w-32 shrink-0 text-muted">{c.label}</span>
-          <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-accent-soft">
-            {c.value !== null && <span className="block h-full rounded-full bg-accent" style={{ width: `${Math.round(c.value * 100)}%` }} />}
+          <span className="bar-track flex-1">
+            {c.value !== null && <span className="bar-fill block" style={{ width: `${Math.round(c.value * 100)}%` }} />}
           </span>
           <span className="w-16 text-right tabular-nums text-dim">
             {c.value === null ? (

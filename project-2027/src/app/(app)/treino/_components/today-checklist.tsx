@@ -55,8 +55,8 @@ export function TodayChecklist({ planId, sessionId, rows }: { planId: string | n
           </span>
           <span className="num font-semibold text-fg">{pct}%</span>
         </div>
-        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-label="Progresso do treino de hoje" aria-valuemin={0} aria-valuemax={totalSets} aria-valuenow={doneSets} aria-valuetext={`${pct}% das séries`}>
-          <div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${pct}%` }} />
+        <div className="bar-track mt-2" role="progressbar" aria-label="Progresso do treino de hoje" aria-valuemin={0} aria-valuemax={totalSets} aria-valuenow={doneSets} aria-valuetext={`${pct}% das séries`}>
+          <div className="bar-fill transition-[width] duration-300" style={{ width: `${pct}%` }} />
         </div>
       </div>
       <ol className="divide-y divide-line rounded-2xl border border-line">

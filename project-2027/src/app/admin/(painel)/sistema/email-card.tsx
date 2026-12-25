@@ -93,14 +93,14 @@ export function EmailCard({ recent }: { recent: RecentEmail[] }) {
         )}
 
         <div className="mt-5">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-dim">Últimos envios</p>
+          <p className="mb-2 text-xs font-semibold text-dim">Últimos envios</p>
           {recent.length === 0 ? (
             <p className="text-sm text-muted">Nenhum e-mail real enviado ainda (os de contas de teste não saem do servidor).</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[640px] text-sm">
                 <caption className="sr-only">Últimos e-mails enviados: tipo, aceite do provedor, entrega e falhas (sem endereços)</caption>
-                <thead className="text-left text-[11px] uppercase tracking-wider text-dim">
+                <thead className="text-left text-xs text-dim">
                   <tr>
                     <th className="py-2 font-semibold">Quando</th>
                     <th className="py-2 font-semibold">Tipo</th>
@@ -120,7 +120,7 @@ export function EmailCard({ recent }: { recent: RecentEmail[] }) {
                         <td className="py-2 pr-3 text-fg">{KIND_LABEL[e.kind] ?? e.kind}</td>
                         <td className="py-2 pr-3">
                           <Badge tone={status.tone}>{status.label}</Badge>
-                          {e.attempts > 1 && <span className="ml-1 text-[11px] text-dim">2 tentativas</span>}
+                          {e.attempts > 1 && <span className="ml-1 text-xs text-dim">2 tentativas</span>}
                         </td>
                         <td className="py-2 pr-3">
                           {e.status !== "enviado" ? (
@@ -133,7 +133,7 @@ export function EmailCard({ recent }: { recent: RecentEmail[] }) {
                         </td>
                         <td className="py-2 text-xs text-muted">
                           {help ?? e.deliveryDetail ?? ""}
-                          {e.error && <span className="mt-0.5 block break-all text-[11px] text-dim">{e.error}</span>}
+                          {e.error && <span className="mt-0.5 block break-all text-xs text-dim">{e.error}</span>}
                         </td>
                       </tr>
                     );

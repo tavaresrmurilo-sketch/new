@@ -86,7 +86,9 @@ test.describe("Ataques simulados (ambiente de testes)", () => {
     }
     for (const path of ["/agenda/tarefas", "/hoje"]) {
       await page.goto(path);
-      await expect(page.getByText(payloads[0]!, { exact: true }).first()).toBeVisible();
+      // Na tela inicial, as tarefas sem horário ficam num cartão que abre com um toque.
+      if (path === "/hoje") await page.getByRole("button", { name: /Tarefas sem horário$/ }).click();
+      for (const text of payloads) await expect(page.getByText(text, { exact: true }).first()).toBeVisible();
       expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss), path).toBeUndefined();
     }
   });

@@ -12,7 +12,6 @@ export default async function FamilyLayout({ children }: { children: React.React
   return (
     <div className="bg-bg min-h-dvh">
       <PanelTop
-        id="familia"
         href="/familia"
         home="PROJECT 2027, painel da família"
         label="Família"
@@ -33,7 +32,7 @@ export default async function FamilyLayout({ children }: { children: React.React
           </>
         }
       />
-      <main className="mx-auto w-full max-w-[880px] px-4 pb-[calc(3rem+env(safe-area-inset-bottom))] pt-6 sm:px-6">{children}</main>
+      <main className="mx-auto w-full max-w-[880px] px-(--page-x) pb-[calc(3rem+env(safe-area-inset-bottom))] pt-5">{children}</main>
     </div>
   );
 }

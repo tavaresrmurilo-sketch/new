@@ -1,4 +1,4 @@
-import { CalendarCheck2, Check, Droplet, Dumbbell, Flame, Gift, Heart, Leaf, Moon, NotebookPen, Scale, Swords, Trophy } from "lucide-react";
+import { CalendarCheck2, Check, Flame, Gift, Heart, Leaf, Moon, NotebookPen, Scale, Swords, Trophy } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Meter } from "@/components/charts/stat-tile";
@@ -7,6 +7,7 @@ import { MissionsCard } from "@/components/gamification/missions-card";
 import { ShareButton } from "@/components/gamification/share-button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import { DropIcon, DumbbellIcon } from "@/components/ui/symbols";
 import { cn } from "@/lib/cn";
 import { getContext } from "@/lib/context";
 import { getGamification } from "@/lib/data/gamification";
@@ -16,9 +17,9 @@ import { EvoNav } from "../_components/evo-nav";
 export const metadata: Metadata = { title: "Conquistas" };
 
 const ICON: Record<Achievement["icon"], React.ComponentType<{ className?: string }>> = {
-  dumbbell: Dumbbell,
+  dumbbell: DumbbellIcon,
   flame: Flame,
-  droplet: Droplet,
+  droplet: DropIcon,
   moon: Moon,
   leaf: Leaf,
   heart: Heart,
@@ -85,15 +86,15 @@ export default async function AchievementsPage() {
               {[...unlocked, ...locked].map((a) => {
                 const Icon = ICON[a.icon];
                 return (
-                  <li key={a.key} className={cn("flex items-start gap-3 rounded-2xl border p-3.5", a.unlocked ? "border-accent-line bg-accent-soft" : "border-line bg-surface-2")}>
-                    <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", a.unlocked ? "bg-accent text-white" : "bg-surface-3 text-dim")}>
+                  <li key={a.key} className={cn("flex items-start gap-3 rounded-card border bg-surface p-3.5", a.unlocked ? "border-card-line" : "border-line")}>
+                    <span className={cn("flex size-11 shrink-0 items-center justify-center rounded-xl", a.unlocked ? "bg-gold-soft text-gold" : "bg-surface-3 text-dim")}>
                       <Icon className="size-5" />
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className={cn("text-[14px] font-semibold", a.unlocked ? "text-fg" : "text-muted")}>{a.title}</p>
                       <p className="text-xs leading-relaxed text-muted">{a.description}</p>
                       {!a.unlocked && <Meter value={a.current} max={a.target} tone="accent" label={`${a.title}: ${a.current} de ${a.target}`} className="mt-2" />}
-                      <p className="mt-1 text-[11px] text-dim">{a.unlocked ? "Conquistada" : `${a.current} de ${a.target}`}</p>
+                      <p className="mt-1 text-xs text-dim">{a.unlocked ? "Conquistada" : `${a.current} de ${a.target}`}</p>
                     </div>
                   </li>
                 );
@@ -102,9 +103,9 @@ export default async function AchievementsPage() {
           </CardBody>
         </Card>
       </div>
-      <p className="mt-6 text-[11px] leading-relaxed text-dim">
+      <p className="mt-6 text-xs leading-relaxed text-dim">
         O nível vem dos seus pontos, que medem constância e têm teto por dia: descansar vale o mesmo que treinar, e treinar duas vezes não soma.{" "}
-        <Link href="/evolucao/ranking" className="font-semibold text-accent-bright hover:underline">
+        <Link href="/evolucao/ranking" className="font-semibold text-go hover:underline">
           Ver como os pontos funcionam
         </Link>
       </p>

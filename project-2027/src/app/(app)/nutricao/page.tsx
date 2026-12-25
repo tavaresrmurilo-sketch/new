@@ -1,13 +1,15 @@
-import { CalendarRange, Check, ChevronLeft, ChevronRight, Clock, Droplet, Dumbbell, NotebookPen, Plus, ShoppingBasket, Sparkles, Undo2, X } from "lucide-react";
+import { CalendarRange, Check, ChevronLeft, ChevronRight, Clock, NotebookPen, Plus, ShoppingBasket, Sparkles, Undo2, X } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { buttonClasses, LinkButton } from "@/components/ui/button";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { Card, CardBody, CardHeader, IconTile } from "@/components/ui/card";
+import { CHIP_ON } from "@/components/ui/chip";
 import { ActionButton, ConfirmButton } from "@/components/ui/confirm-button";
 import { PageHeader } from "@/components/ui/page-header";
 import { SheetButton } from "@/components/ui/sheet";
 import { WaterTracker } from "@/components/features/water-tracker";
+import { DropIcon, DumbbellIcon } from "@/components/ui/symbols";
 import { cn } from "@/lib/cn";
 import { getContext } from "@/lib/context";
 import { getRestDaysBetween, isGymDay } from "@/lib/data/agenda";
@@ -126,15 +128,15 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
                   href={`/nutricao?d=${d}`}
                   aria-current={selected ? "date" : undefined}
                   className={cn(
-                    "flex flex-col items-center rounded-2xl border py-2 transition-colors",
-                    selected ? "border-accent bg-accent text-white" : "border-line bg-surface text-muted hover:border-line-strong",
+                    "flex flex-col items-center rounded-xl border py-2 transition-colors",
+                    selected ? CHIP_ON : "border-line bg-surface text-fg hover:border-line-strong",
                   )}
                 >
-                  <span className={cn("text-[10px] font-semibold uppercase tracking-wider", selected ? "text-white" : d === today ? "text-accent-bright" : "text-dim")}>
+                  <span className={cn("text-xs font-semibold", selected || d === today ? "text-accent-bright" : "text-muted")}>
                     {d === today ? "Hoje" : weekdayShort(weekdayOf(d))}
                   </span>
                   <span className="num text-xl font-bold leading-tight">{Number(d.slice(8, 10))}</span>
-                  <span role={gym ? "img" : undefined} className={cn("mt-0.5 size-1 rounded-full", gym ? (selected ? "bg-white" : "bg-accent") : "bg-transparent")} aria-label={gym ? "dia de treino" : undefined} />
+                  <span role={gym ? "img" : undefined} className={cn("mt-0.5 size-1 rounded-full", gym ? "bg-accent" : "bg-transparent")} aria-label={gym ? "dia de treino" : undefined} />
                 </Link>
               </li>
             );
@@ -152,7 +154,7 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-7 xl:col-span-8">
           <Card>
-            <CardBody className="pt-5">
+            <CardBody className="pt-4">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-[15px] font-semibold text-fg">
@@ -188,7 +190,7 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
                         <p className={cn("flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-[15px] font-semibold", allDone ? "text-muted" : "text-fg")}>
                           <span>
                             {SLOT_LABEL[slot]}
-                            {(slot === "pre_treino" || slot === "pos_treino") && <Dumbbell className="ml-1.5 inline size-3.5 text-accent-bright" aria-label="ligado ao treino" />}
+                            {(slot === "pre_treino" || slot === "pos_treino") && <DumbbellIcon className="ml-1.5 inline size-3.5 text-accent" aria-label="ligado ao treino" />}
                           </span>
                           {isNext && <Badge tone="accent">{upcoming && Math.abs(upcoming.minutes - now.minutes) <= 45 ? "Agora" : "Próxima"}</Badge>}
                         </p>
@@ -209,7 +211,7 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
                                   {entry.name}
                                   {entry.brand ? <span className="text-muted"> · {entry.brand}</span> : null}
                                 </p>
-                                <p className="text-[11px] text-dim">
+                                <p className="text-xs text-dim">
                                   {[entry.portionLabel, !minor && entry.kcal !== null ? `≈ ${Math.round(entry.kcal).toLocaleString("pt-BR")} kcal` : null, entry.estimated && entry.source !== "foto" ? "estimativa" : null]
                                     .filter(Boolean)
                                     .join(" · ")}
@@ -236,7 +238,7 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
                                 ) : (
                                   <p className={cn("text-[14px]", meal.status === "pulada" ? "text-dim line-through" : "text-fg")}>{meal.title}</p>
                                 )}
-                                <p className="text-[11px] text-dim">
+                                <p className="text-xs text-dim">
                                   {meal.status === "feita" ? "Feita" : meal.status === "pulada" ? "Pulada" : "Planejada"}
                                   {meal.createdBy === "assistente" ? " · pelo assistente" : ""}
                                   {meal.notes ? ` · ${meal.notes}` : ""}
@@ -268,9 +270,9 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
                       ) : slotEntries.length > 0 ? null : suggestion ? (
                         <div className="mt-2.5 flex flex-wrap items-center gap-2 sm:pl-[60px]">
                           <Link href={`/nutricao/receitas/${suggestion.recipe.id}`} prefetch={false} className="min-w-0 flex-1 basis-56">
-                            <p className="text-[11px] font-semibold uppercase tracking-wider text-accent-bright">Sugestão</p>
+                            <p className="text-xs font-semibold text-accent-bright">Sugestão</p>
                             <p className="truncate text-[14px] font-medium text-fg hover:underline">{suggestion.recipe.title}</p>
-                            <p className="text-[11px] text-dim">
+                            <p className="text-xs text-dim">
                               <Clock className="mr-0.5 inline size-3" /> {suggestion.recipe.prepMinutes} min ·{" "}
                               {suggestion.missing.length === 0 ? "tem tudo em casa" : `falta ${suggestion.missing.slice(0, 2).map((m) => m.name.toLowerCase()).join(", ")}${suggestion.missing.length > 2 ? "…" : ""}`}
                               {suggestion.goalHint && <span className="text-accent-bright"> · {suggestion.goalHint}</span>}
@@ -298,7 +300,7 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
 
           {gymDay && (
             <Card>
-              <CardHeader label="Dia de treino" title="Energia para o treino" icon={<Dumbbell className="size-3.5" />} />
+              <CardHeader label="Dia de treino" title="Energia para o treino" icon={<DumbbellIcon className="size-3.5" />} />
               <CardBody>
                 <ul className="space-y-3 text-sm leading-relaxed text-muted">
                   <li>
@@ -336,14 +338,14 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
                   </ActionButton>
                 )}
               </div>
-              <p className="mt-3 text-[11px] leading-relaxed text-dim">Só preenche horários vazios, varia as receitas e já coloca na lista de compras o que falta em casa.</p>
+              <p className="mt-3 text-xs leading-relaxed text-dim">Só preenche horários vazios, varia as receitas e já coloca na lista de compras o que falta em casa.</p>
             </CardBody>
           </Card>
 
           <DiarySummary entries={entries} minor={minor} dayLabel={relativeDayLabel(day, today)} />
 
           <Card>
-            <CardHeader label="Hoje" title="Hidratação" icon={<Droplet className="size-3.5" />} href="/nutricao/agua" hrefLabel="Histórico" />
+            <CardHeader label="Hoje" title="Hidratação" icon={<DropIcon className="size-3.5" />} href="/nutricao/agua" hrefLabel="Histórico" />
             <CardBody>
               <WaterTracker total={waterToday} goal={profile.hydrationGoalMl} containers={profile.waterContainers} />
             </CardBody>
@@ -373,7 +375,7 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
             </CardBody>
           </Card>
 
-          <Link href="/nutricao/compras" className="flex items-center gap-3 rounded-card border border-line bg-surface p-4 transition-colors hover:border-line-strong">
+          <Link href="/nutricao/compras" className="flex items-center gap-3 rounded-card border border-card-line bg-surface p-4 transition-colors hover:border-line-strong">
             <span className="flex size-10 items-center justify-center rounded-2xl bg-surface-3 text-accent-bright">
               <ShoppingBasket className="size-5" />
             </span>
@@ -388,9 +390,9 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
             href={`/assistente?q=${encodeURIComponent("O que posso comer agora?")}`}
             className="flex items-center gap-3 rounded-card border border-accent-line bg-accent-soft/50 p-4 transition-colors hover:bg-accent/16"
           >
-            <span className="flex size-10 items-center justify-center rounded-2xl bg-accent text-white">
-              <Sparkles className="size-5" />
-            </span>
+            <IconTile>
+              <Sparkles aria-hidden />
+            </IconTile>
             <span className="flex-1">
               <span className="block text-[15px] font-semibold text-fg">O que posso comer agora?</span>
               <span className="block text-xs text-muted">Pergunte ao assistente</span>

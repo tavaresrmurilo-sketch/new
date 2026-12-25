@@ -23,14 +23,14 @@ export function MissionsCard({ level, streak, missions, className, showLink = tr
               Nível {level.level} · {level.title}
             </p>
             <Meter value={level.points - level.floor} max={level.next - level.floor} tone="accent" label={`Progresso para o nível ${level.level + 1}`} className="mt-1.5" />
-            <p className="mt-1 text-[11px] text-dim">
+            <p className="mt-1 text-xs text-dim">
               {level.points.toLocaleString("pt-BR")} pontos · faltam {(level.next - level.points).toLocaleString("pt-BR")} para o nível {level.level + 1}
             </p>
           </div>
           <div role="img" className="flex shrink-0 flex-col items-center rounded-2xl border border-line bg-surface-2 px-3 py-2" aria-label={`${streak} ${streak === 1 ? "dia seguido" : "dias seguidos"} de constância`}>
             <Flame className="size-4 text-warn" aria-hidden />
             <span className="num text-xl font-bold leading-none text-fg">{streak}</span>
-            <span className="text-[10px] text-dim">{streak === 1 ? "dia" : "dias"}</span>
+            <span className="text-xs text-dim">{streak === 1 ? "dia" : "dias"}</span>
           </div>
         </div>
         <ul className="mt-4 space-y-1.5">

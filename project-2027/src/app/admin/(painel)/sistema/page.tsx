@@ -123,15 +123,15 @@ export default async function AdminSystemPage() {
         <Card>
           <CardHeader label="Banco de dados" title={`${mb(stats.sizeBytes)} de ${Math.round(storage / 1024 / 1024)} MB do plano`} />
           <CardBody>
-            <div className="mb-4 h-2 rounded-full bg-surface-3" role="img" aria-label={`Armazenamento: ${Math.round((stats.sizeBytes / storage) * 100)}% do limite`}>
-              <div className="h-2 rounded-full bg-accent" style={{ width: `${Math.min(100, Math.max(2, (stats.sizeBytes / storage) * 100))}%` }} />
+            <div className="bar-track mb-4" role="img" aria-label={`Armazenamento: ${Math.round((stats.sizeBytes / storage) * 100)}% do limite`}>
+              <div className="bar-fill" style={{ width: `${Math.min(100, Math.max(2, (stats.sizeBytes / storage) * 100))}%` }} />
             </div>
             <p className="mb-3 text-xs text-muted">
               Latência: {stats.latencyMs} ms · Conexões abertas: {stats.connections}
             </p>
             <table className="w-full text-sm">
               <caption className="sr-only">Maiores tabelas</caption>
-              <thead className="text-left text-[11px] uppercase tracking-wider text-dim">
+              <thead className="text-left text-xs text-dim">
                 <tr>
                   <th className="pb-2 font-semibold">Tabela</th>
                   <th className="pb-2 text-right font-semibold">Linhas</th>
@@ -158,7 +158,7 @@ export default async function AdminSystemPage() {
             ) : (
               <table className="w-full text-sm">
                 <caption className="sr-only">Consumo de serviços externos</caption>
-                <thead className="text-left text-[11px] uppercase tracking-wider text-dim">
+                <thead className="text-left text-xs text-dim">
                   <tr>
                     <th className="pb-2 font-semibold">Serviço</th>
                     <th className="pb-2 font-semibold">Medida</th>
@@ -179,7 +179,7 @@ export default async function AdminSystemPage() {
               </table>
             )}
             <div className="mt-5">
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-dim">Requisições de IA por dia</p>
+              <p className="mb-2 text-xs font-semibold text-dim">Requisições de IA por dia</p>
               <BarSeries data={aiDaily.map((d) => ({ label: formatDayMonth(d.date), value: d.value }))} height={150} tableCaption="Requisições de IA por dia" />
             </div>
           </CardBody>
@@ -191,35 +191,35 @@ export default async function AdminSystemPage() {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-sm">
             <caption className="sr-only">Custos estimados por serviço</caption>
-            <thead className="border-b border-line text-left text-[11px] uppercase tracking-wider text-dim">
+            <thead className="border-b border-line text-left text-xs text-dim">
               <tr>
-                <th className="px-5 py-3 font-semibold">Serviço</th>
-                <th className="px-5 py-3 font-semibold">Plano</th>
-                <th className="px-5 py-3 font-semibold">Uso</th>
-                <th className="px-5 py-3 font-semibold">Limite gratuito</th>
-                <th className="px-5 py-3 text-right font-semibold">Custo/mês</th>
+                <th className="px-4 py-3 font-semibold">Serviço</th>
+                <th className="px-4 py-3 font-semibold">Plano</th>
+                <th className="px-4 py-3 font-semibold">Uso</th>
+                <th className="px-4 py-3 font-semibold">Limite gratuito</th>
+                <th className="px-4 py-3 text-right font-semibold">Custo/mês</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {costs.map((c) => (
                 <tr key={c.service}>
-                  <td className="px-5 py-2.5 text-fg">
+                  <td className="px-4 py-2.5 text-fg">
                     {c.service}
                     {c.note && <p className="text-xs text-dim">{c.note}</p>}
                   </td>
-                  <td className="px-5 py-2.5 text-muted">{c.plan}</td>
-                  <td className="px-5 py-2.5 text-muted">
+                  <td className="px-4 py-2.5 text-muted">{c.plan}</td>
+                  <td className="px-4 py-2.5 text-muted">
                     {c.usage}
                     {c.share !== null && <span className={c.share > 0.8 ? "ml-1 text-warn" : "ml-1 text-dim"}>({Math.round(c.share * 100)}%)</span>}
                   </td>
-                  <td className="px-5 py-2.5 text-muted">{c.limit}</td>
-                  <td className="px-5 py-2.5 text-right font-semibold text-fg">{c.monthly}</td>
+                  <td className="px-4 py-2.5 text-muted">{c.limit}</td>
+                  <td className="px-4 py-2.5 text-right font-semibold text-fg">{c.monthly}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <p className="px-5 pb-4 pt-2 text-xs text-dim">Limites de referência de dezembro de 2026. Confirme nos painéis de cada provedor antes de crescer.</p>
+        <p className="px-4 pb-4 pt-2 text-xs text-dim">Limites de referência de dezembro de 2026. Confirme nos painéis de cada provedor antes de crescer.</p>
       </Card>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
@@ -275,7 +275,7 @@ export default async function AdminSystemPage() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[420px] text-sm">
                 <caption className="sr-only">Avisos por categoria: total, entregues no celular e lidos (sem conteúdo)</caption>
-                <thead className="text-left text-[11px] uppercase tracking-wider text-dim">
+                <thead className="text-left text-xs text-dim">
                   <tr>
                     <th className="py-2 font-semibold">Categoria</th>
                     <th className="py-2 text-right font-semibold">Avisos</th>

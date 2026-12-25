@@ -126,7 +126,7 @@ export function Sheet({
       {open && (
         <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-6" style={keyboard > 0 ? { paddingBottom: keyboard } : undefined}>
           <m.div
-            className="absolute inset-0 bg-[#0a1f3d]/55 backdrop-blur-[2px]"
+            className="absolute inset-0 bg-[#020245]/50 backdrop-blur-[2px]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -142,9 +142,9 @@ export function Sheet({
             aria-labelledby={titleId}
             tabIndex={-1}
             className={cn(
-              "relative flex max-h-[92dvh] w-full flex-col overflow-hidden border border-line-strong bg-surface shadow-2xl outline-none",
+              "relative flex max-h-[92dvh] w-full flex-col overflow-hidden border border-card-line bg-surface shadow-2xl outline-none",
               keyboard > 0 && "max-h-[calc(100dvh-var(--kb)-12px)]",
-              "rounded-t-[28px] sm:rounded-[28px]",
+              "rounded-t-[16px] sm:rounded-[14px]",
               wide ? "sm:max-w-2xl" : "sm:max-w-lg",
             )}
             initial={desktop ? { opacity: 0, scale: 0.96, y: 12 } : { y: "100%" }}
@@ -163,26 +163,26 @@ export function Sheet({
               onPointerDown={(e) => dragControls.start(e)}
               aria-hidden
             >
-              <span className="h-1.5 w-10 rounded-full bg-fg/20" />
+              <span className="h-1.5 w-10 rounded-full bg-surface-4" />
             </div>
-            <div className="flex shrink-0 items-start justify-between gap-4 px-6 pb-2 pt-2 sm:pt-6">
+            <div className="flex shrink-0 items-start justify-between gap-4 px-5 pb-2 pt-2 sm:pt-5">
               <div className="min-w-0">
-                <h2 id={titleId} className="title text-2xl leading-tight">
+                <h2 id={titleId} className="title text-[25px] leading-tight">
                   {title}
                 </h2>
-                {description && <p className="mt-1 text-sm leading-relaxed text-muted">{description}</p>}
+                {description && <p className="mt-1 text-[15px] leading-relaxed text-muted">{description}</p>}
               </div>
               <button
                 type="button"
                 onClick={onClose}
-                className="-mr-2 flex size-10 shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface-3 hover:text-fg"
+                className="-mr-2 flex size-10 shrink-0 items-center justify-center rounded-xl text-accent hover:bg-surface-3"
                 aria-label="Fechar"
               >
                 <X className="size-5" />
               </button>
             </div>
             <SheetContext.Provider value={{ close: onClose }}>
-              <div className="overflow-y-auto overscroll-contain px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-3">{children}</div>
+              <div className="overflow-y-auto overscroll-contain px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-3">{children}</div>
             </SheetContext.Provider>
           </m.div>
         </div>

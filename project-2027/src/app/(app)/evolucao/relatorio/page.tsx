@@ -159,7 +159,7 @@ export default async function ReportPage({ searchParams }: PageProps<"/evolucao/
             </ul>
           )}
           {report.records.length > 10 && <p className="mt-3 text-xs text-dim">Os 10 mais recentes, de {count(report.records.length)} no período.</p>}
-          <Link href="/evolucao/conquistas" className="-mb-2 mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-accent-bright hover:underline">
+          <Link href="/evolucao/conquistas" className="-mb-2 mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-go hover:underline">
             Ver nível, medalhas e desafios
           </Link>
         </CardBody>

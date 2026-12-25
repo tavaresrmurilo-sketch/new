@@ -34,7 +34,7 @@ export default async function AdminAuthenticatorPage() {
           {/* eslint-disable-next-line @next/next/no-img-element -- QR code em data URI, sem otimização de imagem */}
           <img src={`data:image/svg+xml;utf8,${encodeURIComponent(svg)}`} alt="QR code para o aplicativo autenticador" width={220} height={220} className="mx-auto mt-3 rounded-xl bg-white p-2" />
           <details className="mt-3 text-center">
-            <summary className="cursor-pointer list-none text-sm font-semibold text-accent-bright underline underline-offset-2 marker:content-none">Não consigo ler: mostrar a chave</summary>
+            <summary className="cursor-pointer list-none text-sm font-bold text-go underline-offset-4 hover:underline marker:content-none">Não consigo ler: mostrar a chave</summary>
             <code className="mt-2 block select-all break-all font-mono text-[15px] text-fg" id="mfa-secret">
               {formatSecret(secret)}
             </code>
@@ -45,7 +45,7 @@ export default async function AdminAuthenticatorPage() {
         </li>
       </ol>
       <MfaSetupForm />
-      <Link href="/admin/seguranca" className="block text-center text-sm font-semibold text-accent-bright underline underline-offset-2">
+      <Link href="/admin/seguranca" className="block text-center text-sm font-bold text-go underline-offset-4 hover:underline">
         Voltar
       </Link>
     </VerifyShell>

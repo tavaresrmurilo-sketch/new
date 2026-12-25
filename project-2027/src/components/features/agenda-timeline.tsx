@@ -1,10 +1,11 @@
 "use client";
 
-import { BedDouble, CalendarDays, CheckSquare, Dumbbell, Moon, Sunrise, UtensilsCrossed } from "lucide-react";
+import { BedDouble, CheckSquare, Moon, Sunrise } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { EventForm, type EventDefaults } from "@/app/(app)/agenda/_components/event-form";
 import { Sheet } from "@/components/ui/sheet";
+import { AppleIcon, CalendarIcon, DumbbellIcon } from "@/components/ui/symbols";
 import { cn } from "@/lib/cn";
 import type { AgendaItem } from "@/lib/data/agenda";
 import { categoryColor } from "@/lib/labels";
@@ -13,9 +14,9 @@ function iconFor(item: AgendaItem) {
   const cls = "size-4";
   switch (item.kind) {
     case "treino":
-      return <Dumbbell className={cls} />;
+      return <DumbbellIcon className={cls} />;
     case "refeicao":
-      return <UtensilsCrossed className={cls} />;
+      return <AppleIcon className={cls} />;
     case "sono":
       return item.title === "Acordar" ? <Sunrise className={cls} /> : <Moon className={cls} />;
     case "tarefa":
@@ -23,7 +24,7 @@ function iconFor(item: AgendaItem) {
     case "descanso":
       return <BedDouble className={cls} />;
     default:
-      return <CalendarDays className={cls} />;
+      return <CalendarIcon className={cls} />;
   }
 }
 
@@ -65,7 +66,7 @@ export function AgendaTimeline({
           <div className="flex items-start gap-3 py-2.5">
             <div className="w-12 shrink-0 pt-0.5 text-right">
               <span className={cn("num text-[15px] tabular-nums", past ? "text-dim" : "font-semibold text-fg")}>{item.allDay ? "Dia" : item.start}</span>
-              {!compact && item.end && <span className="block text-[11px] tabular-nums text-dim">{item.end}</span>}
+              {!compact && item.end && <span className="block text-xs tabular-nums text-dim">{item.end}</span>}
             </div>
             <div className="relative flex flex-col items-center self-stretch">
               <span
@@ -82,7 +83,7 @@ export function AgendaTimeline({
                 <p className={cn("truncate text-xs", past ? "text-dim" : "text-muted")}>{[item.meta, item.location].filter(Boolean).join(" · ")}</p>
               )}
             </div>
-            {item.done && <span className="mt-1 text-[11px] font-semibold text-ok">Feito</span>}
+            {item.done && <span className="mt-1 text-xs font-semibold text-ok">Feito</span>}
           </div>
         );
         const editable = item.kind === "evento" && item.sourceId && events?.[item.sourceId];

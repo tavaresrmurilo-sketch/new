@@ -12,7 +12,6 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   return (
     <div className="bg-bg min-h-dvh">
       <PanelTop
-        id="admin"
         href="/admin"
         home="PROJECT 2027, visão geral da administração"
         label="Admin"
@@ -26,7 +25,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       >
         <AdminNav />
       </PanelTop>
-      <main className="mx-auto w-full max-w-[1240px] px-4 pb-[calc(3rem+env(safe-area-inset-bottom))] pt-6 sm:px-6">{children}</main>
+      <main className="mx-auto w-full max-w-[1240px] px-(--page-x) pb-[calc(3rem+env(safe-area-inset-bottom))] pt-5">{children}</main>
     </div>
   );
 }

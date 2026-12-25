@@ -1,7 +1,6 @@
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
-import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { BackLink } from "@/components/ui/back-link";
 import { PageHeader } from "@/components/ui/page-header";
 import { assistantMode } from "@/lib/ai/engine";
 import { getContext } from "@/lib/context";
@@ -41,9 +40,7 @@ export default async function ImportSheetPage() {
   ]);
   return (
     <div className="mx-auto max-w-3xl">
-      <Link href="/treino/fichas" className="-ml-2 mb-2 inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2 text-sm font-medium text-muted hover:text-fg">
-        <ArrowLeft className="size-4" /> Fichas
-      </Link>
+      <BackLink href="/treino/fichas">Fichas</BackLink>
       <PageHeader
         eyebrow="Fichas"
         title="Importar ficha"

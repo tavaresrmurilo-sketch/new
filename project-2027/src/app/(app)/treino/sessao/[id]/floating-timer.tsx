@@ -82,7 +82,7 @@ function TimerBar({
       animate={{ y: 0, opacity: 1 }}
       exit={{ y: 120, opacity: 0 }}
       transition={{ type: "spring", stiffness: 320, damping: 30 }}
-      className="fixed inset-x-3 bottom-[calc(76px+env(safe-area-inset-bottom))] z-40 mx-auto max-w-lg lg:bottom-6 lg:left-[calc(248px+1.5rem)] lg:right-6"
+      className="fixed inset-x-3 bottom-[calc(var(--nav-h)+10px+env(safe-area-inset-bottom))] z-40 mx-auto max-w-lg lg:bottom-6 lg:left-[calc(248px+1.5rem)] lg:right-6"
       role="timer"
     >
       {/* A contagem não é lida segundo a segundo; o fim, sim. */}
@@ -93,7 +93,7 @@ function TimerBar({
         <div className="flex items-center gap-3 px-4 py-2.5 max-[359px]:gap-1.5 max-[359px]:px-3">
           <span className={cn("shrink-0 max-[359px]:hidden", tone === "fim" ? "text-ok" : "text-accent-bright")}>{icon}</span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[10.5px] font-semibold uppercase tracking-[0.07em] text-dim">{caption}</p>
+            <p className="truncate text-xs font-semibold text-dim">{caption}</p>
             <m.p
               key={tone === "fim" ? "fim" : "contando"}
               initial={tone === "fim" ? { scale: 0.9, opacity: 0.6 } : false}

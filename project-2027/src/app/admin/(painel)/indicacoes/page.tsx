@@ -73,7 +73,7 @@ export default async function AdminReferralsPage() {
               <table className="w-full min-w-[520px] text-sm">
                 <caption className="sr-only">Contas com mais convites nos últimos 30 dias</caption>
                 <thead>
-                  <tr className="text-left text-[11px] uppercase tracking-wider text-dim">
+                  <tr className="text-left text-xs text-dim">
                     <th className="pb-2 font-semibold">Conta</th>
                     <th className="pb-2 text-right font-semibold">Valeram</th>
                     <th className="pb-2 text-right font-semibold">Cadastros</th>
@@ -83,7 +83,7 @@ export default async function AdminReferralsPage() {
                   {r.top.map((t) => (
                     <tr key={t.id}>
                       <td className="py-2">
-                        <Link href={`/admin/usuarios/${t.id}`} className="font-semibold text-fg hover:text-accent-bright">
+                        <Link href={`/admin/usuarios/${t.id}`} className="font-semibold text-fg hover:text-go">
                           {t.name}
                         </Link>
                         <p className="text-xs text-dim">{t.email}</p>

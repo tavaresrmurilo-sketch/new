@@ -7,12 +7,12 @@ import { Check, Trophy } from "lucide-react";
 export function SummaryHero({ planName, records }: { planName: string; records: number }) {
   const reduce = useReducedMotion();
   return (
-    <section className="relative overflow-hidden rounded-card border border-accent-line tint-brand px-5 pb-6 pt-7 text-center sm:px-8">
+    <section className="relative overflow-hidden rounded-card border border-accent-line tint-brand px-4 pb-6 pt-7 text-center sm:px-8">
       <m.span
         initial={reduce ? false : { scale: 0.4, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         transition={{ type: "spring", stiffness: 260, damping: 18 }}
-        className="mx-auto flex size-16 items-center justify-center rounded-full bg-accent text-white shadow-float"
+        className="mx-auto flex size-16 items-center justify-center rounded-full border-1 border-leaf bg-tile-green text-leaf"
         aria-hidden
       >
         <Check className="size-8" strokeWidth={3} />
@@ -21,7 +21,7 @@ export function SummaryHero({ planName, records }: { planName: string; records: 
         initial={reduce ? false : { y: 8, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ delay: 0.12, duration: 0.4 }}
-        className="label-caps mt-4 text-accent-bright"
+        className="eyebrow mt-4"
       >
         Treino concluído
       </m.p>
@@ -38,7 +38,7 @@ export function SummaryHero({ planName, records }: { planName: string; records: 
           initial={reduce ? false : { scale: 0.9, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={{ delay: 0.3, type: "spring", stiffness: 220, damping: 16 }}
-          className="mx-auto mt-3 inline-flex items-center gap-1.5 rounded-full bg-warn-soft px-3 py-1 text-sm font-semibold text-warn"
+          className="mx-auto mt-3 inline-flex items-center gap-1.5 rounded-xl bg-warn-soft px-3 py-1 text-sm font-semibold text-warn"
         >
           <Trophy className="size-4" aria-hidden /> {records === 1 ? "Novo recorde pessoal!" : `${records} recordes pessoais!`}
         </m.p>

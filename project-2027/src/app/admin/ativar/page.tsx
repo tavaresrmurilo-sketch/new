@@ -35,7 +35,7 @@ export default async function ClaimAdminPage() {
         </>
       )}
       <p className="pt-3 text-center text-sm">
-        <Link href="/hoje" className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
+        <Link href="/hoje" className="font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
           Voltar ao app
         </Link>
       </p>

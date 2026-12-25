@@ -2,10 +2,10 @@ import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 const control =
-  "w-full rounded-2xl border border-line bg-surface-2 px-4 text-base text-fg placeholder:text-dim transition-colors duration-150 hover:border-line-strong focus:border-accent focus:bg-surface-3 focus:outline-none disabled:opacity-50";
+  "w-full rounded-xl border border-line-strong bg-surface px-3.5 text-base text-fg placeholder:text-dim transition-colors duration-150 hover:border-accent-line focus:border-accent focus:outline-2 focus:-outline-offset-1 focus:outline-accent-line disabled:opacity-50";
 
 export function Label({ className, ...props }: ComponentProps<"label">) {
-  return <label className={cn("mb-1.5 block text-[13px] font-medium text-muted", className)} {...props} />;
+  return <label className={cn("num mb-1.5 block text-base font-bold text-fg", className)} {...props} />;
 }
 
 export function Input({ className, ...props }: ComponentProps<"input">) {
@@ -90,8 +90,8 @@ export function ChipGroup({
           />
           <span
             className={cn(
-              "items-center rounded-full border border-line bg-surface-2 font-medium text-muted transition-colors duration-150 hover:border-line-strong peer-checked:border-accent-line peer-checked:bg-accent-soft peer-checked:text-accent-bright peer-focus-visible:outline-2 peer-focus-visible:outline-accent",
-              week ? "flex h-11 justify-center text-[13px]" : cn("inline-flex", size === "sm" ? "h-8 px-3 text-xs" : "h-10 px-4 text-sm"),
+              "num items-center rounded-xl border border-line-strong bg-surface text-fg transition-colors duration-150 hover:bg-surface-2 peer-checked:border-accent-line peer-checked:bg-accent-soft peer-checked:font-bold peer-checked:text-accent-bright peer-focus-visible:outline-2 peer-focus-visible:outline-accent",
+              week ? "flex h-11 justify-center text-[15px]" : cn("inline-flex", size === "sm" ? "h-9 px-3 text-[15px]" : "h-10 px-3.5 text-base"),
             )}
           >
             {o.label}
@@ -117,11 +117,11 @@ export function Segmented({
   ariaLabel?: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={ariaLabel} className={cn("flex rounded-2xl border border-line bg-surface-2 p-1", options.length > 3 && "max-[374px]:grid max-[374px]:grid-cols-2", className)}>
+    <div role="radiogroup" aria-label={ariaLabel} className={cn("flex gap-1 rounded-card border border-line-strong bg-surface p-1", options.length > 3 && "max-[374px]:grid max-[374px]:grid-cols-2", className)}>
       {options.map((o) => (
         <label key={o.value} className="flex-1 cursor-pointer">
           <input type="radio" name={name} value={o.value} defaultChecked={defaultValue === o.value} className="peer sr-only" />
-          <span className="flex h-10 items-center justify-center rounded-xl px-2 text-center text-[13px] font-semibold text-muted transition-colors peer-checked:bg-surface-4 peer-checked:text-fg peer-focus-visible:outline-2 peer-focus-visible:outline-accent">
+          <span className="num flex h-10 items-center justify-center rounded-lg border border-transparent px-1.5 text-center text-base leading-tight text-fg transition-colors peer-checked:border-accent-line peer-checked:bg-accent-soft peer-checked:font-bold peer-checked:text-accent-bright peer-focus-visible:outline-2 peer-focus-visible:outline-accent">
             {o.label}
           </span>
         </label>
@@ -146,13 +146,13 @@ export function ScalePicker({
         {[1, 2, 3, 4, 5].map((n) => (
           <label key={n} className="cursor-pointer">
             <input type="radio" name={name} value={n} defaultChecked={defaultValue === n} className="peer sr-only" required />
-            <span className="num flex h-12 items-center justify-center rounded-2xl border border-line bg-surface-2 text-xl font-bold text-muted transition-colors peer-checked:border-accent-line peer-checked:bg-accent-soft peer-checked:text-accent-bright peer-focus-visible:outline-2 peer-focus-visible:outline-accent">
+            <span className="num flex h-12 items-center justify-center rounded-xl border border-line-strong bg-surface text-xl font-bold text-fg transition-colors peer-checked:border-accent-line peer-checked:bg-accent-soft peer-checked:text-accent-bright peer-focus-visible:outline-2 peer-focus-visible:outline-accent">
               {n}
             </span>
           </label>
         ))}
       </div>
-      <div className="mt-1.5 flex justify-between text-[11px] text-dim">
+      <div className="mt-1.5 flex justify-between text-[13px] text-dim">
         <span>{labels[0]}</span>
         <span>{labels[1]}</span>
       </div>
@@ -174,13 +174,12 @@ export function Toggle({
   return (
     <label className="flex cursor-pointer items-center justify-between gap-4 py-3">
       <span className="min-w-0">
-        <span className="block text-[15px] font-medium text-fg">{label}</span>
-        {description && <span className="mt-0.5 block text-xs leading-relaxed text-dim">{description}</span>}
+        <span className="num block text-[17px] font-bold leading-snug text-fg">{label}</span>
+        {description && <span className="mt-0.5 block text-sm leading-snug text-dim">{description}</span>}
       </span>
       <span className="relative inline-flex shrink-0">
         <input type="checkbox" name={name} defaultChecked={defaultChecked} className="peer sr-only" />
-        <span className="h-7 w-12 rounded-full bg-surface-4 transition-colors duration-200 peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent" />
-        <span className="absolute left-0.5 top-0.5 size-6 rounded-full bg-white shadow transition-transform duration-200 peer-checked:translate-x-5" />
+        <span aria-hidden className="switch-track peer-checked:switch-on peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent" />
       </span>
     </label>
   );
@@ -202,27 +201,17 @@ export function Checkbox({
 }) {
   return (
     <label htmlFor={id} className="flex min-h-11 cursor-pointer items-start gap-3 py-1.5">
-      <span className="relative mt-0.5 inline-flex shrink-0">
+      <span className="mt-0.5 inline-flex shrink-0">
         <input
           id={id}
           type="checkbox"
           name={name}
           required={required}
           defaultChecked={defaultChecked}
-          className="peer size-6 cursor-pointer appearance-none rounded-lg border border-line-strong bg-surface-2 transition-colors checked:border-accent checked:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="tick"
         />
-        <svg
-          className="pointer-events-none absolute inset-0 m-auto size-4 text-white opacity-0 peer-checked:opacity-100"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="3"
-          aria-hidden
-        >
-          <path d="m5 12.5 4.5 4.5L19 7.5" />
-        </svg>
       </span>
-      <span className="text-sm leading-relaxed text-muted">{label}</span>
+      <span className="text-[15px] leading-relaxed text-fg">{label}</span>
     </label>
   );
 }

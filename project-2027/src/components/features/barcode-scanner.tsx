@@ -100,7 +100,7 @@ export function BarcodeScanner({ onDetected }: { onDetected: (code: string) => v
       <div className={cn("relative overflow-hidden rounded-2xl border border-line bg-black", state === "idle" ? "hidden" : "block")}>
         <video ref={video} className="aspect-[4/3] w-full object-cover" playsInline muted aria-label="Imagem da câmera para ler o código de barras" />
         <div className="pointer-events-none absolute inset-x-8 top-1/2 h-24 -translate-y-1/2 rounded-xl border-2 border-accent-bright/80 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]" aria-hidden>
-          <ScanLine className="absolute left-1/2 top-1/2 size-6 -translate-x-1/2 -translate-y-1/2 text-accent-bright motion-safe:animate-pulse" />
+          <ScanLine className="absolute left-1/2 top-1/2 size-6 -translate-x-1/2 -translate-y-1/2 text-accent motion-safe:animate-pulse" />
         </div>
         <button type="button" onClick={stop} className={buttonClasses("secondary", "sm", "absolute bottom-3 right-3")}>
           <CameraOff className="size-3.5" /> Fechar câmera

@@ -20,14 +20,14 @@ export default async function CompleteSignupPage() {
   const referral = pending?.referralCode ?? normalizeReferralCode(jar.get(REFERRAL_COOKIE)?.value);
   return (
     <div>
-      {pending && state !== "closed" && <p className="label-caps mb-2">Passo 3 de 3</p>}
+      {pending && state !== "closed" && <p className="eyebrow mb-2">Passo 3 de 3</p>}
       <h1 className="title text-[34px] leading-[1.08]">Quase lá</h1>
       {!pending ? (
         <div className="mt-6 space-y-4">
           <p className="rounded-2xl border border-line bg-surface px-4 py-3 text-sm text-muted" role="status">
             O tempo para concluir o cadastro acabou. Peça um novo código.
           </p>
-          <Link href="/cadastro" className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
+          <Link href="/cadastro" className="font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
             Voltar ao cadastro
           </Link>
         </div>

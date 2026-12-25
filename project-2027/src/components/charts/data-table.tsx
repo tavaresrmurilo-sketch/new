@@ -3,7 +3,7 @@ export function DataTable({ caption, columns, rows }: { caption: string; columns
   if (rows.length === 0) return null;
   return (
     <details className="group mt-1">
-      <summary className="-mb-2 flex min-h-11 cursor-pointer list-none items-center text-[11px] group-open:mb-0 font-semibold text-dim hover:text-muted [&::-webkit-details-marker]:hidden">
+      <summary className="-mb-2 flex min-h-11 cursor-pointer list-none items-center num text-[15px] font-bold text-go hover:underline group-open:mb-0 [&::-webkit-details-marker]:hidden">
         <span className="group-open:hidden">Ver dados em tabela</span>
         <span className="hidden group-open:inline">Ocultar tabela</span>
       </summary>

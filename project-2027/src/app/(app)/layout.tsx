@@ -38,16 +38,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="min-h-dvh bg-bg">
       <Sidebar userName={user.name} logout={logoutAction} unread={unread} />
       <div className="lg:pl-[248px]">
-        <main className="relative mx-auto w-full max-w-[1180px] px-4 pb-[calc(120px+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))] sm:px-6 lg:px-10 lg:pb-16 lg:pt-10">
+        <main className="relative mx-auto w-full max-w-[1180px] px-(--page-x) pb-[calc(var(--nav-h)+4rem+env(safe-area-inset-bottom))] pt-[calc(22*var(--u)+env(safe-area-inset-top))] lg:pb-16 lg:pt-10">
           <BrandBar />
           <AccountNotices user={user} />
           {supervised && (
             <Link
               href="/ajustes#familia"
-              className="mb-4 inline-flex max-w-full items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-muted transition-colors hover:border-line-strong hover:text-fg"
+              className="mb-6 inline-flex max-w-full items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-medium text-muted transition-colors hover:border-line-strong hover:text-fg"
               data-testid="supervisao-ativa"
             >
-              <ShieldCheck className="size-3.5 shrink-0 text-accent-bright" aria-hidden />
+              <ShieldCheck className="size-3.5 shrink-0 text-accent" aria-hidden />
               <span className="truncate">Supervisão da família ativa · ver o que foi aplicado</span>
             </Link>
           )}

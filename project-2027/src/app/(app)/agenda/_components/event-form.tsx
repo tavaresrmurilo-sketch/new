@@ -65,7 +65,7 @@ export function EventForm({ defaults, googleConnected, occurrence }: { defaults:
         </Field>
       </div>
       <label className="flex items-center gap-3 text-sm text-fg">
-        <input type="checkbox" name="allDay" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} className="size-5 accent-[var(--color-accent)]" />
+        <input type="checkbox" name="allDay" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} className="tick" />
         Dia inteiro
       </label>
       {!allDay && (

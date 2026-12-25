@@ -125,8 +125,8 @@ export function CookingMode({
         <p className="title text-sm text-accent-bright">
           Passo {step + 1} de {steps.length}
         </p>
-        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-label="Passos concluídos" aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={step + 1}>
-          <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${((step + 1) / steps.length) * 100}%` }} />
+        <div className="bar-track flex-1" role="progressbar" aria-label="Passos concluídos" aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={step + 1}>
+          <div className="bar-fill transition-[width]" style={{ width: `${((step + 1) / steps.length) * 100}%` }} />
         </div>
         <button type="button" onClick={() => setShowIngredients((v) => !v)} aria-expanded={showIngredients} className={buttonClasses("secondary", "sm")}>
           <ListChecks className="size-4" /> Ingredientes
@@ -134,7 +134,7 @@ export function CookingMode({
       </div>
 
       {showIngredients && (
-        <section aria-label="Ingredientes" className="mb-4 rounded-card border border-line bg-surface p-4">
+        <section aria-label="Ingredientes" className="mb-4 rounded-card border border-card-line bg-surface p-4">
           <p className="mb-2 text-xs text-muted">
             Para {servings} {servings === 1 ? "porção" : "porções"}. Toque para marcar o que já separou.
           </p>
@@ -184,7 +184,7 @@ export function CookingMode({
         ))}
       </div>
 
-      <div className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-30 border-t border-line bg-bg/95 px-4 py-3 backdrop-blur lg:bottom-0 lg:left-[248px]">
+      <div className="fixed inset-x-0 bottom-[calc(var(--nav-h)+env(safe-area-inset-bottom))] z-30 border-t border-line bg-bg/95 px-4 py-3 backdrop-blur lg:bottom-0 lg:left-[248px]">
         <div className="mx-auto max-w-2xl space-y-2">
           {timers.length > 0 && (
             <ul className="space-y-1.5" aria-label="Cronômetros">
@@ -223,15 +223,15 @@ export function CookingMode({
             </ul>
           )}
           <div className="flex gap-2">
-            <button type="button" onClick={() => setStep((s) => Math.max(0, s - 1))} disabled={step === 0} className={buttonClasses("secondary", "lg", "flex-1")}>
+            <button type="button" onClick={() => setStep((s) => Math.max(0, s - 1))} disabled={step === 0} className={buttonClasses("secondary", "lg", "min-w-0 flex-1 px-3")}>
               <ChevronLeft className="size-5" /> Anterior
             </button>
             {step < steps.length - 1 ? (
-              <button type="button" onClick={() => setStep((s) => Math.min(steps.length - 1, s + 1))} className={buttonClasses("primary", "lg", "flex-1")}>
+              <button type="button" onClick={() => setStep((s) => Math.min(steps.length - 1, s + 1))} className={buttonClasses("primary", "lg", "min-w-0 flex-1 px-3")}>
                 Próximo <ChevronRight className="size-5" />
               </button>
             ) : (
-              <button type="button" onClick={() => setFinished(true)} className={buttonClasses("primary", "lg", "flex-1")}>
+              <button type="button" onClick={() => setFinished(true)} className={buttonClasses("primary", "lg", "min-w-0 flex-1 px-3")}>
                 <Check className="size-5" /> Concluir
               </button>
             )}

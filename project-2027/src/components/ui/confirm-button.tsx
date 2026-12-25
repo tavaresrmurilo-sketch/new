@@ -2,7 +2,6 @@
 
 import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
-import { cn } from "@/lib/cn";
 import { buttonClasses, type ButtonSize, type ButtonVariant } from "./button";
 import { useSheet } from "./sheet";
 import { Spinner } from "./spinner";
@@ -73,7 +72,7 @@ export function ConfirmButton({
           await runAction(action);
         });
       }}
-      className={cn(buttonClasses(armed ? "danger" : variant, size, className))}
+      className={buttonClasses(armed ? "danger" : variant === "ghost" ? "quiet" : variant, size, className)}
     >
       {pending ? <Spinner /> : armed ? confirmLabel : children}
     </button>

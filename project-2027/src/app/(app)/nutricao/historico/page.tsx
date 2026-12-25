@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import { SegmentNav } from "@/components/ui/segment-nav";
 import { cn } from "@/lib/cn";
 import { getContext } from "@/lib/context";
 import { getMealsBetween } from "@/lib/data/nutrition";
@@ -47,13 +48,7 @@ export default async function MealHistoryPage({ searchParams }: PageProps<"/nutr
       <PageHeader eyebrow="Alimentação" title="Histórico de refeições" subtitle="O que você planejou e comeu nos últimos dias. Só aparece o que você registrou." />
       <NutriNav />
 
-      <nav aria-label="Período" className="mb-4 flex w-max gap-1 rounded-2xl border border-line bg-surface p-1">
-        {PERIODS.map((p) => (
-          <Link key={p} href={`/nutricao/historico?dias=${p}`} aria-current={p === days ? "page" : undefined} className={cn("rounded-xl px-4 py-2 text-sm font-semibold", p === days ? "bg-surface-3 text-fg" : "text-muted hover:text-fg")}>
-            {p} dias
-          </Link>
-        ))}
-      </nav>
+      <SegmentNav label="Período" className="mb-4" items={PERIODS.map((p) => ({ href: `/nutricao/historico?dias=${p}`, label: `${p} dias`, active: p === days }))} />
 
       <div className="mb-4 grid grid-cols-3 gap-3">
         <StatTile label="Refeições feitas" value={doneMeals.length} />
@@ -94,7 +89,7 @@ export default async function MealHistoryPage({ searchParams }: PageProps<"/nutr
                 .sort((a, b) => b[0].localeCompare(a[0]))
                 .map(([date, list]) => (
                   <section key={date} aria-label={formatDateLong(date)}>
-                    <h3 className="label-caps mb-1">{["Hoje", "Ontem"].includes(relativeDayLabel(date, today)) ? relativeDayLabel(date, today) : capitalize(formatDateLong(date))}</h3>
+                    <h3 className="group-title mb-1">{["Hoje", "Ontem"].includes(relativeDayLabel(date, today)) ? relativeDayLabel(date, today) : capitalize(formatDateLong(date))}</h3>
                     <ul className="divide-y divide-line">
                       {list
                         .sort((a, b) => slotOrder(a.slot) - slotOrder(b.slot))

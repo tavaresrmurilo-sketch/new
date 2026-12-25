@@ -13,7 +13,7 @@ import { resetDashboardLayout, saveDashboardLayout } from "../actions";
 const META = new Map(DASHBOARD_CARDS.map((c) => [c.id, c]));
 const ZONES: ReadonlyArray<{ zone: DashboardZone; title: string; hint: string }> = [
   { zone: "topo", title: "No alto", hint: "Sempre à vista" },
-  { zone: "rotina", title: "Na rotina do dia", hint: "Em ordem de horário" },
+  { zone: "rotina", title: "Na rotina", hint: "Por horário e a qualquer hora" },
   { zone: "abaixo", title: "Acompanhamento", hint: "Na ordem que você quiser" },
 ];
 
@@ -60,10 +60,10 @@ export function DashboardCustomizer({ order, hidden }: { order: DashboardCardId[
           return (
             <section key={zone} aria-label={title}>
               <h3 className="flex items-baseline justify-between gap-3">
-                <span className="label-caps">{title}</span>
-                <span className="text-xs text-dim">{hint}</span>
+                <span className="group-title">{title}</span>
+                <span className="text-sm text-muted">{hint}</span>
               </h3>
-              <ol className="mt-2 divide-y divide-line rounded-2xl border border-line">
+              <ol className="mt-2 divide-y divide-line rounded-card border border-card-line">
                 {rows.map((item, index) => {
                   const meta = META.get(item.id)!;
                   return (
@@ -74,13 +74,11 @@ export function DashboardCustomizer({ order, hidden }: { order: DashboardCardId[
                         aria-checked={item.visible}
                         aria-label={`Mostrar ${meta.label}`}
                         onClick={() => setItems((list) => list.map((i) => (i.id === item.id ? { ...i, visible: !i.visible } : i)))}
-                        className={cn("relative h-7 w-12 shrink-0 rounded-full p-0 transition-colors before:absolute before:-inset-y-2 before:inset-x-0 before:content-['']", item.visible ? "bg-accent" : "bg-surface-4")}
-                      >
-                        <span aria-hidden className={cn("absolute left-0 top-1 size-5 rounded-full bg-white shadow transition-transform duration-200 motion-reduce:transition-none", item.visible ? "translate-x-6" : "translate-x-1")} />
-                      </button>
+                        className="switch-track shrink-0 p-0 before:absolute before:-inset-y-2 before:inset-x-0 before:content-[''] aria-checked:switch-on"
+                      />
                       <div className="min-w-0 flex-1 py-1">
-                        <p className={cn("text-[15px] font-semibold leading-snug", item.visible ? "text-fg" : "text-muted")}>{meta.label}</p>
-                        <p className="text-xs leading-snug text-dim">{meta.hint}</p>
+                        <p className={cn("num text-[17px] leading-snug text-fg", item.visible && "font-bold")}>{meta.label}</p>
+                        <p className="text-sm leading-snug text-muted">{meta.hint}</p>
                       </div>
                       {zone === "abaixo" && (
                         <div className="flex shrink-0">
@@ -100,7 +98,7 @@ export function DashboardCustomizer({ order, hidden }: { order: DashboardCardId[
           );
         })}
       </div>
-      <p className="mt-3 text-xs text-dim" aria-live="polite">
+      <p className="mt-3 text-sm text-muted" aria-live="polite">
         {visibleCount} de {items.length} partes visíveis. A escolha fica salva na sua conta.
       </p>
       <div className="mt-4 flex flex-wrap items-center gap-2">

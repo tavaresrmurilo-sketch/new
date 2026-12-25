@@ -1,9 +1,10 @@
 "use client";
 
 import { AnimatePresence, m } from "framer-motion";
-import { Droplet, Undo2 } from "lucide-react";
+import { Undo2 } from "lucide-react";
 import { VoiceWaterButton } from "@/components/features/voice-water-button";
 import { WaterGlass } from "@/components/features/water-glass";
+import { DropIcon } from "@/components/ui/symbols";
 import { liters, useWater } from "@/lib/client/use-water";
 import { DEFAULT_WATER_CONTAINERS, type WaterContainer } from "@/lib/hydration";
 
@@ -37,7 +38,7 @@ export function WaterTracker({
                   animate={{ opacity: 1, y: -12, scale: 1 }}
                   exit={{ opacity: 0, y: -26 }}
                   transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-                  className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold text-white shadow"
+                  className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-xl bg-accent px-2 py-0.5 text-xs font-bold text-white shadow"
                 >
                   +{burst.ml} ml
                 </m.span>
@@ -67,9 +68,9 @@ export function WaterTracker({
             {/* Nome acessível = texto visível ("Registrar 200 ml Copo"), como pede a WCAG 2.5.3. */}
             <span className="sr-only">Registrar </span>
             <span className="flex items-center gap-1 text-[13px] font-semibold">
-              <Droplet className="size-3.5 text-accent" aria-hidden /> {c.ml} ml
+              <DropIcon className="size-3.5 text-accent" aria-hidden /> {c.ml} ml
             </span>
-            <span className="max-w-full truncate px-1 text-[10.5px] text-dim">{c.label}</span>
+            <span className="max-w-full truncate px-1 text-xs text-dim">{c.label}</span>
           </button>
         ))}
       </div>

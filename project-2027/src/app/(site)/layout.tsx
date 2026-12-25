@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LinkButton } from "@/components/ui/button";
-import { LogoMark, Wordmark } from "@/components/shell/logo";
+import { BrandLockup, LogoMark } from "@/components/shell/logo";
 
 export const metadata: Metadata = { robots: { index: true, follow: true } };
 
@@ -10,9 +10,9 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
   return (
     <div className="bg-bg min-h-dvh">
       <header className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 pb-4 pt-[calc(1.25rem+env(safe-area-inset-top))] sm:px-8">
-        <Link href="/" className="flex items-center gap-2.5" aria-label="PROJECT 2027 — início">
-          <LogoMark className="size-9" id="logo-site" />
-          <Wordmark className="hidden min-[380px]:inline" />
+        <Link href="/" className="rounded-xl" aria-label="PROJECT 2027 — início">
+          <BrandLockup className="max-[379px]:hidden" />
+          <LogoMark className="size-10 min-[380px]:hidden" />
         </Link>
         <nav className="hidden items-center gap-1 md:flex" aria-label="Seções">
           {[
@@ -21,7 +21,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
             ["/#instalar", "Instalar"],
             ["/#perguntas", "Dúvidas"],
           ].map(([href, label]) => (
-            <Link key={href} href={href!} className="rounded-xl px-3 py-2 text-sm font-medium text-muted transition-colors hover:bg-surface-2 hover:text-fg">
+            <Link key={href} href={href!} className="num rounded-xl px-3 py-2 text-[17px] text-fg transition-colors hover:bg-surface-2">
               {label}
             </Link>
           ))}

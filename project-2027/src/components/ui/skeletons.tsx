@@ -18,7 +18,7 @@ export function SkeletonHeader({ withNav = false }: { withNav?: boolean }) {
       {withNav && (
         <div className="mt-5 flex gap-2 overflow-hidden">
           {Array.from({ length: 5 }, (_, i) => (
-            <div key={i} className="skeleton h-11 w-24 shrink-0 rounded-2xl" />
+            <div key={i} className="skeleton h-11 w-24 shrink-0 rounded-card" />
           ))}
         </div>
       )}
@@ -28,7 +28,7 @@ export function SkeletonHeader({ withNav = false }: { withNav?: boolean }) {
 
 export function SkeletonCard({ className, lines = 3 }: { className?: string; lines?: number }) {
   return (
-    <div className={cn("rounded-card border border-line bg-surface p-5", className)}>
+    <div className={cn("rounded-card border border-card-line bg-surface p-4", className)}>
       <div className="skeleton mb-2 h-3 w-20" />
       <div className="skeleton mb-4 h-5 w-40" />
       {Array.from({ length: lines }, (_, i) => (

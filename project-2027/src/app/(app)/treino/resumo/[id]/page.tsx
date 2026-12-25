@@ -1,4 +1,4 @@
-import { CalendarDays, Clock3, Dumbbell, Flame, Layers3, Trophy } from "lucide-react";
+import { Clock3, Flame, Layers3, Trophy } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -8,6 +8,7 @@ import { LinkButton } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/field";
 import { SheetButton } from "@/components/ui/sheet";
+import { CalendarIcon, DumbbellIcon } from "@/components/ui/symbols";
 import { getContext } from "@/lib/context";
 import { cn } from "@/lib/cn";
 import { getPreviousPlanSession, getRecentExerciseSessions, getSessionDetail } from "@/lib/data/training";
@@ -78,12 +79,12 @@ export default async function SessionSummaryPage({ params }: PageProps<"/treino/
       <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat icon={<Clock3 className="size-4" />} label="Duração" value={formatDuration(minutes)} />
         <Stat icon={<Layers3 className="size-4" />} label="Séries" value={String(summary.completedSets)} />
-        <Stat icon={<Dumbbell className="size-4" />} label="Exercícios" value={String(summary.exercises)} />
+        <Stat icon={<DumbbellIcon className="size-4" />} label="Exercícios" value={String(summary.exercises)} />
         <Stat icon={<Flame className="size-4" />} label="Volume" value={summary.volumeKg > 0 ? `${summary.volumeKg.toLocaleString("pt-BR")} kg` : "—"} />
       </div>
 
       <p className="mt-3 flex items-center gap-2 text-sm text-muted">
-        <CalendarDays className="size-4 text-dim" aria-hidden />
+        <CalendarIcon className="size-4 text-dim" aria-hidden />
         {formatDateLong(session.date)}
         {session.perceivedEffort ? ` · esforço ${session.perceivedEffort}/10` : ""}
       </p>
@@ -109,7 +110,7 @@ export default async function SessionSummaryPage({ params }: PageProps<"/treino/
       )}
 
       <Card className="mt-5">
-        <CardHeader label="Exercícios" icon={<Dumbbell className="size-3.5" />} title="O que você fez" />
+        <CardHeader label="Exercícios" icon={<DumbbellIcon className="size-3.5" />} title="O que você fez" />
         <CardBody className="pt-3">
           {groups.length === 0 ? (
             <p className="text-sm text-muted">Nenhuma série registrada.</p>
@@ -126,7 +127,7 @@ export default async function SessionSummaryPage({ params }: PageProps<"/treino/
                       <p className="text-[15px] font-semibold text-fg">{g.name}</p>
                       {change && (
                         // Menor de 18 anos: sem destaque para "mais carga".
-                        <span className={cn("num shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold", change.kind === "mais" && ageGroup !== "adolescente" ? "bg-ok-soft text-ok" : "bg-surface-3 text-muted")}>
+                        <span className={cn("num shrink-0 rounded-xl px-2.5 py-0.5 text-xs font-semibold", change.kind === "mais" && ageGroup !== "adolescente" ? "bg-ok-soft text-ok" : "bg-surface-3 text-muted")}>
                           {change.text}
                         </span>
                       )}
@@ -164,7 +165,7 @@ export default async function SessionSummaryPage({ params }: PageProps<"/treino/
         </SheetButton>
       </div>
       <p className="mt-6 text-center text-xs text-dim">
-        Descanse bem: <Link href="/recuperacao" className="text-accent-bright underline decoration-accent-bright/40 underline-offset-2">registre o sono e a recuperação</Link> para o app ajustar o próximo treino.
+        Descanse bem: <Link href="/recuperacao" className="text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">registre o sono e a recuperação</Link> para o app ajustar o próximo treino.
       </p>
     </div>
   );
@@ -173,7 +174,7 @@ export default async function SessionSummaryPage({ params }: PageProps<"/treino/
 function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
     <div className="rounded-2xl border border-line bg-surface px-4 py-3">
-      <p className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-dim">
+      <p className="flex items-center gap-1.5 text-xs font-semibold text-dim">
         <span className="text-accent-bright">{icon}</span>
         {label}
       </p>

@@ -2,6 +2,7 @@
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { BACK_LINK } from "@/components/ui/back-link";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/cn";
 
@@ -98,7 +99,7 @@ export function SettingsSections({ groups, intro, children }: { groups: Settings
                 <a
                   key={item.id}
                   href={`#${item.id}`}
-                  className="shrink-0 rounded-full border border-line bg-surface px-3.5 py-1.5 text-[13px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg"
+                  className="shrink-0 rounded-xl border border-line bg-surface px-3.5 py-1.5 text-[13px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg"
                 >
                   {item.label}
                 </a>
@@ -107,8 +108,8 @@ export function SettingsSections({ groups, intro, children }: { groups: Settings
             <div className="space-y-6 lg:hidden">
               {groups.map((group) => (
                 <div key={group.label}>
-                  <p className="label-caps mb-2 px-1">{group.label}</p>
-                  <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
+                  <p className="group-title mb-2 px-1">{group.label}</p>
+                  <ul className="divide-y divide-line overflow-hidden rounded-card border border-card-line bg-surface">
                     {group.items.map((item) => (
                       <li key={item.id}>
                         <a
@@ -119,7 +120,7 @@ export function SettingsSections({ groups, intro, children }: { groups: Settings
                           }}
                           className="flex min-h-16 items-center gap-3 px-4 py-2.5 transition-colors active:bg-surface-2"
                         >
-                          <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent-bright [&_svg]:size-[18px]">{item.icon}</span>
+                          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-tile text-accent [&_svg]:size-[18px]">{item.icon}</span>
                           <span className="min-w-0 flex-1">
                             <span className="block text-[15px] font-semibold text-fg">{item.label}</span>
                             <span className="mt-0.5 block text-xs leading-relaxed text-muted">{item.text}</span>
@@ -146,7 +147,7 @@ export function SettingsSections({ groups, intro, children }: { groups: Settings
               cameFromIndex.current = false;
               window.history.back();
             }}
-            className="-ml-2 mb-3 inline-flex min-h-11 items-center gap-1 rounded-xl pl-1 pr-3 text-[15px] font-semibold text-accent-bright"
+            className={cn(BACK_LINK, "mb-3")}
           >
             <ChevronLeft className="size-5" aria-hidden /> Ajustes
           </a>
@@ -162,7 +163,7 @@ export function Section({ id, title, description, children }: { id: string; titl
   const open = useContext(OpenSection);
   return (
     <section id={id} data-secao className={cn("scroll-mt-80 lg:scroll-mt-24", open === null ? "max-lg:hidden max-lg:target:block max-lg:has-[:target]:block" : open !== id && "max-lg:hidden")}>
-      <Card className="p-5 sm:p-6">
+      <Card className="p-4 sm:p-6">
         <h2 tabIndex={-1} className="text-lg font-semibold text-fg outline-none">
           {title}
         </h2>

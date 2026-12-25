@@ -1,94 +1,59 @@
-import { Bell, ChevronRight, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { LogoMark } from "@/components/shell/logo";
-import { LinkButton } from "@/components/ui/button";
-import { SheetButton } from "@/components/ui/sheet";
+import { ArrowIcon } from "@/components/ui/symbols";
+import { cn } from "@/lib/cn";
 import type { AppContext } from "@/lib/context";
-import type { DashboardCardId } from "@/lib/dashboard";
-import type { DayAgenda } from "@/lib/data/agenda";
 import { getPoints } from "@/lib/data/points";
-import { prepDayInfo } from "@/lib/data/summary";
-import { capitalize, formatDateFull, formatDateLong, greeting } from "@/lib/dates";
+import { formatDateLong, greeting } from "@/lib/dates";
 import { DAY_MAX } from "@/lib/points/engine";
 import { isMinorOrUnknown } from "@/lib/profile-options";
-import { DashboardCustomizer } from "../_components/dashboard-customizer";
 
-/** Alto da tela Hoje: perfil ao lado da saudação, avisos, personalização e o botão dos pontos. */
-export function HomeHeader({ ctx, day, unread, layout }: { ctx: AppContext; day: DayAgenda; unread: number; layout: { order: DashboardCardId[]; hidden: ReadonlySet<DashboardCardId> } }) {
-  const { user, profile, now, today } = ctx;
-  const firstName = user.name.split(" ")[0];
-  const journey = prepDayInfo(profile, today);
+/**
+ * Alto da tela Hoje, nas medidas da referência: os pontos sob o eletrocardiograma, a saudação e o perfil à
+ * direita. No computador, os pontos e o perfil ficam lado a lado, sob o traçado.
+ */
+export function HomeHeader({ ctx }: { ctx: AppContext }) {
+  const { user, now, today } = ctx;
+  const firstName = user.name.trim().split(/\s+/)[0] ?? "";
+  const hello = `${greeting(now.hour)}, ${firstName}!`;
   return (
-    <header>
-      <div className="flex items-center gap-3">
-        <Link
-          href="/ajustes#perfil"
-          aria-label="Seu perfil"
-          title="Seu perfil"
-          className="flex size-14 shrink-0 items-center justify-center rounded-full max-[359px]:size-12 border-2 border-accent bg-accent-soft ring-2 ring-leaf ring-offset-2 ring-offset-bg transition-transform active:scale-95 motion-reduce:active:scale-100"
-          data-testid="perfil"
-        >
-          <span className="num text-[24px] font-bold leading-none text-accent-bright" aria-hidden>
-            {firstName!.slice(0, 1).toUpperCase()}
-          </span>
-        </Link>
-        <div className="min-w-0 flex-1">
-          <h1 className="title text-[25px] leading-[1.1] sm:text-[34px]">
-            {greeting(now.hour)}, {firstName}
-          </h1>
-          <p className="mt-1 text-[13px] leading-snug text-muted">{capitalize(formatDateLong(today))}</p>
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5 self-start max-[359px]:gap-1 lg:mr-[176px]">
-          <LinkButton
-            href="/notificacoes"
-            variant="secondary"
-            size="icon"
-            className="relative border-line"
-            aria-label={unread > 0 ? `Notificações: ${unread === 1 ? "1 não lida" : `${unread} não lidas`}` : "Notificações"}
-            title="Notificações"
-          >
-            <Bell className="size-[18px]" aria-hidden />
-            {unread > 0 && (
-              <span className="absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[11px] font-bold text-white ring-2 ring-bg" aria-hidden>
-                {unread > 99 ? "99+" : unread}
-              </span>
-            )}
-          </LinkButton>
-          <SheetButton
-            title="Personalizar o painel"
-            description="Escolha o que aparece na tela Hoje."
-            ariaLabel="Personalizar o painel"
-            icon={<SlidersHorizontal className="size-[18px]" aria-hidden />}
-            variant="secondary"
-            size="icon"
-            className="border-line"
-          >
-            <DashboardCustomizer order={layout.order} hidden={[...layout.hidden]} />
-          </SheetButton>
-        </div>
+    <header className="-mt-[calc(23*var(--u))] grid grid-cols-[minmax(0,1fr)_auto] lg:mt-0 lg:min-h-[108px] lg:grid-cols-[minmax(0,1fr)_auto_auto] lg:items-end lg:[--u:0.52px]">
+      <div className="u-mr-2 col-span-2 flex justify-self-end lg:order-2 lg:col-span-1 lg:mb-3 lg:mr-5">
+        <Suspense fallback={<PointsShell />}>
+          <PointsButton ctx={ctx} />
+        </Suspense>
       </div>
-      <p className="mt-3 text-sm text-muted">
-        {journey.dayNumber !== null ? `Dia ${journey.dayNumber} da sua jornada` : `Sua jornada começa em ${formatDateFull(profile.prepStartDate)}`}
-        {day.restDay ? " · Dia de descanso" : day.gymDay ? " · Dia de treino" : ""}
-      </p>
-      <Suspense fallback={<PointsShell />}>
-        <PointsButton ctx={ctx} />
-      </Suspense>
+      <div className="u-mt-18 u-pl-7 min-w-0 lg:order-1 lg:mt-0 lg:self-center">
+        {/* Nomes longos: a saudação diminui um pouco antes de quebrar em duas linhas. */}
+        <h1 className={cn("title break-words", hello.length > 22 ? "u-text-60 u-leading-66" : "u-text-72 u-leading-72")}>{hello}</h1>
+        <p className="num u-mt-4 u-text-47 u-leading-47 text-fg">
+          Sua rotina de hoje<span className="sr-only">, {formatDateLong(today)}</span>
+        </p>
+      </div>
+      <Link
+        href="/ajustes#perfil"
+        aria-label="Seu perfil"
+        title="Seu perfil"
+        className="u-size-105 u-mt-15 u-mr-6 u-ml-20 flex shrink-0 items-center justify-center rounded-full border-1 border-leaf bg-tile-green transition-transform active:scale-95 motion-reduce:active:scale-100 lg:order-3 lg:m-0"
+        data-testid="perfil"
+      >
+        <span className="num u-text-57 font-bold leading-none text-fg" aria-hidden>
+          {firstName.slice(0, 1).toUpperCase()}
+        </span>
+      </Link>
     </header>
   );
 }
 
-const shell = "card-sheen mt-3 flex min-h-[68px] items-center gap-3 rounded-card border border-gold-line bg-gold-soft px-3.5 py-2.5 max-[359px]:gap-2.5 max-[359px]:px-3";
-const Mark = () => <LogoMark id="logo-pontos" tone="ouro" halo="var(--mark-gold-halo)" className="size-12 max-[359px]:size-10" />;
+const pill = "u-h-53 u-rounded-12 u-pl-17 u-pr-13 relative inline-flex items-center border border-accent-line bg-accent-soft";
 
-/** Mesmo tamanho do botão: os pontos chegam sem empurrar o resto da tela. */
+/** Mesmo lugar do botão enquanto os pontos chegam. */
 function PointsShell() {
   return (
-    <div className={shell} aria-hidden>
-      <Mark />
-      <span className="skeleton h-5 w-40" />
-    </div>
+    <span className={cn(pill, "u-w-278")} aria-hidden>
+      <LogoMark tone="ouro" small className="u-size-47" />
+    </span>
   );
 }
 
@@ -96,20 +61,12 @@ function PointsShell() {
 async function PointsButton({ ctx }: { ctx: AppContext }) {
   const points = await getPoints(ctx.user.id, ctx.profile, ctx.today);
   return (
-    <Link href="/evolucao/ranking" className={`${shell} transition-[border-color,transform] hover:border-gold active:scale-[0.99] motion-reduce:active:scale-100`} data-testid="botao-pontos">
-      <Mark />
-      <span className="min-w-0 flex-1">
-        <span className="block text-[15px] leading-tight text-fg">
-          <span className="num text-[24px] font-bold leading-none">{points.today.points}</span>
-          <span className="max-[359px]:hidden"> de {DAY_MAX}</span> pontos hoje
-        </span>
-        <span className="mt-0.5 block text-[13px] leading-snug text-muted">
-          {points.total.toLocaleString("pt-BR")} no total<span className="max-[359px]:hidden"> · Nível {points.level.level}</span>
-        </span>
-      </span>
-      <span className="flex shrink-0 items-center gap-0.5 text-sm font-bold text-gold">
-        {isMinorOrUnknown(ctx.age) ? "Ver" : "Ranking"}
-        <ChevronRight className="size-4" aria-hidden />
+    <Link href="/evolucao/ranking" className={cn(pill, "tap-area transition-transform active:scale-[0.98] motion-reduce:active:scale-100")} data-testid="botao-pontos">
+      <LogoMark tone="ouro" small className="u-size-47" />
+      <span className="num u-ml-14 u-text-38 whitespace-nowrap font-bold leading-none text-fg">{points.total.toLocaleString("pt-BR")} pts</span>
+      <ArrowIcon className="u-ml-10 u-size-33 text-accent" />
+      <span className="sr-only">
+        , {points.today.points} de {DAY_MAX} pontos hoje, nível {points.level.level}. {isMinorOrUnknown(ctx.age) ? "Ver os pontos" : "Ver os pontos e o ranking"}
       </span>
     </Link>
   );

@@ -38,7 +38,7 @@ export function useIdentityPrompt({ passkey, app, codes }: IdentityMethods) {
         {passkey && <VerifyIdentity onVerified={confirm} />}
         {passkey && code ? (
           <details>
-            <summary className="cursor-pointer list-none text-sm font-semibold text-accent-bright underline underline-offset-2 marker:content-none">Usar um código</summary>
+            <summary className="cursor-pointer list-none text-sm font-bold text-go underline-offset-4 hover:underline marker:content-none">Usar um código</summary>
             <div className="mt-4">{code}</div>
           </details>
         ) : (

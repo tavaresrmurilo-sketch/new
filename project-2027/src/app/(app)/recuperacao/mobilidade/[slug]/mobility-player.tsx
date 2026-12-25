@@ -1,11 +1,12 @@
 "use client";
 
 import { AnimatePresence, m } from "framer-motion";
-import { ArrowLeft, Check, ChevronLeft, ChevronRight, Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
+import { BACK_LINK } from "@/components/ui/back-link";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { ProgressRing } from "@/components/ui/progress-ring";
 import { cn } from "@/lib/cn";
@@ -143,15 +144,15 @@ export function MobilityPlayer({ routine }: { routine: MobilityRoutine }) {
   return (
     <div className="mx-auto max-w-2xl pb-10">
       <div className="mb-5 flex items-center justify-between gap-3 lg:max-xl:pr-40">
-        <Link href="/recuperacao/mobilidade" className={buttonClasses("ghost", "sm", "-ml-2")}>
-          <ArrowLeft className="size-4" /> Mobilidade
+        <Link href="/recuperacao/mobilidade" className={BACK_LINK}>
+          <ChevronLeft className="size-5" aria-hidden /> Mobilidade
         </Link>
         <button type="button" onClick={() => setSoundOn(!soundOn)} className={buttonClasses("ghost", "icon-sm")} aria-pressed={soundOn} aria-label={soundOn ? "Desativar som entre exercícios" : "Ativar som entre exercícios"}>
           {soundOn ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
         </button>
       </div>
 
-      <p className="label-caps text-accent-bright">Mobilidade guiada · {routineDurationMin(routine)} min</p>
+      <p className="eyebrow">Mobilidade guiada · {routineDurationMin(routine)} min</p>
       <h1 className="title mt-1 text-[31px] leading-[1.08] sm:text-[34px]">{routine.name}</h1>
       <p className="mt-2 text-sm leading-relaxed text-muted">{routine.focus}</p>
 
@@ -178,7 +179,7 @@ export function MobilityPlayer({ routine }: { routine: MobilityRoutine }) {
           <div className="mt-8 flex flex-col items-center">
             <ProgressRing value={phase === "idle" ? 0 : 1 - leftMs / (step.durationSec * 1000)} size={220} stroke={12} label={`Tempo restante de ${step.name}`}>
               <span className="num text-[64px] font-bold leading-none tabular-nums text-fg">{formatClock(Math.ceil(leftMs / 1000))}</span>
-              <span className="mt-1 text-xs font-semibold uppercase tracking-wider text-muted">
+              <span className="mt-1 text-xs font-semibold text-muted">
                 {index + 1} de {routine.steps.length}
               </span>
             </ProgressRing>
@@ -213,8 +214,8 @@ export function MobilityPlayer({ routine }: { routine: MobilityRoutine }) {
               <span>Progresso da rotina</span>
               <span className="tabular-nums">{Math.round(overall * 100)}%</span>
             </div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-surface-3">
-              <div className="h-full rounded-full bg-accent transition-[width] duration-300 ease-linear" style={{ width: `${overall * 100}%` }} />
+            <div className="bar-track">
+              <div className="bar-fill transition-[width] duration-300 ease-linear" style={{ width: `${overall * 100}%` }} />
             </div>
           </div>
 
@@ -227,7 +228,7 @@ export function MobilityPlayer({ routine }: { routine: MobilityRoutine }) {
                   i === index ? "bg-accent-soft text-fg" : i < index ? "text-dim line-through decoration-dim/50" : "text-muted",
                 )}
               >
-                <span className={cn("num flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold", i === index ? "bg-accent text-white" : "bg-surface-3")}>{i < index ? <Check className="size-3.5" /> : i + 1}</span>
+                <span className={cn("num flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold", i === index ? "bg-accent text-white" : i < index ? "bg-tile-green text-leaf" : "bg-tile text-fg")}>{i < index ? <Check className="size-3.5" /> : i + 1}</span>
                 <span className="min-w-0 flex-1 truncate">{s.name}</span>
                 <span className="num shrink-0 tabular-nums">{formatClock(s.durationSec)}</span>
               </li>

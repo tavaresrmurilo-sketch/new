@@ -4,7 +4,6 @@ import {
   CalendarCheck,
   Check,
   Download,
-  Droplets,
   Gift,
   HeartPulse,
   Lock,
@@ -25,6 +24,7 @@ import { OriginTracker } from "@/components/features/origin-tracker";
 import { DoubleEcg } from "@/components/shell/ecg";
 import { LogoMark } from "@/components/shell/logo";
 import { LinkButton } from "@/components/ui/button";
+import { DropIcon } from "@/components/ui/symbols";
 import { getSession } from "@/lib/auth/session";
 import { appUrl } from "@/lib/env";
 import { normalizeReferralCode } from "@/lib/referral-rules";
@@ -71,7 +71,7 @@ const SECURITY = [
 /** Exemplos reais de lembretes do app (os textos são os mesmos das notificações). */
 function HeroVisual() {
   return (
-    <figure className="relative mx-auto w-full max-w-[380px] pt-4 lg:pt-0">
+    <figure className="relative mx-auto w-full max-w-[380px] pt-4">
       <div className="relative">
         <PhoneScreen
           src={TOUR[0]!.image.src}
@@ -82,7 +82,7 @@ function HeroVisual() {
       </div>
       <div aria-hidden className="toast-in absolute -top-11 left-0 w-[min(230px,62vw)] rounded-2xl border border-line-strong bg-surface p-3 shadow-float sm:-left-8">
         <p className="flex items-center gap-2 text-[13px] font-semibold text-fg">
-          <Droplets className="size-4 text-accent-bright" />
+          <DropIcon className="size-4 text-accent" />
           Hora de beber água
         </p>
         <p className="mt-1 text-xs leading-snug text-muted">Você registrou 1,55 de 2,2 L hoje.</p>
@@ -102,7 +102,7 @@ function HeroVisual() {
 function SectionTitle({ id, eyebrow, title, text }: { id: string; eyebrow: string; title: string; text?: string }) {
   return (
     <div className="max-w-2xl">
-      <p className="label-caps">{eyebrow}</p>
+      <p className="eyebrow">{eyebrow}</p>
       <h2 id={id} className="title mt-3 text-[32px] leading-[1.08] sm:text-[42px]">
         {title}
       </h2>
@@ -127,7 +127,7 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
       {invited && (
         <div className="mx-auto max-w-6xl px-5 pt-2 sm:px-8">
           <p role="status" className="flex items-start gap-3 rounded-2xl border border-accent-line bg-accent-soft px-4 py-3 text-sm text-fg">
-            <Gift className="mt-0.5 size-5 shrink-0 text-accent-bright" aria-hidden />
+            <Gift className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden />
             <span>
               <strong className="font-semibold">Você recebeu um convite!</strong> Crie sua conta grátis: o convite já vai junto, é só preencher o cadastro.
             </span>
@@ -137,7 +137,7 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
 
       <section className="mx-auto grid max-w-6xl items-center gap-14 px-5 pb-16 pt-6 sm:px-8 lg:grid-cols-[1.15fr_1fr] lg:pb-24 lg:pt-14">
         <div>
-          <p className="label-caps">Treino · Alimentação · Hidratação · Sono · Hábitos</p>
+          <p className="eyebrow">Treino · Alimentação · Hidratação · Sono · Hábitos</p>
           <h1 className="title mt-4 text-[44px] leading-[1.08] sm:text-[62px] lg:text-[72px]">
             Sua melhor versão <span className="text-brand">começa hoje.</span>
           </h1>
@@ -167,7 +167,7 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
         <SectionTitle id="como-funciona" eyebrow="Como funciona" title="Comece em menos de um minuto" />
         <ol className="mt-10 grid gap-4 md:grid-cols-3">
           {STEPS.map((step, i) => (
-            <li key={step.title} className="card-sheen relative rounded-card border border-line bg-surface p-6">
+            <li key={step.title} className="relative rounded-card border border-card-line bg-surface p-6">
               <span className="num text-5xl font-bold leading-none text-brand" aria-hidden>
                 {i + 1}
               </span>
@@ -189,8 +189,8 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
         <SectionTitle id="beneficios" eyebrow="Benefícios" title="Feito para o seu dia a dia" />
         <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {BENEFITS.map((b) => (
-            <li key={b.title} className="card-sheen rounded-card border border-line bg-surface p-5">
-              <span className="flex size-10 items-center justify-center rounded-2xl bg-accent-soft text-accent-bright">
+            <li key={b.title} className="rounded-card border border-card-line bg-surface p-5">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-tile text-accent">
                 <b.icon className="size-5" aria-hidden />
               </span>
               <h3 className="mt-4 text-[17px] font-semibold text-fg">{b.title}</h3>
@@ -203,8 +203,8 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
       <section id="planos" className="reveal mx-auto max-w-6xl scroll-mt-6 px-5 py-14 sm:px-8" aria-labelledby="planos-titulo">
         <SectionTitle id="planos-titulo" eyebrow="Planos" title="Comece grátis" text="Tudo o que existe hoje no app é gratuito. O Premium está previsto e ainda não é cobrado." />
         <div className="mt-10 grid gap-4 md:grid-cols-2">
-          <div className="card-sheen relative flex flex-col rounded-card border border-accent-line bg-surface p-6">
-            <p className="label-caps">{PRICING.free.name}</p>
+          <div className="relative flex flex-col rounded-card border border-accent-line bg-surface p-6">
+            <p className="eyebrow">{PRICING.free.name}</p>
             <p className="mt-3 flex items-baseline gap-2">
               <span className="num text-5xl font-bold text-fg">{PRICING.free.price}</span>
               <span className="text-sm text-muted">{PRICING.free.period}</span>
@@ -221,10 +221,10 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
               Criar conta grátis
             </LinkButton>
           </div>
-          <div className="card-sheen relative flex flex-col rounded-card border border-line bg-surface p-6">
+          <div className="relative flex flex-col rounded-card border border-card-line bg-surface p-6">
             <div className="flex items-center justify-between gap-3">
-              <p className="label-caps text-gold">{PRICING.premium.name}</p>
-              <span className="rounded-full bg-gold-soft px-2.5 py-0.5 text-[11px] font-semibold text-gold">{PRICING.premium.status}</span>
+              <p className="eyebrow text-gold">{PRICING.premium.name}</p>
+              <span className="rounded-xl bg-gold-soft px-2.5 py-0.5 text-xs font-semibold text-gold">{PRICING.premium.status}</span>
             </div>
             <p className="mt-3 flex items-baseline gap-2">
               <span className="num text-5xl font-bold text-fg">{PRICING.premium.price}</span>
@@ -244,13 +244,13 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
       </section>
 
       <section id="seguranca" className="reveal mx-auto max-w-6xl scroll-mt-6 px-5 py-14 sm:px-8" aria-labelledby="seguranca-titulo">
-        <div className="card-sheen relative overflow-hidden rounded-card border border-line bg-surface p-6 sm:p-10">
-          <DoubleEcg id="ecg-seguranca" className="absolute right-6 top-6 hidden h-14 w-[161px] lg:block" />
+        <div className="relative overflow-hidden rounded-card border border-card-line bg-surface p-6 sm:p-10">
+          <DoubleEcg className="absolute right-6 top-6 hidden lg:block" />
           <SectionTitle id="seguranca-titulo" eyebrow="Segurança e privacidade" title="Seus dados, sob o seu controle" text="Saúde é assunto pessoal. Por isso, o app foi construído para guardar o mínimo e proteger tudo." />
           <ul className="mt-10 grid gap-x-8 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
             {SECURITY.map((s) => (
               <li key={s.title} className="flex gap-4">
-                <s.icon className="mt-0.5 size-5 shrink-0 text-accent-bright" aria-hidden />
+                <s.icon className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden />
                 <div>
                   <h3 className="text-[15px] font-semibold text-fg">{s.title}</h3>
                   <p className="mt-1 text-sm leading-relaxed text-muted">{s.text}</p>
@@ -260,11 +260,11 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
           </ul>
           <p className="mt-8 text-sm text-muted">
             Detalhes na{" "}
-            <Link href="/privacidade" className="font-semibold text-accent-bright underline underline-offset-2">
+            <Link href="/privacidade" className="font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
               Política de Privacidade
             </Link>{" "}
             e nos{" "}
-            <Link href="/termos" className="font-semibold text-accent-bright underline underline-offset-2">
+            <Link href="/termos" className="font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
               Termos de Uso
             </Link>
             .
@@ -283,9 +283,9 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
           <InstallButton />
         </div>
         <div className="mt-8 grid gap-4 md:grid-cols-2">
-          <div className="card-sheen rounded-card border border-line bg-surface p-6">
+          <div className="rounded-card border border-card-line bg-surface p-6">
             <h3 className="flex items-center gap-2 text-lg font-semibold text-fg">
-              <Smartphone className="size-5 text-accent-bright" aria-hidden />
+              <Smartphone className="size-5 text-accent" aria-hidden />
               iPhone (Safari)
             </h3>
             <ol className="mt-4 space-y-3 text-sm leading-relaxed text-muted">
@@ -312,9 +312,9 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
               </li>
             </ol>
           </div>
-          <div className="card-sheen rounded-card border border-line bg-surface p-6">
+          <div className="rounded-card border border-card-line bg-surface p-6">
             <h3 className="flex items-center gap-2 text-lg font-semibold text-fg">
-              <Smartphone className="size-5 text-accent-bright" aria-hidden />
+              <Smartphone className="size-5 text-accent" aria-hidden />
               Android (Chrome)
             </h3>
             <ol className="mt-4 space-y-3 text-sm leading-relaxed text-muted">
@@ -345,7 +345,7 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
 
       <section id="perguntas" className="reveal mx-auto max-w-3xl scroll-mt-6 px-5 py-14 sm:px-8" aria-labelledby="perguntas-titulo">
         <SectionTitle id="perguntas-titulo" eyebrow="Perguntas frequentes" title="Ficou alguma dúvida?" />
-        <div className="mt-8 divide-y divide-line rounded-card border border-line bg-surface">
+        <div className="mt-8 divide-y divide-line rounded-card border border-card-line bg-surface">
           {FAQ.map((item) => (
             <details key={item.q} className="group px-5">
               <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-4 text-[15px] font-semibold text-fg marker:content-none">
@@ -361,8 +361,8 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
       </section>
 
       <section className="reveal mx-auto max-w-6xl px-5 py-14 sm:px-8" aria-labelledby="comece">
-        <div className="card-sheen relative overflow-hidden rounded-card border border-accent-line bg-surface px-6 py-12 text-center sm:px-10 sm:py-16">
-          <LogoMark id="logo-final" halo="var(--color-surface)" className="mx-auto mb-5 size-16" />
+        <div className="relative overflow-hidden rounded-card border border-accent-line bg-surface px-6 py-12 text-center sm:px-10 sm:py-16">
+          <LogoMark className="mx-auto mb-5 size-16" />
           <h2 id="comece" className="title relative text-[42px] leading-[1.08] sm:text-[62px]">
             Sua melhor versão <span className="text-brand">começa hoje.</span>
           </h2>

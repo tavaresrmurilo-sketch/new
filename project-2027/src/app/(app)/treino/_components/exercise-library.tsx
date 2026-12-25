@@ -5,9 +5,9 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ExerciseInfo } from "@/components/features/exercise-info";
 import { Badge } from "@/components/ui/badge";
+import { chipClasses } from "@/components/ui/chip";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { Sheet } from "@/components/ui/sheet";
-import { cn } from "@/lib/cn";
 import { canDoWith, type EquipmentTag } from "@/lib/training/equipment";
 import { CATEGORY_LABEL, MUSCLE_GROUP_LABEL } from "@/lib/training/exercise-library";
 import type { ExerciseDetails } from "@/lib/training/options";
@@ -37,7 +37,7 @@ const categoryLabel = (c: string) => CATEGORY_LABEL[c as keyof typeof CATEGORY_L
 
 function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" onClick={onClick} aria-pressed={active} className={cn("h-9 shrink-0 rounded-full px-4 text-[13px] font-semibold transition-colors", active ? "bg-accent text-white" : "bg-surface-3 text-muted hover:text-fg")}>
+    <button type="button" onClick={onClick} aria-pressed={active} className={chipClasses(active)}>
       {children}
     </button>
   );
@@ -82,10 +82,10 @@ export function ExerciseLibrary({ items, equipment, equipmentInformed }: { items
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Buscar por nome ou equipamento"
           aria-label="Buscar exercício"
-          className="h-12 w-full rounded-2xl border border-line bg-surface pl-11 pr-4 text-base text-fg placeholder:text-dim focus:border-accent focus:outline-none"
+          className="h-12 w-full rounded-xl border border-line-strong bg-surface pl-11 pr-4 text-base text-fg placeholder:text-dim focus:border-accent focus:outline-2 focus:-outline-offset-1 focus:outline-accent-line"
         />
       </div>
-      <div className="no-scrollbar -mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0" role="group" aria-label="Grupo muscular">
+      <div className="no-scrollbar -mx-(--page-x) mt-3 flex gap-1.5 overflow-x-auto px-(--page-x) pb-1 sm:mx-0 sm:px-0" role="group" aria-label="Grupo muscular">
         <Chip active={group === ""} onClick={() => setGroup("")}>
           Todos · {items.length}
         </Chip>
@@ -95,7 +95,7 @@ export function ExerciseLibrary({ items, equipment, equipmentInformed }: { items
           </Chip>
         ))}
       </div>
-      <div className="no-scrollbar -mx-4 mt-2 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0" role="group" aria-label="Tipo de exercício">
+      <div className="no-scrollbar -mx-(--page-x) mt-2 flex gap-1.5 overflow-x-auto px-(--page-x) pb-1 sm:mx-0 sm:px-0" role="group" aria-label="Tipo de exercício">
         <Chip active={category === ""} onClick={() => setCategory("")}>
           Todos os tipos
         </Chip>
@@ -106,12 +106,12 @@ export function ExerciseLibrary({ items, equipment, equipmentInformed }: { items
         ))}
       </div>
       <label className="mt-3 flex cursor-pointer items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3">
-        <input type="checkbox" checked={onlyDoable} onChange={(e) => setOnlyDoable(e.target.checked)} className="size-5 accent-[var(--color-accent)]" />
+        <input type="checkbox" checked={onlyDoable} onChange={(e) => setOnlyDoable(e.target.checked)} className="tick" />
         <span className="min-w-0 flex-1 text-sm text-fg">
           Só o que dá para fazer com os meus equipamentos
           <span className="block text-xs text-muted">
             {equipmentInformed ? "Equipamentos informados em Ajustes." : "Sem equipamentos informados: usando o padrão do seu local de treino."}{" "}
-            <Link href="/ajustes#objetivos" className="text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
+            <Link href="/ajustes#objetivos" className="text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
               Ajustar
             </Link>
           </span>
@@ -124,10 +124,10 @@ export function ExerciseLibrary({ items, equipment, equipmentInformed }: { items
       {sections.length === 0 && <p className="py-12 text-center text-sm text-muted">Nenhum exercício encontrado com esses filtros.</p>}
       {sections.map(([g, list]) => (
         <section key={g} className="mt-5">
-          <h2 className="label-caps mb-2">
+          <h2 className="group-title mb-2">
             {groupLabel(g)} <span className="text-dim">· {list.length}</span>
           </h2>
-          <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
+          <ul className="divide-y divide-line overflow-hidden rounded-card border border-card-line bg-surface">
             {list.map((item) => (
               <li key={item.id}>
                 <button type="button" onClick={() => setSelected(item)} className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-surface-2">
@@ -138,7 +138,7 @@ export function ExerciseLibrary({ items, equipment, equipmentInformed }: { items
                       {item.measure === "tempo" ? " · por tempo" : ""}
                     </p>
                   </div>
-                  {item.details.demo && <PlayCircle className="size-4 shrink-0 text-accent-bright" aria-label="Com demonstração animada" />}
+                  {item.details.demo && <PlayCircle className="size-4 shrink-0 text-accent" aria-label="Com demonstração animada" />}
                   {item.custom && <Badge tone="accent">Meu</Badge>}
                   <ChevronRight className="size-4 shrink-0 text-dim" />
                 </button>
@@ -155,8 +155,8 @@ export function ExerciseLibrary({ items, equipment, equipmentInformed }: { items
             <p className="text-xs text-dim">
               {selected.usedInPlans > 0 ? `Presente em ${selected.usedInPlans} ficha${selected.usedInPlans > 1 ? "s" : ""}.` : "Ainda não está em nenhuma ficha."} Ajuste cargas e volumes ao seu nível; se puder, conte com um profissional.
             </p>
-            <div className="border-t border-line pt-5">
-              <p className="label-caps mb-2">Alternativas</p>
+            <div className="border-t border-line pt-4">
+              <p className="group-title mb-2">Alternativas</p>
               <SubstituteList
                 target={{ id: selected.id, name: selected.name, muscleGroup: selected.muscleGroup, category: selected.category, equipment: selected.equipment, measure: selected.measure }}
                 options={options}

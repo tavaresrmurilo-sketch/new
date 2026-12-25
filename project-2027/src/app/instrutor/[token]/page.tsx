@@ -1,4 +1,4 @@
-import { Dumbbell, Link2Off, Pencil, Plus, ShieldCheck, Trophy } from "lucide-react";
+import { Link2Off, Pencil, Plus, ShieldCheck, Trophy } from "lucide-react";
 import type { Metadata } from "next";
 import { BrandRow } from "@/components/shell/brand-row";
 import { Badge } from "@/components/ui/badge";
@@ -6,6 +6,7 @@ import { Card, CardBody } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SectionTitle } from "@/components/ui/page-header";
 import { SheetButton } from "@/components/ui/sheet";
+import { DumbbellIcon } from "@/components/ui/symbols";
 import { getExerciseOptions, getHistory, getPlansWithItems, getStrengthBests } from "@/lib/data/training";
 import { addDays, formatDateBr, formatDateShort, weekdayLong, zonedNow } from "@/lib/dates";
 import { isEnabled } from "@/lib/flags";
@@ -34,9 +35,9 @@ function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="bg-bg min-h-dvh">
       <header className="safe-top">
-        <BrandRow id="instrutor" className="mx-auto max-w-3xl px-4 pt-3 sm:px-6" />
+        <BrandRow className="u-px-31 u-pt-22 mx-auto max-w-3xl sm:px-6" />
       </header>
-      <main className="mx-auto w-full max-w-3xl px-4 pb-[calc(48px+env(safe-area-inset-bottom))] pt-5 sm:px-6">
+      <main className="mx-auto w-full max-w-3xl px-(--page-x) pb-[calc(48px+env(safe-area-inset-bottom))] pt-6">
         <Badge tone="accent" className="mb-4">
           Acesso do profissional
         </Badge>
@@ -103,7 +104,7 @@ export default async function InstructorPage({ params }: PageProps<"/instrutor/[
 
   return (
     <Shell>
-      <p className="label-caps text-accent-bright">Fichas de treino</p>
+      <p className="group-title">Fichas de treino</p>
       <h1 className="title mt-2 text-[34px] leading-[1.08]">{link.athleteName}</h1>
       <p className="mt-3 text-sm text-muted">
         Nível {(LEVEL_LABEL[link.experienceLevel] ?? "iniciante").toLowerCase()} · treina {placePhrase(link.trainingPlace)}
@@ -113,7 +114,7 @@ export default async function InstructorPage({ params }: PageProps<"/instrutor/[
       </p>
 
       <div className="mt-5 flex items-start gap-3 rounded-2xl border border-line bg-surface px-4 py-3 text-xs leading-relaxed text-muted">
-        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent-bright" />
+        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent" />
         <span>
           Priorize técnica correta, progressão gradual de carga, aquecimento e dias de descanso. As alterações aparecem para {firstName} como feitas por “{link.label}”.
         </span>
@@ -132,7 +133,7 @@ export default async function InstructorPage({ params }: PageProps<"/instrutor/[
 
       {active.length === 0 ? (
         <Card>
-          <EmptyState icon={<Dumbbell />} title="Nenhuma ficha ativa" description="Crie a primeira ficha com os exercícios, séries, repetições e descanso." />
+          <EmptyState icon={<DumbbellIcon />} title="Nenhuma ficha ativa" description="Crie a primeira ficha com os exercícios, séries, repetições e descanso." />
         </Card>
       ) : (
         <div className="space-y-6">
@@ -141,7 +142,7 @@ export default async function InstructorPage({ params }: PageProps<"/instrutor/[
             return (
               <section key={plan.id} aria-labelledby={`plan-${plan.id}`}>
                 <Card>
-                  <CardBody className="pt-5">
+                  <CardBody className="pt-4">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <h2 id={`plan-${plan.id}`} className="flex items-center gap-2 text-lg font-semibold text-fg">
@@ -161,7 +162,7 @@ export default async function InstructorPage({ params }: PageProps<"/instrutor/[
                       </SheetButton>
                     </div>
                     {plan.notes && <p className="mt-3 whitespace-pre-line rounded-2xl bg-surface-2 px-4 py-3 text-sm leading-relaxed text-muted">{plan.notes}</p>}
-                    <p className="mt-3 text-[11px] text-dim">
+                    <p className="mt-3 text-xs text-dim">
                       Atualizada em {fmt.format(plan.updatedAt)}
                       {plan.updatedBy === "instrutor" ? ` por ${plan.updatedByName ?? "profissional"}` : ` por ${firstName}`}
                     </p>
@@ -214,7 +215,7 @@ export default async function InstructorPage({ params }: PageProps<"/instrutor/[
             const minutes = minutesBetween(s.startedAt, s.finishedAt);
             return (
               <li key={s.id}>
-                <details className="group rounded-card border border-line bg-surface">
+                <details className="group rounded-card border border-card-line bg-surface">
                   <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 marker:content-none">
                     <div className="min-w-0 flex-1">
                       <p className="text-[15px] font-semibold text-fg">{s.planName}</p>
@@ -266,7 +267,7 @@ export default async function InstructorPage({ params }: PageProps<"/instrutor/[
         </>
       )}
 
-      <p className="mt-10 text-center text-[11px] leading-relaxed text-dim">
+      <p className="mt-10 text-center text-xs leading-relaxed text-dim">
         Acesso restrito às fichas e ao histórico de treinos. {firstName} pode revogar este link a qualquer momento.
       </p>
     </Shell>

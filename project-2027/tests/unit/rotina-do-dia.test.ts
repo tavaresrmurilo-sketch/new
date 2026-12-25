@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DASHBOARD_IDS, dashboardLayout, visibleDashboardCards } from "@/lib/dashboard";
 import type { AgendaItem } from "@/lib/data/agenda";
 import { DEFAULT_MEAL_TIMES } from "@/lib/nutrition/slots";
-import { buildRoutine, DEFAULT_SPAN_MIN, mealViews, nextOpenMeal } from "@/lib/routine";
+import { buildRoutine, DEFAULT_SPAN_MIN, MAIN_LIMIT, mealViews, nextOpenMeal } from "@/lib/routine";
 
 const at = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 const item = (key: string, start: string | null, patch: Partial<AgendaItem> = {}): AgendaItem =>
@@ -22,7 +22,6 @@ describe("rotina do dia", () => {
     const routine = buildRoutine(items, at("08:00"), "06:30");
     expect(routine.timed.map((i) => i.key)).toEqual(["wake:acordar", "event:trabalho", "event:almoco", "task:conta", "sleep:dormir"]);
     expect(routine.allDay.map((i) => i.key)).toEqual(["event:viagem"]);
-    expect(routine.started).toBe(1);
     expect(routine.focus?.key).toBe("event:trabalho");
   });
 
@@ -49,8 +48,51 @@ describe("rotina do dia", () => {
     expect(shift.timed[0]!.moment).toBe("agora");
   });
 
-  it("dia sem nada: nada aberto e nenhuma linha do agora", () => {
-    expect(buildRoutine([], at("10:00"), "06:30")).toEqual({ timed: [], allDay: [], focus: null, started: 0 });
+  it("dia sem nada: nada aberto", () => {
+    expect(buildRoutine([], at("10:00"), "06:30")).toEqual({ timed: [], allDay: [], focus: null });
+  });
+});
+
+describe("o que fica à vista na tela Hoje", () => {
+  const day = [
+    item("wake:acordar", "06:30", { kind: "sono" }),
+    item("meal:cafe", "07:00", { kind: "refeicao" }),
+    item("gym:hoje", "09:00", { kind: "treino", end: "10:00" }),
+    item("meal:almoco", "12:30", { kind: "refeicao" }),
+    item("event:estudos", "14:00", { end: "15:30" }),
+    item("event:compromissos", "18:00", { end: "19:00" }),
+    item("meal:jantar", "20:00", { kind: "refeicao" }),
+    item("sleep:dormir", "22:30", { kind: "sono" }),
+  ];
+  const main = (now: string, items = day) => buildRoutine(items, at(now), "06:30").timed.filter((i) => i.main).map((i) => i.key);
+  const mark = (...keys: string[]) => day.map((i) => (keys.includes(i.key) ? { ...i, done: true } : i));
+  const focus = (now: string, items = day) => buildRoutine(items, at(now), "06:30").focus?.key;
+
+  it("o que está marcado e a próxima refeição; acordar e as outras refeições ficam no dia inteiro", () => {
+    expect(main("08:30")).toEqual(["gym:hoje", "meal:almoco", "event:estudos", "event:compromissos"]);
+    expect(main("07:10")).toEqual(["meal:cafe", "gym:hoje", "event:estudos", "event:compromissos"]);
+    expect(main("07:10", mark("meal:cafe"))).toEqual(["gym:hoje", "meal:almoco", "event:estudos", "event:compromissos"]);
+    expect(main("19:30")).toEqual(["gym:hoje", "event:estudos", "event:compromissos", "meal:jantar"]);
+  });
+
+  it("a hora de dormir aparece quando não falta mais nada", () => {
+    expect(main("20:50")).toEqual(["gym:hoje", "event:estudos", "event:compromissos", "sleep:dormir"]);
+    expect(focus("20:50", mark("gym:hoje"))).toBe("sleep:dormir");
+    expect(focus("23:30", mark("gym:hoje"))).toBeUndefined();
+  });
+
+  it("aberto: o treino que já podia ter começado; depois, o que acontece agora ou vem em seguida", () => {
+    expect(focus("08:30")).toBe("gym:hoje");
+    expect(focus("14:20")).toBe("gym:hoje");
+    expect(focus("14:20", mark("gym:hoje"))).toBe("event:estudos");
+    expect(focus("16:00", mark("gym:hoje"))).toBe("event:compromissos");
+  });
+
+  it("em dias muito cheios, o que já passou sai primeiro, e o treino pendente continua", () => {
+    const full = [...day, ...["08:00", "10:15", "11:15", "16:00", "17:00"].map((time, i) => item(`event:reuniao${i}`, time, { end: null }))];
+    const keys = main("15:00", full);
+    expect(keys).toHaveLength(MAIN_LIMIT);
+    expect(keys).toEqual(["gym:hoje", "event:estudos", "event:reuniao3", "event:reuniao4", "event:compromissos", "meal:jantar"]);
   });
 });
 
@@ -86,7 +128,7 @@ describe("refeições do dia", () => {
 
 describe("partes da tela Hoje", () => {
   it("água e alimentação ficam no alto, a rotina no meio e o acompanhamento embaixo", () => {
-    expect(visibleDashboardCards(null).slice(0, 3)).toEqual(["agua", "refeicao", "acoes"]);
+    expect(visibleDashboardCards(null).slice(0, 3)).toEqual(["agua", "refeicao", "treino"]);
     expect(visibleDashboardCards(null).slice(-4)).toEqual(["progresso", "marco", "conquistas", "semana"]);
     expect(visibleDashboardCards(null)).toHaveLength(DASHBOARD_IDS.length);
   });

@@ -110,7 +110,7 @@ export default async function SleepPage() {
             <div key={l.id} className="grid grid-cols-[2.75rem_1fr_auto_auto] items-center gap-x-3 gap-y-1 px-4 py-3 sm:grid-cols-[4rem_1fr_auto_auto]">
               <div>
                 <p className="text-sm font-semibold capitalize text-fg">{weekdayShort(weekdayOf(l.date))}</p>
-                <p className="text-[11px] text-dim">{formatDateShort(l.date)}</p>
+                <p className="text-xs text-dim">{formatDateShort(l.date)}</p>
               </div>
               <p className="num whitespace-nowrap text-xl font-bold leading-none text-fg">{formatDuration(l.durationMin)}</p>
               <Badge tone={inRange(l.durationMin) ? "ok" : l.durationMin < sleep.min * 60 ? "warn" : "neutral"}>{inRange(l.durationMin) ? "Na faixa" : l.durationMin < sleep.min * 60 ? "Pouco" : `Acima de ${sleep.max} h`}</Badge>
@@ -133,7 +133,7 @@ export default async function SleepPage() {
           ["Jantar e ceia leves", "Uma ceia leve ajuda; refeições muito pesadas tarde atrapalham."],
           ["Cafeína só cedo", "Evite café, chá-preto, mate e refrigerante de cola à tarde e à noite."],
         ].map(([title, text]) => (
-          <li key={title} className="rounded-card border border-line bg-surface p-4">
+          <li key={title} className="rounded-card border border-card-line bg-surface p-4">
             <p className="text-sm font-semibold text-fg">{title}</p>
             <p className="mt-1 text-sm leading-relaxed text-muted">{text}</p>
           </li>

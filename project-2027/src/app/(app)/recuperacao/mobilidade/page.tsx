@@ -44,8 +44,8 @@ export default async function MobilityPage() {
           const last = lastBySlug.get(r.slug);
           return (
             <li key={r.slug}>
-              <Link href={`/recuperacao/mobilidade/${r.slug}`} className="group flex h-full items-start gap-4 rounded-card border border-line bg-surface p-4 transition-colors hover:border-accent-line">
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent-bright">
+              <Link href={`/recuperacao/mobilidade/${r.slug}`} className="group flex h-full items-start gap-4 rounded-card border border-card-line bg-surface p-4 transition-colors hover:border-accent-line">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-tile text-accent">
                   <StretchHorizontal className="size-5" />
                 </span>
                 <div className="min-w-0 flex-1">

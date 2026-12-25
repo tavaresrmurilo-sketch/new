@@ -11,7 +11,7 @@ import { VerifyShell } from "../_components/verify-shell";
 export const metadata: Metadata = { title: "Verificação em duas etapas", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-const summaryClass = "cursor-pointer list-none text-sm font-semibold text-accent-bright underline underline-offset-2 marker:content-none";
+const summaryClass = "cursor-pointer list-none text-sm font-bold text-go underline-offset-4 hover:underline marker:content-none";
 
 /** Prova de identidade antes de abrir o painel (ou antes de mudar aparelhos, chaves e códigos). */
 export default async function AdminVerifyPage({ searchParams }: PageProps<"/admin/verificar">) {
@@ -67,7 +67,7 @@ export default async function AdminVerifyPage({ searchParams }: PageProps<"/admi
       )}
 
       <p className="text-[13px] leading-relaxed text-dim">A verificação vale por {MFA_SESSION_HOURS} horas neste aparelho. Depois de várias tentativas erradas, ela fica bloqueada por 15 minutos.</p>
-      <Link href="/hoje" className="block text-center text-sm font-semibold text-accent-bright underline underline-offset-2">
+      <Link href="/hoje" className="block text-center text-sm font-bold text-go underline-offset-4 hover:underline">
         Voltar ao app
       </Link>
     </VerifyShell>

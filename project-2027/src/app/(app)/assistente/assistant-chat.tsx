@@ -4,7 +4,6 @@ import { AnimatePresence, m as motion } from "framer-motion";
 import {
   ArrowUp,
   BedDouble,
-  CalendarDays,
   CalendarPlus,
   Check,
   BellRing,
@@ -12,7 +11,6 @@ import {
   ChefHat,
   CircleHelp,
   ClipboardList,
-  Dumbbell,
   Eraser,
   Heart,
   ListChecks,
@@ -22,15 +20,16 @@ import {
   ShoppingCart,
   Sparkles,
   TrendingUp,
-  UtensilsCrossed,
   X,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { toast } from "sonner";
+import { buttonClasses } from "@/components/ui/button";
 import { Markdown } from "@/components/assistant/markdown";
 import { Spinner } from "@/components/ui/spinner";
+import { AppleIcon, CalendarIcon, DumbbellIcon, type AppIcon } from "@/components/ui/symbols";
 import type { Suggestion, SuggestionIcon } from "@/lib/ai/labels";
 import { noSubscribe, recognitionCtor, speechErrorMessage, type Recognition } from "@/lib/client/speech";
 import { cn } from "@/lib/cn";
@@ -48,26 +47,26 @@ export type ChatMessageView = {
   failed?: boolean;
 };
 
-const SUGGESTION_ICON: Record<SuggestionIcon, typeof ListChecks> = {
-  comida: UtensilsCrossed,
+const SUGGESTION_ICON: Record<SuggestionIcon, AppIcon> = {
+  comida: AppleIcon,
   cozinha: ChefHat,
-  treino: Dumbbell,
-  agenda: CalendarDays,
+  treino: DumbbellIcon,
+  agenda: CalendarIcon,
   tarefas: ListChecks,
   evolucao: TrendingUp,
   exercicio: CircleHelp,
   ficha: ClipboardList,
 };
 
-const ACTION_ICON: Record<string, typeof ListChecks> = {
+const ACTION_ICON: Record<string, AppIcon> = {
   tarefa: ListChecks,
   compromisso: CalendarPlus,
-  refeicao: UtensilsCrossed,
+  refeicao: AppleIcon,
   compras: ShoppingCart,
   geladeira: Refrigerator,
   descanso: BedDouble,
   ficha: ClipboardList,
-  rotina_treino: Dumbbell,
+  rotina_treino: DumbbellIcon,
   lembretes: BellRing,
   memoria: Brain,
   esquecer: Eraser,
@@ -128,7 +127,7 @@ function ActionCard({ action, onChange }: { action: AssistantActionView; onChang
           {action.items && action.items.length > 0 && (
             <ul className="mt-2 flex flex-wrap gap-1.5">
               {action.items.slice(0, 20).map((item, i) => (
-                <li key={i} className="rounded-full border border-line bg-surface-2 px-2.5 py-0.5 text-xs text-muted">
+                <li key={i} className="rounded-xl border border-line bg-surface-2 px-2.5 py-0.5 text-xs text-muted">
                   {item}
                 </li>
               ))}
@@ -145,7 +144,7 @@ function ActionCard({ action, onChange }: { action: AssistantActionView; onChang
             type="button"
             disabled={pending}
             onClick={() => run("confirm")}
-            className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-accent text-[14px] font-semibold text-white transition-colors hover:bg-accent-deep disabled:opacity-50"
+            className={buttonClasses("primary", "md", "flex-1 gap-1.5")}
           >
             {pending ? <Spinner /> : <Check className="size-4" strokeWidth={2.6} />} Confirmar
           </button>
@@ -153,7 +152,7 @@ function ActionCard({ action, onChange }: { action: AssistantActionView; onChang
             type="button"
             disabled={pending}
             onClick={() => run("cancel")}
-            className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl px-4 text-[14px] font-semibold text-muted transition-colors hover:bg-surface-2 hover:text-fg disabled:opacity-50"
+            className={buttonClasses("ghost", "md", "gap-1.5")}
           >
             <X className="size-4" /> Cancelar
           </button>
@@ -268,7 +267,7 @@ function showLastQuestion(list: HTMLElement | null) {
   if (top > window.scrollY) window.scrollTo({ top });
 }
 
-const CHIP = "inline-flex min-h-11 items-center gap-2 rounded-full border bg-surface px-4 py-2 text-left text-[14px] font-medium leading-snug transition-colors hover:border-accent-line hover:bg-surface-2 hover:text-fg";
+const CHIP = "inline-flex min-h-11 items-center gap-2 rounded-xl border bg-surface px-4 py-2 text-left text-[14px] font-medium leading-snug transition-colors hover:border-accent-line hover:bg-surface-2 hover:text-fg";
 const OFFLINE = "Sem conexão com a internet. Sua mensagem não se perdeu: toque em “Tentar de novo” quando voltar.";
 
 type Props = {
@@ -482,7 +481,7 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
         {empty ? (
           <div className="mx-auto max-w-2xl pt-6 lg:pt-14">
             <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.07em] text-muted">
+              <span className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-1 text-xs font-semibold text-muted">
                 <span className={cn("size-1.5 rounded-full", basic ? "bg-warn" : "bg-ok")} /> {modeLabel}
               </span>
               <h1 className="title mt-5 text-[36px] leading-[1.08] sm:text-[48px]">
@@ -522,11 +521,11 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
               {messages.map((m) =>
                 m.role === "user" ? (
                   <motion.li key={m.id} data-asked initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex scroll-mt-[calc(1rem+env(safe-area-inset-top))] justify-end">
-                    <p className="max-w-[85%] whitespace-pre-wrap rounded-[22px] rounded-br-md bg-accent px-4 py-2.5 text-[15px] leading-relaxed text-white">{m.content}</p>
+                    <p className="max-w-[85%] whitespace-pre-wrap rounded-card border border-accent-line bg-accent-soft px-3.5 py-2 text-[15px] leading-relaxed text-fg">{m.content}</p>
                   </motion.li>
                 ) : (
                   <motion.li key={m.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex gap-3">
-                    <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl border border-accent-line bg-accent-soft text-accent-bright" aria-hidden>
+                    <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl border border-accent-line bg-tile text-accent" aria-hidden>
                       <Sparkles className="size-4" />
                     </span>
                     <div className="min-w-0 flex-1 space-y-3">
@@ -539,7 +538,7 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
                           ))}
                         </div>
                       )}
-                      {m.engine === "local" && !m.pending && <p className="text-[11px] font-medium uppercase tracking-[0.07em] text-dim">Modo básico</p>}
+                      {m.engine === "local" && !m.pending && <p className="text-xs font-medium text-dim">Modo básico</p>}
                     </div>
                   </motion.li>
                 ),
@@ -551,7 +550,7 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
           <div role="group" aria-label={lastAsked ? "A resposta falhou" : "Sugestões para continuar"} className="mx-auto flex max-w-2xl flex-wrap gap-2 pb-4 pl-11">
             {lastAsked ? (
               <button type="button" onClick={() => void send(lastAsked, true)} className={cn(CHIP, "border-accent-line text-fg")}>
-                <RotateCw className="size-4 text-accent-bright" aria-hidden /> Tentar de novo
+                <RotateCw className="size-4 text-accent" aria-hidden /> Tentar de novo
               </button>
             ) : (
               next.map((s) => (
@@ -564,14 +563,14 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
         )}
       </div>
 
-      <div className="sticky bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 -mx-4 mt-2 bg-[linear-gradient(to_top,var(--color-bg)_72%,transparent)] px-4 pb-3 pt-7 sm:-mx-6 sm:px-6 lg:bottom-0 lg:mx-0 lg:px-0 lg:pb-6">
+      <div className="sticky bottom-[calc(var(--nav-h)+env(safe-area-inset-bottom))] z-20 -mx-(--page-x) mt-2 bg-[linear-gradient(to_top,var(--color-bg)_72%,transparent)] px-(--page-x) pb-3 pt-7 sm:-mx-6 sm:px-6 lg:bottom-0 lg:mx-0 lg:px-0 lg:pb-6">
         <div className="mx-auto w-full max-w-2xl">
         <form
           onSubmit={(e) => {
             e.preventDefault();
             void send(input);
           }}
-          className="flex items-end gap-2 rounded-[26px] border border-line-strong bg-surface/95 p-2 pl-4 shadow-float backdrop-blur-xl focus-within:border-accent-line"
+          className="flex items-end gap-2 rounded-2xl border border-line-strong bg-surface p-1.5 pl-4 focus-within:border-accent-line"
         >
           <label htmlFor="assistant-input" className="sr-only">
             Mensagem para o assistente
@@ -597,16 +596,16 @@ export function AssistantChat({ conversationId: initialConversationId, initialMe
             type="submit"
             disabled={streaming || !input.trim()}
             aria-label="Enviar"
-            className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-white transition-[background-color,opacity,transform] hover:bg-accent-deep active:scale-95 disabled:opacity-35"
+            className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-go-fill text-white transition-[filter,opacity,transform] hover:brightness-110 active:scale-95 disabled:opacity-35"
           >
             {streaming ? <Spinner /> : <ArrowUp className="size-5" strokeWidth={2.4} />}
           </button>
         </form>
-        <p className="mt-2 px-2 text-center text-[11px] leading-relaxed text-dim">
+        <p className="mt-2 px-2 text-center text-xs leading-relaxed text-dim">
           {basic ? (
             <>
               Modo básico: respostas montadas pelo app com os seus dados.{" "}
-              <Link href="/ajustes#assistente" className="underline underline-offset-2 hover:text-muted">
+              <Link href="/ajustes#assistente" className="font-bold text-go hover:underline">
                 Ver opções
               </Link>
             </>

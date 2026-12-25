@@ -4,8 +4,8 @@ import type { FoodEntry, Meal, MealSlot, MealTimes } from "@/lib/db/schema";
 import { DEFAULT_MEAL_TIMES, isMealSlot, type SlotSchedule } from "@/lib/nutrition/slots";
 
 /**
- * Rotina do dia, do acordar ao dormir (funções puras, testáveis): os itens da agenda na ordem do
- * relógio, com o que já passou, o que é agora e o que vem depois.
+ * Rotina do dia, do acordar ao dormir (funções puras, testáveis): os itens da agenda na ordem do relógio,
+ * com o que já passou, o que é agora e o que vem depois, e quais ficam à vista na tela Hoje.
  */
 
 /** Duração considerada para o que não tem hora de término (refeição, tarefa, acordar). */
@@ -13,20 +13,47 @@ export const DEFAULT_SPAN_MIN = 45;
 const DAY = 24 * 60;
 
 export type RoutineMoment = "antes" | "agora" | "depois";
-export type RoutineItem = AgendaItem & { start: string; moment: RoutineMoment };
+export type RoutineItem = AgendaItem & {
+  start: string;
+  moment: RoutineMoment;
+  /** Fica à vista sem abrir o dia inteiro. */
+  main: boolean;
+};
 
 export type Routine = {
   /** Com hora marcada, em ordem. */
   timed: RoutineItem[];
   /** Do dia inteiro (descanso planejado, compromissos sem hora). */
   allDay: AgendaItem[];
-  /** O que está acontecendo ou vem em seguida: aparece aberto. */
+  /** O que aparece aberto: o treino que já podia ter começado, o que está acontecendo ou o que vem em seguida. */
   focus: RoutineItem | null;
-  /** Quantos itens já começaram: é onde fica a linha do "agora". */
-  started: number;
 };
 
+/** Quantos itens a rotina mostra antes de guardar os que já passaram. */
+export const MAIN_LIMIT = 6;
+
 const isBedtime = (item: AgendaItem) => item.key.startsWith("sleep:");
+
+/** O que a pessoa marcou para o dia: treino, compromissos e tarefas com hora. */
+const isAppointment = (item: AgendaItem) => item.kind !== "refeicao" && item.kind !== "sono";
+
+/**
+ * Itens à vista: o que está marcado para hoje, a próxima refeição ainda sem registro e, quando não falta
+ * mais nada, a hora de dormir. O resto (as outras refeições, acordar) está a um toque, no dia inteiro. Em
+ * dias muito cheios, os que já passaram saem primeiro.
+ */
+function mainKeys(timed: Array<Omit<RoutineItem, "main">>): Set<string> {
+  const open = (i: (typeof timed)[number]) => !i.done && i.moment !== "antes";
+  const nextMeal = timed.find((i) => i.kind === "refeicao" && open(i));
+  const main = timed.filter((i) => isAppointment(i) || i === nextMeal);
+  if (!main.some(open)) main.push(...timed.filter((i) => isBedtime(i) && open(i)));
+  const spare = main.filter((i) => !open(i) && !isPendingWorkout(i));
+  const drop = new Set(spare.slice(0, Math.max(0, main.length - MAIN_LIMIT)));
+  return new Set(main.filter((i) => !drop.has(i)).map((i) => i.key));
+}
+
+/** Treino de hoje que já podia ter começado e ainda não foi feito. */
+const isPendingWorkout = (i: Omit<RoutineItem, "main">) => i.kind === "treino" && !i.done && i.moment !== "depois";
 
 export function buildRoutine(items: AgendaItem[], nowMinutes: number, wakeTime: string): Routine {
   const wake = timeToMinutes(wakeTime);
@@ -42,15 +69,15 @@ export function buildRoutine(items: AgendaItem[], nowMinutes: number, wakeTime: 
       return { item: { ...item, moment }, start, index };
     })
     .sort((a, b) => a.start - b.start || a.index - b.index);
-  const timed = placed.map((p) => p.item);
+  const keys = mainKeys(placed.map((p) => p.item));
+  const timed = placed.map((p) => ({ ...p.item, main: keys.has(p.item.key) }));
+  const main = timed.filter((i) => i.main && !i.done);
   // No meio de vários ao mesmo tempo (almoço durante o expediente), vale o que começou por último.
-  const current = [...timed].reverse().find((i) => i.moment === "agora" && !i.done);
-  const next = timed.find((i) => i.moment === "depois" && !i.done);
+  const current = [...main].reverse().find((i) => i.moment === "agora");
   return {
     timed,
     allDay: items.filter((i) => i.allDay || !i.start),
-    focus: current ?? next ?? null,
-    started: timed.filter((i) => i.moment !== "depois").length,
+    focus: main.find(isPendingWorkout) ?? current ?? main.find((i) => i.moment === "depois") ?? null,
   };
 }
 

@@ -1,6 +1,7 @@
-import { ArrowLeft, ChevronRight, MessageSquarePlus } from "lucide-react";
+import { ChevronRight, MessageSquarePlus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BackLink } from "@/components/ui/back-link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody } from "@/components/ui/card";
 import { LinkButton } from "@/components/ui/button";
@@ -18,9 +19,7 @@ export default async function TicketsPage() {
   const fmt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: tz });
   return (
     <div className="mx-auto max-w-2xl">
-      <Link href="/ajuda" className="-ml-2 mb-2 inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2 text-sm font-medium text-muted hover:text-fg">
-        <ArrowLeft className="size-4" /> Central de ajuda
-      </Link>
+      <BackLink href="/ajuda">Central de ajuda</BackLink>
       <PageHeader
         eyebrow="Suporte"
         title="Minhas solicitações"

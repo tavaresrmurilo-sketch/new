@@ -39,7 +39,7 @@ export default async function AdminPlansPage() {
         </li>
         <li>
           Plano, teste gratuito ({TRIAL_DAYS} dias) e cupons para as pessoas: <strong className="text-fg">{peopleSeePlans ? "visíveis" : "escondidos"}</strong>. Ligue ou desligue em{" "}
-          <Link href="/admin/sistema" className="font-semibold text-accent-bright hover:underline">
+          <Link href="/admin/sistema" className="font-semibold text-go hover:underline">
             Sistema › Funcionalidades
           </Link>{" "}
           (“Planos para as pessoas”).
@@ -72,11 +72,11 @@ export default async function AdminPlansPage() {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[520px] text-sm">
             <caption className="sr-only">Recursos por plano (cadeado: função gratuita de hoje, sempre no Free)</caption>
-            <thead className="border-b border-line text-left text-[11px] uppercase tracking-wider text-dim">
+            <thead className="border-b border-line text-left text-xs text-dim">
               <tr>
-                <th className="px-5 py-3 font-semibold">Recurso</th>
+                <th className="px-4 py-3 font-semibold">Recurso</th>
                 {keys.map((k) => (
-                  <th key={k} className="px-5 py-3 text-center font-semibold">
+                  <th key={k} className="px-4 py-3 text-center font-semibold">
                     {PLANS[k].label}
                   </th>
                 ))}
@@ -85,12 +85,12 @@ export default async function AdminPlansPage() {
             <tbody className="divide-y divide-line">
               {entitlements.map((e) => (
                 <tr key={e}>
-                  <td className="px-5 py-2.5 text-fg">{ENTITLEMENT_LABEL[e]}</td>
+                  <td className="px-4 py-2.5 text-fg">{ENTITLEMENT_LABEL[e]}</td>
                   {keys.map((k) => {
                     const on = matrix[k].has(e);
                     const locked = isLockedFree(k, e);
                     return (
-                      <td key={k} className="px-5 py-2 text-center">
+                      <td key={k} className="px-4 py-2 text-center">
                         {locked ? (
                           <span className="inline-flex items-center gap-1 text-ok" title="Função gratuita de hoje: continua no Free">
                             <Check className="size-4" aria-hidden />
@@ -114,7 +114,7 @@ export default async function AdminPlansPage() {
             </tbody>
           </table>
         </div>
-        <p className="px-5 pb-4 text-xs text-dim">A matriz vale quando o bloqueio por plano for ligado (junto com a cobrança). Até lá, ninguém perde acesso.</p>
+        <p className="px-4 pb-4 text-xs text-dim">A matriz vale quando o bloqueio por plano for ligado (junto com a cobrança). Até lá, ninguém perde acesso.</p>
       </Card>
 
       <div className="grid gap-5 lg:grid-cols-[380px_1fr]">

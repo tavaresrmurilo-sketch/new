@@ -1,22 +1,29 @@
-import { CalendarPlus, Dumbbell, HeartPulse, ListPlus, Moon, Play } from "lucide-react";
+import { CalendarPlus, HeartPulse, ListPlus, MessageCircle, Moon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { CheckinForm } from "@/components/features/checkin-form";
 import { SleepForm } from "@/components/features/sleep-form";
 import { StartWorkoutButton } from "@/components/features/start-workout";
 import { SheetButton } from "@/components/ui/sheet";
+import { AppleIcon, DumbbellIcon } from "@/components/ui/symbols";
+import type { MealSlot } from "@/lib/db/schema";
 import { EventForm } from "../../agenda/_components/event-form";
 import { TaskForm } from "../../agenda/_components/task-form";
+import { HomeTitle } from "../_components/home-title";
+import { RegisterMeal } from "./meals";
 
 const tile =
-  "flex h-[76px] w-full flex-col items-center justify-center gap-1 rounded-2xl border border-line bg-surface px-1 text-center text-[13px] font-semibold leading-tight text-fg transition-[transform,border-color,background-color] duration-150 hover:border-accent-line hover:bg-accent-soft hover:text-fg active:scale-[0.97] motion-reduce:active:scale-100 whitespace-normal";
-const Icon = ({ children }: { children: ReactNode }) => (
-  <span className="flex size-8 items-center justify-center rounded-full bg-accent-soft text-accent-bright [&>svg]:size-[17px]" aria-hidden>
+  "u-rounded-20 flex h-full min-h-[84px] w-full flex-col items-center justify-center gap-1.5 whitespace-normal border border-line bg-surface px-1 py-2.5 text-center text-base font-bold leading-tight text-fg hover:bg-surface-2";
+
+const Icon = ({ children, green = false }: { children: ReactNode; green?: boolean }) => (
+  <span className={`u-w-90 u-h-70 u-rounded-13 flex items-center justify-center ${green ? "bg-tile-green text-leaf" : "bg-tile text-accent"}`} aria-hidden>
     {children}
   </span>
 );
 
-/** O que se faz em um toque: treinar, dizer como está (ou como dormiu, de manhã), anotar uma tarefa e agendar um compromisso. */
+const glyph = { className: "u-size-52", strokeWidth: 2.1 };
+
+/** O que se faz em um toque, a qualquer hora: treinar, dizer como está (ou como dormiu, de manhã), registrar uma refeição, anotar, agendar e perguntar. */
 export function QuickActionsCard({
   today,
   activeSessionId,
@@ -24,6 +31,8 @@ export function QuickActionsCard({
   sleepMissing,
   defaults,
   googleConnected,
+  mealSlot,
+  assistant,
 }: {
   today: string;
   activeSessionId: string | null;
@@ -32,30 +41,29 @@ export function QuickActionsCard({
   defaults: { bedtime: string; wakeTime: string };
   /** Com a Google Agenda ligada, o compromisso pode ir para lá também. */
   googleConnected: boolean;
+  /** A refeição da vez, já escolhida no registro. */
+  mealSlot: MealSlot;
+  assistant: boolean;
 }) {
+  const dumbbell = (
+    <Icon>
+      <DumbbellIcon className="u-size-72" />
+    </Icon>
+  );
   return (
-    <section aria-label="Ações rápidas">
-      <ul className="grid grid-cols-4 gap-2">
+    <section aria-labelledby="acoes-titulo">
+      <HomeTitle id="acoes-titulo" className="u-mb-36">
+        Ações rápidas
+      </HomeTitle>
+      <ul className="u-gap-21 grid grid-cols-3">
         <li>
           {activeSessionId ? (
-            <Link href={`/treino/sessao/${activeSessionId}`} className={tile}>
-              <Icon>
-                <Play />
-              </Icon>
-              Continuar treino
+            <Link href={`/treino/sessao/${activeSessionId}`} className={`num ${tile}`}>
+              {dumbbell}
+              Continuar
             </Link>
           ) : (
-            <StartWorkoutButton
-              planId={todayPlanId}
-              variant="ghost"
-              className={tile}
-              label="Treinar"
-              icon={
-                <Icon>
-                  <Dumbbell />
-                </Icon>
-              }
-            />
+            <StartWorkoutButton planId={todayPlanId} variant="ghost" className={tile} label="Treinar" icon={dumbbell} />
           )}
         </li>
         <li>
@@ -67,7 +75,7 @@ export function QuickActionsCard({
               label="Sono"
               icon={
                 <Icon>
-                  <Moon />
+                  <Moon {...glyph} />
                 </Icon>
               }
             >
@@ -81,13 +89,27 @@ export function QuickActionsCard({
               label="Check-in"
               icon={
                 <Icon>
-                  <HeartPulse />
+                  <HeartPulse {...glyph} />
                 </Icon>
               }
             >
               <CheckinForm />
             </SheetButton>
           )}
+        </li>
+        <li>
+          <RegisterMeal
+            slot={mealSlot}
+            today={today}
+            variant="ghost"
+            className={tile}
+            label="Refeição"
+            icon={
+              <Icon green>
+                <AppleIcon className="u-size-64" />
+              </Icon>
+            }
+          />
         </li>
         <li>
           <SheetButton
@@ -97,7 +119,7 @@ export function QuickActionsCard({
             label="Tarefa"
             icon={
               <Icon>
-                <ListPlus />
+                <ListPlus {...glyph} />
               </Icon>
             }
           >
@@ -112,13 +134,23 @@ export function QuickActionsCard({
             label="Agendar"
             icon={
               <Icon>
-                <CalendarPlus />
+                <CalendarPlus {...glyph} />
               </Icon>
             }
           >
             <EventForm defaults={{ date: today, category: "pessoal" }} googleConnected={googleConnected} />
           </SheetButton>
         </li>
+        {assistant && (
+          <li>
+            <Link href="/assistente" className={`num ${tile}`}>
+              <Icon>
+                <MessageCircle {...glyph} />
+              </Icon>
+              Assistente
+            </Link>
+          </li>
+        )}
       </ul>
     </section>
   );

@@ -126,6 +126,9 @@ test.describe("Painel da família", () => {
       // 5) O adolescente vê o aviso de supervisão ativa, quem acompanha, o que mudou e já pode criar o link do profissional.
       await teen.goto("/hoje");
       await expect(teen.getByTestId("supervisao-ativa")).toBeVisible();
+      // Menores não veem calorias: o cartão do alto fala em refeições.
+      await expect(teen.getByRole("region", { name: "Refeições", exact: true })).toBeVisible();
+      await expect(teen.locator("main").getByText(/caloria|kcal/i)).toHaveCount(0);
       // Os pontos do adolescente são só dele: sem ranking e sem convite para entrar, com qualquer permissão.
       await teen.goto("/evolucao/ranking");
       await expect(teen.getByTestId("pontos-hoje")).toBeVisible();

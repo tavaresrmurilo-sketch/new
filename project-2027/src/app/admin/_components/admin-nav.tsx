@@ -33,7 +33,7 @@ export function AdminNav() {
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "shrink-0 rounded-full px-3.5 py-2.5 text-[13px] font-semibold transition-colors lg:py-1.5",
+              "shrink-0 rounded-xl px-3.5 py-2.5 text-[13px] font-semibold transition-colors lg:py-1.5",
               active ? "bg-accent-soft text-accent-bright" : "text-muted hover:bg-surface-2 hover:text-fg",
             )}
           >

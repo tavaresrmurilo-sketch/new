@@ -67,7 +67,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/entrar">) 
       {registration !== "closed" && (
         <p className="mt-8 text-center text-sm text-muted">
           Ainda não tem conta?{" "}
-          <Link href="/cadastro" className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
+          <Link href="/cadastro" className="font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
             Criar conta grátis
           </Link>
         </p>

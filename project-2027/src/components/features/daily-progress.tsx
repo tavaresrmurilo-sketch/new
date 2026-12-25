@@ -19,7 +19,7 @@ export function DailyProgressView({ progress }: { progress: DailyProgress }) {
           label={pct === null ? "Sem metas para hoje" : `Progresso de hoje: ${pct}%`}
         >
           <span className="num text-[32px] font-bold leading-none text-fg">{pct ?? "—"}</span>
-          <span className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted">{pct === null ? "Sem metas" : "% do dia"}</span>
+          <span className="mt-0.5 text-xs font-semibold text-muted">{pct === null ? "Sem metas" : "% do dia"}</span>
         </ProgressRing>
         <ul className="w-full min-w-0 space-y-1 @[17rem]:w-auto @[17rem]:flex-1">
           {progress.parts.map((p) => (

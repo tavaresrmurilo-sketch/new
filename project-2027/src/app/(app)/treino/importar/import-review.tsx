@@ -4,6 +4,7 @@ import { AlertTriangle, ChevronRight, FileStack, Loader2, Pencil, Plus, ShieldCh
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { buttonClasses } from "@/components/ui/button";
+import { chipClasses } from "@/components/ui/chip";
 import { cn } from "@/lib/cn";
 import { WEEKDAY_OPTIONS } from "@/lib/labels";
 import { plural } from "@/lib/plural";
@@ -162,8 +163,8 @@ export function ImportReview({
         </p>
         {read && total > 0 && (
           <>
-            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface-3" aria-hidden>
-              <div className="h-full rounded-full bg-ok transition-[width]" style={{ width: `${((total - doubtful) / total) * 100}%` }} />
+            <div className="bar-track mt-3" aria-hidden>
+              <div className="h-full rounded-full bg-go-fill transition-[width]" style={{ width: `${((total - doubtful) / total) * 100}%` }} />
             </div>
             <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted">
               <span>
@@ -183,7 +184,7 @@ export function ImportReview({
         )}
         {ON_DEVICE[from] && (
           <p className="mt-2 flex gap-1.5 text-xs text-muted">
-            <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-accent-bright" aria-hidden /> {ON_DEVICE[from]}
+            <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-accent" aria-hidden /> {ON_DEVICE[from]}
           </p>
         )}
         {pending.length > 0 && (
@@ -195,7 +196,7 @@ export function ImportReview({
       </section>
 
       {(original || pictures.some(Boolean)) && (
-        <details className="rounded-card border border-line bg-surface px-4 py-3 text-sm">
+        <details className="rounded-card border border-card-line bg-surface px-4 py-3 text-sm">
           <summary className="cursor-pointer font-semibold text-fg">Ver a ficha original</summary>
           {pictures.map(
             (p, i) =>
@@ -211,14 +212,14 @@ export function ImportReview({
       )}
 
       {loose.length > 0 && (
-        <details className="rounded-card border border-line bg-surface px-4 py-3 text-sm">
+        <details className="rounded-card border border-card-line bg-surface px-4 py-3 text-sm">
           <summary className="cursor-pointer font-semibold text-fg">{plural(loose.length, "linha não reconhecida", "linhas não reconhecidas")}</summary>
           <p className="mt-2 text-xs text-dim">Costumam ser o nome da academia, a data ou recados. Se alguma for um exercício, adicione.</p>
           <ul className="mt-1 divide-y divide-line">
             {loose.map((l) => (
               <li key={`${l.line}-${l.text}`} className="flex items-center gap-2 py-1">
                 <span className="min-w-0 flex-1 break-words font-mono text-xs text-muted">{l.text}</span>
-                <button type="button" onClick={() => add(l)} className={buttonClasses("ghost", "sm", "min-h-10 shrink-0 text-accent-bright")} aria-label={`Adicionar como exercício: ${l.text.slice(0, 60)}`}>
+                <button type="button" onClick={() => add(l)} className={buttonClasses("ghost", "sm", "min-h-10 shrink-0 text-go")} aria-label={`Adicionar como exercício: ${l.text.slice(0, 60)}`}>
                   <Plus className="size-3.5" aria-hidden /> Adicionar
                 </button>
               </li>
@@ -230,7 +231,7 @@ export function ImportReview({
       {draft.map((sheet, i) => {
         const twin = twins[i];
         return (
-          <section key={sheet.key} id={`ficha-${sheet.key}`} className="scroll-mt-24 space-y-3 rounded-card border border-line bg-surface p-3.5 sm:p-4" aria-label={`Ficha ${sheet.name}`}>
+          <section key={sheet.key} id={`ficha-${sheet.key}`} className="scroll-mt-24 space-y-3 rounded-card border border-card-line bg-surface p-3.5 sm:p-4" aria-label={`Ficha ${sheet.name}`}>
             <SheetHeader sheet={sheet} removable={draft.length > 1} startOpen={!read} onChange={(patch) => updateSheet(sheet.key, patch)} onRemove={() => setDraft((d) => d.filter((s) => s.key !== sheet.key))} />
             {twin && (
               <div className="space-y-2.5 rounded-2xl border border-warn-line bg-warn-soft px-3.5 py-3 text-[13px] text-fg">
@@ -242,7 +243,7 @@ export function ImportReview({
                     ) : (
                       <>
                         Você já tem uma ficha com estes exercícios:{" "}
-                        <Link href={`/treino/fichas/${twin.id}`} className="font-semibold text-accent-bright underline-offset-2 hover:underline">
+                        <Link href={`/treino/fichas/${twin.id}`} className="font-semibold text-go underline-offset-2 hover:underline">
                           {twin.name}
                         </Link>
                         . Ao salvar, esta entra como outra ficha, e a atual continua como está.
@@ -290,7 +291,7 @@ export function ImportReview({
                 updateSheet(sheet.key, { exercises: [...sheet.exercises, added] });
                 show(added.key);
               }}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2 text-[13px] font-semibold text-accent-bright hover:bg-accent-soft"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2 text-[13px] font-semibold text-go hover:bg-accent-soft"
             >
               <Plus className="size-4" aria-hidden /> Adicionar exercício
             </button>
@@ -315,7 +316,7 @@ export function ImportReview({
         )}
       </div>
 
-      <div className="sticky bottom-[calc(80px+env(safe-area-inset-bottom))] z-20 space-y-2.5 rounded-[1.25rem] border border-line-strong bg-surface/95 p-3 shadow-float backdrop-blur-xl lg:bottom-5">
+      <div className="sticky bottom-[calc(var(--nav-h)+12px+env(safe-area-inset-bottom))] z-20 space-y-2.5 rounded-[1.25rem] border border-line-strong bg-surface/95 p-3 shadow-float backdrop-blur-xl lg:bottom-5">
         {(problem ?? error) && (
           <p role="alert" className="flex gap-2 px-1 text-[13px] text-danger">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden /> {problem ?? error}
@@ -404,7 +405,7 @@ function SheetHeader({ sheet, removable, startOpen, onChange, onRemove }: { shee
                 type="button"
                 aria-pressed={on}
                 onClick={() => onChange({ weekdays: on ? sheet.weekdays.filter((x) => x !== day) : [...sheet.weekdays, day] })}
-                className={cn("h-10 rounded-full text-[13px] font-semibold", on ? "bg-accent text-white" : "bg-surface-3 text-muted")}
+                className={chipClasses(on, "px-0")}
               >
                 {d.label}
               </button>

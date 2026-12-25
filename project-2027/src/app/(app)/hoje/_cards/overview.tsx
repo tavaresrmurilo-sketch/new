@@ -88,8 +88,8 @@ function achievementsCard({ game, recentAchievements }: TodayData): ReactNode {
                   {next.current}/{next.target}
                 </span>
               </div>
-              <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-gold-soft" role="img" aria-label={`${next.current} de ${next.target}`}>
-                <div className="progress-grow h-full rounded-full bg-gold" style={{ width: `${Math.round((next.current / next.target) * 100)}%` }} />
+              <div className="bar-track mt-1.5 bg-gold-soft" role="img" aria-label={`${next.current} de ${next.target}`}>
+                <div className="progress-grow h-full rounded-full bg-(--mark-gold)" style={{ width: `${Math.round((next.current / next.target) * 100)}%` }} />
               </div>
             </div>
           )}
@@ -136,7 +136,7 @@ function weekCard({ sleep }: AppContext, { week, prevWeek, recentSessions, histo
                 {b.count}
               </span>
               <span className={i === bars.length - 1 ? "bar-grow w-full rounded-t-md bg-accent" : "bar-grow w-full rounded-t-md bg-accent/35"} style={{ height: `${Math.max(4, Math.round((b.count / max) * 64))}px` }} />
-              <span aria-hidden className="text-[10px] text-dim">
+              <span aria-hidden className="text-[11px] text-dim">
                 {b.label}
               </span>
             </li>

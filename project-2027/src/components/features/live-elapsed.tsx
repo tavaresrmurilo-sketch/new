@@ -10,7 +10,7 @@ export function LiveElapsed({ startedAtIso, pausedAtIso, pausedSec, nowIso }: { 
   return (
     <span className="num tabular-nums" role="timer" aria-label={`${pausedAtIso ? "Pausado em" : "Tempo de treino"} ${formatClock(elapsed)}`}>
       {formatClock(elapsed)}
-      {pausedAtIso && <span className="ml-1.5 text-xs font-semibold uppercase tracking-wider text-warn">pausado</span>}
+      {pausedAtIso && <span className="ml-1.5 text-xs font-semibold text-warn">pausado</span>}
     </span>
   );
 }

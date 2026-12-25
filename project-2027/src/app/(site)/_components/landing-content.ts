@@ -15,8 +15,8 @@ export const TOUR: TourItem[] = [
     id: "hoje",
     tab: "Hoje",
     title: "Seu dia em uma tela",
-    text: "Água e alimentação no alto da tela e a sua rotina em ordem, do acordar ao dormir: refeições, treino, compromissos, tarefas e hábitos.",
-    points: ["Toque num horário para abrir os detalhes e marcar o que já fez", "Ações rápidas: registrar água e refeição, começar o treino, criar tarefa", "Painel personalizável: mostre só o que importa"],
+    text: "Água e alimentação no alto da tela e a sua rotina por horário: treino, compromissos, tarefas e a próxima refeição. O dia inteiro fica a um toque.",
+    points: ["Toque num horário para abrir os detalhes, iniciar o treino ou registrar a refeição", "Água em um toque e ações rápidas: refeição, check-in, tarefa e compromisso", "Painel personalizável: mostre só o que importa"],
     image: { src: "/landing/tela-hoje.webp", alt: "Tela Hoje do PROJECT 2027 com água, alimentação e a rotina do dia (dados de exemplo)" },
   },
   {

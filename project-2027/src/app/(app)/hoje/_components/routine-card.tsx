@@ -1,41 +1,34 @@
 "use client";
 
-import { Check, ChevronDown } from "lucide-react";
+import { Check } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { ChevronIcon } from "@/components/ui/symbols";
 import { cn } from "@/lib/cn";
 
 /**
- * Um item da rotina: o resumo sempre à vista, a ação rápida ao lado e os detalhes ao tocar. Os detalhes
- * só entram na página quando abertos. Com `anchor`, um link para a âncora (ex.: /hoje#habitos) abre o cartão.
+ * Um cartão da rotina, nas medidas da referência: ícone, horário em negrito (ou outro número), divisória e
+ * nome. Aberto, mostra os detalhes e as ações. Os detalhes só entram na página quando abertos. Com `anchor`,
+ * um link para a âncora (ex.: /hoje#habitos) abre o cartão.
  */
 export function RoutineCard({
-  time,
+  lead,
   icon,
-  title,
-  summary,
+  tone = "azul",
+  name,
   done = false,
-  past = false,
-  now = false,
-  dense = false,
   defaultOpen = false,
   anchor,
-  action,
   children,
 }: {
-  time?: string;
+  /** Em negrito, antes da divisória: o horário, ou quanto já foi feito. */
+  lead?: ReactNode;
   icon: ReactNode;
-  title: string;
-  summary?: ReactNode;
+  tone?: "azul" | "verde" | "marinho";
+  name: string;
   /** Feito: o ícone vira um "certo" verde. */
   done?: boolean;
-  /** Já passou: fica mais discreto. */
-  past?: boolean;
-  now?: boolean;
-  /** Já passou e está feito: uma linha só, para o que falta ficar mais perto. */
-  dense?: boolean;
   defaultOpen?: boolean;
   anchor?: string;
-  action?: ReactNode;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(defaultOpen);
@@ -58,48 +51,42 @@ export function RoutineCard({
   }, [anchor]);
 
   return (
-    <div
-      ref={ref}
-      id={anchor}
-      className={cn(
-        "scroll-mt-6 rounded-2xl border transition-colors",
-        now && !done ? "border-leaf-line bg-leaf-soft" : "border-line bg-surface",
-        open && !now && "border-line-strong",
-      )}
-    >
-      <div className="flex items-center">
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          aria-expanded={open}
-          aria-controls={panelId}
-          className={cn("flex min-w-0 flex-1 items-center rounded-2xl pl-3 text-left", dense ? "min-h-11 gap-2.5 py-1" : "min-h-14 gap-3 py-2.5", action ? "pr-1.5" : "pr-3")}
-        >
-          <span
-            className={cn(
-              "hidden shrink-0 items-center justify-center min-[360px]:flex",
-              dense ? "size-7 rounded-lg [&>svg]:size-4" : "size-9 rounded-xl [&>svg]:size-[18px]",
-              done ? "bg-ok-soft text-ok" : past ? "bg-surface-2 text-dim" : "bg-accent-soft text-accent-bright",
-            )}
-            aria-hidden
-          >
-            {done ? <Check strokeWidth={2.6} /> : icon}
-          </span>
-          <span className={cn("min-w-0 flex-1", dense && "truncate")}>
-            <span className={cn("text-[15px] font-bold leading-snug", !dense && "block", past ? "text-muted" : "text-fg")}>
-              {time && <span className="sr-only">{time}, </span>}
-              {title}
-              {done && <span className="sr-only"> (feito)</span>}
+    <div ref={ref} id={anchor} className={cn("u-rounded-20 scroll-mt-6 border border-card-line", open ? "card-open" : "bg-surface")} data-open={open}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-controls={panelId}
+        className={cn("tap-area u-rounded-20 u-pl-24 u-pr-31 u-pt-9 relative flex w-full items-center text-left", open ? "u-min-h-108 u-pb-13" : "u-min-h-88 u-pb-9")}
+      >
+        <span className={cn("u-rounded-13 flex shrink-0 items-center justify-center", open ? "u-w-90 u-h-70" : "u-w-86 u-h-66", done || tone === "verde" ? "bg-tile-green" : "bg-tile", done ? "text-leaf" : TONE[tone])} aria-hidden>
+          {done ? <Check className="u-size-50" strokeWidth={3} /> : icon}
+        </span>
+        {lead != null && (
+          <>
+            <span className="num u-ml-25 u-text-46 shrink-0 whitespace-nowrap font-bold leading-none text-fg" data-lead>
+              {lead}
             </span>
-            {summary && <span className={dense ? "ml-2 text-[13px] text-muted" : "mt-0.5 block truncate text-[13px] leading-snug text-muted"}>{summary}</span>}
-          </span>
-          <ChevronDown className={cn("size-[18px] shrink-0 text-dim transition-transform duration-200 motion-reduce:transition-none", open && "rotate-180")} aria-hidden />
-        </button>
-        {action && <div className="shrink-0 pr-2">{action}</div>}
-      </div>
+            <span className="u-ml-29 u-h-56 shrink-0 border-l border-card-line" aria-hidden />
+          </>
+        )}
+        <span className={cn("num u-text-42 u-pt-5 line-clamp-2 min-w-0 flex-1 break-words leading-[1.12] text-fg", lead != null ? "u-ml-28" : "u-ml-25")}>
+          {lead != null && <span className="sr-only">, </span>}
+          {name}
+          {done && <span className="sr-only"> (feito)</span>}
+        </span>
+        <ChevronIcon className={cn("u-ml-16 u-size-44 text-leaf transition-transform duration-200 motion-reduce:transition-none", open && "rotate-180")} />
+      </button>
       <div id={panelId} hidden={!open}>
-        {open && <div className="card-enter border-t border-line px-3.5 pb-4 pt-3.5">{children}</div>}
+        {open && (
+          <div className="card-enter u-pl-29 u-pr-26 u-pb-26">
+            <div className="border-t border-line" />
+            <div className="u-pt-18">{children}</div>
+          </div>
+        )}
       </div>
     </div>
   );
 }
+
+const TONE = { azul: "text-accent", verde: "text-leaf", marinho: "text-tile-ink" } as const;

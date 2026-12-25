@@ -20,7 +20,7 @@ function CopyButton({ text, children }: { text: string; children: string }) {
   return (
     <button
       type="button"
-      className="text-sm font-semibold text-accent-bright underline underline-offset-2"
+      className="text-sm font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf"
       onClick={() => {
         void copyText(text).then((ok) => (ok ? setCopied(true) : toast.info("Selecione o texto e copie.")));
       }}
@@ -151,7 +151,7 @@ export function RegenerateRecoveryCodesForm() {
 export function RenamePasskeyForm({ id, label }: { id: string; label: string }) {
   return (
     <details className="text-sm">
-      <summary className="inline-flex min-h-10 cursor-pointer list-none items-center font-semibold text-accent-bright underline underline-offset-2 marker:content-none">Renomear</summary>
+      <summary className="inline-flex min-h-10 cursor-pointer list-none items-center font-bold text-go underline-offset-4 hover:underline marker:content-none">Renomear</summary>
       <ActionForm action={renamePasskeyAction} keepOpen className="mt-2 flex flex-wrap items-end gap-2">
         <input type="hidden" name="id" value={id} />
         <Field label={`Novo nome para ${label}`} htmlFor={`rename-${id}`}>

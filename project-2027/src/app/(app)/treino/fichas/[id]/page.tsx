@@ -65,20 +65,20 @@ export default async function PlanPage({ params, searchParams }: PageProps<"/tre
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {days.length === 0 ? <Badge>Sem dia fixo</Badge> : days.map((d) => <Badge key={d} tone="accent">{weekdayLong(d)}</Badge>)}
         {!plan.isActive && <Badge tone="warn">Arquivada</Badge>}
-        <span className="text-[11px] text-dim">
+        <span className="text-xs text-dim">
           Atualizada em {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: tz }).format(plan.updatedAt)}
           {plan.updatedBy === "instrutor" ? ` pelo profissional${plan.updatedByName ? ` ${plan.updatedByName}` : ""}` : ""}
         </span>
       </div>
 
       {justCopied && (
-        <div className="mb-4 rounded-card border border-accent-line bg-accent-soft px-5 py-4 text-sm text-fg">
+        <div className="mb-4 rounded-card border border-accent-line bg-accent-soft px-4 py-4 text-sm text-fg">
           Cópia criada. Ela começa sem dias fixos para não coincidir com a ficha original: toque em <Pencil className="inline size-3.5" aria-label="editar" /> para escolher os dias e ajustar o nome.
         </div>
       )}
 
       {fromReminder && plan.isActive && plan.items.length > 0 && (
-        <div role="status" className="mb-4 flex flex-wrap items-center gap-3 rounded-card border border-accent-line bg-accent-soft px-5 py-4">
+        <div role="status" className="mb-4 flex flex-wrap items-center gap-3 rounded-card border border-accent-line bg-accent-soft px-4 py-4">
           <p className="min-w-0 flex-1 text-sm text-fg">
             <strong className="font-semibold">Hora do treino!</strong> Quando estiver pronto, toque em Iniciar: o cronômetro começa só então.
           </p>
@@ -87,15 +87,15 @@ export default async function PlanPage({ params, searchParams }: PageProps<"/tre
       )}
 
       {justImported && (
-        <div role="status" className="mb-4 rounded-card border border-accent-line bg-accent-soft px-5 py-4 text-sm text-fg">
+        <div role="status" className="mb-4 rounded-card border border-accent-line bg-accent-soft px-4 py-4 text-sm text-fg">
           Ficha importada. Confira os dias e o horário em <Pencil className="inline size-3.5" aria-label="editar" />: o lembrete de academia leva direto para esta ficha.
         </div>
       )}
 
       {plan.notes && (
         <Card className="mb-4">
-          <CardBody className="pt-5">
-            <p className="label-caps mb-2">Orientações</p>
+          <CardBody className="pt-4">
+            <p className="group-title mb-2">Orientações</p>
             <p className="whitespace-pre-line text-sm leading-relaxed text-muted">{plan.notes}</p>
           </CardBody>
         </Card>

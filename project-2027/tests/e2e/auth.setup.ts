@@ -111,11 +111,12 @@ setup("cria a conta, conclui a configuração inicial e chega ao painel", async 
   await page.waitForURL(/\/hoje/);
   await expect(page.locator("[data-sonner-toast]").getByText(/Tudo certo!/)).toBeVisible();
 
-  await expect(page.getByRole("heading", { level: 1, name: /^(Bom dia|Boa tarde|Boa noite), Alex$/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /^(Bom dia|Boa tarde|Boa noite), Alex!$/ })).toBeVisible();
   await expect(page.getByText("Dia 1 da sua jornada")).toBeVisible();
-  // Conta nova: água e alimentação no alto, a rotina do dia já montada com os horários dela e os pontos em zero.
-  for (const region of ["Água", "Alimentação"]) await expect(page.getByRole("region", { name: region, exact: true })).toBeVisible();
+  // Conta nova: água e calorias no alto, a rotina do dia já montada com os horários dela e os pontos em zero.
+  for (const region of ["Água", "Calorias"]) await expect(page.getByRole("region", { name: region, exact: true })).toBeVisible();
   await expect(page.getByTestId("botao-pontos")).toContainText(/\d+ de 100 pontos hoje/);
+  await page.getByRole("button", { name: "Ver o dia inteiro" }).click();
   const routine = page.getByRole("list", { name: "Rotina de hoje, por horário" });
   for (const item of [/Acordar/, /Café da manhã/, /Almoço/, /Hora de dormir/]) await expect(routine.getByRole("button", { name: item }).first()).toBeVisible();
   for (const card of ["Progresso de hoje", "Resumo da semana"]) await expect(page.getByText(card, { exact: true }).first()).toBeVisible();

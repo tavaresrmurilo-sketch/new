@@ -1,12 +1,13 @@
 "use client";
 
-import { ArrowLeft, Mail, Plus, ShieldCheck } from "lucide-react";
+import { ChevronLeft, Mail, Plus, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { toast } from "sonner";
 import { BirthDateField } from "@/components/features/birth-date-field";
 import { EmailDoubt, GuardianEmailField, type Doubt } from "@/components/features/email-doubt";
 import { ActionForm, SubmitButton, type FormResult } from "@/components/ui/action-form";
+import { BACK_LINK } from "@/components/ui/back-link";
 import { Checkbox, Field, Input } from "@/components/ui/field";
 import { suggestEmail } from "@/lib/email-typo";
 import { ADULT_AGE, ageOn, MIN_AGE } from "@/lib/profile-options";
@@ -110,7 +111,7 @@ export function EmailCodeForm({ intent, formToken, next, referralCode }: { inten
             <Mail className="size-4" aria-hidden /> {intent === "cadastro" ? "Criar conta com e-mail" : "Receber código de acesso"}
           </SubmitButton>
           <p className="flex items-start gap-2 text-[13px] leading-relaxed text-dim">
-            <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent-bright" aria-hidden />
+            <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
             Enviamos um código de 6 dígitos para o seu e-mail. Sem senha para lembrar.
           </p>
         </ActionForm>
@@ -121,7 +122,7 @@ export function EmailCodeForm({ intent, formToken, next, referralCode }: { inten
   return (
     <div className="space-y-4">
       <div>
-        {intent === "cadastro" && <p className="label-caps mb-1.5">Passo 2 de 3</p>}
+        {intent === "cadastro" && <p className="eyebrow mb-1.5">Passo 2 de 3</p>}
         <h2 className="text-lg font-semibold text-fg">Digite o código</h2>
         <p className="mt-1 text-sm leading-relaxed text-muted" role="status">
           {onlyAccounts ? (
@@ -159,7 +160,7 @@ export function EmailCodeForm({ intent, formToken, next, referralCode }: { inten
             const digits = e.currentTarget.value.replace(/\D/g, "");
             if (digits.length === 6) e.currentTarget.form?.requestSubmit();
           }}
-          className="h-16 w-full rounded-2xl border border-line bg-surface-2 text-center font-mono text-[28px] font-bold tracking-[0.45em] text-fg placeholder:text-dim/50 focus:border-accent focus:bg-surface-3 focus:outline-none"
+          className="h-16 w-full rounded-xl border border-line-strong bg-surface text-center font-mono text-[28px] font-bold tracking-[0.45em] text-fg placeholder:text-dim/50 focus:border-accent focus:outline-2 focus:-outline-offset-1 focus:outline-accent-line"
         />
         <p id="code-hint" className="sr-only">
           O código tem 6 números. Ao completar, ele é conferido automaticamente.
@@ -169,8 +170,8 @@ export function EmailCodeForm({ intent, formToken, next, referralCode }: { inten
         </SubmitButton>
       </ActionForm>
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-        <button type="button" onClick={() => setStep("email")} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2 font-semibold text-muted hover:text-fg">
-          <ArrowLeft className="size-4" aria-hidden /> Usar outro e-mail
+        <button type="button" onClick={() => setStep("email")} className={BACK_LINK}>
+          <ChevronLeft className="size-5" aria-hidden /> Usar outro e-mail
         </button>
         <ActionForm
           action={requestCodeAction}
@@ -241,7 +242,7 @@ export function CompleteSignupForm({
           </p>
         </div>
       ) : (
-        <button type="button" onClick={() => setShowBody(true)} className="-mt-3 mb-1 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-accent-bright hover:underline">
+        <button type="button" onClick={() => setShowBody(true)} className="-mt-3 mb-1 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-go hover:underline">
           <Plus className="size-4" aria-hidden /> Adicionar peso e altura (opcional)
         </button>
       )}

@@ -115,7 +115,7 @@ export default async function AdminDevicesPage() {
           )}
           <p className="mt-3 text-[13px] text-muted">
             Não reconhece algum? Revogue o aparelho e renove as chaves em{" "}
-            <Link href="/admin/seguranca" className="font-semibold text-accent-bright underline underline-offset-2">
+            <Link href="/admin/seguranca" className="font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
               Segurança
             </Link>
             .

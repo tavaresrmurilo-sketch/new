@@ -26,7 +26,7 @@ export default async function VerifyEmailPage({ searchParams }: PageProps<"/veri
           <p className="rounded-2xl border border-line bg-surface px-4 py-3 text-sm leading-relaxed text-muted" role="status">
             Para confirmar <strong className="text-fg">{pending.email}</strong>, entre na sua conta neste navegador. Depois, o botão de confirmação aparece aqui.
           </p>
-          <Link href={`/entrar?next=${encodeURIComponent(`/verificar-email?token=${token as string}`)}`} className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
+          <Link href={`/entrar?next=${encodeURIComponent(`/verificar-email?token=${token as string}`)}`} className="font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
             Entrar
           </Link>
         </div>
@@ -42,7 +42,7 @@ export default async function VerifyEmailPage({ searchParams }: PageProps<"/veri
           <p className="rounded-2xl border border-line bg-surface px-4 py-3 text-sm leading-relaxed text-muted" role="status">
             Este link expirou ou já foi usado. Entre com seu e-mail e senha: se a conta ainda não estiver confirmada, enviamos um link novo.
           </p>
-          <Link href="/entrar" className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
+          <Link href="/entrar" className="font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
             Ir para entrar
           </Link>
         </div>

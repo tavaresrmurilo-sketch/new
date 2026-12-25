@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, PartyPopper, Trophy } from "lucide-react";
+import { ChevronLeft, ChevronRight, PartyPopper, Trash2, Trophy } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { StatTile } from "@/components/charts/stat-tile";
@@ -68,8 +68,8 @@ export default async function HistoryPage({ searchParams }: PageProps<"/treino/h
       <TreinoNav />
 
       {justDone && justDone.status === "concluida" && (
-        <div className="mb-5 overflow-hidden rounded-card border border-accent-line tint-brand p-5">
-          <p className="label-caps flex items-center gap-2 text-accent-bright">
+        <div className="mb-5 overflow-hidden rounded-card border border-accent-line tint-brand p-4">
+          <p className="eyebrow flex items-center gap-2">
             <PartyPopper className="size-4" /> Treino salvo
           </p>
           <p className="title mt-1 text-[25px] leading-[1.08]">{justDone.planName}</p>
@@ -144,13 +144,13 @@ export default async function HistoryPage({ searchParams }: PageProps<"/treino/h
                 <Card className="p-4 sm:p-5">
                   <div className="flex items-start gap-3">
                     <div className="flex w-12 shrink-0 flex-col items-center rounded-2xl border border-line bg-surface-2 py-1.5">
-                      <span className="text-[10px] font-semibold uppercase tracking-wider text-dim">{weekdayShort(weekdayOf(s.date))}</span>
+                      <span className="text-xs font-semibold text-dim">{weekdayShort(weekdayOf(s.date))}</span>
                       <span className="num text-xl font-bold leading-none text-fg">{s.date.slice(8, 10)}</span>
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="flex items-center gap-2 text-[16px] font-semibold text-fg">
-                        <span className="size-2 shrink-0 rounded-full" style={{ background: colorOf(s.planId) }} />
-                        <Link href={`/treino/resumo/${s.id}`} className="-my-2 truncate py-2 hover:underline">
+                      <p className="flex items-start gap-2 text-[16px] font-semibold leading-snug text-fg">
+                        <span className="mt-[0.45em] size-2 shrink-0 rounded-full" style={{ background: colorOf(s.planId) }} />
+                        <Link href={`/treino/resumo/${s.id}`} className="-my-2 min-w-0 break-words py-2 hover:underline">
                           {s.planName}
                         </Link>
                       </p>
@@ -163,21 +163,21 @@ export default async function HistoryPage({ searchParams }: PageProps<"/treino/h
                       {records.length > 0 && (
                         <p className="mt-1.5 flex flex-wrap gap-1.5">
                           {records.map((r) => (
-                            <span key={`${r.exerciseId}-${r.kind}`} className="inline-flex items-center gap-1 rounded-full bg-gold-soft px-2.5 py-1 text-[11px] font-semibold text-gold" title={`${RECORD_LABEL[r.kind]}: ${formatRecord(r)}`}>
+                            <span key={`${r.exerciseId}-${r.kind}`} className="inline-flex items-center gap-1 rounded-xl bg-gold-soft px-2.5 py-1 text-xs font-semibold text-gold" title={`${RECORD_LABEL[r.kind]}: ${formatRecord(r)}`}>
                               <Trophy className="size-3" aria-hidden /> {r.name}: {formatRecord(r).replace(/ \(antes.*\)$/, "")}
                             </span>
                           ))}
                         </p>
                       )}
                     </div>
-                    <ConfirmButton action={deleteSession.bind(null, s.id)} confirmLabel="Excluir?" ariaLabel={`Excluir treino ${s.planName} de ${formatDateShort(s.date)}`}>
-                      Excluir
+                    <ConfirmButton action={deleteSession.bind(null, s.id)} size="icon-sm" confirmLabel="Excluir?" ariaLabel={`Excluir treino ${s.planName} de ${formatDateShort(s.date)}`} className="-mr-2 -mt-1.5 w-auto min-w-9 px-2">
+                      <Trash2 className="size-4" />
                     </ConfirmButton>
                   </div>
                   {s.notes && <p className="mt-3 whitespace-pre-line rounded-xl bg-surface-2 px-3 py-2 text-[13px] leading-relaxed text-muted">{s.notes}</p>}
                   {s.exercises.length > 0 && (
                     <details className="group mt-1">
-                      <summary className="-mb-2 flex min-h-11 cursor-pointer list-none items-center text-[13px] font-semibold text-accent-bright marker:hidden">
+                      <summary className="-mb-2 flex min-h-11 cursor-pointer list-none items-center text-[13px] font-semibold text-go marker:hidden">
                         <span className="group-open:hidden">Ver séries</span>
                         <span className="hidden group-open:inline">Ocultar séries</span>
                       </summary>

@@ -150,12 +150,12 @@ const RULES = [
 function Summary({ mine }: { mine: PointsSummary }) {
   const { level } = mine;
   return (
-    <section aria-label="Seus pontos" className="card-sheen rounded-card border border-gold-line bg-gold-soft p-5 lg:col-span-12">
+    <section aria-label="Seus pontos" className="rounded-card border border-gold-line bg-gold-soft p-4 lg:col-span-12">
       <div className="flex flex-wrap items-center gap-x-8 gap-y-5">
         <div className="flex items-center gap-4">
-          <LogoMark id="logo-ranking" tone="ouro" halo="var(--mark-gold-halo)" className="size-16" />
+          <LogoMark tone="ouro" className="size-16" />
           <div>
-            <p className="label-caps text-gold">Hoje</p>
+            <p className="eyebrow text-gold">Hoje</p>
             <p className="flex items-baseline gap-2">
               <span className="num text-[44px] font-bold leading-none text-fg" data-testid="pontos-hoje">
                 {mine.today.points}
@@ -195,7 +195,7 @@ function Summary({ mine }: { mine: PointsSummary }) {
 function Closed({ icon, title, text, children }: { icon: ReactNode; title: string; text: string; children?: ReactNode }) {
   return (
     <div className="flex items-start gap-3.5 rounded-2xl border border-line bg-surface-2 p-4" data-testid="ranking-fechado">
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent-bright [&>svg]:size-5" aria-hidden>
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-tile text-accent [&>svg]:size-5" aria-hidden>
         {icon}
       </span>
       <div className="min-w-0">
@@ -298,7 +298,7 @@ function Board({ ranking, nickname }: { ranking: Ranking; nickname: string }) {
         </ConfirmButton>
       </div>
       <p className="mt-2 text-xs leading-relaxed text-dim">
-        As outras pessoas veem só o apelido, a posição e o total. Mais em <Link href="/privacidade" className="font-semibold text-accent-bright hover:underline">Privacidade</Link>.
+        As outras pessoas veem só o apelido, a posição e o total. Mais em <Link href="/privacidade" className="font-semibold text-go hover:underline">Privacidade</Link>.
       </p>
     </div>
   );

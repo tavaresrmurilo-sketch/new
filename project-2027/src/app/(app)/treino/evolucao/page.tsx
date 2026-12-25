@@ -1,4 +1,3 @@
-import { Dumbbell } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { BarSeries } from "@/components/charts/bar-series";
@@ -12,6 +11,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { SegmentNav } from "@/components/ui/segment-nav";
+import { DumbbellIcon } from "@/components/ui/symbols";
 import { getContext } from "@/lib/context";
 import { getExerciseDays } from "@/lib/data/evolution";
 import { getDoneSessions, getLoggedExercises, getStrengthBests } from "@/lib/data/training";
@@ -78,7 +78,7 @@ export default async function StrengthProgressPage({ searchParams }: PageProps<"
       {logged.length === 0 ? (
         <Card>
           <EmptyState
-            icon={<Dumbbell />}
+            icon={<DumbbellIcon />}
             title="Ainda sem dados de força"
             description="Conclua treinos marcando as séries com carga e repetições. Os gráficos aparecem a partir do primeiro registro."
             action={<LinkButton href="/treino">Ir para o treino de hoje</LinkButton>}
@@ -232,7 +232,7 @@ function ExerciseCharts({ trend, days, buckets, size }: { trend: ExerciseTrend; 
         </>
       )}
       {reps.some((r) => r > 0) && (
-        <div className="mt-6 border-t border-line pt-5">
+        <div className="mt-6 border-t border-line pt-4">
           <p className="mb-3 text-sm font-semibold text-fg">Repetições {size === "semana" ? "por semana" : "por mês"}</p>
           <BarSeries
             data={buckets.map((b, i) => ({ label: b.label, full: b.full, value: i > lastUsed ? null : reps[i]!, emphasis: i === buckets.length - 1 }))}

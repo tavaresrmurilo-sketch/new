@@ -2,6 +2,7 @@ import { and, count, desc, eq, ilike, or, sql } from "drizzle-orm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
+import { buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { db } from "@/lib/db";
@@ -63,10 +64,10 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
           name="q"
           defaultValue={q}
           placeholder="Buscar por nome ou e-mail"
-          className="h-11 min-w-0 flex-1 rounded-2xl border border-line bg-surface-2 px-4 text-base text-fg placeholder:text-dim focus:border-accent focus:outline-none"
+          className="h-11 min-w-0 flex-1 rounded-xl border border-line-strong bg-surface px-4 text-base text-fg placeholder:text-dim focus:border-accent focus:outline-2 focus:-outline-offset-1 focus:outline-accent-line"
         />
         {showTests && <input type="hidden" name="testes" value="1" />}
-        <button type="submit" className="h-11 rounded-2xl bg-surface-3 px-4 text-sm font-semibold text-fg hover:bg-surface-2">
+        <button type="submit" className={buttonClasses("secondary", "md")}>
           Buscar
         </button>
       </form>
@@ -75,7 +76,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
       ) : (
         <p className="text-xs text-dim">
           {showTests ? "Mostrando também as contas de teste (fora das métricas). " : "Contas de teste estão ocultas e fora das métricas. "}
-          <Link href={link(1, !showTests)} className="font-semibold text-accent-bright underline underline-offset-2">
+          <Link href={link(1, !showTests)} className="font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
             {showTests ? "Ocultar contas de teste" : "Mostrar contas de teste"}
           </Link>
         </p>
@@ -84,7 +85,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-sm">
             <caption className="sr-only">Lista de contas</caption>
-            <thead className="border-b border-line text-left text-[11px] uppercase tracking-wider text-dim">
+            <thead className="border-b border-line text-left text-xs text-dim">
               <tr>
                 <th className="px-4 py-3 font-semibold">Pessoa</th>
                 <th className="px-4 py-3 font-semibold">Cadastro</th>
@@ -97,7 +98,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
               {rows.map((u) => (
                 <tr key={u.id} className="hover:bg-surface-2/60">
                   <td className="px-4 py-3">
-                    <Link href={`/admin/usuarios/${u.id}`} className="font-semibold text-fg hover:text-accent-bright">
+                    <Link href={`/admin/usuarios/${u.id}`} className="font-semibold text-fg hover:text-go">
                       {u.name}
                     </Link>
                     <p className="text-xs text-dim">{u.email}</p>

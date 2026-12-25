@@ -60,11 +60,12 @@ export default async function AssistantPage({ searchParams }: PageProps<"/assist
   });
 
   return (
-    // No celular, a caixa de mensagem descansa logo acima do menu, com conversa curta ou no fim de uma longa.
-    <div className="max-lg:-mb-14 max-lg:flex max-lg:min-h-[calc(100dvh-84px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] max-lg:flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_260px] lg:gap-8">
+    // No celular, a caixa de mensagem descansa logo acima do menu, com conversa curta ou no fim de uma longa:
+    // a tela inteira menos o alto com a marca (148 unidades) e o menu, sem a folga de baixo das outras telas.
+    <div className="max-lg:-mb-16 max-lg:flex max-lg:min-h-[calc(100dvh-148*var(--u)-var(--nav-h)-env(safe-area-inset-top)-env(safe-area-inset-bottom))] max-lg:flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_260px] lg:gap-8">
       <div className="min-w-0 max-lg:flex max-lg:flex-1 max-lg:flex-col">
         <div className="mb-2 flex items-center justify-between gap-3 lg:hidden">
-          <p className="label-caps">Assistente</p>
+          <p className="group-title">Assistente</p>
           <SheetButton title="Conversas" label="Histórico" icon={<History className="size-4" />} variant="ghost" size="sm">
             <ConversationList items={items} activeId={c} />
           </SheetButton>
@@ -83,7 +84,7 @@ export default async function AssistantPage({ searchParams }: PageProps<"/assist
       {/* Começa abaixo do eletrocardiograma do canto. */}
       <aside className="hidden pt-16 lg:block">
         <div className="sticky top-10">
-          <p className="label-caps mb-3">Conversas</p>
+          <p className="group-title mb-3">Conversas</p>
           <ConversationList items={items} activeId={c} />
         </div>
       </aside>

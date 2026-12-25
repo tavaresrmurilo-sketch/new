@@ -73,7 +73,7 @@ export default async function GoalsPage() {
             const daysLeft = g.targetDate ? diffDays(today, g.targetDate) : null;
             return (
               <li key={g.id}>
-                <Card className="flex h-full flex-col p-5">
+                <Card className="flex h-full flex-col p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <Badge tone="accent">{labelOf(GOAL_CATEGORIES, g.category)}</Badge>
@@ -153,7 +153,7 @@ export default async function GoalsPage() {
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-fg">{g.title}</p>
-                  {g.completedAt && <p className="text-[11px] text-dim">Concluída em {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short" }).format(g.completedAt)}</p>}
+                  {g.completedAt && <p className="text-xs text-dim">Concluída em {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short" }).format(g.completedAt)}</p>}
                 </div>
                 <ActionButton action={setGoalStatus.bind(null, g.id, "ativa")} variant="ghost" size="sm">
                   Reabrir

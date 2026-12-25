@@ -13,7 +13,7 @@ export function RecipeCard({ evaluation, favorite, compact = false }: { evaluati
   const cost = recipeCostTier(recipe);
   const tags = recipe.tags.filter((t) => TAG_LABEL[t] && !["sem_lactose", "sem_gluten", "acessivel", "rapido"].includes(t)).slice(0, 2);
   return (
-    <div className="group relative flex h-full flex-col rounded-card border border-line bg-surface p-4 transition-[border-color,transform] duration-200 hover:border-line-strong active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100">
+    <div className="group relative flex h-full flex-col rounded-card border border-card-line bg-surface p-4 transition-[border-color,transform] duration-200 hover:border-line-strong active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100">
       <div className="flex items-start gap-3">
         <RecipeThumb recipe={recipe} />
         <div className="min-w-0 flex-1">
@@ -48,10 +48,10 @@ export function RecipeCard({ evaluation, favorite, compact = false }: { evaluati
         <div role="img" className="flex items-center gap-2" aria-label={`Você tem ${haveCount} de ${requiredCount} ingredientes`}>
           <div className="flex flex-1 gap-0.5" aria-hidden>
             {Array.from({ length: requiredCount }, (_, i) => (
-              <span key={i} className={cn("h-1.5 flex-1 rounded-full", i < haveCount ? (complete ? "bg-ok" : "bg-accent") : "bg-surface-4")} />
+              <span key={i} className={cn("h-2 flex-1 rounded-full", i < haveCount ? (complete ? "bg-go-fill" : "bg-accent") : "bg-surface-4")} />
             ))}
           </div>
-          <span className={cn("shrink-0 text-[11px] font-semibold tabular-nums", complete ? "text-ok" : "text-muted")}>{complete ? "Tem tudo" : `${haveCount}/${requiredCount}`}</span>
+          <span className={cn("shrink-0 text-xs font-semibold tabular-nums", complete ? "text-ok" : "text-muted")}>{complete ? "Tem tudo" : `${haveCount}/${requiredCount}`}</span>
         </div>
         {!complete && (
           <p className="mt-1.5 truncate text-xs text-dim">
@@ -59,7 +59,7 @@ export function RecipeCard({ evaluation, favorite, compact = false }: { evaluati
             {missing.length > 2 ? "…" : ""}
           </p>
         )}
-        {evaluation.goalHint && !compact && <p className="mt-1.5 text-[11px] font-medium text-accent-bright">Combina com seu objetivo · {evaluation.goalHint}</p>}
+        {evaluation.goalHint && !compact && <p className="mt-1.5 text-xs font-medium text-accent-bright">Combina com seu objetivo · {evaluation.goalHint}</p>}
       </div>
     </div>
   );

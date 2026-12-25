@@ -86,7 +86,7 @@ export function Plot({
     <div className="@container relative select-none" style={{ height }}>
       {axis.ticks.map((t, i) => (
         <span key={t} aria-hidden>
-          <span className="absolute left-0 -translate-y-1/2 pr-2 text-right text-[11px] leading-none tabular-nums text-muted" style={{ top: TOP + y(t), width: gutter }}>
+          <span className="absolute left-0 -translate-y-1/2 pr-2 text-right text-xs leading-none tabular-nums text-muted" style={{ top: TOP + y(t), width: gutter }}>
             {ticks[i]}
           </span>
           <span className="absolute h-px" style={{ top: TOP + y(t), left: gutter, right, background: i === 0 ? CHART.axis : CHART.grid }} />
@@ -120,7 +120,7 @@ export function Plot({
           rooms[i] === "nunca" ? null : (
             <span
               key={i}
-              className={cn("absolute top-2 whitespace-nowrap text-[11px] leading-none text-muted", rooms[i] === "largo" && "hidden @md:block")}
+              className={cn("absolute top-2 whitespace-nowrap text-xs leading-none text-muted", rooms[i] === "largo" && "hidden @md:block")}
               // O rótulo fica centrado no ponto, sem passar das bordas (o primeiro encosta à esquerda; o último, à direita).
               style={edgeAware(positions[i]!, l)}
             >
@@ -135,7 +135,7 @@ export function Plot({
           <>
             <span style={{ flexGrow: x }} />
             <div className="shrink-0 rounded-xl border border-line-strong bg-surface-2 px-3 py-2 shadow-xl">
-              <p className="text-[11px] font-medium text-muted">{tip.title}</p>
+              <p className="text-xs font-medium text-muted">{tip.title}</p>
               <ul className="mt-1 space-y-0.5">
                 {tip.rows.map((r, i) => (
                   <li key={i} className="flex items-center gap-2">
@@ -164,7 +164,7 @@ function edgeAware(position: number, label: string) {
 /** Explicação da faixa ou da linha de referência, com a mesma marca do gráfico. */
 export function ChartNote({ mark, children }: { mark: "faixa" | "linha"; children: ReactNode }) {
   return (
-    <p className="mt-2 flex items-center gap-2 text-[11px] text-muted">
+    <p className="mt-2 flex items-center gap-2 text-xs text-muted">
       {mark === "faixa" ? (
         <span className="inline-block h-2.5 w-4 rounded-sm bg-accent-line" aria-hidden />
       ) : (

@@ -15,11 +15,13 @@ test.describe("Organização pessoal", () => {
 
     // Aparece no painel do dia
     await page.goto("/hoje");
-    const check = page.getByRole("checkbox", { name: `Concluir: ${title}` });
-    await expect(check).toBeVisible();
-    await serverAction(page, () => check.click());
-    // Concluída, sai das pendências do painel (que lista só o que falta fazer).
-    await expect(page.getByRole("checkbox", { name: `Concluir: ${title}` })).toHaveCount(0);
+    const card = page.getByTestId("rotina").locator('[data-card="tarefas"]', { hasText: title });
+    const toggle = card.getByRole("button", { name: new RegExp(`^20:00.*${title}`) });
+    await expect(toggle).toBeVisible();
+    if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
+    await serverAction(page, () => card.getByRole("button", { name: `Concluir: ${title}` }).click());
+    // Concluída, sai da rotina (que lista só o que falta fazer).
+    await expect(card).toHaveCount(0);
 
     // Continua concluída depois de recarregar
     await page.goto("/agenda/tarefas");

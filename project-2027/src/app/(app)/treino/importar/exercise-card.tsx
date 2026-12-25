@@ -10,7 +10,7 @@ import type { Field } from "@/lib/training/sheet-review";
 import { describeScheme } from "@/lib/training/set-scheme";
 import { PhotoStrip, type Picture } from "./photo-strip";
 
-export const fieldClass = "h-11 w-full min-w-0 rounded-xl border border-line bg-surface-2 px-3 text-base text-fg placeholder:text-dim focus:border-accent focus:outline-none";
+export const fieldClass = "h-11 w-full min-w-0 rounded-xl border border-line-strong bg-surface px-3 text-base text-fg placeholder:text-dim focus:border-accent focus:outline-2 focus:-outline-offset-1 focus:outline-accent-line";
 
 export type CardActions = {
   /** Muda os valores; a dúvida do campo mudado fica resolvida. */
@@ -142,7 +142,7 @@ export function ExerciseCard({
           {/* Celular: 2 colunas (cargas e repetições por série, como "20/22,5/25", precisam de espaço); telas maiores: 4. */}
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-[4.5rem_1fr_1fr_5.5rem]">
             <label className="min-w-0">
-              <span className="mb-1 block text-[11px] text-muted">Séries</span>
+              <span className="mb-1 block text-xs text-muted">Séries</span>
               <input
                 value={exercise.sets}
                 onChange={(e) => change({ sets: e.target.value.replace(/\D/g, "").slice(0, 2) }, "series")}
@@ -152,7 +152,7 @@ export function ExerciseCard({
               />
             </label>
             <label className="min-w-0">
-              <span className="mb-1 block text-[11px] text-muted">Repetições</span>
+              <span className="mb-1 block text-xs text-muted">Repetições</span>
               <input
                 value={exercise.reps}
                 onChange={(e) => change({ reps: e.target.value }, "series")}
@@ -163,7 +163,7 @@ export function ExerciseCard({
               />
             </label>
             <label className="min-w-0">
-              <span className="mb-1 block text-[11px] text-muted">Carga (kg)</span>
+              <span className="mb-1 block text-xs text-muted">Carga (kg)</span>
               <input
                 value={exercise.loads}
                 onChange={(e) => change({ loads: e.target.value.replace(/[^\d.,/]/g, "") }, "carga")}
@@ -175,7 +175,7 @@ export function ExerciseCard({
               />
             </label>
             <label className="min-w-0">
-              <span className="mb-1 block text-[11px] text-muted">Descanso (s)</span>
+              <span className="mb-1 block text-xs text-muted">Descanso (s)</span>
               <input
                 value={exercise.rest}
                 onChange={(e) => change({ rest: e.target.value.replace(/\D/g, "").slice(0, 3) }, "descanso")}
@@ -196,7 +196,7 @@ export function ExerciseCard({
           />
           <div className="flex flex-wrap items-center gap-2 pt-0.5">
             {others.length > 0 && (
-              <select value="" onChange={(e) => e.target.value && actions.move(key, e.target.value)} aria-label={`Mover ${label} para outra ficha`} className="h-10 min-w-0 max-w-44 rounded-xl border border-line bg-surface-2 px-2.5 text-[13px] text-muted focus:border-accent focus:outline-none">
+              <select value="" onChange={(e) => e.target.value && actions.move(key, e.target.value)} aria-label={`Mover ${label} para outra ficha`} className="h-10 min-w-0 max-w-44 rounded-xl border border-line-strong bg-surface px-2.5 text-[13px] text-muted focus:border-accent focus:outline-2 focus:-outline-offset-1 focus:outline-accent-line">
                 <option value="">Mover para…</option>
                 {others.map((o) => (
                   <option key={o.key} value={o.key}>

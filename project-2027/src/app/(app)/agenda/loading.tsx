@@ -5,7 +5,7 @@ export default function Loading() {
     <SkeletonPage>
       <SkeletonHeader withNav />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="rounded-card border border-line bg-surface p-5 lg:col-span-5">
+        <div className="rounded-card border border-card-line bg-surface p-4 lg:col-span-5">
           <div className="skeleton mb-4 h-5 w-36" />
           <div className="grid grid-cols-7 gap-1.5">
             {Array.from({ length: 35 }, (_, i) => (

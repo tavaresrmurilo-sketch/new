@@ -296,7 +296,7 @@ export function SessionLogger({
     <div className="pb-24">
       {/* Acima da barra fixa: some ao rolar, e a barra ocupa pouco da tela durante o treino. */}
       <div className="relative z-[31] mb-1">
-        <p className="label-caps flex items-center gap-2 text-accent-bright">
+        <p className="eyebrow flex items-center gap-2">
           <span className="relative flex size-2">
             <span className="absolute inline-flex size-full animate-ping rounded-full bg-accent opacity-60" />
             <span className="relative inline-flex size-2 rounded-full bg-accent" />
@@ -309,7 +309,7 @@ export function SessionLogger({
           {volume > 0 && <p className="num">{Math.round(volume).toLocaleString("pt-BR")} kg de volume</p>}
         </div>
       </div>
-      <header className="sticky top-[env(safe-area-inset-top)] z-30 -mx-4 mb-4 border-b border-line bg-bg/85 px-4 py-2.5 backdrop-blur-xl before:absolute before:inset-x-0 before:bottom-full before:h-[env(safe-area-inset-top)] before:bg-bg/85 before:backdrop-blur-xl sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-none lg:before:hidden">
+      <header className="sticky top-[env(safe-area-inset-top)] z-30 -mx-(--page-x) mb-4 border-b border-line bg-bg/90 px-(--page-x) py-2.5 backdrop-blur-xl before:absolute before:inset-x-0 before:bottom-full before:h-[env(safe-area-inset-top)] before:bg-bg/90 before:backdrop-blur-xl lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-none lg:before:hidden">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-4 sm:gap-7">
             <HeaderStat label={paused ? "Pausado" : "Tempo"} value={showForgotten ? "—" : formatClock(elapsed)} highlight={paused} />
@@ -332,11 +332,11 @@ export function SessionLogger({
           </div>
         </div>
         <div className="mt-2 flex items-center gap-3">
-          <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-label="Progresso do treino" aria-valuemin={0} aria-valuemax={allSets.length} aria-valuenow={completedCount} aria-valuetext={`${Math.round(progress * 100)}% das séries`}>
-            <m.div className="h-full rounded-full bg-accent" initial={false} animate={{ width: `${progress * 100}%` }} transition={{ type: "spring", stiffness: 140, damping: 22 }} />
+          <div className="bar-track min-w-0 flex-1" role="progressbar" aria-label="Progresso do treino" aria-valuemin={0} aria-valuemax={allSets.length} aria-valuenow={completedCount} aria-valuetext={`${Math.round(progress * 100)}% das séries`}>
+            <m.div className="bar-fill" initial={false} animate={{ width: `${progress * 100}%` }} transition={{ type: "spring", stiffness: 140, damping: 22 }} />
           </div>
-          <span className="num text-[11px] font-semibold text-muted">{Math.round(progress * 100)}%</span>
-          <span role="status" aria-live="polite" className={cn("flex min-w-[52px] items-center justify-end gap-1 text-[11px]", needsFix ? "text-danger" : syncState === "pendente" ? "text-warn" : "text-dim")}>
+          <span className="num text-xs font-semibold text-muted">{Math.round(progress * 100)}%</span>
+          <span role="status" aria-live="polite" className={cn("flex min-w-[52px] items-center justify-end gap-1 text-xs", needsFix ? "text-danger" : syncState === "pendente" ? "text-warn" : "text-dim")}>
             {syncState === "salvo" && !needsFix ? <Cloud className="size-3" aria-hidden /> : <CloudUpload className="size-3" aria-hidden />}
             {needsFix ? "Corrija o valor em vermelho" : syncState === "salvo" ? "Salvo" : syncState === "salvando" ? "Salvando…" : "Salvo no aparelho"}
           </span>
@@ -463,10 +463,10 @@ export function SessionLogger({
                   </button>
                   <div className="min-w-0 flex-1">
                     {exerciseDone ? (
-                      <p className="mb-0.5 text-[10.5px] font-bold uppercase tracking-[0.07em] text-ok">Concluído</p>
+                      <p className="mb-0.5 text-xs font-bold text-ok">Concluído</p>
                     ) : (
                       (isCurrent || isNext) && (
-                        <p className={cn("mb-0.5 text-[10.5px] font-bold uppercase tracking-[0.07em]", isCurrent ? "text-accent-bright" : "text-dim")}>{isCurrent ? "Agora" : "Próximo"}</p>
+                        <p className={cn("mb-0.5 text-xs font-bold", isCurrent ? "text-accent-bright" : "text-dim")}>{isCurrent ? "Agora" : "Próximo"}</p>
                       )
                     )}
                     <h2 className="text-[16px] font-semibold leading-snug text-fg">{exercise.name}</h2>
@@ -483,7 +483,7 @@ export function SessionLogger({
                       </p>
                     )}
                     {record && (
-                      <p role="status" className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-warn-soft px-2.5 py-1 text-xs font-semibold text-warn">
+                      <p role="status" className="mt-1.5 inline-flex items-center gap-1.5 rounded-xl bg-warn-soft px-2.5 py-1 text-xs font-semibold text-warn">
                         <Trophy className="size-3.5" aria-hidden /> Recorde: {formatRecord(record)}
                       </p>
                     )}
@@ -502,7 +502,7 @@ export function SessionLogger({
                 {exercise.notes && <p className="mt-3 rounded-xl bg-surface-2 px-3 py-2 text-[13px] leading-relaxed text-muted">{exercise.notes}</p>}
 
                 <div className="mt-4">
-                  <div className={cn("grid items-center gap-2 px-1 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-dim max-[359px]:tracking-normal", setGrid(timed))}>
+                  <div className={cn("grid items-center gap-2 px-1 pb-1.5 text-xs font-semibold text-dim", setGrid(timed))}>
                     <span>
                       <span className="max-[359px]:sr-only">Série</span>
                     </span>
@@ -563,7 +563,7 @@ export function SessionLogger({
       </ol>
 
       {allDone && (
-        <section id="treino-feito" className="mt-5 scroll-mb-28 rounded-card border border-leaf-line bg-ok-soft/40 p-5 text-center">
+        <section id="treino-feito" className="mt-5 scroll-mb-28 rounded-card border border-leaf-line bg-ok-soft/40 p-4 text-center">
           <p className="flex items-center justify-center gap-2 text-[15px] font-semibold text-fg">
             <CheckCheck className="size-5 text-ok" aria-hidden /> Todas as séries feitas!
           </p>
@@ -663,7 +663,7 @@ export function SessionLogger({
 function HeaderStat({ label, value, highlight = false, className }: { label: string; value: string; highlight?: boolean; className?: string }) {
   return (
     <div className={className}>
-      <p className={cn("text-[10px] font-semibold uppercase tracking-[0.07em]", highlight ? "text-warn" : "text-dim")}>{label}</p>
+      <p className={cn("text-xs font-semibold", highlight ? "text-warn" : "text-dim")}>{label}</p>
       <p className={cn("num text-xl font-bold leading-tight tabular-nums", highlight ? "text-warn motion-safe:animate-pulse" : "text-fg")}>{value}</p>
     </div>
   );
@@ -674,7 +674,7 @@ function RecentSessions({ exercise }: { exercise: LoggerExercise }) {
   const { timed } = timingOf(exercise);
   return (
     <div className="mb-5">
-      <p className="label-caps mb-1.5">Suas últimas vezes</p>
+      <p className="group-title mb-1.5">Suas últimas vezes</p>
       <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface-2">
         {exercise.recent.map((r) => (
           <li key={r.date} className="flex items-baseline justify-between gap-3 px-4 py-2.5 text-sm">

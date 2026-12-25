@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, CalendarCheck, Dumbbell, Flag, Flame, Target, Trophy } from "lucide-react";
+import { ArrowRight, CalendarCheck, Flag, Flame, Target, Trophy } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -8,6 +8,7 @@ import { Meter, StatTile } from "@/components/charts/stat-tile";
 import { buttonClasses } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PageHeader, SectionTitle } from "@/components/ui/page-header";
+import { BookIcon, DumbbellIcon } from "@/components/ui/symbols";
 import { getContext } from "@/lib/context";
 import { getProgressOverview } from "@/lib/data/progress";
 import { getGoals, getJournal, getPersonalRecords } from "@/lib/data/sports";
@@ -22,7 +23,7 @@ const fmt = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 2 
 
 function SeeAll({ href, children = "Ver tudo" }: { href: string; children?: ReactNode }) {
   return (
-    <Link href={href} className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
+    <Link href={href} className="num inline-flex min-h-11 items-center gap-1 text-base font-bold text-go underline-offset-4 hover:underline">
       {children} <ArrowRight className="size-3.5" />
     </Link>
   );
@@ -77,8 +78,8 @@ export default async function EvolutionOverviewPage() {
       <EvoNav />
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        <Card className="flex flex-col p-5">
-          <p className="label-caps flex items-center gap-2">
+        <Card className="flex flex-col p-4">
+          <p className="group-title flex items-center gap-2">
             <Flag className="size-3.5" /> Jornada
           </p>
           {journey.dayNumber !== null ? (
@@ -111,8 +112,8 @@ export default async function EvolutionOverviewPage() {
           )}
         </Card>
 
-        <Card className="flex flex-col p-5">
-          <p className="label-caps flex items-center gap-2">
+        <Card className="flex flex-col p-4">
+          <p className="group-title flex items-center gap-2">
             <Flame className="size-3.5" /> Constância
           </p>
           <p className="num mt-2 text-4xl font-bold leading-none text-fg">
@@ -128,24 +129,24 @@ export default async function EvolutionOverviewPage() {
           </p>
         </Card>
 
-        <Card className="flex flex-col p-5">
-          <p className="label-caps flex items-center gap-2">
+        <Card className="flex flex-col p-4">
+          <p className="group-title flex items-center gap-2">
             <CalendarCheck className="size-3.5" /> Esta semana
           </p>
           <dl className="mt-3 grid grid-cols-3 gap-3">
             <div>
-              <dt className="text-[11px] text-dim">Treinos</dt>
+              <dt className="text-xs text-dim">Treinos</dt>
               <dd className="num text-2xl font-bold text-fg">
                 {week.sessionsDone}
                 {week.sessionsPlanned > 0 && <span className="text-sm font-medium text-muted">/{week.sessionsPlanned}</span>}
               </dd>
             </div>
             <div>
-              <dt className="text-[11px] text-dim">Hábitos</dt>
+              <dt className="text-xs text-dim">Hábitos</dt>
               <dd className="num text-2xl font-bold text-fg">{week.habitsRate !== null ? `${week.habitsRate}%` : "—"}</dd>
             </div>
             <div>
-              <dt className="text-[11px] text-dim">Água na meta</dt>
+              <dt className="text-xs text-dim">Água na meta</dt>
               <dd className="num text-2xl font-bold text-fg">{week.hydrationRate !== null ? `${week.hydrationRate}%` : "—"}</dd>
             </div>
           </dl>
@@ -159,7 +160,7 @@ export default async function EvolutionOverviewPage() {
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <Card>
-          <CardHeader label="Últimas 8 semanas" title="Treinos por semana" icon={<Dumbbell className="size-3.5" />} href="/treino/historico" hrefLabel="Histórico" />
+          <CardHeader label="Últimas 8 semanas" title="Treinos por semana" icon={<DumbbellIcon className="size-3.5" />} href="/treino/historico" hrefLabel="Histórico" />
           <CardBody className="pt-2">
             {progress.totals.sessions === 0 ? (
               <p className="py-8 text-center text-sm text-muted">Seus treinos concluídos aparecem aqui, semana a semana.</p>
@@ -193,7 +194,7 @@ export default async function EvolutionOverviewPage() {
 
       <SectionTitle action={<SeeAll href="/evolucao/metas">Metas</SeeAll>}>
         <span className="inline-flex items-center gap-2">
-          <Target className="size-4 text-accent-bright" /> Metas
+          <Target className="size-4 text-accent" /> Metas
         </span>
       </SectionTitle>
       {activeGoals.length === 0 ? (
@@ -210,7 +211,7 @@ export default async function EvolutionOverviewPage() {
             const daysLeft = g.targetDate ? diffDays(today, g.targetDate) : null;
             return (
               <li key={g.id}>
-                <Link href="/evolucao/metas" className="flex h-full flex-col rounded-card border border-line bg-surface p-4 transition-colors hover:border-line-strong">
+                <Link href="/evolucao/metas" className="flex h-full flex-col rounded-card border border-card-line bg-surface p-4 transition-colors hover:border-line-strong">
                   <p className="line-clamp-2 text-[15px] font-semibold leading-snug text-fg">{g.title}</p>
                   {daysLeft !== null && (
                     <p className={daysLeft < 0 ? "mt-1 text-xs font-semibold text-warn" : "mt-1 text-xs text-dim"}>
@@ -242,7 +243,7 @@ export default async function EvolutionOverviewPage() {
 
       <SectionTitle action={<SeeAll href="/evolucao/recordes">Recordes</SeeAll>}>
         <span className="inline-flex items-center gap-2">
-          <Trophy className="size-4 text-accent-bright" /> Recordes
+          <Trophy className="size-4 text-accent" /> Recordes
         </span>
       </SectionTitle>
       {latestRecords.length === 0 && topStrength.length === 0 ? (
@@ -259,18 +260,18 @@ export default async function EvolutionOverviewPage() {
       )}
 
       <div className="mt-8 grid gap-3 md:grid-cols-2">
-        <Link href="/evolucao/relatorio" className="flex flex-col rounded-card border border-line bg-surface p-5 transition-colors hover:border-line-strong">
-          <p className="label-caps">Relatório da semana</p>
+        <Link href="/evolucao/relatorio" className="flex flex-col rounded-card border border-card-line bg-surface p-4 transition-colors hover:border-line-strong">
+          <p className="group-title">Relatório da semana</p>
           <p className="mt-2 text-sm text-muted">Treinos, sono, hidratação, hábitos e bem-estar, comparados com a semana anterior.</p>
           <span className="mt-auto inline-flex items-center gap-1 pt-4 text-xs font-semibold text-accent-bright">
             Abrir relatório <ArrowRight className="size-3.5" />
           </span>
         </Link>
 
-        <Card className="flex flex-col p-5">
+        <Card className="flex flex-col p-4">
           <div className="flex items-center justify-between gap-3">
-            <p className="label-caps flex items-center gap-2">
-              <BookOpen className="size-3.5" /> Diário
+            <p className="group-title flex items-center gap-2">
+              <BookIcon className="size-3.5" /> Diário
             </p>
             <SeeAll href="/evolucao/diario">Diário</SeeAll>
           </div>
@@ -280,7 +281,7 @@ export default async function EvolutionOverviewPage() {
             <ul className="mt-3 space-y-3">
               {journal.map((j) => (
                 <li key={j.id}>
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-dim">{formatDateBr(j.date)}</p>
+                  <p className="text-xs font-semibold text-dim">{formatDateBr(j.date)}</p>
                   {j.title && <p className="text-sm font-semibold text-fg">{j.title}</p>}
                   <p className="line-clamp-2 text-sm leading-relaxed text-muted">{j.content}</p>
                 </li>

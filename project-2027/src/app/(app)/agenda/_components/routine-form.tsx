@@ -15,7 +15,7 @@ export function RoutineForm({
   return (
     <ActionForm action={updateRoutine} className="space-y-6">
       <div>
-        <p className="label-caps mb-3">Sono</p>
+        <p className="group-title mb-3">Sono</p>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Acordar" htmlFor="r-wake">
             <Input id="r-wake" name="wakeTime" type="time" defaultValue={defaults.wakeTime} required />
@@ -26,7 +26,7 @@ export function RoutineForm({
         </div>
       </div>
       <div>
-        <p className="label-caps mb-3">Treino</p>
+        <p className="group-title mb-3">Treino</p>
         <Field label="Dias">
           <ChipGroup name="gymDays" week options={WEEKDAY_OPTIONS} defaultValue={defaults.gymDays.map(String)} />
         </Field>
@@ -40,9 +40,9 @@ export function RoutineForm({
         </div>
       </div>
       <div>
-        <p className="label-caps mb-1">Refeições</p>
+        <p className="group-title mb-1">Refeições</p>
         <p className="mb-3 text-xs text-dim">Pré e pós-treino aparecem só nos dias de treino e acompanham o horário dele, se você não escolher outro.</p>
-        <ul className="divide-y divide-line rounded-2xl border border-line bg-surface-2">
+        <ul className="divide-y divide-line rounded-2xl border border-line-strong">
           {MEAL_SLOTS.map((slot) => (
             <li key={slot} className="flex items-center gap-3 px-4 py-2.5">
               <input
@@ -50,9 +50,9 @@ export function RoutineForm({
                 type="checkbox"
                 name={`meal_${slot}_on`}
                 defaultChecked={defaults.mealTimes[slot]?.enabled}
-                className="size-5 accent-[var(--color-accent)]"
+                className="tick"
               />
-              <label htmlFor={`meal_${slot}_on`} className="flex-1 text-[15px] text-fg">
+              <label htmlFor={`meal_${slot}_on`} className="num min-w-0 flex-1 text-base text-fg">
                 {SLOT_LABEL[slot]}
               </label>
               <input
@@ -61,7 +61,7 @@ export function RoutineForm({
                 defaultValue={defaults.mealTimes[slot]?.time}
                 required
                 aria-label={`Horário: ${SLOT_LABEL[slot]}`}
-                className="h-10 rounded-xl border border-line bg-surface-3 px-3 text-base text-fg focus:border-accent focus:outline-none"
+                className="num h-10 min-w-24 shrink-0 rounded-xl border border-line-strong bg-surface px-3 text-base text-fg focus:border-accent focus:outline-2 focus:-outline-offset-1 focus:outline-accent-line"
               />
             </li>
           ))}

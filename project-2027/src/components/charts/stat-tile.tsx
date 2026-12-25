@@ -36,7 +36,7 @@ export function StatTile({
         {unit && <span className="text-sm font-medium text-muted max-[374px]:text-xs">{unit}</span>}
       </p>
       {delta && (
-        <p className="mt-2 text-[11px] leading-tight">
+        <p className="mt-2 text-xs leading-tight">
           <span className={cn("inline-flex items-center gap-0.5 font-semibold", good === null ? "text-muted" : good ? "text-ok" : "text-danger")}>
             {delta.value === 0 ? <Minus className="size-3" aria-hidden /> : delta.value > 0 ? <ArrowUpRight className="size-3" aria-hidden /> : <ArrowDownRight className="size-3" aria-hidden />}
             {delta.value > 0 ? "+" : delta.value < 0 ? "−" : ""}
@@ -45,7 +45,7 @@ export function StatTile({
           <span className="block text-dim">{delta.label}</span>
         </p>
       )}
-      {hint && <p className="mt-2 text-[11px] leading-snug text-dim">{hint}</p>}
+      {hint && <p className="mt-2 text-xs leading-snug text-dim">{hint}</p>}
     </div>
   );
 }
@@ -66,15 +66,15 @@ export function Meter({
 }) {
   const ratio = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
   const colors = {
-    accent: ["bg-accent", "bg-accent-soft"],
-    ok: ["bg-ok", "bg-ok-soft"],
+    accent: ["bar-fill", "bg-surface-4"],
+    ok: ["bg-go-fill", "bg-ok-soft"],
     warn: ["bg-warn", "bg-warn-soft"],
     danger: ["bg-danger", "bg-danger-soft"],
-    gold: ["bg-gold", "bg-gold-soft"],
+    gold: ["bg-(--mark-gold)", "bg-gold-soft"],
   }[tone];
   return (
     <div
-      className={cn("h-2 w-full overflow-hidden rounded-full", colors[1], className)}
+      className={cn("bar-track w-full", colors[1], className)}
       role="meter"
       aria-valuemin={0}
       aria-valuemax={max}

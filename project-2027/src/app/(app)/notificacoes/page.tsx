@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { CATEGORY_ICON } from "@/components/features/notification-icon";
 import { Card, CardBody } from "@/components/ui/card";
+import { chipClasses } from "@/components/ui/chip";
 import { ActionButton } from "@/components/ui/confirm-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LinkButton } from "@/components/ui/button";
@@ -38,7 +39,7 @@ function Chip({ href, active, children }: { href: string; active: boolean; child
       prefetch={false}
       scroll={false}
       aria-current={active ? "true" : undefined}
-      className={cn("inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold transition-colors", active ? "bg-accent text-white" : "bg-surface-3 text-muted hover:text-fg")}
+      className={chipClasses(active)}
     >
       {children}
     </Link>
@@ -76,10 +77,10 @@ async function UpcomingToday() {
     <Card className="mb-4">
       <CardBody className="pt-4">
         <div className="mb-2 flex items-center justify-between gap-3">
-          <p className="label-caps flex items-center gap-1.5">
+          <p className="group-title flex items-center gap-1.5">
             <Clock className="size-3.5" aria-hidden /> A seguir hoje
           </p>
-          <Link href="/ajustes/lembretes" className="-my-3.5 -mr-2 inline-flex min-h-11 shrink-0 items-center px-2 text-xs font-semibold text-accent-bright hover:underline">
+          <Link href="/ajustes/lembretes" className="-my-3.5 -mr-2 inline-flex min-h-11 shrink-0 items-center px-2 text-xs font-semibold text-go hover:underline">
             Adiar ou pular
           </Link>
         </div>
@@ -138,7 +139,7 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/no
           <BellOff className="mt-0.5 size-5 shrink-0 text-warn" aria-hidden />
           <p className="text-sm text-fg">
             Os avisos ficam guardados aqui, mas os lembretes só chegam ao celular com as notificações ativas.{" "}
-            <Link href="/ajustes#notificacoes" className="font-semibold text-accent-bright underline underline-offset-2">
+            <Link href="/ajustes#notificacoes" className="font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
               Ativar neste aparelho
             </Link>
           </p>
@@ -152,7 +153,7 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/no
       )}
 
       {/* relative: os textos só para leitor de tela ficam presos nesta faixa (sem isso, a página inteira rolava para o lado). */}
-      <nav aria-label="Filtros" className="no-scrollbar relative -mx-4 mb-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
+      <nav aria-label="Filtros" className="no-scrollbar relative -mx-(--page-x) mb-4 flex gap-2 overflow-x-auto px-(--page-x) sm:mx-0 sm:flex-wrap sm:px-0">
         <Chip href={filterHref({ unread: false, category: null })} active={!filtered}>
           Todas
         </Chip>
@@ -199,7 +200,7 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/no
             <div className="space-y-4">
               {groups.map((g) => (
                 <section key={g.label} aria-label={g.label}>
-                  <h2 className="label-caps mb-1 mt-2">{g.label}</h2>
+                  <h2 className="group-title mb-1 mt-2">{g.label}</h2>
                   <ul className="divide-y divide-line">
                     {g.items.map((item) => {
                       const Icon = CATEGORY_ICON[item.category] ?? CATEGORY_ICON.sistema;
@@ -221,7 +222,7 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/no
                                 <span className="num shrink-0 text-xs tabular-nums text-dim">{item.time}</span>
                               </span>
                               <span className={cn("mt-0.5 block text-xs leading-relaxed text-muted", item.category !== "comunicados" && "line-clamp-2")}>{item.body}</span>
-                              <span className="mt-1 block text-[11px] text-dim">
+                              <span className="mt-1 block text-xs text-dim">
                                 {NOTIFICATION_CATEGORIES[item.category]?.label ?? "Sistema"}
                                 {!item.pushed && " · só na central"}
                               </span>
@@ -257,7 +258,7 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/no
 
       <p className="mt-4 px-1 text-xs leading-relaxed text-dim">
         O histórico fica guardado por {NOTIFICATION_RETENTION_DAYS} dias. Um aviso repetido, como o da água, substitui o anterior ainda não lido, e cada lembrete sai uma única vez. Escolha o que recebe em{" "}
-        <Link href="/ajustes#notificacoes" className="font-semibold text-accent-bright hover:underline">
+        <Link href="/ajustes#notificacoes" className="font-semibold text-go hover:underline">
           Ajustes › Notificações
         </Link>
         .

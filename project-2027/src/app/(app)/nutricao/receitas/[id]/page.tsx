@@ -1,7 +1,8 @@
-import { AlertTriangle, ArrowLeft, Clock, Lightbulb, ShieldAlert, ShoppingBasket, Users, Wallet } from "lucide-react";
+import { AlertTriangle, Clock, Lightbulb, ShieldAlert, ShoppingBasket, Users, Wallet } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/ui/back-link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ActionButton, ConfirmButton } from "@/components/ui/confirm-button";
@@ -59,9 +60,7 @@ export default async function RecipePage({ params }: PageProps<"/nutricao/receit
 
   return (
     <div className="mx-auto max-w-3xl">
-      <Link href="/nutricao/receitas" className="-ml-2 mb-2 inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2 text-sm font-medium text-muted hover:text-fg">
-        <ArrowLeft className="size-4" /> Receitas
-      </Link>
+      <BackLink href="/nutricao/receitas">Receitas</BackLink>
 
       <header className="mb-5">
         <RecipeHero recipe={{ title: recipe.title, slots: recipe.slots, ingredients: recipe.ingredients }}>
@@ -194,7 +193,7 @@ export default async function RecipePage({ params }: PageProps<"/nutricao/receit
             label="Modo de preparo"
             title={`${recipe.steps.length} ${recipe.steps.length === 1 ? "passo" : "passos"}`}
             action={
-              <Link href={`/nutricao/receitas/${recipe.id}/cozinhar`} className="-my-3 inline-flex min-h-11 items-center text-right text-sm font-semibold text-accent-bright hover:underline">
+              <Link href={`/nutricao/receitas/${recipe.id}/cozinhar`} className="-my-3 inline-flex min-h-11 items-center text-right text-sm font-semibold text-go hover:underline">
                 Passo a passo com cronômetro
               </Link>
             }
@@ -218,7 +217,7 @@ export default async function RecipePage({ params }: PageProps<"/nutricao/receit
       </div>
 
       {own && (
-        <div className="mt-6 border-t border-line pt-5">
+        <div className="mt-6 border-t border-line pt-4">
           <ConfirmButton action={deleteRecipe.bind(null, recipe.id)} confirmLabel="Excluir a receita?">
             Excluir receita
           </ConfirmButton>

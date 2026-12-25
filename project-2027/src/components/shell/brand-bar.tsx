@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { DoubleEcg } from "./ecg";
-import { LogoMark, Wordmark } from "./logo";
+import { BrandLockup } from "./logo";
 
 /**
  * Alto de todas as telas do app: a marca à esquerda (no computador ela já está na barra lateral) e o
@@ -8,12 +8,11 @@ import { LogoMark, Wordmark } from "./logo";
  */
 export function BrandBar() {
   return (
-    <div className="mb-4 flex h-11 items-center justify-between gap-3 lg:pointer-events-none lg:absolute lg:right-10 lg:top-8 lg:mb-0" data-brand-bar>
-      <Link href="/hoje" className="-ml-1 flex min-h-11 items-center gap-2 rounded-xl px-1 lg:hidden" aria-label="PROJECT 2027, ir para Hoje">
-        <LogoMark id="logo-topo" className="size-8" />
-        <Wordmark />
+    <div className="u-mb-36 u-pl-6 u-pr-5 flex items-start justify-between lg:pointer-events-none lg:absolute lg:right-10 lg:top-9 lg:m-0 lg:p-0 lg:[--u:0.62px]" data-brand-bar>
+      <Link href="/hoje" className="rounded-xl lg:hidden" aria-label="PROJECT 2027, ir para Hoje">
+        <BrandLockup />
       </Link>
-      <DoubleEcg id="ecg-topo" className="-mr-1 max-[359px]:h-8 max-[359px]:w-[92px] lg:h-14 lg:w-[161px]" />
+      <DoubleEcg className="u-mt-8" />
     </div>
   );
 }

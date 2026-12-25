@@ -148,7 +148,7 @@ function MiniScale({ name, defaultValue, label, hint }: { name: string; defaultV
           </label>
         ))}
       </div>
-      <div className="mt-1 flex justify-between text-[10.5px] text-dim">
+      <div className="mt-1 flex justify-between text-xs text-dim">
         <span>{hint[0]}</span>
         <span>{hint[1]}</span>
       </div>

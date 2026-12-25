@@ -45,7 +45,7 @@ export default async function RoutinePage() {
               <>
                 <HabitTracker habits={habits.map((h) => ({ id: h.id, name: h.name, targetDays: h.targetDays, doneDates: h.doneDates }))} days={weekDays} today={today} />
                 <div className="mt-6 border-t border-line pt-4">
-                  <p className="label-caps mb-1">Gerenciar</p>
+                  <p className="group-title mb-1">Gerenciar</p>
                   <HabitManager
                     habits={habits.map((h) => ({ id: h.id, name: h.name, targetDays: h.targetDays, doneLast30: h.doneDates.filter((d) => d >= addDays(today, -29) && d <= today).length }))}
                   />

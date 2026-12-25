@@ -14,7 +14,7 @@ export function LegacyReview({ items }: { items: LegacyItem[] }) {
   return (
     <section aria-labelledby="legacy-title" className="mb-5 rounded-card border border-line-strong bg-surface p-4 sm:p-5">
       <h2 id="legacy-title" className="flex items-center gap-2 text-[15px] font-semibold text-fg">
-        <History className="size-4 text-accent-bright" aria-hidden /> Conteúdos de uma versão antiga do app
+        <History className="size-4 text-accent" aria-hidden /> Conteúdos de uma versão antiga do app
       </h2>
       <p className="mt-1 text-sm leading-relaxed text-muted">
         Sua conta foi criada quando o app era de uso pessoal e recebeu estes itens automaticamente. Quer trocá-los pelos equivalentes gerais? O
@@ -23,7 +23,7 @@ export function LegacyReview({ items }: { items: LegacyItem[] }) {
       <ul className="mt-3 space-y-1.5">
         {items.map((item, i) => (
           <li key={`${item.kind}-${i}`} className="rounded-xl bg-surface-2 px-3 py-2 text-sm">
-            <span className="text-xs font-semibold uppercase tracking-wider text-dim">{KIND_LABEL[item.kind]}</span>
+            <span className="text-xs font-semibold text-dim">{KIND_LABEL[item.kind]}</span>
             {item.kind === "ficha" && <span className="text-xs text-dim"> · {item.planName}</span>}
             <span className="mt-0.5 block text-fg">
               <span className="text-muted line-through decoration-dim/60">{item.from}</span> → {item.to}

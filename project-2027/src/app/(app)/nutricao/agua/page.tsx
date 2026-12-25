@@ -1,4 +1,4 @@
-import { Bell, Droplet, Trash2 } from "lucide-react";
+import { Bell, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BarSeries, type BarDatum } from "@/components/charts/bar-series";
@@ -8,6 +8,7 @@ import { WaterTracker } from "@/components/features/water-tracker";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { PageHeader } from "@/components/ui/page-header";
+import { DropIcon } from "@/components/ui/symbols";
 import { getContext } from "@/lib/context";
 import { getHydrationByDay, getHydrationLogs } from "@/lib/data/recovery";
 import { addDays, formatDateShort, weekdayOf, weekdayShort } from "@/lib/dates";
@@ -43,7 +44,7 @@ export default async function WaterPage() {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <Card className="lg:col-span-7">
-          <CardHeader label="Hoje" title={`Meta: ${liters(goal)} L`} icon={<Droplet className="size-3.5" />} />
+          <CardHeader label="Hoje" title={`Meta: ${liters(goal)} L`} icon={<DropIcon className="size-3.5" />} />
           <CardBody>
             <div className="grid items-center gap-5 sm:grid-cols-[auto_1fr]">
               <LiveWaterGlass total={total} goal={goal} size={190} />
@@ -105,13 +106,13 @@ export default async function WaterPage() {
             <p className="text-sm leading-relaxed text-muted">
               O lembrete só chega quando você está abaixo do esperado para o horário, entre 1h30 depois de acordar e 1h30 antes de dormir — nunca de madrugada.
             </p>
-            <Link href="/ajustes#notificacoes" className="mt-2 inline-flex min-h-10 items-center text-sm font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
+            <Link href="/ajustes#notificacoes" className="mt-2 inline-flex min-h-10 items-center text-sm font-bold text-go underline-offset-4 hover:underline">
               Ajustar lembretes
             </Link>
           </CardBody>
         </Card>
       </div>
-      <p className="mt-6 text-[11px] leading-relaxed text-dim">A meta é uma referência geral, não uma prescrição. Pessoas com problemas renais, cardíacos ou orientação médica de restrição de líquidos devem seguir a recomendação do profissional que as acompanha.</p>
+      <p className="mt-6 text-xs leading-relaxed text-dim">A meta é uma referência geral, não uma prescrição. Pessoas com problemas renais, cardíacos ou orientação médica de restrição de líquidos devem seguir a recomendação do profissional que as acompanha.</p>
     </div>
   );
 }

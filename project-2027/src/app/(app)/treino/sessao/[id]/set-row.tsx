@@ -66,7 +66,7 @@ export function SetRow({
     >
       <div className={cn("grid items-center gap-2", setGrid(timed))}>
         <span className={cn("num text-center text-lg font-bold", done || now ? "text-accent-bright" : "text-muted")}>{n}</span>
-        <span className="text-center text-[11px] leading-tight text-muted" aria-label={`Planejado na ficha para a série ${n}: ${plannedLabel(set, timed)}`}>
+        <span className="text-center text-xs leading-tight text-muted" aria-label={`Planejado na ficha para a série ${n}: ${plannedLabel(set, timed)}`}>
           {timed ? (
             (set.targetReps ?? "—")
           ) : (
@@ -100,7 +100,7 @@ export function SetRow({
           aria-label={done ? `Desmarcar série ${n}` : `Marcar série ${n} como feita`}
           className={cn(
             "mx-auto flex size-11 items-center justify-center rounded-2xl border transition-all active:scale-90",
-            done ? "border-accent bg-accent text-white" : now ? "border-accent bg-accent-soft text-accent-bright" : "border-line-strong bg-surface-2 text-dim hover:text-fg",
+            done ? "border-go-fill bg-go-fill text-white" : now ? "border-accent-line bg-accent-soft text-accent-bright" : "border-line-strong bg-surface text-dim hover:text-fg",
           )}
         >
           <Check key={done ? "feita" : "aberta"} className={cn("size-5", done && "check-pop")} strokeWidth={done || now ? 3 : 2} />
@@ -148,7 +148,7 @@ function Stepper({ label, less, more, onStep }: { label: string; less: string; m
       <button type="button" onClick={() => onStep(-1)} aria-label={less} className={button}>
         <Minus className="size-4.5" aria-hidden />
       </button>
-      <span className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-muted" aria-hidden>
+      <span className="text-xs font-semibold text-muted" aria-hidden>
         {label}
       </span>
       <button type="button" onClick={() => onStep(1)} aria-label={more} className={button}>
@@ -199,7 +199,7 @@ function SetInput({
         if (e.key === "Enter") e.currentTarget.blur();
       }}
       className={cn(
-        "num h-11 w-full min-w-0 rounded-xl border bg-surface-2 text-center text-lg font-semibold text-fg placeholder:text-[15px] placeholder:font-medium placeholder:text-dim focus:border-accent focus:outline-none",
+        "num h-11 w-full min-w-0 rounded-xl border bg-surface text-center text-lg font-semibold text-fg placeholder:text-[15px] placeholder:font-medium placeholder:text-dim focus:border-accent focus:outline-2 focus:-outline-offset-1 focus:outline-accent-line",
         invalid ? "border-danger bg-danger-soft" : done ? "border-transparent bg-transparent" : "border-line-strong",
       )}
     />

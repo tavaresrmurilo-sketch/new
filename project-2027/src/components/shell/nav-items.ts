@@ -1,25 +1,14 @@
-import {
-  Bell,
-  CalendarDays,
-  Dumbbell,
-  Gift,
-  House,
-  LifeBuoy,
-  MessageCircle,
-  Moon,
-  Settings,
-  Trophy,
-  UtensilsCrossed,
-  type LucideIcon,
-} from "lucide-react";
+import { Bell, Gift, LifeBuoy, MessageCircle, Moon, Settings, Trophy } from "lucide-react";
+import type { ComponentType } from "react";
+import { NavAppleIcon, NavCalendarIcon, NavDumbbellIcon, NavHomeIcon } from "@/components/ui/symbols";
 
-export type NavItem = { href: string; label: string; icon: LucideIcon };
+export type NavItem = { href: string; label: string; icon: ComponentType<{ className?: string }> };
 
 export const NAV_ITEMS: NavItem[] = [
-  { href: "/hoje", label: "Hoje", icon: House },
-  { href: "/agenda", label: "Agenda", icon: CalendarDays },
-  { href: "/treino", label: "Treino", icon: Dumbbell },
-  { href: "/nutricao", label: "Nutrição", icon: UtensilsCrossed },
+  { href: "/hoje", label: "Hoje", icon: NavHomeIcon },
+  { href: "/agenda", label: "Agenda", icon: NavCalendarIcon },
+  { href: "/treino", label: "Treino", icon: NavDumbbellIcon },
+  { href: "/nutricao", label: "Nutrição", icon: NavAppleIcon },
   { href: "/evolucao", label: "Evolução", icon: Trophy },
   { href: "/recuperacao", label: "Recuperação", icon: Moon },
   { href: "/assistente", label: "Assistente", icon: MessageCircle },

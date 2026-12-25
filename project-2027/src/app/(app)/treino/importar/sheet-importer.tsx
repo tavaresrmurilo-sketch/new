@@ -179,7 +179,7 @@ export function SheetImporter({ userId, library, saved, ai }: { userId: string; 
   }
 
   const status = busy && (
-    <div className="rounded-card border border-line bg-surface p-4 text-sm text-fg">
+    <div className="rounded-card border border-card-line bg-surface p-4 text-sm text-fg">
       <div className="flex items-center gap-3">
         <Loader2 className="size-5 shrink-0 animate-spin text-accent-bright" aria-hidden />
         <span className="flex-1" role="status">
@@ -189,8 +189,8 @@ export function SheetImporter({ userId, library, saved, ai }: { userId: string; 
           Cancelar
         </button>
       </div>
-      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-label="Andamento da leitura" aria-valuemin={0} aria-valuemax={100} aria-valuenow={busy.share === null ? undefined : Math.round(busy.share * 100)}>
-        <div className={cn("h-full rounded-full bg-accent transition-[width] duration-300", busy.share === null && "w-1/4 animate-pulse")} style={busy.share === null ? undefined : { width: `${Math.max(4, busy.share * 100)}%` }} />
+      <div className="bar-track mt-3" role="progressbar" aria-label="Andamento da leitura" aria-valuemin={0} aria-valuemax={100} aria-valuenow={busy.share === null ? undefined : Math.round(busy.share * 100)}>
+        <div className={cn("bar-fill transition-[width] duration-300", busy.share === null && "w-1/4 animate-pulse")} style={busy.share === null ? undefined : { width: `${Math.max(4, busy.share * 100)}%` }} />
       </div>
     </div>
   );
@@ -255,7 +255,7 @@ export function SheetImporter({ userId, library, saved, ai }: { userId: string; 
       {status}
       {alert}
       {source === "imagem" && !busy && (
-        <div className="space-y-3 rounded-card border border-line bg-surface p-4">
+        <div className="space-y-3 rounded-card border border-card-line bg-surface p-4">
           <div className="grid gap-2 pointer-coarse:grid-cols-2">
             <FileButton id="ficha-camera" accept="image/*" camera onFiles={(f) => void onFiles(f)} look="secondary" className="hidden pointer-coarse:flex">
               <Camera className="size-5" aria-hidden /> Tirar foto
@@ -269,9 +269,9 @@ export function SheetImporter({ userId, library, saved, ai }: { userId: string; 
           </p>
           {ai.available ? (
             <label className="flex items-start gap-2 text-sm text-muted">
-              <input type="checkbox" checked={useAi} onChange={(e) => setUseAi(e.target.checked)} className="mt-1 size-4 accent-[var(--color-accent)]" />
+              <input type="checkbox" checked={useAi} onChange={(e) => setUseAi(e.target.checked)} className="tick" />
               <span>
-                <Sparkles className="mr-1 inline size-3.5 text-accent-bright" aria-hidden />
+                <Sparkles className="mr-1 inline size-3.5 text-accent" aria-hidden />
                 Ler com IA (para fotos muito difíceis). A imagem é enviada ao provedor de IA configurado, só para esta leitura, e não fica guardada.
               </span>
             </label>
@@ -281,7 +281,7 @@ export function SheetImporter({ userId, library, saved, ai }: { userId: string; 
         </div>
       )}
       {source === "pdf" && !busy && (
-        <div className="space-y-3 rounded-card border border-line bg-surface p-4">
+        <div className="space-y-3 rounded-card border border-card-line bg-surface p-4">
           <FileButton id="ficha-pdf" accept="application/pdf,image/*" onFiles={(f) => void onFiles(f)}>
             <FileText className="size-5" aria-hidden /> Escolher PDF (até 20 MB)
           </FileButton>
@@ -302,7 +302,7 @@ export function SheetImporter({ userId, library, saved, ai }: { userId: string; 
             rows={8}
             maxLength={20_000}
             placeholder={"Treino A - Peito e tríceps (seg e qui)\nSupino reto 4x10 30kg desc 90s\nSupino inclinado halteres 3x12/10/8 14/16/18kg\n\nTreino B - Costas\nPuxada frontal 4x10 50kg"}
-            className="w-full rounded-2xl border border-line bg-surface-2 px-4 py-3 font-mono text-base leading-relaxed text-fg placeholder:text-dim focus:border-accent focus:outline-none sm:text-sm"
+            className="w-full rounded-xl border border-line-strong bg-surface px-4 py-3 font-mono text-base leading-relaxed text-fg placeholder:text-dim focus:border-accent focus:outline-2 focus:-outline-offset-1 focus:outline-accent-line sm:text-sm"
           />
           <button
             type="button"
@@ -310,7 +310,7 @@ export function SheetImporter({ userId, library, saved, ai }: { userId: string; 
               if (!read(text, "texto")) setErrors([`${NOTHING_FOUND} Cada exercício precisa do nome e das séries, como em “Supino reto 4x10 30kg”. Você também pode usar “Começar do zero”.`]);
             }}
             disabled={!text.trim()}
-            className="flex min-h-12 w-full items-center justify-center rounded-2xl bg-accent px-4 text-[15px] font-semibold text-white disabled:opacity-50"
+            className={buttonClasses("primary", "md", "h-12 w-full")}
           >
             Ler ficha e revisar
           </button>
@@ -324,7 +324,7 @@ export function SheetImporter({ userId, library, saved, ai }: { userId: string; 
       {paused && !busy && (
         <div className="rounded-card border border-accent-line bg-accent-soft p-4 text-sm text-fg">
           <p className="flex gap-2.5">
-            <History className="mt-0.5 size-4 shrink-0 text-accent-bright" aria-hidden />
+            <History className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
             <span>
               <strong className="font-semibold">Você tem uma importação para terminar.</strong> {paused.sheets.length} {paused.sheets.length === 1 ? "ficha" : "fichas"}
               {pausedAt ? `, de ${when(pausedAt.at)}` : ""}. Ela está guardada só neste aparelho.
@@ -367,7 +367,7 @@ export function SheetImporter({ userId, library, saved, ai }: { userId: string; 
                 source === s.key ? "border-accent-line bg-accent-soft" : "border-line bg-surface hover:border-line-strong",
               )}
             >
-              <s.icon className="mt-0.5 size-5 shrink-0 text-accent-bright" aria-hidden />
+              <s.icon className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden />
               <span>
                 <span className="block text-[15px] font-semibold text-fg">{s.title}</span>
                 <span className="mt-0.5 block text-sm text-muted">{s.text}</span>
@@ -380,9 +380,9 @@ export function SheetImporter({ userId, library, saved, ai }: { userId: string; 
           type="button"
           onClick={() => review({ from: "zero", sheets: [emptySheet([])], loose: [], original: "", legibility: null, lines: 0, pages: 0 }, [])}
           disabled={busy !== null}
-          className="flex items-start gap-3 rounded-card border border-line bg-surface p-4 text-left transition-colors hover:border-line-strong disabled:opacity-50"
+          className="flex items-start gap-3 rounded-card border border-card-line bg-surface p-4 text-left transition-colors hover:border-line-strong disabled:opacity-50"
         >
-          <PencilLine className="mt-0.5 size-5 shrink-0 text-accent-bright" aria-hidden />
+          <PencilLine className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden />
           <span>
             <span className="block text-[15px] font-semibold text-fg">Começar do zero</span>
             <span className="mt-0.5 block text-sm text-muted">Digite as fichas A, B, C... exercício por exercício.</span>
@@ -394,9 +394,9 @@ export function SheetImporter({ userId, library, saved, ai }: { userId: string; 
 }
 
 const LOOKS = {
-  primary: "bg-accent text-white",
-  secondary: "bg-surface-3 text-fg hover:bg-surface-4",
-  dashed: "border border-dashed border-line-strong text-muted hover:border-accent-line hover:text-fg",
+  primary: buttonClasses("primary", "md"),
+  secondary: buttonClasses("secondary", "md"),
+  dashed: buttonClasses("secondary", "md", "border-dashed"),
 };
 
 /** Botão que abre a escolha de arquivos (ou a câmera, no celular). */
@@ -417,7 +417,7 @@ function FileButton({ id, accept, camera = false, look = "primary", className, o
       />
       <label
         htmlFor={id}
-        className={cn("flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-2xl px-2 text-[15px] font-semibold peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-bright", LOOKS[look])}
+        className={cn(LOOKS[look], "h-12 w-full cursor-pointer px-2 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-bright")}
       >
         {children}
       </label>

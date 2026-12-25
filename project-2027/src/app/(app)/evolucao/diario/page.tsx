@@ -1,13 +1,15 @@
-import { BookOpen, Pencil, Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { chipClasses } from "@/components/ui/chip";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { SheetButton } from "@/components/ui/sheet";
+import { BookIcon } from "@/components/ui/symbols";
 import { getContext } from "@/lib/context";
 import { getJournal } from "@/lib/data/sports";
 import { capitalize, formatDateLong, formatMonthYear } from "@/lib/dates";
@@ -53,14 +55,14 @@ export default async function JournalPage({ searchParams }: PageProps<"/evolucao
         <div className="lg:col-span-7">
           {allTags.length > 0 && (
             <div className="no-scrollbar mb-4 flex gap-1.5 overflow-x-auto pb-1">
-              <Link href="/evolucao/diario" className={tag ? "h-8 shrink-0 rounded-full bg-surface-3 px-3 text-xs font-semibold leading-8 text-muted" : "h-8 shrink-0 rounded-full bg-accent px-3 text-xs font-semibold leading-8 text-white"}>
+              <Link href="/evolucao/diario" className={chipClasses(!tag, "h-9 px-3")}>
                 Todos
               </Link>
               {allTags.map((t) => (
                 <Link
                   key={t}
                   href={`/evolucao/diario?tag=${encodeURIComponent(t)}`}
-                  className={tag === t ? "h-8 shrink-0 rounded-full bg-accent px-3 text-xs font-semibold leading-8 text-white" : "h-8 shrink-0 rounded-full bg-surface-3 px-3 text-xs font-semibold leading-8 text-muted"}
+                  className={chipClasses(tag === t, "h-9 px-3")}
                 >
                   #{t}
                 </Link>
@@ -69,12 +71,12 @@ export default async function JournalPage({ searchParams }: PageProps<"/evolucao
           )}
           {filtered.length === 0 ? (
             <Card>
-              <EmptyState icon={<BookOpen />} title="Diário em branco" description="Que tal começar hoje? Duas ou três frases já valem: o que treinou, como se sentiu e o que quer melhorar." />
+              <EmptyState icon={<BookIcon />} title="Diário em branco" description="Que tal começar hoje? Duas ou três frases já valem: o que treinou, como se sentiu e o que quer melhorar." />
             </Card>
           ) : (
             months.map((m) => (
               <section key={m} className="mb-6">
-                <h2 className="label-caps mb-2">{capitalize(formatMonthYear(`${m}-01`))}</h2>
+                <h2 className="group-title mb-2">{capitalize(formatMonthYear(`${m}-01`))}</h2>
                 <ul className="space-y-3">
                   {filtered
                     .filter((e) => e.date.startsWith(m))

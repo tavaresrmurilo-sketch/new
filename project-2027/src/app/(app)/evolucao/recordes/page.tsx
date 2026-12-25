@@ -62,7 +62,7 @@ export default async function RecordsPage() {
                 <li key={s.exerciseId} className="flex items-center justify-between gap-3 py-2.5 sm:border-b sm:border-line">
                   <span className="min-w-0">
                     <span className="block truncate text-sm text-fg">{s.name}</span>
-                    <span className="block text-[11px] text-dim">
+                    <span className="block text-xs text-dim">
                       {s.reps}×{fmt(s.bestLoad)} kg · {formatDateShort(s.date)}
                     </span>
                   </span>
@@ -71,7 +71,7 @@ export default async function RecordsPage() {
               ))}
             </ul>
           )}
-          <p className="mt-2 text-[11px] leading-relaxed text-dim">Referência calculada das suas séries, não um teste de carga máxima.</p>
+          <p className="mt-2 text-xs leading-relaxed text-dim">Referência calculada das suas séries, não um teste de carga máxima.</p>
         </CardBody>
       </Card>
 
@@ -100,7 +100,7 @@ export default async function RecordsPage() {
                       <p className="num text-3xl font-bold leading-none text-fg">
                         {fmt(g.best.value)} <span className="text-base text-muted">{g.best.unit}</span>
                       </p>
-                      <p className="mt-1 text-[11px] text-dim">Melhor · {formatDateBr(g.best.date)}</p>
+                      <p className="mt-1 text-xs text-dim">Melhor · {formatDateBr(g.best.date)}</p>
                     </div>
                   </div>
                   {improved && (
@@ -130,7 +130,7 @@ export default async function RecordsPage() {
         </ul>
       )}
       <p className="mt-4 text-xs text-dim">
-        Para registrar uma nova marca de um teste já existente, use o mesmo nome. <Link href="/evolucao/metas" className="text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">Transforme marcas em metas</Link>.
+        Para registrar uma nova marca de um teste já existente, use o mesmo nome. <Link href="/evolucao/metas" className="text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">Transforme marcas em metas</Link>.
       </p>
     </div>
   );

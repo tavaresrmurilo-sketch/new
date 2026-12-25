@@ -113,7 +113,8 @@ test.describe("iPhone 13 Pro Max", () => {
       });
       expect(m.layoutWidth, `página mais larga que a tela em ${path}: ${m.wide.join(", ")}`).toBe(428);
       expect(m.overflow, `rolagem lateral em ${path}`).toBeLessThanOrEqual(0);
-      expect(m.mainPaddingTop, `conteúdo encostado na barra de status em ${path}`).toBeGreaterThanOrEqual(SAFE_AREA.top + 16);
+      // Abaixo da barra de status, com a folga da referência visual: 22 de 941 unidades, 10 px nesta largura.
+      expect(m.mainPaddingTop, `conteúdo encostado na barra de status em ${path}`).toBeGreaterThanOrEqual(SAFE_AREA.top + 10);
       expect(m.navPaddingBottom, `menu sob a barra de início em ${path}`).toBe(SAFE_AREA.bottom);
       expect(m.navBottom).toBe(746);
       expect(m.smallestTarget, `botões do menu menores que 44 pt em ${path}`).toBeGreaterThanOrEqual(44);
@@ -126,6 +127,25 @@ test.describe("iPhone 13 Pro Max", () => {
     await expect(sheet.getByRole("button", { name: "Adicionar tarefa" })).toBeVisible();
     const bodyPadding = await sheet.locator("form").first().evaluate((form) => parseFloat(getComputedStyle(form.parentElement!).paddingBottom));
     expect(bodyPadding).toBeGreaterThanOrEqual(SAFE_AREA.bottom + 16);
+  });
+
+  test("toda tela nova começa no topo, com a marca à vista; voltar mantém o ponto da leitura", async ({ page }) => {
+    const menu = page.getByRole("navigation", { name: "Principal" });
+    const position = () => page.evaluate(() => Math.round(window.scrollY));
+    const scroll = (top: number) => page.evaluate((y) => window.scrollTo({ top: y, behavior: "instant" }), top);
+    await page.goto("/hoje");
+    await expect(page.getByTestId("perfil")).toBeVisible();
+    // Rolagens pequenas são as que o navegador deixaria como estão, cortando o alto da tela seguinte.
+    for (const [name, url, top] of [["Treino", /\/treino$/, 30], ["Nutrição", /\/nutricao$/, 55], ["Agenda", /\/agenda$/, 300]] as const) {
+      await scroll(top);
+      await menu.getByRole("link", { name, exact: true }).click();
+      await page.waitForURL(url);
+      await expect.poll(position, { message: name }).toBe(0);
+      await expect(page.locator("[data-brand-bar]").getByRole("link", { name: /^PROJECT 2027/ })).toBeInViewport({ ratio: 1 });
+    }
+    await page.goBack();
+    await page.waitForURL(/\/nutricao$/);
+    await expect.poll(position).toBe(300);
   });
 
   test("Ajustes: índice, uma seção por vez, voltar e links diretos", async ({ page }) => {

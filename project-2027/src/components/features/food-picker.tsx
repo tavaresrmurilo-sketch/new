@@ -2,7 +2,8 @@
 
 import { Check, Plus } from "lucide-react";
 import { useId, useState } from "react";
-import { cn } from "@/lib/cn";
+import { buttonClasses } from "@/components/ui/button";
+import { chipClasses } from "@/components/ui/chip";
 
 const MAX_ITEMS = 40;
 const FIRST_SHOWN = 12;
@@ -58,10 +59,7 @@ export function FoodPicker({ name, options, defaultValue, label }: { name: strin
               type="button"
               aria-pressed={on}
               onClick={() => toggle(item)}
-              className={cn(
-                "inline-flex h-9 items-center gap-1 rounded-full border px-3 text-[13px] font-medium transition-colors duration-150",
-                on ? "border-accent-line bg-accent-soft text-accent-bright" : "border-line bg-surface-2 text-muted hover:border-line-strong",
-              )}
+              className={chipClasses(on, "h-9 px-3 text-[15px]")}
             >
               {on && <Check className="size-3.5" aria-hidden />}
               {item}
@@ -72,7 +70,7 @@ export function FoodPicker({ name, options, defaultValue, label }: { name: strin
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="inline-flex h-9 items-center gap-1 rounded-full border border-dashed border-line-strong px-3 text-[13px] font-semibold text-accent-bright hover:border-accent"
+            className="num inline-flex h-9 items-center gap-1 rounded-xl border border-dashed border-line-strong px-3 text-[15px] font-bold text-go hover:border-leaf"
           >
             <Plus className="size-3.5" aria-hidden /> Mostrar mais {all.length - shown.length}
           </button>
@@ -96,9 +94,9 @@ export function FoodPicker({ name, options, defaultValue, label }: { name: strin
           autoComplete="off"
           enterKeyHint="done"
           placeholder="Outro alimento"
-          className="h-11 min-w-0 flex-1 rounded-2xl border border-line bg-surface-2 px-4 text-base text-fg placeholder:text-dim focus:border-accent focus:outline-none"
+          className="h-11 min-w-0 flex-1 rounded-xl border border-line-strong bg-surface px-3.5 text-base text-fg placeholder:text-dim focus:border-accent focus:outline-2 focus:-outline-offset-1 focus:outline-accent-line"
         />
-        <button type="button" onClick={add} className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-2xl border border-line bg-surface-3 px-4 text-sm font-semibold text-fg hover:border-line-strong">
+        <button type="button" onClick={add} className={buttonClasses("outline", "sm", "h-11 shrink-0")}>
           <Plus className="size-4" aria-hidden /> Incluir
         </button>
       </div>

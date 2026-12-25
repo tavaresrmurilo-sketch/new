@@ -68,7 +68,7 @@ export default async function AdminOverviewPage() {
               <table className="w-full min-w-[360px] text-sm">
                 <caption className="sr-only">Visitas e cadastros por origem nos últimos 30 dias</caption>
                 <thead>
-                  <tr className="text-left text-[11px] uppercase tracking-wider text-dim">
+                  <tr className="text-left text-xs text-dim">
                     <th className="pb-2 font-semibold">Origem</th>
                     <th className="pb-2 text-right font-semibold">Visitas</th>
                     <th className="pb-2 text-right font-semibold">Cadastros</th>
@@ -130,7 +130,7 @@ export default async function AdminOverviewPage() {
               <table className="w-full min-w-[440px] text-sm">
                 <caption className="sr-only">Retenção semanal por semana de cadastro</caption>
                 <thead>
-                  <tr className="text-left text-[11px] uppercase tracking-wider text-dim">
+                  <tr className="text-left text-xs text-dim">
                     <th className="pb-2 font-semibold">Semana do cadastro</th>
                     <th className="pb-2 text-right font-semibold">Pessoas</th>
                     {[1, 2, 3, 4].map((w) => (
@@ -179,8 +179,8 @@ export default async function AdminOverviewPage() {
                         {f.uses.toLocaleString("pt-BR")} usos · {f.people} {f.people === 1 ? "pessoa" : "pessoas"}
                       </span>
                     </div>
-                    <div className="h-2 rounded-full bg-surface-3" role="img" aria-label={`${f.label}: ${f.uses} usos`}>
-                      <div className="h-2 rounded-full bg-accent" style={{ width: `${Math.max(4, (f.uses / maxUses) * 100)}%` }} />
+                    <div className="bar-track" role="img" aria-label={`${f.label}: ${f.uses} usos`}>
+                      <div className="bar-fill" style={{ width: `${Math.max(4, (f.uses / maxUses) * 100)}%` }} />
                     </div>
                   </li>
                 ))}

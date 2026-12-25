@@ -1,15 +1,16 @@
-import { ArrowLeft, CalendarDays, Clock, History, Link2, ShieldCheck, TriangleAlert, Users } from "lucide-react";
+import { Clock, History, Link2, ShieldCheck, TriangleAlert, Users } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { IdentityFields } from "@/app/(app)/ajustes/_components/security-forms";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
+import { BackLink } from "@/components/ui/back-link";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { ActionButton, ConfirmButton } from "@/components/ui/confirm-button";
 import { Field, Input, Toggle } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
+import { CalendarIcon } from "@/components/ui/symbols";
 import { needsEmailCode } from "@/lib/auth/identity";
 import { getSession, requireUser } from "@/lib/auth/session";
 import { FIXED_PROTECTIONS, formatMinutes, MAX_GUARDIANS } from "@/lib/family/rules";
@@ -36,7 +37,7 @@ const weekday = new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "2-dig
 function Section({ id, icon, title, description, children }: { id: string; icon: ReactNode; title: string; description?: ReactNode; children: ReactNode }) {
   return (
     <section id={id} className="scroll-mt-24">
-      <Card className="p-5 sm:p-6">
+      <Card className="p-4 sm:p-6">
         <h2 className="flex items-center gap-2 text-lg font-semibold text-fg">
           <span className="text-accent-bright [&_svg]:size-4" aria-hidden>
             {icon}
@@ -62,9 +63,7 @@ export default async function TeenPanelPage({ params }: { params: Promise<{ id: 
 
   return (
     <div className="space-y-4">
-      <Link href="/familia" className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-fg">
-        <ArrowLeft className="size-4" aria-hidden /> Família
-      </Link>
+      <BackLink href="/familia" className="mb-0">Família</BackLink>
       <PageHeader
         eyebrow="Painel da família"
         title={teen.firstName}
@@ -166,7 +165,7 @@ export default async function TeenPanelPage({ params }: { params: Promise<{ id: 
         )}
       </Section>
 
-      <Section id="integracoes" icon={<CalendarDays />} title="Integrações">
+      <Section id="integracoes" icon={<CalendarIcon />} title="Integrações">
         <div className="flex flex-wrap items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium text-fg">Google Agenda</p>
@@ -209,8 +208,8 @@ export default async function TeenPanelPage({ params }: { params: Promise<{ id: 
                   </th>
                   <td className="py-1.5">
                     <div className="flex items-center gap-3">
-                      <div className="h-2 flex-1 rounded-full bg-surface-3" aria-hidden>
-                        <div className={`h-2 rounded-full ${over ? "bg-warn" : "bg-accent"}`} style={{ width: `${Math.max(u.minutes > 0 ? 2 : 0, Math.round((u.minutes / maxUsage) * 100))}%` }} />
+                      <div className="bar-track flex-1" aria-hidden>
+                        <div className={over ? "h-full rounded-full bg-warn" : "bar-fill"} style={{ width: `${Math.max(u.minutes > 0 ? 2 : 0, Math.round((u.minutes / maxUsage) * 100))}%` }} />
                       </div>
                       <span className="w-28 text-right text-xs tabular-nums text-fg">
                         {formatMinutes(u.minutes)}
@@ -238,7 +237,7 @@ export default async function TeenPanelPage({ params }: { params: Promise<{ id: 
           ))}
         </ul>
         {view.guardians.length < MAX_GUARDIANS && (
-          <ActionForm action={inviteCoGuardianAction.bind(null, linkId)} keepOpen resetOnSuccess className="mt-5 border-t border-line pt-5">
+          <ActionForm action={inviteCoGuardianAction.bind(null, linkId)} keepOpen resetOnSuccess className="mt-5 border-t border-line pt-4">
             <Field
               label="Convidar outro responsável"
               htmlFor="co-guardian-email"

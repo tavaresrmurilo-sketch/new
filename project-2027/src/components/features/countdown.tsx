@@ -23,16 +23,16 @@ export function Countdown({ targetIso, initialNowIso }: { targetIso: string; ini
     <div className="flex items-end gap-5">
       <div>
         <span className="num block text-[88px] font-extrabold leading-[0.8] tracking-tight text-fg sm:text-[104px]">{days}</span>
-        <span className="label-caps mt-2 block">{days === 1 ? "dia" : "dias"}</span>
+        <span className="eyebrow mt-2 block">{days === 1 ? "dia" : "dias"}</span>
       </div>
       <div className="mb-1 flex gap-4 pb-6">
         <div>
           <span className="num block text-3xl font-bold leading-none text-muted">{String(hours).padStart(2, "0")}</span>
-          <span className="label-caps mt-1 block text-[10px]">h</span>
+          <span className="eyebrow mt-1 block text-xs">h</span>
         </div>
         <div>
           <span className="num block text-3xl font-bold leading-none text-muted">{String(minutes).padStart(2, "0")}</span>
-          <span className="label-caps mt-1 block text-[10px]">min</span>
+          <span className="eyebrow mt-1 block text-xs">min</span>
         </div>
       </div>
     </div>

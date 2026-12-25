@@ -39,7 +39,7 @@ function StartHere() {
           {WAYS_TO_START.map(({ href, icon: Icon, title, text }) => (
             <li key={href}>
               <Link href={href} className="group flex min-h-16 items-center gap-3 py-3">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent-bright">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-tile text-accent">
                   <Icon className="size-[18px]" aria-hidden />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -123,8 +123,8 @@ export default async function TrainingPage() {
 
       {/* Semana */}
       <Card className="mb-4">
-        <CardBody className="pt-5">
-          <p className="label-caps mb-3">Esta semana</p>
+        <CardBody className="pt-4">
+          <p className="group-title mb-3">Esta semana</p>
           <div className="grid grid-cols-7 gap-1.5">
             {[...range.entries()].map(([date, info]) => {
               const isToday = date === today;
@@ -136,7 +136,7 @@ export default async function TrainingPage() {
                     isToday ? "border-accent-line bg-accent-soft" : "border-line bg-surface-2/50",
                   )}
                 >
-                  <span className={cn("text-[11px] font-semibold uppercase", isToday ? "text-accent-bright" : "text-dim")}>{weekdayShort(weekdayOf(date))}</span>
+                  <span className={cn("text-xs font-semibold", isToday ? "text-accent-bright" : "text-dim")}>{weekdayShort(weekdayOf(date))}</span>
                   <span className="num text-lg font-bold leading-none text-fg">{formatDateShort(date).slice(0, 2)}</span>
                   <span className="flex h-5 items-center">
                     {info.sessionDone ? (
@@ -153,7 +153,7 @@ export default async function TrainingPage() {
               );
             })}
           </div>
-          <p className="mt-3 text-[11px] text-dim">Azul: treino previsto · verde: treino registrado · vermelho: previsto e não registrado.</p>
+          <p className="mt-3 text-xs text-dim">Azul: treino previsto · verde: treino registrado · vermelho: previsto e não registrado.</p>
         </CardBody>
       </Card>
 

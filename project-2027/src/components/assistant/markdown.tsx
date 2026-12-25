@@ -37,13 +37,13 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
       const internal = internalPath(href);
       if (internal) {
         out.push(
-          <Link key={key} href={internal} className="font-medium text-accent-bright underline decoration-accent/40 underline-offset-[3px] hover:decoration-accent-bright">
+          <Link key={key} href={internal} className="font-medium text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
             {label}
           </Link>,
         );
       } else if (/^https:\/\/[^\s]+$/i.test(href)) {
         out.push(
-          <a key={key} href={href} target="_blank" rel="noopener noreferrer" className="font-medium text-accent-bright underline decoration-accent/40 underline-offset-[3px]">
+          <a key={key} href={href} target="_blank" rel="noopener noreferrer" className="font-medium text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
             {label}
           </a>,
         );

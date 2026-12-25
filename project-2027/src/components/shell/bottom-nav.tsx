@@ -1,10 +1,12 @@
 "use client";
 
-import { Ellipsis, LogOut } from "lucide-react";
+import { LogOut } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { cn } from "@/lib/cn";
+import { IconTile } from "@/components/ui/card";
+import { NavMoreIcon } from "@/components/ui/symbols";
 import { LogoutForm } from "./logout-form";
 import { Sheet } from "@/components/ui/sheet";
 import { BOTTOM_ITEMS, isActive, NAV_ITEMS, unreadLabel } from "./nav-items";
@@ -22,6 +24,9 @@ const EXTRA_LINKS = [
   { href: "/ajustes/lembretes", label: "Lembretes de hoje" },
 ];
 
+const item = "u-pt-12 relative flex h-full flex-col items-center transition-transform duration-150 active:scale-95 motion-reduce:active:scale-100";
+const itemLabel = "u-text-34 -mt-0.5 leading-tight";
+
 export function BottomNav({ logout, unread = 0 }: { logout: () => Promise<void>; unread?: number }) {
   const pathname = usePathname();
   // Guarda em qual página o painel foi aberto: ao navegar, ele fecha sem precisar de efeito.
@@ -37,7 +42,8 @@ export function BottomNav({ logout, unread = 0 }: { logout: () => Promise<void>;
         className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg lg:hidden"
         aria-label="Principal"
       >
-        <ul className="mx-auto grid h-16 max-w-lg grid-cols-5">
+        {/* Altura da referência; nos celulares estreitos, nunca menor do que o dedo precisa. */}
+        <ul className="mx-auto grid h-(--nav-h) max-w-lg grid-cols-5">
           {primary.map(({ href, label, icon: Icon }) => {
             const active = isActive(pathname, href);
             return (
@@ -45,12 +51,10 @@ export function BottomNav({ logout, unread = 0 }: { logout: () => Promise<void>;
                 <Link
                   href={href}
                   aria-current={active ? "page" : undefined}
-                  className="relative flex h-full flex-col items-center justify-center gap-1 transition-transform duration-150 active:scale-95 motion-reduce:active:scale-100"
+                  className={cn(item, active ? "text-accent-bright" : "text-nav")}
                 >
-                  <span className={cn("flex h-8 w-14 items-center justify-center rounded-full transition-colors duration-200", active && "bg-accent-soft")}>
-                    <Icon className={cn("size-[22px] transition-colors", active ? "text-accent-bright" : "text-dim")} strokeWidth={active ? 2.2 : 1.8} />
-                  </span>
-                  <span className={cn("text-[11px] font-semibold", active ? "text-fg" : "text-dim")}>{label}</span>
+                  <Icon className="u-size-64" />
+                  <span className={cn(itemLabel, active ? "font-bold" : "text-fg")}>{label}</span>
                 </Link>
               </li>
             );
@@ -59,14 +63,14 @@ export function BottomNav({ logout, unread = 0 }: { logout: () => Promise<void>;
             <button
               type="button"
               onClick={() => setOpenedAt(pathname)}
-              className="relative flex h-full w-full flex-col items-center justify-center gap-1 transition-transform duration-150 active:scale-95 motion-reduce:active:scale-100"
+              className={cn(item, "w-full", moreActive ? "text-accent-bright" : "text-nav")}
               aria-haspopup="dialog"
             >
-              <span className={cn("relative flex h-8 w-14 items-center justify-center rounded-full transition-colors duration-200", moreActive && "bg-accent-soft")}>
-                <Ellipsis className={cn("size-[22px]", moreActive ? "text-accent-bright" : "text-dim")} />
-                {unread > 0 && <span className="absolute right-2.5 top-0.5 size-2.5 rounded-full bg-accent ring-2 ring-bg" aria-hidden />}
+              <span className="relative">
+                <NavMoreIcon className="u-size-64" />
+                {unread > 0 && <span className="absolute right-0 top-[calc(3*var(--u))] size-2 rounded-full bg-go-fill" aria-hidden />}
               </span>
-              <span className={cn("text-[11px] font-semibold", moreActive ? "text-fg" : "text-dim")}>
+              <span className={cn(itemLabel, moreActive ? "font-bold" : "text-fg")}>
                 Mais
                 {unread > 0 && <span className="sr-only"> ({unread === 1 ? "1 notificação não lida" : `${unread} notificações não lidas`})</span>}
               </span>
@@ -75,41 +79,41 @@ export function BottomNav({ logout, unread = 0 }: { logout: () => Promise<void>;
         </ul>
       </nav>
       <Sheet open={moreOpen} onClose={() => setOpenedAt(null)} title="Mais">
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-2.5">
           {others.map(({ href, label, icon: Icon }) => (
             <Link
               key={href}
               href={href}
               className={cn(
-                "flex flex-col gap-6 rounded-3xl border p-4 transition-colors",
-                isActive(pathname, href) ? "border-accent-line bg-accent-soft" : "border-line bg-surface-2 hover:border-line-strong",
+                "relative flex min-w-0 items-center gap-2.5 rounded-card border p-2.5 transition-colors",
+                isActive(pathname, href) ? "border-accent-line bg-accent-soft" : "border-card-line bg-surface hover:bg-surface-2",
               )}
             >
-              <span className="flex items-start justify-between gap-2">
-                <Icon className="size-6 text-accent" />
-                {href === "/notificacoes" && unread > 0 && (
-                  <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-accent px-1.5 text-xs font-bold text-white">
-                    {unreadLabel(unread)}
-                    <span className="sr-only"> não lidas</span>
-                  </span>
-                )}
-              </span>
-              <span className="text-[15px] font-semibold text-fg">{label}</span>
+              <IconTile className="size-10">
+                <Icon />
+              </IconTile>
+              <span className="num min-w-0 text-[17px] font-bold leading-tight text-fg">{label}</span>
+              {href === "/notificacoes" && unread > 0 && (
+                <span className="num absolute -right-1.5 -top-2 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-go-solid px-1.5 text-sm font-bold text-white">
+                  {unreadLabel(unread)}
+                  <span className="sr-only"> não lidas</span>
+                </span>
+              )}
             </Link>
           ))}
         </div>
-        <p className="label-caps mb-2 mt-6">Atalhos</p>
-        <ul className="divide-y divide-line rounded-3xl border border-line bg-surface-2">
+        <p className="group-title mb-2 mt-6">Atalhos</p>
+        <ul className="divide-y divide-line rounded-card border border-card-line bg-surface">
           {EXTRA_LINKS.map((l) => (
             <li key={l.href}>
-              <Link href={l.href} className="flex h-12 items-center px-4 text-[15px] text-fg">
+              <Link href={l.href} className="num flex h-12 items-center px-4 text-[17px] text-fg">
                 {l.label}
               </Link>
             </li>
           ))}
         </ul>
         <LogoutForm action={logout} className="mt-6">
-          <button type="submit" className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-sm font-semibold text-muted hover:bg-surface-2">
+          <button type="submit" className="num flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[17px] font-bold text-fg hover:bg-surface-2">
             <LogOut className="size-4" /> Sair da conta
           </button>
         </LogoutForm>

@@ -7,8 +7,8 @@ export async function AskAssistant({ questions, className }: { questions: string
   if (!(await isEnabled("assistente"))) return null;
   return (
     <section aria-label="Perguntar ao assistente" className={className}>
-      <p className="label-caps flex items-center gap-1.5">
-        <Sparkles className="size-3.5 text-accent-bright" aria-hidden /> Pergunte ao assistente
+      <p className="group-title flex items-center gap-1.5">
+        <Sparkles className="size-3.5 text-accent" aria-hidden /> Pergunte ao assistente
       </p>
       <ul className="mt-2.5 flex flex-wrap gap-2">
         {questions.map((q) => (
@@ -16,7 +16,7 @@ export async function AskAssistant({ questions, className }: { questions: string
             <Link
               href={`/assistente?q=${encodeURIComponent(q)}`}
               prefetch={false}
-              className="inline-flex min-h-11 items-center rounded-full border border-line bg-surface px-4 py-2 text-left text-[14px] font-medium leading-snug text-muted transition-colors hover:border-accent-line hover:bg-surface-2 hover:text-fg"
+              className="inline-flex min-h-11 items-center rounded-xl border border-line bg-surface px-4 py-2 text-left text-[14px] font-medium leading-snug text-muted transition-colors hover:border-accent-line hover:bg-surface-2 hover:text-fg"
             >
               {q}
             </Link>

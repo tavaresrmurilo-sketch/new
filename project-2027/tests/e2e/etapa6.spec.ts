@@ -48,14 +48,14 @@ test.describe("Etapa 6: aparência", () => {
     await page.emulateMedia({ colorScheme: "dark" });
     await page.goto("/hoje");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "auto");
-    expect(await bodyBackground(page)).toBe("rgb(7, 18, 36)");
+    expect(await bodyBackground(page)).toBe("rgb(4, 5, 31)");
     await page.emulateMedia({ colorScheme: "light" });
     expect(await bodyBackground(page)).toBe("rgb(255, 255, 255)");
 
     await chooseTheme(page, "Escuro");
     await page.goto("/hoje");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "escuro");
-    expect(await bodyBackground(page)).toBe("rgb(7, 18, 36)");
+    expect(await bodyBackground(page)).toBe("rgb(4, 5, 31)");
   });
 
   test("acessibilidade: telas do app sem problemas sérios, nos temas escuro e claro", async ({ page }) => {

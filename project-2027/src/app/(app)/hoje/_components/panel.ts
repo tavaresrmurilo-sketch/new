@@ -1,7 +1,9 @@
-/** Os dois painéis do alto (água e alimentação) têm a mesma forma, lado a lado também no celular. */
-export const panel = "card-sheen flex h-full min-w-0 flex-col rounded-card border border-line bg-surface p-3 max-[359px]:p-2.5 sm:p-4";
-/** Botão principal do painel. */
-export const panelMain =
-  "flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-2xl px-1.5 text-[13px] font-semibold transition-[transform,filter,background-color] active:scale-[0.97] disabled:opacity-60 motion-reduce:active:scale-100 sm:text-sm";
-/** Botão ao lado, para as outras opções. */
-export const panelMore = "size-11 shrink-0 rounded-2xl border border-line text-accent-bright hover:border-line-strong";
+/** Os dois cartões do alto (água e alimentação) têm a mesma forma, lado a lado também no celular. */
+export const panel = "u-h-312 u-rounded-22 relative flex min-w-0 flex-col border bg-surface";
+/** Ícone, título e linha de apoio. */
+export const panelTop = "u-pl-26 u-pt-33 flex items-start max-[350px]:u-pl-18";
+export const panelTile = "u-h-114 u-rounded-20 flex shrink-0 items-center justify-center";
+export const panelTitle = "title u-text-48 u-leading-50 block";
+export const panelLine = "num u-mt-10 u-text-33 u-leading-36 block whitespace-nowrap text-fg";
+/** A ação, em verde, centralizada na parte de baixo: a faixa toda responde ao toque. */
+export const panelAction = "num u-h-103 u-text-40 absolute inset-x-0 bottom-0 flex items-center justify-center font-bold leading-none text-go";

@@ -2,7 +2,7 @@ import { Check, ChevronRight, LifeBuoy, MessageSquarePlus, Search } from "lucide
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { LinkButton } from "@/components/ui/button";
+import { buttonClasses, LinkButton } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/lib/cn";
 import { getContext } from "@/lib/context";
@@ -67,10 +67,10 @@ export default async function HelpPage({ searchParams }: PageProps<"/ajuda">) {
             defaultValue={q}
             maxLength={80}
             placeholder="Ex.: importar ficha, notificações no iPhone"
-            className="h-12 w-full rounded-2xl border border-line bg-surface pl-10 pr-3 text-base text-fg placeholder:text-dim focus:border-accent focus:outline-none"
+            className="h-12 w-full rounded-xl border border-line-strong bg-surface pl-10 pr-3 text-base text-fg placeholder:text-dim focus:border-accent focus:outline-2 focus:-outline-offset-1 focus:outline-accent-line"
           />
         </div>
-        <button type="submit" className="h-12 rounded-2xl bg-surface-3 px-4 text-sm font-semibold text-fg hover:bg-surface-4">
+        <button type="submit" className={buttonClasses("secondary", "md", "h-12")}>
           Buscar
         </button>
       </form>
@@ -98,7 +98,7 @@ export default async function HelpPage({ searchParams }: PageProps<"/ajuda">) {
                 {results.faq.length > 0 && <Faq items={results.faq} />}
               </div>
             )}
-            <Link href="/ajuda" className="mt-4 inline-block text-sm font-semibold text-accent-bright hover:underline">
+            <Link href="/ajuda" className="mt-4 inline-block text-sm font-semibold text-go hover:underline">
               Ver toda a ajuda
             </Link>
           </CardBody>
@@ -109,8 +109,8 @@ export default async function HelpPage({ searchParams }: PageProps<"/ajuda">) {
             <CardHeader label="Tutorial" title="Primeiros passos" />
             <CardBody>
               <div className="mb-3 flex items-center gap-3">
-                <div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={doneCount} aria-label="Primeiros passos concluídos">
-                  <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${(doneCount / steps.length) * 100}%` }} />
+                <div className="bar-track flex-1" role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={doneCount} aria-label="Primeiros passos concluídos">
+                  <div className="bar-fill transition-[width]" style={{ width: `${(doneCount / steps.length) * 100}%` }} />
                 </div>
                 <span className="num text-sm font-bold tabular-nums text-fg">
                   {doneCount} de {steps.length}
@@ -129,7 +129,7 @@ export default async function HelpPage({ searchParams }: PageProps<"/ajuda">) {
                       </span>
                       <span className="block text-xs text-muted">
                         {s.description}{" "}
-                        <Link href={`/ajuda/${s.article}`} className="font-semibold text-accent-bright hover:underline">
+                        <Link href={`/ajuda/${s.article}`} className="font-semibold text-go hover:underline">
                           Como fazer
                         </Link>
                       </span>
@@ -151,7 +151,7 @@ export default async function HelpPage({ searchParams }: PageProps<"/ajuda">) {
             <CardBody className="space-y-5">
               {(Object.keys(HELP_CATEGORIES) as HelpCategory[]).map((c) => (
                 <section key={c} aria-labelledby={`cat-${c}`}>
-                  <h3 id={`cat-${c}`} className="label-caps mb-1">
+                  <h3 id={`cat-${c}`} className="group-title mb-1">
                     {HELP_CATEGORIES[c]}
                   </h3>
                   <div className="-mx-2">

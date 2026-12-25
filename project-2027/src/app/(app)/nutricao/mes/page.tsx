@@ -65,7 +65,7 @@ export default async function MonthPlanPage({ searchParams }: PageProps<"/nutric
 
       <Card>
         <CardBody className="p-2 sm:p-4">
-          <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold uppercase tracking-wide text-dim" aria-hidden>
+          <div className="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-dim" aria-hidden>
             {WEEK.map((w) => (
               <span key={w} className="py-1">
                 {weekdayShort(w)}
@@ -83,11 +83,11 @@ export default async function MonthPlanPage({ searchParams }: PageProps<"/nutric
                     <span className={cn("num text-xs", !outside && "font-bold", isToday ? "text-accent-bright" : outside ? "text-dim" : "text-fg")}>{parseDate(d).d}</span>
                     <span className="mt-0.5 hidden space-y-0.5 sm:block">
                       {list.slice(0, 3).map((m) => (
-                        <span key={m.id} className={cn("block truncate text-[10.5px] leading-tight", m.status === "pulada" ? "text-dim line-through" : outside ? "text-dim" : m.status === "feita" ? "text-ok" : "text-muted")}>
+                        <span key={m.id} className={cn("block truncate text-xs leading-tight", m.status === "pulada" ? "text-dim line-through" : outside ? "text-dim" : m.status === "feita" ? "text-ok" : "text-muted")}>
                           {m.title}
                         </span>
                       ))}
-                      {list.length > 3 && <span className="block text-[10px] text-dim">+{list.length - 3}</span>}
+                      {list.length > 3 && <span className="block text-xs text-dim">+{list.length - 3}</span>}
                     </span>
                     {list.length > 0 && (
                       <span className={cn("mt-1 flex flex-wrap gap-0.5 sm:hidden", outside && "opacity-55")} aria-hidden>

@@ -1,5 +1,4 @@
-import { Apple, BedDouble, CalendarDays, CheckSquare, Clock, Coffee, Dumbbell, ListChecks, ListPlus, MapPin, Milk, Moon, Plus, Repeat, Salad, Soup, Sunrise, UtensilsCrossed, type LucideIcon } from "lucide-react";
-import Link from "next/link";
+import { BedDouble, Briefcase, CheckSquare, HeartPulse, ListChecks, Moon, Sunrise, Users, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { CheckinForm } from "@/components/features/checkin-form";
 import { ReadinessRing } from "@/components/features/readiness-view";
@@ -7,6 +6,7 @@ import { SleepForm } from "@/components/features/sleep-form";
 import { TaskCheckbox } from "@/components/features/task-item";
 import { LinkButton } from "@/components/ui/button";
 import { SheetButton } from "@/components/ui/sheet";
+import { AppleIcon, BookIcon, CalendarIcon, DumbbellIcon } from "@/components/ui/symbols";
 import type { AppContext } from "@/lib/context";
 import type { DashboardCardId } from "@/lib/dashboard";
 import type { AgendaItem, AgendaKind } from "@/lib/data/agenda";
@@ -18,11 +18,14 @@ import { EVENT_CATEGORIES, labelOf, TASK_CATEGORIES, TASK_REPEAT } from "@/lib/l
 import { SLOT_LABEL } from "@/lib/nutrition/slots";
 import { WeekVariety } from "@/lib/nutrition/variety";
 import { plural } from "@/lib/plural";
-import { buildRoutine, type MealView, type RoutineItem } from "@/lib/routine";
+import { buildRoutine, type MealView } from "@/lib/routine";
 import { TaskForm } from "../../agenda/_components/task-form";
+import { HomeTitle } from "../_components/home-title";
 import { RoutineCard } from "../_components/routine-card";
-import { RoutineCheck } from "../_components/routine-check";
-import { mealAction, MealBody, mealSummary, type MealSuggestion } from "./meals";
+import { DoneButton, RoutineCheck } from "../_components/routine-check";
+import { RoutineList } from "../_components/routine-list";
+import { BodyActions, BodyLine, BodyLinks, BodyNote, BodyTitle, facts } from "./body";
+import { MealBody, type MealSuggestion } from "./meals";
 import { workoutCard } from "./workout";
 
 const SLEEP_QUALITY = ["", "muito ruim", "ruim", "regular", "boa", "excelente"];
@@ -36,9 +39,22 @@ export function sleepLabel(min: number | null): string {
 /** A que parte da tela cada item pertence: esconder a parte tira os itens dela da rotina. */
 const CARD_OF: Record<AgendaKind, DashboardCardId> = { refeicao: "refeicao", treino: "treino", sono: "sono", tarefa: "tarefas", evento: "agenda", google: "agenda", descanso: "agenda" };
 
-const MEAL_ICON: Record<MealSlot, LucideIcon> = { cafe_da_manha: Coffee, lanche_manha: Apple, almoco: UtensilsCrossed, lanche_tarde: Apple, pre_treino: Apple, pos_treino: Salad, jantar: Soup, ceia: Milk };
+type Tone = "azul" | "verde" | "marinho";
+type Content = { icon: ReactNode; tone?: Tone; name: string; done?: boolean; body: ReactNode };
 
-type Content = { icon: ReactNode; title: string; summary?: ReactNode; done?: boolean; action?: ReactNode; body: ReactNode };
+const Lucide = ({ icon: Icon }: { icon: LucideIcon }) => <Icon className="u-size-54" strokeWidth={2.1} />;
+const dumbbell = <DumbbellIcon className="u-size-72" />;
+
+/** Estudos, saúde, trabalho e família têm o seu ícone; os outros compromissos ficam com o calendário. */
+function categoryIcon(category: string | null | undefined, fallback: ReactNode): Pick<Content, "icon" | "tone"> {
+  if (category === "estudos") return { icon: <BookIcon className="u-size-60" /> };
+  if (category === "treino") return { icon: dumbbell };
+  if (category === "saude") return { icon: <Lucide icon={HeartPulse} /> };
+  if (category === "trabalho") return { icon: <Lucide icon={Briefcase} /> };
+  if (category === "familia") return { icon: <Lucide icon={Users} /> };
+  if (category === "alimentacao") return { icon: <AppleIcon className="u-size-60" />, tone: "verde" };
+  return { icon: fallback, tone: "marinho" };
+}
 
 /** Sugestão de receita para as refeições que ainda vêm e estão vazias, sem repetir no mesmo dia. */
 function suggestions(kit: TodayData["kit"], views: MealView[], nowMinutes: number, today: string): Map<MealSlot, MealSuggestion> {
@@ -59,8 +75,11 @@ function suggestions(kit: TodayData["kit"], views: MealView[], nowMinutes: numbe
   return picks;
 }
 
-/** Rotina do dia, do acordar ao dormir, e o que não tem hora marcada. */
-export function RoutineSection({ ctx, data, views, visible }: { ctx: AppContext; data: TodayData; views: MealView[]; visible: ReadonlySet<DashboardCardId> }) {
+/**
+ * Rotina do dia, por horário, e o que não tem hora marcada. `children` entra entre as duas partes (avisos e
+ * primeiros passos).
+ */
+export function RoutineSection({ ctx, data, views, visible, children }: { ctx: AppContext; data: TodayData; views: MealView[]; visible: ReadonlySet<DashboardCardId>; children?: ReactNode }) {
   const { profile, today, now, sleep } = ctx;
   const { day } = data;
   const show = (kind: AgendaKind) => visible.has(CARD_OF[kind]);
@@ -72,166 +91,106 @@ export function RoutineSection({ ctx, data, views, visible }: { ctx: AppContext;
   ].map((i) => (i.key.startsWith("wake:") ? { ...i, done: Boolean(data.lastNight) } : i));
   const routine = buildRoutine(items, now.minutes, profile.wakeTime);
   const picks = visible.has("refeicao") ? suggestions(data.kit, views, now.minutes, today) : new Map<MealSlot, MealSuggestion>();
-  const nextMealKey = routine.timed.find((i) => i.kind === "refeicao" && !i.done && i.moment !== "antes")?.key;
+  const nextMealKey = routine.timed.find((i) => i.kind === "refeicao" && i.main)?.key;
+  const workout = visible.has("treino") ? workoutCard(ctx, data) : null;
 
-  function content(item: AgendaItem & Partial<Pick<RoutineItem, "moment">>, dense = false): Content {
+  function content(item: AgendaItem): Content {
     switch (item.kind) {
       case "refeicao": {
         const view = views.find((v) => item.key.endsWith(`:${v.slot}`))!;
-        const Icon = MEAL_ICON[view.slot];
-        const suggestion = picks.get(view.slot);
-        return {
-          icon: <Icon />,
-          title: item.title,
-          summary: mealSummary(view, suggestion),
-          done: view.done,
-          action: mealAction({ view, today, dense }),
-          body: <MealBody view={view} suggestion={suggestion} today={today} isNext={item.key === nextMealKey} />,
-        };
+        return { icon: <AppleIcon className="u-size-60" />, tone: "verde", name: item.title, done: view.done, body: <MealBody view={view} suggestion={picks.get(view.slot)} today={today} isNext={item.key === nextMealKey} /> };
       }
-      case "treino": {
-        const card = workoutCard(ctx, data);
-        return { icon: <Dumbbell />, ...card };
-      }
+      case "treino":
+        return { icon: dumbbell, ...workout! };
       case "sono":
         return item.key.startsWith("wake:") ? wakeContent() : bedContent();
       case "tarefa": {
         const task = (data.openTasks ?? []).find((t) => t.id === item.sourceId);
-        const facts = [labelOf(TASK_CATEGORIES, item.category), task && task.repeat !== "none" ? `repete: ${labelOf(TASK_REPEAT, task.repeat).toLowerCase()}` : null, task?.priority === 1 ? "prioridade alta" : null];
         return {
-          icon: <CheckSquare />,
-          title: item.title,
-          summary: ["Tarefa", ...facts.slice(2)].filter(Boolean).join(" · "),
-          action: item.sourceId ? <RoutineCheck target={{ kind: "tarefa", id: item.sourceId }} title={item.title} done={false} /> : null,
+          ...categoryIcon(item.category, <Lucide icon={CheckSquare} />),
+          name: item.title,
           body: (
-            <div className="space-y-3">
-              <p className="text-sm text-muted">{facts.filter(Boolean).join(" · ")}</p>
-              {task?.notes && <p className="whitespace-pre-line text-[15px] leading-relaxed text-fg">{task.notes}</p>}
-              <LinkButton href="/agenda/tarefas" variant="secondary" size="sm">
-                Abrir tarefas
-              </LinkButton>
-            </div>
+            <>
+              <BodyTitle>Tarefa de hoje</BodyTitle>
+              <BodyLine>{facts(labelOf(TASK_CATEGORIES, item.category), task && task.repeat !== "none" && `repete: ${labelOf(TASK_REPEAT, task.repeat).toLowerCase()}`, task?.priority === 1 && "prioridade alta")}</BodyLine>
+              {task?.notes && <BodyNote>{task.notes}</BodyNote>}
+              <BodyActions>
+                {item.sourceId && <DoneButton target={{ kind: "tarefa", id: item.sourceId }} title={item.title} done={false} label="Concluir" />}
+                <LinkButton href="/agenda/tarefas" variant="link" size="card-link">
+                  Abrir tarefas
+                </LinkButton>
+              </BodyActions>
+            </>
           ),
         };
       }
       case "descanso":
         return {
-          icon: <BedDouble />,
-          title: item.title,
-          summary: item.meta || "Descansar vale tanto quanto treinar",
+          icon: <Lucide icon={BedDouble} />,
+          name: item.title,
           body: (
-            <div className="space-y-3">
-              <p className="text-sm leading-relaxed text-muted">{item.meta || "Dia reservado para recuperar. Uma mobilidade leve ajuda, se quiser."}</p>
-              <LinkButton href="/recuperacao" variant="secondary" size="sm">
-                Abrir recuperação
-              </LinkButton>
-            </div>
+            <>
+              <BodyTitle>Dia reservado para recuperar</BodyTitle>
+              <BodyLine>{item.meta || "Uma mobilidade leve ajuda, se quiser."}</BodyLine>
+              <BodyActions>
+                <LinkButton href="/recuperacao" variant="link" size="card-link">
+                  Abrir recuperação
+                </LinkButton>
+              </BodyActions>
+            </>
           ),
         };
       default:
         return {
-          icon: <CalendarDays />,
-          title: item.title,
-          summary: [item.end ? `até ${item.end}` : null, item.location].filter(Boolean).join(" · ") || labelOf(EVENT_CATEGORIES, item.category),
+          ...categoryIcon(item.category, <CalendarIcon className="u-size-60" />),
+          name: item.title,
           body: (
-            <div className="space-y-2.5">
-              {item.start && (
-                <p className="flex items-center gap-2 text-[15px] text-fg">
-                  <Clock className="size-4 shrink-0 text-dim" aria-hidden /> {item.end ? `${item.start} às ${item.end}` : item.start}
-                </p>
-              )}
-              {item.location && (
-                <p className="flex items-start gap-2 text-[15px] leading-snug text-fg">
-                  <MapPin className="mt-0.5 size-4 shrink-0 text-dim" aria-hidden /> {item.location}
-                </p>
-              )}
-              {item.recurring && (
-                <p className="flex items-center gap-2 text-sm text-muted">
-                  <Repeat className="size-4 shrink-0 text-dim" aria-hidden /> Repete
-                </p>
-              )}
-              {item.meta && <p className="whitespace-pre-line text-[15px] leading-relaxed text-fg">{item.meta}</p>}
-              <LinkButton href={`/agenda?d=${today}`} variant="secondary" size="sm">
-                Abrir na agenda
-              </LinkButton>
-            </div>
+            <>
+              <BodyTitle>{item.start ? (item.end ? `${item.start} às ${item.end}` : `Às ${item.start}`) : "O dia todo"}</BodyTitle>
+              <BodyLine>{facts(item.kind === "google" ? "Google Agenda" : labelOf(EVENT_CATEGORIES, item.category), item.location, item.recurring && "repete")}</BodyLine>
+              {item.meta && <BodyNote>{item.meta}</BodyNote>}
+              <BodyActions>
+                <LinkButton href={`/agenda?d=${today}`} variant="link" size="card-link">
+                  Abrir na agenda
+                </LinkButton>
+              </BodyActions>
+            </>
           ),
         };
     }
   }
 
-  function wakeContent(): Content {
-    const night = data.lastNight;
-    const readiness = data.readinessData?.readiness;
-    const hasCheckin = data.readinessData?.hasCheckin ?? false;
-    const inRange = night && night.durationMin >= sleep.min * 60 && night.durationMin <= sleep.max * 60;
-    const form = (
+  const night = data.lastNight;
+  const inRange = night && night.durationMin >= sleep.min * 60 && night.durationMin <= sleep.max * 60;
+  const nightLine = night
+    ? facts(night.quality ? `noite ${SLEEP_QUALITY[night.quality]}` : null, inRange ? `dentro da faixa de ${sleep.min} a ${sleep.max} h` : `a faixa recomendada é de ${sleep.min} a ${sleep.max} h`)
+    : "O sono da noite ainda não foi registrado";
+  const sleepForm = (
+    <SheetButton title="Como foi sua noite?" label={night ? "Editar sono" : "Registrar sono"} variant={night ? "soft" : "primary"} size="card">
       <SleepForm
         date={today}
         maxDate={today}
         defaults={night ? { bedtime: night.bedtime, wakeTime: night.wakeTime, quality: night.quality ?? undefined, notes: night.notes } : { bedtime: profile.sleepTime, wakeTime: profile.wakeTime }}
       />
-    );
-    const quality = night?.quality ? `, noite ${SLEEP_QUALITY[night.quality]}` : "";
+    </SheetButton>
+  );
+
+  function wakeContent(): Content {
     return {
-      icon: <Sunrise />,
-      title: "Acordar",
-      summary: night ? `${sleepLabel(night.durationMin)} de sono${quality}` : "Como foi a sua noite?",
+      icon: <Lucide icon={Sunrise} />,
+      name: "Acordar",
       done: Boolean(night),
-      action: night ? null : (
-        <SheetButton
-          title="Como foi sua noite?"
-          ariaLabel="Registrar o sono"
-          icon={<Plus className="size-5" aria-hidden />}
-          variant="ghost"
-          size="icon"
-          className="rounded-full border-2 border-dashed border-line-strong text-muted hover:border-leaf hover:text-ok"
-        >
-          {form}
-        </SheetButton>
-      ),
       body: (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm leading-relaxed text-muted">
-              {night ? (
-                <>
-                  <span className="text-[15px] font-semibold text-fg">
-                    {sleepLabel(night.durationMin)} de sono{quality}.
-                  </span>{" "}
-                  {inRange ? `Dentro da faixa de ${sleep.min} a ${sleep.max} h.` : `A faixa recomendada é de ${sleep.min} a ${sleep.max} h.`}
-                </>
-              ) : (
-                "O sono da noite ainda não foi registrado."
-              )}
-            </p>
-            <SheetButton title="Como foi sua noite?" label={night ? "Editar" : "Registrar"} variant={night ? "secondary" : "soft"} size="sm" className="shrink-0">
-              {form}
-            </SheetButton>
-          </div>
-          {readiness && (hasCheckin || readiness.score !== null) ? (
-            <div className="flex items-center gap-4">
-              <ReadinessRing readiness={readiness} size={100} />
-              <div className="min-w-0 flex-1">
-                <p className="text-sm leading-relaxed text-fg">{readiness.recommendations[0] ?? "Faça o check-in para completar a análise."}</p>
-                <SheetButton title="Check-in de hoje" label={hasCheckin ? "Atualizar check-in" : "Fazer check-in"} variant="secondary" size="sm" className="mt-2.5">
-                  <CheckinForm />
-                </SheetButton>
-              </div>
-            </div>
-          ) : (
-            <div>
-              <p className="text-[15px] font-semibold text-fg">Como você está hoje?</p>
-              <p className="mt-1 text-sm leading-relaxed text-muted">Um check-in de 20 segundos e o sono da noite mostram se é dia de puxar mais ou de pegar leve.</p>
-              <SheetButton title="Check-in de hoje" label="Fazer check-in" className="mt-3" size="sm">
-                <CheckinForm />
-              </SheetButton>
-            </div>
-          )}
-          <LinkButton href="/recuperacao" variant="ghost" size="sm" className="-ml-2">
-            Abrir recuperação
-          </LinkButton>
-        </div>
+        <>
+          <BodyTitle>{night ? `${sleepLabel(night.durationMin)} de sono` : "Como foi a sua noite?"}</BodyTitle>
+          <BodyLine>{nightLine}</BodyLine>
+          <BodyActions>
+            {sleepForm}
+            <LinkButton href="/recuperacao" variant="link" size="card-link">
+              Abrir recuperação
+            </LinkButton>
+          </BodyActions>
+        </>
       ),
     };
   }
@@ -239,103 +198,102 @@ export function RoutineSection({ ctx, data, views, visible }: { ctx: AppContext;
   function bedContent(): Content {
     const minutes = sleepDurationMinutes(profile.sleepTime, profile.wakeTime);
     return {
-      icon: <Moon />,
-      title: "Hora de dormir",
-      summary: `${formatDuration(minutes)} até acordar, às ${profile.wakeTime}`,
+      icon: <Lucide icon={Moon} />,
+      name: "Hora de dormir",
       body: (
-        <div className="space-y-3">
-          <p className="text-sm leading-relaxed text-muted">
-            Dormindo às {profile.sleepTime} e acordando às {profile.wakeTime}, são {formatDuration(minutes)} de sono. Para a sua idade, a faixa recomendada é de {sleep.min} a {sleep.max} h.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <LinkButton href="/recuperacao/sono" variant="secondary" size="sm">
+        <>
+          <BodyTitle>{formatDuration(minutes)} até acordar</BodyTitle>
+          <BodyLine>{facts(`acordar às ${profile.wakeTime}`, `faixa para a sua idade: ${sleep.min} a ${sleep.max} h`)}</BodyLine>
+          <BodyActions>
+            <LinkButton href="/recuperacao/sono" variant="link" size="card-link">
               Histórico de sono
             </LinkButton>
-            <LinkButton href="/agenda/rotina" variant="ghost" size="sm">
+            <LinkButton href="/agenda/rotina" variant="link" size="card-link">
               Ajustar horários
             </LinkButton>
-          </div>
-        </div>
+          </BodyActions>
+        </>
       ),
     };
   }
 
-  const focusTitle = !routine.focus ? "Nada mais marcado para hoje" : routine.focus.moment === "agora" ? `Agora: ${content(routine.focus).title}` : `A seguir: ${content(routine.focus).title}, ${routine.focus.start}`;
-  const workoutAnytime = visible.has("treino") && !day.gymDay;
-  // Dia de descanso: o cartão do treino já diz isso (e qual é o próximo treino).
-  const anytime: ReactNode[] = routine.allDay.filter((i) => i.kind !== "descanso" || !workoutAnytime).map((item) => <Row key={item.key} content={content(item)} />);
-  if (workoutAnytime)
-    anytime.push(
-      <div key="treino" data-card="treino">
-        <Row content={{ icon: day.restDay ? <BedDouble /> : <Dumbbell />, ...workoutCard(ctx, data) }} />
-      </div>,
-    );
-  if (visible.has("habitos")) anytime.push(<HabitsCard key="habitos" ctx={ctx} data={data} />);
-  if (visible.has("tarefas")) anytime.push(<TasksCard key="tarefas" ctx={ctx} data={data} />);
-  if (routine.timed.length === 0 && anytime.length === 0) return null;
-
-  return (
-    <section aria-labelledby="rotina-titulo" data-testid="rotina">
-      <div className="mb-3 flex items-end justify-between gap-3">
-        <div className="min-w-0">
-          <p className="label-caps">Sua rotina</p>
-          <h2 id="rotina-titulo" className="title mt-0.5 text-[21px] leading-snug">
-            {focusTitle}
-          </h2>
-        </div>
-        <Link href={`/agenda?d=${today}`} className="-mr-1.5 inline-flex min-h-9 shrink-0 items-center rounded-xl px-2 text-[13px] font-semibold text-accent-bright hover:bg-accent-soft">
-          Agenda
-        </Link>
-      </div>
-      {routine.timed.length > 0 && (
-        <ol className="space-y-2" aria-label="Rotina de hoje, por horário">
-          {routine.timed.map((item, i) => {
-            const dense = item.moment === "antes" && Boolean(item.done);
-            return (
-              <li key={item.key} data-card={CARD_OF[item.kind]}>
-                {i === routine.started && i > 0 && <NowLine />}
-                <div className="flex gap-2">
-                  <span aria-hidden className={`num w-11 shrink-0 text-right text-[15px] font-bold leading-none ${dense ? "pt-3.5" : "pt-[21px]"} ${item.moment === "antes" ? "text-dim" : item.moment === "agora" ? "text-ok" : "text-fg"}`}>
-                    {item.start}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <Row time={item.start} past={item.moment === "antes"} now={item.moment === "agora"} dense={dense} defaultOpen={item.key === routine.focus?.key} content={content(item, dense)} />
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-        </ol>
-      )}
-      {anytime.length > 0 && (
+  /** Sono da noite e disposição para o dia: sem hora marcada, porque dá para registrar a qualquer momento. */
+  function sleepContent(): Content & { lead?: string } {
+    const readiness = data.readinessData?.readiness;
+    const hasCheckin = data.readinessData?.hasCheckin ?? false;
+    return {
+      icon: <Lucide icon={Moon} />,
+      lead: night ? sleepLabel(night.durationMin) : undefined,
+      name: night ? "Sono e disposição" : "Como foi a sua noite?",
+      done: Boolean(night) && hasCheckin,
+      body: (
         <>
-          <h3 className="label-caps mb-2.5 mt-6">A qualquer hora</h3>
-          <div className="space-y-2">{anytime}</div>
+          <BodyTitle>{night ? `${sleepLabel(night.durationMin)} de sono` : "Sono e disposição"}</BodyTitle>
+          <BodyLine>{nightLine}</BodyLine>
+          {readiness && (hasCheckin || readiness.score !== null) ? (
+            <div className="u-mt-28 u-px-4 flex items-center gap-4">
+              <ReadinessRing readiness={readiness} size={100} />
+              <p className="num u-text-38 min-w-0 flex-1 leading-snug text-fg">{readiness.recommendations[0] ?? "Faça o check-in para completar a análise."}</p>
+            </div>
+          ) : (
+            <BodyNote>Um check-in de 20 segundos e o sono da noite mostram se é dia de puxar mais ou de pegar leve.</BodyNote>
+          )}
+          <BodyActions>
+            {sleepForm}
+            <SheetButton title="Check-in de hoje" label={hasCheckin ? "Atualizar check-in" : "Fazer check-in"} variant="link" size="card-link">
+              <CheckinForm />
+            </SheetButton>
+          </BodyActions>
+          <BodyLinks>
+            <LinkButton href="/recuperacao" variant="link" size="card-link">
+              Abrir recuperação
+            </LinkButton>
+          </BodyLinks>
         </>
+      ),
+    };
+  }
+
+  const card = ({ body, ...rest }: Content & { lead?: ReactNode; defaultOpen?: boolean }) => <RoutineCard {...rest}>{body}</RoutineCard>;
+
+  // Dia de descanso: o cartão do treino já diz isso (e qual é o próximo treino).
+  const workoutAnytime = workout !== null && !day.gymDay;
+  const anytime: Array<{ key: string; id: DashboardCardId; node: ReactNode }> = routine.allDay
+    .filter((i) => i.kind !== "descanso" || !workoutAnytime)
+    .map((item) => ({ key: item.key, id: CARD_OF[item.kind], node: card({ ...content(item), lead: "Hoje" }) }));
+  if (workoutAnytime) anytime.push({ key: "treino", id: "treino", node: card({ icon: workout.rest && day.restDay ? <Lucide icon={BedDouble} /> : dumbbell, ...workout }) });
+  if (visible.has("sono")) anytime.push({ key: "sono", id: "sono", node: card(sleepContent()) });
+  if (visible.has("habitos")) anytime.push({ key: "habitos", id: "habitos", node: <HabitsCard ctx={ctx} data={data} /> });
+  if (visible.has("tarefas")) anytime.push({ key: "tarefas", id: "tarefas", node: <TasksCard ctx={ctx} data={data} /> });
+
+  return (
+    <>
+      {routine.timed.length > 0 && (
+        <section aria-labelledby="rotina-titulo" data-testid="rotina">
+          <HomeTitle id="rotina-titulo" className="u-mb-36">
+            Minha rotina
+          </HomeTitle>
+          <RoutineList
+            items={routine.timed.map((item) => ({ key: item.key, card: CARD_OF[item.kind], main: item.main, node: card({ ...content(item), lead: item.start, defaultOpen: item.key === routine.focus?.key }) }))}
+          />
+        </section>
       )}
-    </section>
-  );
-}
-
-function Row({ content, ...props }: { content: Content; time?: string; past?: boolean; now?: boolean; dense?: boolean; defaultOpen?: boolean }) {
-  const { body, ...rest } = content;
-  return (
-    <RoutineCard {...props} {...rest}>
-      {body}
-    </RoutineCard>
-  );
-}
-
-/** Onde o relógio está: uma linha verde com um batimento. */
-function NowLine() {
-  return (
-    <div className="mb-2 flex items-center gap-2">
-      <span className="w-11 shrink-0 text-right text-[11px] font-bold leading-none text-ok">Agora</span>
-      <svg viewBox="0 0 52 16" className="h-4 w-[52px] shrink-0" fill="none" stroke="var(--color-leaf)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-        <path d="M0 8h14l3-3 3 3 3 6 5-13 4 11 2-4h18" />
-      </svg>
-      <span className="-ml-2 h-0.5 flex-1 rounded-r-full bg-leaf" aria-hidden />
-    </div>
+      {children}
+      {anytime.length > 0 && (
+        <section aria-labelledby="qualquer-hora-titulo" data-testid="qualquer-hora">
+          <HomeTitle id="qualquer-hora-titulo" className="u-mb-36">
+            A qualquer hora
+          </HomeTitle>
+          <ul className="u-gap-21 flex flex-col">
+            {anytime.map(({ key, id, node }) => (
+              <li key={key} data-card={id}>
+                {node}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
   );
 }
 
@@ -344,52 +302,48 @@ function HabitsCard({ ctx, data }: { ctx: AppContext; data: TodayData }) {
   const all = data.habitList ?? [];
   const habits = all.filter((h) => h.targetDays.includes(weekdayOf(today)));
   const done = habits.filter((h) => h.doneDates.includes(today)).length;
-  const pending = habits.length - done;
   return (
-    <div data-card="habitos">
-      <RoutineCard
-        anchor="habitos"
-        icon={<ListChecks />}
-        title="Hábitos"
-        summary={all.length === 0 ? "Crie o primeiro" : habits.length === 0 ? "Nenhum para hoje" : pending === 0 ? "Todos feitos hoje" : `${done} de ${habits.length} feitos`}
-        done={habits.length > 0 && pending === 0}
-        defaultOpen={pending > 0}
-      >
-        {all.length === 0 ? (
-          <div className="space-y-3">
-            <p className="text-sm leading-relaxed text-muted">Crie hábitos simples, como beber água ao acordar, ler 10 páginas ou alongar antes de dormir.</p>
-            <LinkButton href="/agenda/rotina" variant="soft" size="sm">
-              Criar hábito
-            </LinkButton>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {habits.length > 0 && (
-              <ul className="space-y-1.5">
-                {habits.map((h) => {
-                  const checked = h.doneDates.includes(today);
-                  return (
-                    <li key={h.id} className="flex items-center gap-3">
-                      <RoutineCheck target={{ kind: "habito", id: h.id, date: today }} title={h.name} done={checked} />
-                      <span className={checked ? "min-w-0 flex-1 text-[15px] leading-snug text-muted" : "min-w-0 flex-1 text-[15px] leading-snug text-fg"}>{h.name}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-            <LinkButton href="/agenda/rotina" variant="ghost" size="sm" className="-ml-2">
-              Ver a semana e gerenciar
-            </LinkButton>
-          </div>
+    <RoutineCard
+      anchor="habitos"
+      icon={<Lucide icon={ListChecks} />}
+      lead={habits.length > 0 ? `${done} de ${habits.length}` : undefined}
+      name={all.length === 0 ? "Criar um hábito" : habits.length === 0 ? "Nenhum hábito para hoje" : "Hábitos"}
+      done={habits.length > 0 && done === habits.length}
+    >
+      {habits.length > 0 ? (
+        <ul className="u-gap-6 -ml-1.5 flex flex-col">
+          {habits.map((h) => (
+            <li key={h.id} className="flex items-center gap-1.5">
+              <RoutineCheck target={{ kind: "habito", id: h.id, date: today }} title={h.name} done={h.doneDates.includes(today)} />
+              <span className="num u-text-42 min-w-0 flex-1 break-words leading-snug text-fg">{h.name}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <>
+          <BodyTitle>Hábitos simples, todo dia</BodyTitle>
+          <BodyLine>Beber água ao acordar, ler 10 páginas ou alongar antes de dormir.</BodyLine>
+        </>
+      )}
+      <BodyActions className={habits.length > 0 ? "u-mt-20" : undefined}>
+        {all.length === 0 && (
+          <LinkButton href="/agenda/rotina" size="card">
+            Criar hábito
+          </LinkButton>
         )}
-      </RoutineCard>
-    </div>
+        {all.length > 0 && (
+          <LinkButton href="/agenda/rotina" variant="link" size="card-link" className="u-ml-4">
+            Ver a semana e gerenciar
+          </LinkButton>
+        )}
+      </BodyActions>
+    </RoutineCard>
   );
 }
 
 function TasksCard({ ctx, data }: { ctx: AppContext; data: TodayData }) {
   const { today } = ctx;
-  // As de hoje com hora marcada já estão na linha do tempo.
+  // As de hoje com hora marcada já estão na rotina, por horário.
   const tasks = (data.openTasks ?? [])
     .filter((t) => !t.dueDate || t.dueDate < today || (t.dueDate === today && !t.dueTime))
     .sort((a, b) => {
@@ -399,31 +353,27 @@ function TasksCard({ ctx, data }: { ctx: AppContext; data: TodayData }) {
   const late = tasks.filter((t) => t.dueDate && t.dueDate < today).length;
   const shown = tasks.slice(0, 5);
   return (
-    <div data-card="tarefas">
-      <RoutineCard
-        icon={<CheckSquare />}
-        title="Tarefas sem horário"
-        summary={tasks.length === 0 ? "Tudo em dia" : [plural(tasks.length, "pendente", "pendentes"), late > 0 ? plural(late, "atrasada", "atrasadas") : null].filter(Boolean).join(" · ")}
-        defaultOpen={tasks.some((t) => t.dueDate)}
-        action={
-          <SheetButton title="Nova tarefa" ariaLabel="Nova tarefa" icon={<ListPlus className="size-5" aria-hidden />} variant="ghost" size="icon" className="rounded-full">
-            <TaskForm defaults={{ dueDate: today }} />
-          </SheetButton>
-        }
-      >
-        {shown.length === 0 ? (
-          <p className="text-sm leading-relaxed text-muted">Nenhuma tarefa pendente sem horário.</p>
-        ) : (
-          <div className="divide-y divide-line">
-            {shown.map((t) => (
-              <TaskCheckbox key={t.id} today={today} task={{ id: t.id, title: t.title, dueDate: t.dueDate, dueTime: t.dueTime, priority: t.priority, category: t.category, repeat: t.repeat, completed: false, createdBy: t.createdBy }} />
-            ))}
-          </div>
-        )}
-        <LinkButton href="/agenda/tarefas" variant="ghost" size="sm" className="-ml-2 mt-2">
+    <RoutineCard icon={<Lucide icon={CheckSquare} />} lead={tasks.length > 0 ? tasks.length : undefined} name={tasks.length === 0 ? "Tarefas em dia" : late > 0 ? `Tarefas (${plural(late, "atrasada", "atrasadas")})` : "Tarefas sem horário"}>
+      {shown.length === 0 ? (
+        <>
+          <BodyTitle>Tudo em dia</BodyTitle>
+          <BodyLine>Nenhuma tarefa pendente sem horário.</BodyLine>
+        </>
+      ) : (
+        <div className="divide-y divide-line">
+          {shown.map((t) => (
+            <TaskCheckbox key={t.id} today={today} task={{ id: t.id, title: t.title, dueDate: t.dueDate, dueTime: t.dueTime, priority: t.priority, category: t.category, repeat: t.repeat, completed: false, createdBy: t.createdBy }} />
+          ))}
+        </div>
+      )}
+      <BodyActions>
+        <SheetButton title="Nova tarefa" label="Nova tarefa" size="card">
+          <TaskForm defaults={{ dueDate: today }} />
+        </SheetButton>
+        <LinkButton href="/agenda/tarefas" variant="link" size="card-link">
           {tasks.length > shown.length ? `Ver as ${tasks.length}` : "Todas as tarefas"}
         </LinkButton>
-      </RoutineCard>
-    </div>
+      </BodyActions>
+    </RoutineCard>
   );
 }

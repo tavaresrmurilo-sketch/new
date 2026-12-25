@@ -257,13 +257,13 @@ export function OnboardingWizard({
                   aria-current={i === step ? "step" : undefined}
                   className="flex h-11 w-full items-center rounded-lg"
                 >
-                  <span className={cn("h-1 w-full rounded-full transition-colors duration-500", i <= step ? "bg-accent" : i <= reached ? "bg-accent/35" : "bg-surface-3")} />
+                  <span className={cn("h-1.5 w-full rounded-full transition-colors duration-500", i <= step ? "bg-accent" : i <= reached ? "bg-accent/40" : "bg-surface-4")} />
                 </button>
               </li>
             ))}
           </ol>
           <div className="flex min-h-11 items-center justify-between gap-3">
-            <p className="label-caps">
+            <p className="eyebrow">
               Etapa {step + 1} de {STEPS.length} · {STEPS[step]}
             </p>
             {step === 0 || !canSave ? (
@@ -418,11 +418,11 @@ export function OnboardingWizard({
                     label={
                       <>
                         Li e aceito os{" "}
-                        <Link href="/termos" target="_blank" className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
+                        <Link href="/termos" target="_blank" className="font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
                           Termos de Uso
                         </Link>{" "}
                         e a{" "}
-                        <Link href="/privacidade" target="_blank" className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
+                        <Link href="/privacidade" target="_blank" className="font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
                           Política de Privacidade
                         </Link>
                         .

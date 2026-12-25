@@ -591,13 +591,13 @@ export function CopiesFlow({
         )}
       </div>
 
-      <ol className="-mx-5 -mb-5 divide-y divide-line overflow-hidden rounded-b-[var(--radius-card)] border-t border-line">
+      <ol className="-mx-4 -mb-4 divide-y divide-line overflow-hidden rounded-b-[var(--radius-card)] border-t border-line">
         {steps.map((s, i) => {
           const expanded = open === s.id;
           return (
             <li key={s.id} id={s.id} className="scroll-mt-28" data-step={s.id} data-done={s.done ? "sim" : "nao"}>
               <h3>
-                <button type="button" aria-expanded={expanded} aria-controls={`${s.id}-conteudo`} onClick={() => setOpen(expanded ? null : s.id)} className="flex w-full items-start gap-3 px-5 py-3.5 text-left transition-colors hover:bg-surface-2">
+                <button type="button" aria-expanded={expanded} aria-controls={`${s.id}-conteudo`} onClick={() => setOpen(expanded ? null : s.id)} className="flex w-full items-start gap-3 px-4 py-3.5 text-left transition-colors hover:bg-surface-2">
                   <span className={cn("num mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full border text-sm font-bold", s.done ? "border-ok bg-ok text-bg" : "border-line-strong text-muted")}>
                     {s.done ? <Check className="size-4" strokeWidth={3} aria-hidden /> : i + 1}
                   </span>
@@ -613,7 +613,7 @@ export function CopiesFlow({
                 </button>
               </h3>
               {/* Escondido, e não removido: arquivo pronto e texto digitado não se perdem ao abrir outra etapa. */}
-              <div id={`${s.id}-conteudo`} hidden={!expanded} className="px-5 pb-6 pt-1">
+              <div id={`${s.id}-conteudo`} hidden={!expanded} className="px-4 pb-6 pt-1">
                 {content[s.id]}
               </div>
             </li>

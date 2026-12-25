@@ -1,4 +1,4 @@
-import { AlertTriangle, BedDouble, Bell, Droplet, Dumbbell, HeartPulse, Moon, Trash2 } from "lucide-react";
+import { AlertTriangle, BedDouble, Bell, HeartPulse, Moon, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BarSeries } from "@/components/charts/bar-series";
@@ -12,6 +12,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { PageHeader } from "@/components/ui/page-header";
 import { SheetButton } from "@/components/ui/sheet";
+import { DropIcon, DumbbellIcon } from "@/components/ui/symbols";
 import { getContext } from "@/lib/context";
 import { getRestDaysBetween } from "@/lib/data/agenda";
 import { getCheckin, getHydrationByDay, getHydrationLogs, getReadiness, getReadinessSeries, getSleepFor } from "@/lib/data/recovery";
@@ -108,7 +109,7 @@ export default async function RecoveryPage() {
               </div>
             </div>
             <ReadinessBreakdown readiness={readiness} className="mt-5 border-t border-line pt-4" />
-            <p className="mt-3 text-[11px] leading-relaxed text-dim">
+            <p className="mt-3 text-xs leading-relaxed text-dim">
               Nota de 0 a 100 feita só com o que você registrou (sono de hoje e check-in). É um guia para o dia, não um diagnóstico.
             </p>
           </CardBody>
@@ -144,7 +145,7 @@ export default async function RecoveryPage() {
             </SheetButton>
             <p className="mt-4 border-t border-line pt-3 text-xs text-dim">
               Horários planejados: dormir {profile.sleepTime} · acordar {profile.wakeTime}.{" "}
-              <Link href="/ajustes#rotina" className="text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
+              <Link href="/ajustes#rotina" className="text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
                 Ajustar
               </Link>
             </p>
@@ -152,7 +153,7 @@ export default async function RecoveryPage() {
         </Card>
 
         <Card className="lg:col-span-7">
-          <CardHeader label="Hidratação" icon={<Droplet className="size-3.5" />} action={<Link href="/ajustes#notificacoes" className="-my-2 inline-flex min-h-9 items-center gap-1 rounded-xl px-2 text-xs font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright"><Bell className="size-3.5" /> Lembretes</Link>} />
+          <CardHeader label="Hidratação" icon={<DropIcon className="size-3.5" />} action={<Link href="/ajustes#notificacoes" className="-my-2 inline-flex min-h-9 items-center gap-1 rounded-xl px-2 text-xs font-bold text-go underline-offset-4 hover:underline"><Bell className="size-3.5" /> Lembretes</Link>} />
           <CardBody>
             <WaterTracker total={waterTotal} goal={profile.hydrationGoalMl} containers={profile.waterContainers} />
             <div className="mt-4">
@@ -194,7 +195,7 @@ export default async function RecoveryPage() {
                 <li key={d.date} className="flex items-center gap-3 py-2.5">
                   <div className="w-28 shrink-0">
                     <p className="text-sm font-semibold text-fg">{relativeDayLabel(d.date, today)}</p>
-                    <p className="text-[11px] text-dim">{formatDateShort(d.date)}</p>
+                    <p className="text-xs text-dim">{formatDateShort(d.date)}</p>
                   </div>
                   <div className="min-w-0 flex-1">
                     {d.rest ? (
@@ -203,12 +204,12 @@ export default async function RecoveryPage() {
                       </Badge>
                     ) : d.gym ? (
                       <Badge tone="accent">
-                        <Dumbbell className="size-3" /> Treino {profile.gymTime}
+                        <DumbbellIcon className="size-3" /> Treino {profile.gymTime}
                       </Badge>
                     ) : (
                       <span className="text-xs text-dim">Sem academia</span>
                     )}
-                    {d.rest?.notes && <p className="mt-1 truncate text-[11px] text-dim">{d.rest.notes}</p>}
+                    {d.rest?.notes && <p className="mt-1 truncate text-xs text-dim">{d.rest.notes}</p>}
                   </div>
                   {d.rest ? (
                     <ConfirmButton action={removeRestDay.bind(null, d.rest.id)} size="sm" confirmLabel="Remover?" ariaLabel={`Remover descanso de ${formatDateShort(d.date)}`}>

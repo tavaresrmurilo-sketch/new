@@ -1,21 +1,21 @@
 import type { UiPrefs } from "@/lib/db/schema";
 
 /**
- * Partes da tela Hoje. No alto ficam água e alimentação; no meio, a rotina do dia em ordem de
- * horário; embaixo, os cartões de acompanhamento, na ordem que a pessoa quiser. Cada parte pode ser
- * escondida, e a escolha fica em profiles.ui_prefs. Partes novas entram na posição padrão.
+ * Partes da tela Hoje. No alto ficam água e alimentação; no meio, a rotina do dia em ordem de horário, o que
+ * não tem hora e as ações rápidas; embaixo, os cartões de acompanhamento, na ordem que a pessoa quiser. Cada
+ * parte pode ser escondida, e a escolha fica em profiles.ui_prefs. Partes novas entram na posição padrão.
  */
 export type DashboardZone = "topo" | "rotina" | "abaixo";
 
 export const DASHBOARD_CARDS = [
   { id: "agua", zone: "topo", label: "Água", hint: "Meta do dia e registro em um toque" },
-  { id: "refeicao", zone: "topo", label: "Alimentação", hint: "Refeições do dia no alto e na rotina" },
-  { id: "acoes", zone: "rotina", label: "Ações rápidas", hint: "Treino, check-in, tarefa e compromisso" },
+  { id: "refeicao", zone: "topo", label: "Alimentação", hint: "Registro alimentar no alto e a próxima refeição na rotina" },
   { id: "treino", zone: "rotina", label: "Treino", hint: "Ficha do dia ou o próximo dia de treino" },
-  { id: "sono", zone: "rotina", label: "Sono e disposição", hint: "Acordar, dormir, última noite e prontidão" },
+  { id: "sono", zone: "rotina", label: "Sono e disposição", hint: "Última noite, prontidão, acordar e dormir" },
   { id: "agenda", zone: "rotina", label: "Compromissos", hint: "O que está na sua agenda de hoje" },
   { id: "tarefas", zone: "rotina", label: "Tarefas", hint: "Com hora marcada, atrasadas e sem data" },
   { id: "habitos", zone: "rotina", label: "Hábitos", hint: "Os hábitos de hoje, para marcar" },
+  { id: "acoes", zone: "rotina", label: "Ações rápidas", hint: "Treino, check-in, refeição, tarefa, compromisso e assistente" },
   { id: "progresso", zone: "abaixo", label: "Progresso do dia", hint: "Água, hábitos, refeições e treino de hoje" },
   { id: "marco", zone: "abaixo", label: "Marco pessoal", hint: "Contagem regressiva, quando houver um marco definido" },
   { id: "conquistas", zone: "abaixo", label: "Missões e conquistas", hint: "Missões do dia, nível e conquistas recentes" },

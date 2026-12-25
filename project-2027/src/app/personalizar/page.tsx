@@ -29,8 +29,8 @@ export default async function PersonalizePage() {
     db.select({ one }).from(habits).where(eq(habits.userId, user.id)).limit(1),
   ]);
   return (
-    <main className="bg-bg min-h-dvh px-5 pt-[calc(1.25rem+env(safe-area-inset-top))] sm:px-8">
-      <BrandRow id="personalizar" className="mb-5" />
+    <main className="bg-bg min-h-dvh px-5 pt-[calc(22*var(--u)+env(safe-area-inset-top))] sm:px-8">
+      <BrandRow className="u-px-31 -mx-5 mb-5 sm:mx-0 sm:px-0" />
       <div className="mx-auto max-w-xl">
         <OnboardingWizard
           account={{

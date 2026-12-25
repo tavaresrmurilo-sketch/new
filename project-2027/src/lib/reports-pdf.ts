@@ -1,6 +1,6 @@
 import "server-only";
-import { LineCapStyle, PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from "pdf-lib";
-import { BRAND, ECG_BLUE, ECG_BOX, ECG_GREEN, MARK_HALO, MARK_HEART, MARK_PULSE, MARK_STROKE } from "@/lib/brand";
+import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from "pdf-lib";
+import { BRAND, ECG_BLUE, ECG_BOX, ECG_GREEN, ECG_STROKE, MARK_HEART, MARK_PULSE, MARK_STROKE, pulseStroke } from "@/lib/brand";
 import type { PeriodReport } from "@/lib/data/reports";
 import { formatDateShort, formatDuration, weekdayOf, weekdayShort } from "@/lib/dates";
 import { PERIOD, pdfSafe, reportHighlights } from "@/lib/reports";
@@ -20,25 +20,24 @@ const hex = (value: string) => {
   const n = Number.parseInt(value.slice(1), 16);
   return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
 };
-const ACCENT = hex("#0f5bd0");
-const GREEN = hex(BRAND.greenDeep);
-const INK = hex("#0a1f3d");
-const MUTED = hex("#42536b");
-const LINE = hex("#cfdcee");
-const SOFT = hex("#e4effc");
+const ACCENT = hex("#0260fd");
+const GREEN = hex(BRAND.green);
+const INK = hex(BRAND.navy);
+const MUTED = hex("#353c78");
+const LINE = hex("#c2defd");
+const SOFT = hex("#e6f3fe");
 
-/** Alto da primeira página: o coração, o nome e o eletrocardiograma duplo, como nas telas. */
+/** Alto da primeira página: o coração, a divisória, o nome e o eletrocardiograma duplo, como nas telas. */
 function letterhead(page: PDFPage, bold: PDFFont): void {
-  const top = A4.h - 34;
-  const mark = 30 / 64;
-  page.drawSvgPath(MARK_HEART, { x: M - 2, y: top, scale: mark, color: hex(BRAND.blue) });
-  const pulse = { x: M - 2, y: top, scale: mark, borderLineCap: LineCapStyle.Round } as const;
-  page.drawSvgPath(MARK_PULSE, { ...pulse, borderColor: rgb(1, 1, 1), borderWidth: MARK_HALO });
-  page.drawSvgPath(MARK_PULSE, { ...pulse, borderColor: hex(BRAND.green), borderWidth: MARK_STROKE });
-  const name = "PROJECT ";
-  page.drawText(name, { x: M + 36, y: top - 20, size: 15, font: bold, color: INK });
-  page.drawText("2027", { x: M + 36 + bold.widthOfTextAtSize(name, 15), y: top - 20, size: 15, font: bold, color: GREEN });
-  const ecg = { x: A4.w - M - ECG_BOX.width * 0.8, y: top + 2, scale: 0.8, borderWidth: 2, borderLineCap: LineCapStyle.Round } as const;
+  const top = A4.h - 32;
+  const mark = { x: M - 2, y: top, scale: 34 / 64 } as const;
+  page.drawSvgPath(MARK_PULSE, { ...mark, borderColor: hex(BRAND.pulse), borderWidth: pulseStroke(MARK_STROKE) });
+  page.drawSvgPath(MARK_HEART, { ...mark, borderColor: hex(BRAND.blue), borderWidth: MARK_STROKE });
+  page.drawLine({ start: { x: M + 41, y: top - 5 }, end: { x: M + 41, y: top - 26 }, thickness: 0.7, color: LINE });
+  const [name, size, x] = ["PROJECT ", 16.5, M + 51];
+  page.drawText(name, { x, y: top - 20.5, size, font: bold, color: INK });
+  page.drawText("2027", { x: x + bold.widthOfTextAtSize(name, size), y: top - 20.5, size, font: bold, color: GREEN });
+  const ecg = { x: A4.w - M - ECG_BOX.width * 0.4, y: top - 4, scale: 0.4, borderWidth: ECG_STROKE } as const;
   page.drawSvgPath(ECG_BLUE, { ...ecg, borderColor: hex(BRAND.blue) });
   page.drawSvgPath(ECG_GREEN, { ...ecg, borderColor: hex(BRAND.green) });
 }
@@ -88,8 +87,8 @@ function text(ctx: Ctx, value: string, opts: { size?: number; bold?: boolean; co
 function heading(ctx: Ctx, value: string, keep = 40): void {
   ensure(ctx, 32 + keep);
   ctx.y -= 14;
-  ctx.page.drawText(pdfSafe(value.toUpperCase()), { x: M, y: ctx.y - 11, size: 12, font: ctx.bold, color: ACCENT });
-  ctx.y -= 17;
+  ctx.page.drawText(pdfSafe(value), { x: M, y: ctx.y - 12, size: 14, font: ctx.bold, color: INK });
+  ctx.y -= 19;
   ctx.page.drawLine({ start: { x: M, y: ctx.y }, end: { x: A4.w - M, y: ctx.y }, thickness: 0.7, color: LINE });
   ctx.y -= 8;
 }

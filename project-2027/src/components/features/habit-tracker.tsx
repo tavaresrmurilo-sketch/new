@@ -34,8 +34,8 @@ function HabitRow({ habit, days, today }: { habit: HabitLite; days: string[]; to
         aria-pressed={doneToday}
         aria-label={doneToday ? `Desmarcar hoje: ${habit.name}` : `Marcar hoje: ${habit.name}`}
         className={cn(
-          "flex size-10 shrink-0 items-center justify-center rounded-2xl border-2 transition-all active:scale-90",
-          doneToday ? "border-accent bg-accent text-white" : todayTarget ? "border-line-strong text-dim hover:border-accent" : "border-line text-dim",
+          "flex size-10 shrink-0 items-center justify-center rounded-xl border-2 transition-all active:scale-90",
+          doneToday ? "border-go-fill bg-go-fill text-white" : todayTarget ? "border-line-strong text-surface-4 hover:border-leaf hover:text-leaf" : "border-line text-surface-4",
         )}
       >
         <Check key={doneToday ? "feito" : "aberto"} className={cn("size-5", doneToday && "check-pop")} strokeWidth={doneToday ? 3 : 2} />
@@ -64,7 +64,7 @@ function HabitRow({ habit, days, today }: { habit: HabitLite; days: string[]; to
                     d === today && "ring-2 ring-accent/30 ring-offset-1 ring-offset-surface",
                   )}
                 />
-                <span className="text-[9px] font-semibold uppercase text-dim">{weekdayShort(weekdayOf(d)).slice(0, 1)}</span>
+                <span className="text-xs font-semibold text-dim">{weekdayShort(weekdayOf(d)).slice(0, 1)}</span>
               </button>
             );
           })}

@@ -2,8 +2,12 @@
 
 /*
  * PROJECT 2027 — sistema visual
- * Fundo branco, detalhes em azul e verde (o coração e o pulso da marca), dourado só para os pontos.
- * Times New Roman em tudo.
+ * Fundo branco, textos em azul-marinho, contornos azul-claros, ícones azuis, ações em verde e dourado só
+ * para os pontos. Times New Roman em tudo.
+ *
+ * As medidas vêm do desenho de referência, que tem 941 unidades de largura. `--u` é uma dessas unidades na
+ * tela atual: as peças medidas com ela (utilitários `u-*`) mantêm a mesma proporção em qualquer celular e
+ * param de crescer aos 432 pixels.
  */
 
 /*
@@ -46,49 +50,77 @@
   --font-sans: "P27 Times", "Times New Roman", Times, serif;
   --font-display: var(--font-sans);
   --font-mono: var(--font-sans);
+  /* A Times New Roman é pequena para o seu tamanho: os dois menores textos ficam um ponto acima do padrão, como as linhas de apoio da referência. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.125rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.3125rem;
 
   --color-bg: #ffffff;
   --color-surface: #ffffff;
-  --color-surface-2: #f3f8fe;
-  --color-surface-3: #e6effb;
-  --color-surface-4: #d2e0f3;
-  --color-line: rgb(15 70 150 / 0.15);
-  --color-line-strong: rgb(15 70 150 / 0.3);
+  --color-surface-2: #f4f9fe;
+  --color-surface-3: #e6f3fe;
+  --color-surface-4: #cbe3fd;
+  /* Contornos finos: dois pontos da tela nos celulares de três pontos por pixel, um nos outros aparelhos. */
+  --default-border-width: 0.85px;
+  /* Divisórias, contorno dos cartões e contorno de campos e botões brancos. */
+  --color-line: #aed4fd;
+  --color-card-line: #93c5fd;
+  --color-line-strong: #6faefc;
 
-  /* Textos com contraste AA (≥ 4,5:1) sobre o fundo e todas as superfícies. */
-  --color-fg: #0a1f3d;
-  --color-muted: #42536b;
-  --color-dim: #52637a;
+  /* Textos sempre em azul-marinho, sem cinza (contraste AA, ≥ 4,5:1, sobre todas as superfícies). */
+  --color-fg: #020245;
+  --color-muted: #0b0d52;
+  --color-dim: #353c78;
 
-  /* Azul da marca. Texto branco sobre ele: 6,1:1. `bright` é o azul para textos e links. */
-  --color-accent: #0f5bd0;
-  --color-accent-bright: #0b4bb0;
-  --color-accent-deep: #083a8a;
-  --color-accent-soft: rgb(15 91 208 / 0.09);
-  --color-accent-line: rgb(15 91 208 / 0.32);
-  /* Verde do pulso, para traços e preenchimentos. Para texto, use `ok`. */
-  --color-leaf: #12a150;
-  --color-leaf-soft: rgb(18 161 80 / 0.1);
-  --color-leaf-line: rgb(18 161 80 / 0.34);
-  --color-cyan: #1583a8;
+  /* Azul dos ícones e das barras. Texto branco sobre ele: 5,1:1. `bright` é o azul da marca: item ativo. */
+  --color-accent: #0260fd;
+  --color-accent-bright: #0202fd;
+  --color-accent-deep: #020245;
+  --color-accent-soft: #e6f3fe;
+  --color-accent-line: #1a66fd;
+  /* Verde: links e botões. `go` é para textos; `go-fill`, para botões de letra grande; `go-solid`, de letra comum. */
+  --color-go: #027f02;
+  --color-go-fill: #029d0d;
+  --color-go-solid: #028507;
+  /* Verde dos traços (setas, contornos). */
+  --color-leaf: #03a502;
+  --color-leaf-soft: #e9fbeb;
+  --color-leaf-line: #a6ecc4;
+  --color-cyan: #0b7fa6;
+  /* Ícones da barra de navegação que não estão ativos. */
+  --color-nav: #01267b;
 
-  --color-ok: #0a7238;
-  --color-ok-soft: rgb(18 161 80 / 0.13);
+  /* Fundo dos ícones: água, rotina e alimentação. */
+  --color-tile-water: #cee5fd;
+  --color-tile: #d9ebfd;
+  --color-tile-green: #dffae2;
+  /* Ícone de compromisso, num azul mais fechado do que os outros. */
+  --color-tile-ink: #043993;
+
+  --color-ok: #027a02;
+  --color-ok-soft: #dffae2;
   --color-warn: #8a4b00;
-  --color-warn-soft: rgb(224 150 20 / 0.15);
-  --color-warn-line: rgb(199 119 0 / 0.42);
+  --color-warn-soft: #fff1d6;
+  --color-warn-line: #e6b265;
   --color-danger: #b3201b;
-  --color-danger-soft: rgb(217 45 32 / 0.08);
-  --color-danger-line: rgb(217 45 32 / 0.34);
+  --color-danger-soft: #fdecec;
+  --color-danger-line: #efaaa8;
 
   /* Dourado: pontos, ranking e conquistas. */
-  --color-gold: #7d5200;
-  --color-gold-soft: rgb(224 165 38 / 0.14);
-  --color-gold-line: rgb(190 130 10 / 0.42);
-  --color-silver: #52637a;
+  --color-gold: #7a5200;
+  --color-gold-soft: #fdf4dc;
+  --color-gold-line: #e3bb55;
+  --color-silver: #4d5687;
   --color-bronze: #85491f;
 
-  --radius-card: 1.25rem;
+  /* Cantos pouco arredondados, como os cartões e o botão da referência. */
+  --radius-md: 0.3125rem;
+  --radius-lg: 0.375rem;
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.5rem;
+  --radius-3xl: 0.625rem;
+  --radius-card: 0.5625rem;
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 
@@ -110,149 +142,197 @@
 @layer base {
   /* Gráficos: azul, verde e dourado, validados (luminosidade, daltonismo e contraste) em cada tema. */
   :root {
-    --chart-1: #1b66d9;
-    --chart-2: #159a4f;
-    --chart-3: #8a5a00;
-    --chart-off: #bccbdf;
-    --chart-grid: #e6eef8;
-    --chart-axis: #bccbdf;
-    --chart-band: rgb(27 102 217 / 0.1);
-    /* Pulso do coração e contorno que o separa do azul. */
-    --mark-pulse: #16a34a;
-    /* Contorno do pulso no símbolo dourado: a cor do fundo dourado-claro, sem transparência. */
-    --mark-gold-halo: #fbf3e0;
+    --u: calc(min(100vw, 27rem) / 941);
+    /* Margem lateral das telas e altura da barra de navegação do celular. */
+    --page-x: calc(25 * var(--u));
+    --nav-h: max(48px, calc(128 * var(--u)));
+    --chart-1: #0260fd;
+    --chart-2: #029d0d;
+    --chart-3: #865400;
+    --chart-off: #a9c6ea;
+    --chart-grid: #e1effd;
+    --chart-axis: #a9d0fd;
+    --chart-band: rgb(2 96 253 / 0.1);
+    /* A marca: contorno do coração (e traço de cima do eletrocardiograma), pulso, traço de baixo e dourado. */
+    --mark-heart: #0202fd;
+    --mark-pulse: #04b003;
+    --mark-line: #039f03;
+    --mark-year: #049903;
+    --mark-gold: #d59f0f;
+    /* Barra de progresso e cartão aberto. */
+    --bar-from: #0178fd;
+    --bar-to: #0164fd;
+    --card-open: linear-gradient(100deg, #ffffff 12%, #f4fafe 55%, #f0f7fe 100%);
     /* Cor que a pessoa escolhe para cada ficha de treino. */
-    --plan-blue: #1b66d9;
-    --plan-cyan: #1583a8;
-    --plan-green: #159a4f;
+    --plan-blue: #0260fd;
+    --plan-cyan: #0b7fa6;
+    --plan-green: #029d0d;
     --plan-amber: #b87a00;
-    --plan-violet: #6f5fd3;
+    --plan-violet: #6a55d8;
     --plan-rose: #cf3f66;
     /* Calendário de constância: um tom de azul, do mais claro ao mais forte. */
-    --heat-1: #cfe0f8;
-    --heat-2: #96bbf0;
-    --heat-3: #4d88e0;
-    --heat-4: #0b4bb0;
-    --shadow-float: 0 18px 44px -20px rgb(10 40 90 / 0.45), 0 2px 8px rgb(10 40 90 / 0.08);
-    --shadow-card: 0 1px 2px rgb(15 60 130 / 0.05), 0 10px 28px -22px rgb(15 60 130 / 0.45);
+    --heat-1: #cee5fd;
+    --heat-2: #8cc0fd;
+    --heat-3: #2f86fd;
+    --heat-4: #0202c4;
+    --shadow-float: 0 18px 44px -20px rgb(2 2 69 / 0.4), 0 2px 8px rgb(2 2 69 / 0.08);
   }
   :root[data-theme="escuro"] {
     color-scheme: dark;
-    --chart-1: #4b8df5;
-    --chart-2: #1f8f52;
+    --chart-1: #4b8bff;
+    --chart-2: #178a3c;
     --chart-3: #c9921f;
-    --chart-off: #3a5378;
-    --chart-grid: #1a2c4a;
-    --chart-axis: #35507a;
-    --chart-band: rgb(75 141 245 / 0.14);
-    --mark-pulse: #22c55e;
-    --mark-gold-halo: #282b2a;
-    --plan-blue: #4b8df5;
+    --chart-off: #3a4a86;
+    --chart-grid: #18205a;
+    --chart-axis: #34488c;
+    --chart-band: rgb(75 139 255 / 0.14);
+    --mark-heart: #5b7cff;
+    --mark-pulse: #2fd13a;
+    --mark-line: #27bd32;
+    --mark-year: #4fdc5f;
+    --mark-gold: #e9b93a;
+    --bar-from: #3f95ff;
+    --bar-to: #2f7bff;
+    --card-open: linear-gradient(100deg, #090c30 12%, #0c113b 55%, #101647 100%);
+    --plan-blue: #4b8bff;
     --plan-cyan: #45b4da;
-    --plan-green: #35b56c;
+    --plan-green: #35b550;
     --plan-amber: #e0a63a;
     --plan-violet: #9a8cf0;
     --plan-rose: #f0708f;
-    --heat-1: #1c3a6b;
-    --heat-2: #2a5cab;
-    --heat-3: #4b8df5;
+    --heat-1: #1b2f78;
+    --heat-2: #2a55c0;
+    --heat-3: #4b8bff;
     --heat-4: #a9cbff;
     --shadow-float: 0 20px 60px -20px rgb(0 0 0 / 0.85);
-    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35);
-    --color-bg: #071224;
-    --color-surface: #0c1a30;
-    --color-surface-2: #12233f;
-    --color-surface-3: #1a2e4f;
-    --color-surface-4: #243b61;
-    --color-line: rgb(148 184 240 / 0.15);
-    --color-line-strong: rgb(148 184 240 / 0.28);
-    --color-fg: #f2f6fc;
-    --color-muted: #a9b8ce;
-    --color-dim: #98a9c2;
-    --color-accent: #1f66d9;
-    --color-accent-bright: #8dbbff;
-    --color-accent-deep: #1750ad;
-    --color-accent-soft: rgb(75 141 245 / 0.18);
-    --color-accent-line: rgb(110 165 250 / 0.42);
-    --color-leaf: #2fc873;
-    --color-leaf-soft: rgb(47 200 115 / 0.15);
-    --color-leaf-line: rgb(47 200 115 / 0.38);
+    --color-bg: #04051f;
+    --color-surface: #090c30;
+    --color-surface-2: #0f1442;
+    --color-surface-3: #161d55;
+    --color-surface-4: #212b70;
+    --color-line: #1e2a66;
+    --color-card-line: #2a3d86;
+    --color-line-strong: #4061b8;
+    --color-fg: #f4f7ff;
+    --color-muted: #d3dbf5;
+    --color-dim: #a9b4dc;
+    --color-accent: #1c64f2;
+    --color-accent-bright: #86b4ff;
+    --color-accent-deep: #04051f;
+    --color-accent-soft: #14235f;
+    --color-accent-line: #3d66c9;
+    --color-go: #4fdc5f;
+    --color-go-fill: #0a8a14;
+    --color-go-solid: #0a7f13;
+    --color-leaf: #2fd13a;
+    --color-leaf-soft: #0c2c2a;
+    --color-leaf-line: #1f7a3c;
     --color-cyan: #5cc4ea;
-    --color-ok: #4fd888;
-    --color-ok-soft: rgb(52 210 123 / 0.16);
+    --color-nav: #b9c8f7;
+    --color-tile-water: #10296a;
+    --color-tile: #14235f;
+    --color-tile-green: #0c3a24;
+    --color-tile-ink: #a9c6ff;
+    --color-ok: #4fdc5f;
+    --color-ok-soft: #0c3a24;
     --color-warn: #ffbe4d;
-    --color-warn-soft: rgb(255 178 36 / 0.15);
-    --color-warn-line: rgb(255 178 36 / 0.42);
-    --color-danger: #ff8a85;
-    --color-danger-soft: rgb(255 90 95 / 0.16);
-    --color-danger-line: rgb(255 90 95 / 0.42);
+    --color-warn-soft: #382a10;
+    --color-warn-line: #8a6318;
+    --color-danger: #ff9a96;
+    --color-danger-soft: #3b1426;
+    --color-danger-line: #93404a;
     --color-gold: #f2c14e;
-    --color-gold-soft: rgb(242 193 78 / 0.14);
-    --color-gold-line: rgb(242 193 78 / 0.42);
-    --color-silver: #c8d0da;
+    --color-gold-soft: #33290f;
+    --color-gold-line: #8a6a1c;
+    --color-silver: #c8d0ea;
     --color-bronze: #e0a273;
   }
   @media (prefers-color-scheme: dark) {
     :root[data-theme="auto"] {
       color-scheme: dark;
-      --chart-1: #4b8df5;
-      --chart-2: #1f8f52;
+      --chart-1: #4b8bff;
+      --chart-2: #178a3c;
       --chart-3: #c9921f;
-      --chart-off: #3a5378;
-      --chart-grid: #1a2c4a;
-      --chart-axis: #35507a;
-      --chart-band: rgb(75 141 245 / 0.14);
-      --mark-pulse: #22c55e;
-      --mark-gold-halo: #282b2a;
-      --plan-blue: #4b8df5;
+      --chart-off: #3a4a86;
+      --chart-grid: #18205a;
+      --chart-axis: #34488c;
+      --chart-band: rgb(75 139 255 / 0.14);
+      --mark-heart: #5b7cff;
+      --mark-pulse: #2fd13a;
+      --mark-line: #27bd32;
+      --mark-year: #4fdc5f;
+      --mark-gold: #e9b93a;
+      --bar-from: #3f95ff;
+      --bar-to: #2f7bff;
+      --card-open: linear-gradient(100deg, #090c30 12%, #0c113b 55%, #101647 100%);
+      --plan-blue: #4b8bff;
       --plan-cyan: #45b4da;
-      --plan-green: #35b56c;
+      --plan-green: #35b550;
       --plan-amber: #e0a63a;
       --plan-violet: #9a8cf0;
       --plan-rose: #f0708f;
-      --heat-1: #1c3a6b;
-      --heat-2: #2a5cab;
-      --heat-3: #4b8df5;
+      --heat-1: #1b2f78;
+      --heat-2: #2a55c0;
+      --heat-3: #4b8bff;
       --heat-4: #a9cbff;
       --shadow-float: 0 20px 60px -20px rgb(0 0 0 / 0.85);
-      --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35);
-      --color-bg: #071224;
-      --color-surface: #0c1a30;
-      --color-surface-2: #12233f;
-      --color-surface-3: #1a2e4f;
-      --color-surface-4: #243b61;
-      --color-line: rgb(148 184 240 / 0.15);
-      --color-line-strong: rgb(148 184 240 / 0.28);
-      --color-fg: #f2f6fc;
-      --color-muted: #a9b8ce;
-      --color-dim: #98a9c2;
-      --color-accent: #1f66d9;
-      --color-accent-bright: #8dbbff;
-      --color-accent-deep: #1750ad;
-      --color-accent-soft: rgb(75 141 245 / 0.18);
-      --color-accent-line: rgb(110 165 250 / 0.42);
-      --color-leaf: #2fc873;
-      --color-leaf-soft: rgb(47 200 115 / 0.15);
-      --color-leaf-line: rgb(47 200 115 / 0.38);
+      --color-bg: #04051f;
+      --color-surface: #090c30;
+      --color-surface-2: #0f1442;
+      --color-surface-3: #161d55;
+      --color-surface-4: #212b70;
+      --color-line: #1e2a66;
+      --color-card-line: #2a3d86;
+      --color-line-strong: #4061b8;
+      --color-fg: #f4f7ff;
+      --color-muted: #d3dbf5;
+      --color-dim: #a9b4dc;
+      --color-accent: #1c64f2;
+      --color-accent-bright: #86b4ff;
+      --color-accent-deep: #04051f;
+      --color-accent-soft: #14235f;
+      --color-accent-line: #3d66c9;
+      --color-go: #4fdc5f;
+      --color-go-fill: #0a8a14;
+      --color-go-solid: #0a7f13;
+      --color-leaf: #2fd13a;
+      --color-leaf-soft: #0c2c2a;
+      --color-leaf-line: #1f7a3c;
       --color-cyan: #5cc4ea;
-      --color-ok: #4fd888;
-      --color-ok-soft: rgb(52 210 123 / 0.16);
+      --color-nav: #b9c8f7;
+      --color-tile-water: #10296a;
+      --color-tile: #14235f;
+      --color-tile-green: #0c3a24;
+      --color-tile-ink: #a9c6ff;
+      --color-ok: #4fdc5f;
+      --color-ok-soft: #0c3a24;
       --color-warn: #ffbe4d;
-      --color-warn-soft: rgb(255 178 36 / 0.15);
-      --color-warn-line: rgb(255 178 36 / 0.42);
-      --color-danger: #ff8a85;
-      --color-danger-soft: rgb(255 90 95 / 0.16);
-      --color-danger-line: rgb(255 90 95 / 0.42);
+      --color-warn-soft: #382a10;
+      --color-warn-line: #8a6318;
+      --color-danger: #ff9a96;
+      --color-danger-soft: #3b1426;
+      --color-danger-line: #93404a;
       --color-gold: #f2c14e;
-      --color-gold-soft: rgb(242 193 78 / 0.14);
-      --color-gold-line: rgb(242 193 78 / 0.42);
-      --color-silver: #c8d0da;
+      --color-gold-soft: #33290f;
+      --color-gold-line: #8a6a1c;
+      --color-silver: #c8d0ea;
       --color-bronze: #e0a273;
     }
   }
 }
 
 @layer base {
+  @media (min-width: 640px) {
+    :root {
+      --page-x: 1.5rem;
+    }
+  }
+  @media (min-width: 1024px) {
+    :root {
+      --page-x: 2.5rem;
+    }
+  }
+
   html {
     color-scheme: light;
     background: var(--color-bg);
@@ -321,14 +401,85 @@
   }
 }
 
-/* Rótulo de seção: versaletes azuis. */
-@utility label-caps {
-  font-size: 0.6875rem;
-  line-height: 1rem;
+/* Medidas na unidade do desenho de referência (ver o começo do arquivo). As letras nunca ficam abaixo de 12 px. */
+@utility u-text-* {
+  font-size: max(12px, calc(--value(number) * var(--u)));
+  font-size-adjust: none;
+}
+@utility u-leading-* {
+  line-height: calc(--value(number) * var(--u));
+}
+@utility u-w-* {
+  width: calc(--value(number) * var(--u));
+}
+@utility u-h-* {
+  height: calc(--value(number) * var(--u));
+}
+@utility u-min-h-* {
+  min-height: calc(--value(number) * var(--u));
+}
+@utility u-min-w-* {
+  min-width: calc(--value(number) * var(--u));
+}
+@utility u-size-* {
+  width: calc(--value(number) * var(--u));
+  height: calc(--value(number) * var(--u));
+}
+@utility u-px-* {
+  padding-inline: calc(--value(number) * var(--u));
+}
+@utility u-pl-* {
+  padding-left: calc(--value(number) * var(--u));
+}
+@utility u-pr-* {
+  padding-right: calc(--value(number) * var(--u));
+}
+@utility u-py-* {
+  padding-block: calc(--value(number) * var(--u));
+}
+@utility u-pt-* {
+  padding-top: calc(--value(number) * var(--u));
+}
+@utility u-pb-* {
+  padding-bottom: calc(--value(number) * var(--u));
+}
+@utility u-mx-* {
+  margin-inline: calc(--value(number) * var(--u));
+}
+@utility u-ml-* {
+  margin-left: calc(--value(number) * var(--u));
+}
+@utility u-mr-* {
+  margin-right: calc(--value(number) * var(--u));
+}
+@utility u-mt-* {
+  margin-top: calc(--value(number) * var(--u));
+}
+@utility u-mb-* {
+  margin-bottom: calc(--value(number) * var(--u));
+}
+@utility u-gap-* {
+  gap: calc(--value(number) * var(--u));
+}
+@utility u-rounded-* {
+  border-radius: calc(--value(number) * var(--u));
+}
+
+/* Linha de apoio junto de um título: letra regular, no mesmo azul-marinho. */
+@utility eyebrow {
+  font-size: 1rem;
+  line-height: 1.375rem;
+  font-size-adjust: none;
+  color: var(--color-fg);
+}
+
+/* Título pequeno de um grupo dentro de um cartão ou de uma lista. */
+@utility group-title {
+  font-size: 1.0625rem;
+  line-height: 1.375rem;
   font-weight: 700;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--color-accent-bright);
+  font-size-adjust: none;
+  color: var(--color-fg);
 }
 
 /* Números e títulos: algarismos da mesma largura, no tamanho nominal. */
@@ -341,14 +492,107 @@
 @utility title {
   font-weight: 700;
   font-size-adjust: none;
-  letter-spacing: -0.012em;
   text-wrap: balance;
   color: var(--color-fg);
 }
 
-/* Preenchimento azul dos botões principais. */
-@utility bg-brand {
-  background-image: linear-gradient(135deg, #1a6ae6 0%, #0c50be 100%);
+/* Barra de progresso: o trilho e, dentro dele, a parte preenchida (`bar-fill`), no azul da referência. */
+@utility bar-track {
+  overflow: hidden;
+  height: 9px;
+  border-radius: 9999px;
+  background-color: var(--color-surface-4);
+}
+@utility bar-fill {
+  height: 100%;
+  border-radius: 9999px;
+  background-color: var(--color-accent);
+  background-image: linear-gradient(90deg, var(--bar-from), var(--bar-to));
+}
+
+/* Caixa de marcar nativa, com o desenho do app: contorno azul e, marcada, verde com o sinal branco. */
+@utility tick {
+  appearance: none;
+  flex-shrink: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+  border: 1.5px solid var(--color-line-strong);
+  border-radius: 0.375rem;
+  background: var(--color-surface) center / 1.125rem no-repeat;
+  cursor: pointer;
+  transition: border-color 150ms, background-color 150ms;
+  &:checked {
+    border-color: var(--color-go-fill);
+    background-color: var(--color-go-fill);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+  }
+  &:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  @media (forced-colors: active) {
+    appearance: auto;
+  }
+}
+
+/* Chave de ligar: desligada, só o contorno azul; ligada (`switch-on`), cheia de verde. */
+@utility switch-track {
+  position: relative;
+  display: inline-block;
+  width: 3rem;
+  height: 1.75rem;
+  border: 1.5px solid var(--color-line-strong);
+  border-radius: 9999px;
+  background-color: var(--color-surface);
+  transition: border-color 200ms, background-color 200ms;
+  &::after {
+    content: "";
+    position: absolute;
+    left: 0.25rem;
+    top: 50%;
+    width: 1.125rem;
+    height: 1.125rem;
+    border-radius: 9999px;
+    background-color: var(--color-line-strong);
+    transform: translateY(-50%);
+    transition: transform 200ms, background-color 200ms;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &,
+    &::after {
+      transition: none;
+    }
+  }
+}
+@utility switch-on {
+  border-color: var(--color-go-fill);
+  background-color: var(--color-go-fill);
+  &::after {
+    background-color: #fff;
+    transform: translate(1.25rem, -50%);
+  }
+}
+
+/* Cartão aberto: do branco a um azul quase imperceptível. */
+@utility card-open {
+  background-image: var(--card-open);
+}
+
+/*
+ * Área de toque maior do que o desenho (44 px, a medida confortável para o dedo): cresce em volta da peça sem
+ * mudar o lugar dela. A peça precisa ser `relative`.
+ */
+@utility tap-area {
+  &::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
 }
 
 @utility hairline {
@@ -396,11 +640,6 @@
   border-radius: 0.75rem;
 }
 
-/* Cartões: brancos, com contorno azul-claro e uma sombra quase imperceptível. */
-@utility card-sheen {
-  box-shadow: var(--shadow-card);
-}
-
 /* Sombra do que flutua sobre a tela (cronômetro, barra de confirmação, campo de conversa). */
 @utility shadow-float {
   box-shadow: var(--shadow-float);
@@ -411,9 +650,9 @@
   background-image: linear-gradient(130deg, var(--color-accent-soft), var(--color-leaf-soft));
 }
 
-/* Destaque da marca em textos (ex.: "2027" no logotipo). */
+/* O verde do "2027" no logotipo e nos títulos grandes. */
 @utility text-brand {
-  color: var(--color-ok);
+  color: var(--mark-year);
 }
 
 /*
@@ -646,16 +885,15 @@
 /* Moldura de celular para as telas reais do app. */
 .phone-frame {
   position: relative;
+  border: 1.5px solid #93c5fd;
   border-radius: 46px;
-  padding: 10px;
-  background: linear-gradient(160deg, #24406e, #0a1f3d 55%, #14305a);
-  box-shadow:
-    0 0 0 1px rgb(255 255 255 / 0.14) inset,
-    0 50px 110px -50px rgb(15 91 208 / 0.5),
-    0 26px 50px -32px rgb(10 31 61 / 0.55);
+  padding: 9px;
+  background: #fff;
+  box-shadow: 0 30px 70px -44px rgb(2 2 69 / 0.45);
 }
 .phone-frame > .phone-screen {
   overflow: hidden;
-  border-radius: 37px;
+  border: 1px solid #93c5fd;
+  border-radius: 36px;
   background: #fff;
 }

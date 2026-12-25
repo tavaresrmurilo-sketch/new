@@ -71,21 +71,21 @@ export function FinishSheet({
             <span>
               Duração: <span className="num font-semibold text-fg">≈ {elapsedMin} min</span>, calculada pelo horário das séries
             </span>
-            <button type="button" onClick={() => setEditDuration(true)} className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2">
+            <button type="button" onClick={() => setEditDuration(true)} className="font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
               Corrigir
             </button>
           </p>
         )}
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded-2xl border border-line bg-surface-2 px-4 py-3">
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-dim">Séries feitas</p>
+            <p className="text-xs font-semibold text-dim">Séries feitas</p>
             <p className="num text-2xl font-bold text-fg">
               {completed}
               <span className="text-base text-dim">/{total}</span>
             </p>
           </div>
           <div className="rounded-2xl border border-line bg-surface-2 px-4 py-3">
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.07em] text-dim">Volume</p>
+            <p className="text-xs font-semibold text-dim">Volume</p>
             <p className="num text-2xl font-bold text-fg">{volume > 0 ? `${Math.round(volume).toLocaleString("pt-BR")} kg` : "—"}</p>
           </div>
         </div>
@@ -116,7 +116,7 @@ export function FinishSheet({
               {loadChanges.map((c) => (
                 <li key={c.exerciseId}>
                   <label className="flex min-h-10 cursor-pointer items-start gap-3 text-sm">
-                    <input type="checkbox" name="atualizarFicha" value={c.exerciseId} className="mt-1 size-4 accent-[var(--color-accent)]" />
+                    <input type="checkbox" name="atualizarFicha" value={c.exerciseId} className="tick" />
                     <span>
                       <span className="block font-medium text-fg">{c.name}</span>
                       <span className="block text-xs text-muted">
@@ -134,7 +134,7 @@ export function FinishSheet({
         </Field>
         {/* Sempre à vista: numa tela pequena, salvar não depende de rolar o painel até o fim. O valor
             negativo desconta o espaço que o painel deixa embaixo (o "sticky" para antes dele). */}
-        <div className="sticky -bottom-[calc(1.5rem+env(safe-area-inset-bottom))] -mx-6 -mb-[calc(1.5rem+env(safe-area-inset-bottom))] space-y-2 border-t border-line bg-surface px-6 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3">
+        <div className="sticky -bottom-[calc(1.5rem+env(safe-area-inset-bottom))] -mx-5 -mb-[calc(1.5rem+env(safe-area-inset-bottom))] space-y-2 border-t border-line bg-surface px-6 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3">
           {completed === 0 ? (
             <p className="rounded-xl bg-warn-soft px-3 py-2 text-[13px] text-warn">Nenhuma série marcada como feita. Marque as séries ou descarte o treino.</p>
           ) : (

@@ -34,11 +34,11 @@ function NutrientPreview({ per100, grams, label }: { per100: Nutrients; grams: n
   const scaled = scaleNutrients(per100, grams);
   return (
     <div className="rounded-2xl border border-line bg-surface-2 px-4 py-3">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.07em] text-dim">{label}</p>
+      <p className="text-xs font-semibold text-dim">{label}</p>
       <dl className="mt-2 grid grid-cols-4 gap-2 text-center">
         {PREVIEW.map((k) => (
           <div key={k}>
-            <dt className="text-[10.5px] text-dim">{NUTRIENT_INFO[k].label}</dt>
+            <dt className="text-xs text-dim">{NUTRIENT_INFO[k].label}</dt>
             <dd className="num text-[15px] font-semibold text-fg">{scaled[k] === null ? "—" : `≈ ${formatNutrient(k, scaled[k])}`}</dd>
           </div>
         ))}
@@ -152,7 +152,7 @@ function SearchTab({ date, slot, minor }: { date: string; slot: MealSlot; minor:
             <p className="text-[15px] font-semibold text-fg">{food.name}</p>
             <p className="text-xs text-muted">{food.category}</p>
           </div>
-          <button type="button" onClick={() => setFood(null)} className="shrink-0 text-[13px] font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
+          <button type="button" onClick={() => setFood(null)} className="shrink-0 text-[13px] font-bold text-go underline-offset-4 hover:underline">
             Trocar
           </button>
         </div>
@@ -181,7 +181,7 @@ function SearchTab({ date, slot, minor }: { date: string; slot: MealSlot; minor:
         <SubmitButton size="lg" className="w-full">
           Adicionar ao diário
         </SubmitButton>
-        <p className="text-[11px] leading-relaxed text-dim">
+        <p className="text-xs leading-relaxed text-dim">
           {TACO_CITATION}, por 100 g{food.measures.length ? `; ${POF_CITATION}` : ""}. Valores de tabela, não medição do seu prato.
         </p>
       </ActionForm>
@@ -199,7 +199,7 @@ function SearchTab({ date, slot, minor }: { date: string; slot: MealSlot; minor:
           placeholder="Ex.: arroz cozido, banana, frango grelhado"
           aria-label="Buscar alimento"
           autoFocus
-          className="h-12 w-full rounded-2xl border border-line bg-surface-2 pl-11 pr-10 text-base text-fg placeholder:text-dim focus:border-accent focus:outline-none"
+          className="h-12 w-full rounded-xl border border-line-strong bg-surface pl-11 pr-10 text-base text-fg placeholder:text-dim focus:border-accent focus:outline-2 focus:-outline-offset-1 focus:outline-accent-line"
         />
         {pending && <Loader2 className="absolute right-4 top-1/2 size-4 -translate-y-1/2 animate-spin text-dim" aria-label="Buscando" />}
       </div>
@@ -283,7 +283,7 @@ function BarcodeTab({ date, slot }: { date: string; slot: MealSlot }) {
               <p className="text-[15px] font-semibold text-fg">{product.name}</p>
               <p className="text-xs text-muted">{[product.brand, product.quantity, product.barcode].filter(Boolean).join(" · ")}</p>
             </div>
-            <button type="button" onClick={() => setProduct(null)} className="shrink-0 text-[13px] font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
+            <button type="button" onClick={() => setProduct(null)} className="shrink-0 text-[13px] font-bold text-go underline-offset-4 hover:underline">
               Outro
             </button>
           </div>
@@ -294,7 +294,7 @@ function BarcodeTab({ date, slot }: { date: string; slot: MealSlot }) {
           <SubmitButton size="lg" className="w-full">
             Adicionar ao diário
           </SubmitButton>
-          <p className="text-[11px] leading-relaxed text-dim">{OFF_CITATION}: informações do rótulo enviadas por colaboradores; confira na embalagem.</p>
+          <p className="text-xs leading-relaxed text-dim">{OFF_CITATION}: informações do rótulo enviadas por colaboradores; confira na embalagem.</p>
         </ActionForm>
       )}
     </div>
@@ -368,7 +368,7 @@ function PhotoTab({ date, slot, blocked, minor }: { date: string; slot: MealSlot
               <li key={`${item.name}-${i}`} className="flex items-center gap-2 px-3 py-2.5">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[14px] font-medium text-fg">{item.tacoName ?? item.name}</p>
-                  <p className="truncate text-[11px] text-dim">
+                  <p className="truncate text-xs text-dim">
                     {item.tacoName ? `Reconhecido como “${item.name}”` : "Sem correspondência na TACO: fica sem valores"} · confiança {item.confidence}
                   </p>
                 </div>
@@ -392,7 +392,7 @@ function PhotoTab({ date, slot, blocked, minor }: { date: string; slot: MealSlot
           <button type="button" onClick={save} disabled={pending || items.some((i) => i.grams <= 0)} className={buttonClasses("primary", "lg", "w-full")}>
             {pending ? <Loader2 className="size-4 animate-spin" /> : null} Adicionar {items.length} {items.length === 1 ? "alimento" : "alimentos"}
           </button>
-          <p className="text-[11px] leading-relaxed text-dim">Estimativa por IA a partir da foto: confira os alimentos e as quantidades. Valores pela TACO; sempre aproximados.</p>
+          <p className="text-xs leading-relaxed text-dim">Estimativa por IA a partir da foto: confira os alimentos e as quantidades. Valores pela TACO; sempre aproximados.</p>
         </>
       )}
       {!items && !pending && <p className="text-xs leading-relaxed text-dim">A foto é reduzida no aparelho e enviada só ao provedor de IA para a estimativa; o app não guarda a imagem. Até 10 fotos por dia.</p>}
@@ -423,7 +423,7 @@ function ManualTab({ date, slot, minor }: { date: string; slot: MealSlot; minor:
       <SubmitButton size="lg" className="w-full">
         Adicionar ao diário
       </SubmitButton>
-      <p className="text-[11px] text-dim">Registros manuais ficam marcados como estimativa.</p>
+      <p className="text-xs text-dim">Registros manuais ficam marcados como estimativa.</p>
     </ActionForm>
   );
 }

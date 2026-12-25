@@ -6,21 +6,26 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
-import { iconSvg, markSvg } from "../src/lib/brand";
+import { BRAND, ECG_BLUE, ECG_BOX, ECG_GREEN, ECG_STROKE, iconSvg, markSvg } from "../src/lib/brand";
 
 const OUT = path.join(process.cwd(), "public", "icons");
 mkdirSync(OUT, { recursive: true });
 
+/** O contorno do ícone é um pouco mais grosso do que o das telas: na tela inicial do aparelho ele tem uns 60 pixels. */
+const STROKE = 3.8;
 /** Ícone "any": quadrado branco arredondado com a marca inteira. */
-const roundedSvg = iconSvg({ radius: 14, border: true, scale: 0.82 });
-/** Favicon: só a marca, sem fundo e com o pulso mais grosso, para continuar nítida em 16–48 px. */
-const faviconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${markSvg({ stroke: 5.4 })}</svg>`;
+const roundedSvg = iconSvg({ radius: 14, border: true, scale: 0.8, stroke: STROKE });
+/** Favicon: só a marca, sem fundo e com o traço mais grosso, para continuar nítida em 16–48 px. */
+const faviconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${markSvg({ stroke: 5.6 })}</svg>`;
 /** "maskable" (Android): fundo cheio e marca dentro do círculo seguro de 80%. */
-const maskableSvg = iconSvg({ scale: 0.66 });
+const maskableSvg = iconSvg({ scale: 0.64, stroke: STROKE });
 /** Apple Touch Icon: fundo cheio (o iOS arredonda os cantos) e marca um pouco maior. */
-const appleSvg = iconSvg({ scale: 0.78 });
+const appleSvg = iconSvg({ scale: 0.76, stroke: STROKE });
 /** Selo monocromático para a barra de status do Android (só o alfa importa). */
-const badgeSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${markSvg({ mono: "#fff", stroke: 5 })}</svg>`;
+const badgeSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${markSvg({ mono: "#fff", stroke: 5.6 })}</svg>`;
+
+/** Eletrocardiograma duplo do alto dos e-mails (os leitores de e-mail não desenham SVG). */
+const ecgSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${ECG_BOX.width} ${ECG_BOX.height}" fill="none" stroke-width="${ECG_STROKE}"><path d="${ECG_BLUE}" stroke="${BRAND.blue}"/><path d="${ECG_GREEN}" stroke="${BRAND.green}"/></svg>`;
 
 async function png(svg: string, size: number): Promise<Buffer> {
   return sharp(Buffer.from(svg), { density: Math.ceil((72 * size) / 64) * 2 })
@@ -57,6 +62,7 @@ async function main() {
     ["badge-96.png", await png(badgeSvg, 96)],
     ["icon-32.png", await png(faviconSvg, 32)],
   ];
+  files.push(["ecg.png", await sharp(Buffer.from(ecgSvg), { density: 144 }).resize(ECG_BOX.width, ECG_BOX.height).png({ compressionLevel: 9, palette: true }).toBuffer()]);
   for (const [name, data] of files) writeFileSync(path.join(OUT, name), data);
   writeFileSync(path.join(OUT, "icon.svg"), roundedSvg);
   writeFileSync(path.join(process.cwd(), "public", "favicon.ico"), icoFromPng(await png(faviconSvg, 48), 48));

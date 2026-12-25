@@ -49,7 +49,7 @@ export function ConsistencyCalendar({ days, start, today }: { days: ReadonlyMap<
           )}
         </svg>
       </div>
-      <figcaption className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-dim">
+      <figcaption className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-dim">
         <span>{plural(active, "dia", "dias")} com cuidado registrado</span>
         <span className="flex items-center gap-1" aria-hidden>
           menos

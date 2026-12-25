@@ -1,5 +1,6 @@
-import { AlarmClockOff, ArrowRight, Dumbbell } from "lucide-react";
+import { AlarmClockOff, ArrowRight } from "lucide-react";
 import Link from "next/link";
+import { DumbbellIcon } from "@/components/ui/symbols";
 import { cn } from "@/lib/cn";
 import type { WorkoutSession } from "@/lib/db/schema";
 import { forgottenReason, startedLabel } from "@/lib/training/session-clock";
@@ -27,11 +28,11 @@ export function ActiveSessionNotice({ session, today, timeZone, nowMs: now, comp
       )}
     >
       <span className="flex min-w-0 items-center gap-3">
-        <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-2xl", reason ? "bg-warn-soft text-warn" : "bg-accent text-white")} aria-hidden>
-          {reason ? <AlarmClockOff className="size-5" /> : <Dumbbell className="size-5" />}
+        <span className={cn("flex size-11 shrink-0 items-center justify-center rounded-xl", reason ? "bg-warn-soft text-warn" : "bg-tile text-accent")} aria-hidden>
+          {reason ? <AlarmClockOff className="size-5" /> : <DumbbellIcon className="size-5" />}
         </span>
         <span className="min-w-0">
-          <span className={cn("block text-[11px] font-semibold uppercase tracking-[0.07em]", reason ? "text-warn" : "text-accent-bright")}>
+          <span className={cn("block text-xs font-semibold", reason ? "text-warn" : "text-accent-bright")}>
             {reason ? "Treino esquecido em andamento?" : "Treino em andamento"}
           </span>
           <span className="mt-0.5 block truncate text-[15px] font-semibold text-fg">{session.planName}</span>

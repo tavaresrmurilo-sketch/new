@@ -1,7 +1,7 @@
-import { ArrowLeft, CheckCircle2 } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/ui/back-link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody } from "@/components/ui/card";
 import { ActionButton } from "@/components/ui/confirm-button";
@@ -29,9 +29,7 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/a
 
   return (
     <div className="mx-auto max-w-2xl">
-      <Link href="/ajuda/solicitacoes" className="-ml-2 mb-2 inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2 text-sm font-medium text-muted hover:text-fg">
-        <ArrowLeft className="size-4" /> Minhas solicitações
-      </Link>
+      <BackLink href="/ajuda/solicitacoes">Minhas solicitações</BackLink>
       <PageHeader eyebrow={SUPPORT_KINDS[ticket.kind]?.label ?? "Solicitação"} title={ticket.subject} />
       {sp.nova === "1" && (
         <div className="mb-4 flex items-start gap-3 rounded-card border border-leaf-line bg-ok-soft p-4" role="status">
@@ -47,12 +45,12 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/a
         </span>
       </div>
       <Card>
-        <CardBody className="pt-5">
+        <CardBody className="pt-4">
           <ol className="space-y-3" aria-label="Conversa">
             {ticket.messageList.map((m) => (
               <li key={m.id} className={cn("flex", m.author === "equipe" ? "justify-start" : "justify-end")}>
-                <div className={cn("max-w-[88%] rounded-2xl px-4 py-3", m.author === "equipe" ? "rounded-bl-md bg-surface-3" : "rounded-br-md bg-accent-soft")}>
-                  <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-dim">
+                <div className={cn("max-w-[88%] rounded-2xl px-4 py-3", m.author === "equipe" ? "rounded-bl-md border border-line" : "rounded-br-md bg-accent-soft")}>
+                  <p className="mb-1 text-xs font-semibold text-dim">
                     {m.author === "equipe" ? "Equipe PROJECT 2027" : "Você"} · {fmt.format(m.createdAt)}
                   </p>
                   <p className="whitespace-pre-line text-[15px] leading-relaxed text-fg">{m.body}</p>

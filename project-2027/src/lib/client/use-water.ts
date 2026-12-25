@@ -8,8 +8,11 @@ import { queuedOfflineMl, registerWater, subscribeWaterQueue } from "./water-que
 
 export const liters = (ml: number) => (ml / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 
-/** Água do dia: total na hora (com o que espera a conexão), registro em um toque e desfazer. */
-export function useWater(total: number, goal: number) {
+/**
+ * Água do dia: total na hora (com o que espera a conexão), registro em um toque e desfazer. Com `undoToast`,
+ * cada registro mostra o total do dia e um "Desfazer", para telas em que o número não está à vista.
+ */
+export function useWater(total: number, goal: number, { undoToast = false }: { undoToast?: boolean } = {}) {
   const [pending, startTransition] = useTransition();
   const [optimistic, add] = useOptimistic(total, (state: number, amount: number) => Math.max(0, state + amount));
   // Água registrada sem internet: já aparece no total enquanto espera para ser enviada.
@@ -46,6 +49,7 @@ export function useWater(total: number, goal: number) {
       const result = await registerWater(amount);
       if (!result.ok) toast.error(result.error);
       else if (result.queued) toast(result.message);
+      else if (undoToast) toast.success(`${amount} ml de água registrados`, { id: "agua", description: `${liters(value + amount)} de ${liters(goal)} L hoje`, action: { label: "Desfazer", onClick: undo } });
     });
   }
 

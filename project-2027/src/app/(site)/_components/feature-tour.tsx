@@ -64,7 +64,7 @@ export function FeatureTour({ items }: { items: TourItem[] }) {
               onClick={() => setActive(i)}
               onKeyDown={(e) => onKeyDown(e, i)}
               className={cn(
-                "h-11 shrink-0 rounded-full border px-4 text-sm font-semibold transition-colors",
+                "h-11 shrink-0 rounded-xl border px-4 text-sm font-semibold transition-colors",
                 i === active ? "border-accent-line bg-accent-soft text-accent-bright" : "border-line bg-surface text-muted hover:border-line-strong hover:text-fg",
               )}
             >
