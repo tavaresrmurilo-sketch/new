@@ -43,21 +43,21 @@ estilo com letras brancas. No Android, a troca do ícone é automática e pode l
 | Próxima tela | `src/components/shell/screen-swap.tsx`, `route-skeleton.tsx`, `section-top.tsx` | Depois de 200 ms de espera, mostra a estrutura da próxima tela. O título e as abas são os mesmos componentes da tela de verdade, então ficam no lugar quando ela chega. Numa ficha, receita ou artigo, o título chega com os dados |
 
 Medidas de antes e depois, na mesma bancada (Chromium com tela de celular, um ano de histórico, servidor local com
-os tempos de início a frio vistos na hospedagem; mediana de 5 aberturas). Com o servidor parado há uma faixa: o menor
-valor supõe que a nova porta de entrada liga em 60 ms, e o maior, que ela demora o mesmo que a anterior (490 ms). O
-tempo real só aparece nos registros da hospedagem, com o app em uso:
+os tempos de início a frio vistos na hospedagem; mediana de 10 aberturas, em duas rodadas). Com o servidor parado há
+uma faixa: o menor valor supõe que a nova porta de entrada liga em 60 ms, e o maior, que ela demora o mesmo que a
+anterior (490 ms). O tempo real só aparece nos registros da hospedagem, com o app em uso:
 
 | Situação | Primeira imagem | Dados na tela |
 |---|---|---|
-| Servidor parado, 4G | 2,9 s → 0,12 a 0,13 s | 3,0 s → 1,5 a 1,9 s |
-| Servidor parado, 4G ruim | 3,1 s → 0,10 a 0,14 s | 3,3 s → 1,9 a 2,4 s |
-| Servidor ativo, 4G | 0,39 s → 0,12 s | 0,52 s → 0,43 s |
-| Servidor ativo, 3G | 1,3 s → 0,12 s | 1,5 s → 1,5 s |
-| Troca de aba já preparada, 4G | 0,05 a 0,08 s → 0,02 a 0,03 s | 0,36 a 0,39 s → 0,07 a 0,10 s |
-| Troca de aba já preparada, 3G | 0,05 a 0,09 s → 0,02 a 0,03 s | 0,8 a 1,1 s → 0,08 a 0,10 s |
+| Servidor parado, 4G | 2,9 s → 0,13 a 0,14 s | 3,0 s → 1,5 a 2,1 s |
+| Servidor parado, 4G ruim | 3,2 s → 0,13 a 0,14 s | 3,3 s → 2,0 a 2,4 s |
+| Servidor ativo, 4G | 0,42 s → 0,12 s | 0,58 s → 0,44 s |
+| Servidor ativo, 3G | 1,3 s → 0,13 s | 1,6 s → 1,5 s |
+| Troca de aba já preparada, 4G | 0,05 a 0,09 s → 0,02 a 0,03 s | 0,37 a 0,39 s → 0,08 a 0,10 s |
+| Troca de aba já preparada, 3G | 0,05 a 0,09 s → 0,02 a 0,03 s | 0,8 a 1,1 s → 0,09 a 0,11 s |
 
 Na primeira abertura depois de instalar ou atualizar, a estrutura ainda não está guardada: com o servidor parado, a
-primeira imagem leva de 1,4 a 1,8 s (eram 2,8 s).
+primeira imagem leva de 1,4 a 1,9 s (eram 2,9 s).
 
 O tempo de montar as telas no servidor também caiu (mesmo banco, um ano de histórico): Hoje, 68 → 42 ms; Nutrição,
 47 → 24 ms; Receitas, 36 → 23 ms; as outras, iguais ou um pouco menores. O ganho veio de não repetir contas: os
