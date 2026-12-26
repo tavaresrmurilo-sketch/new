@@ -1,14 +1,14 @@
 import { ListChecks, Plus } from "lucide-react";
 import type { Metadata } from "next";
+import { SectionTop } from "@/components/shell/section-top";
 import { Card, CardBody } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PageHeader, SectionTitle } from "@/components/ui/page-header";
+import { SectionTitle } from "@/components/ui/page-header";
 import { SheetButton } from "@/components/ui/sheet";
 import { getContext } from "@/lib/context";
 import { getOpenTasks, getRecentCompletedTasks } from "@/lib/data/agenda";
 import { addDays } from "@/lib/dates";
 import type { Task } from "@/lib/db/schema";
-import { AgendaNav } from "../_components/agenda-nav";
 import { TaskForm } from "../_components/task-form";
 import { TaskList, type TaskRowData } from "../_components/task-list";
 
@@ -48,9 +48,8 @@ export default async function TasksPage({ searchParams }: PageProps<"/agenda/tar
   ];
   return (
     <div>
-      <PageHeader
-        eyebrow="Organização"
-        title="Tarefas"
+      <SectionTop
+        path="/agenda/tarefas"
         subtitle={`${open.length} ${open.length === 1 ? "pendente" : "pendentes"}`}
         actions={
           <SheetButton title="Nova tarefa" label="Nova" icon={<Plus className="size-4" />} defaultOpen={params.nova === "1"}>
@@ -58,7 +57,6 @@ export default async function TasksPage({ searchParams }: PageProps<"/agenda/tar
           </SheetButton>
         }
       />
-      <AgendaNav />
       {open.length === 0 && completed.length === 0 ? (
         <Card>
           <EmptyState icon={<ListChecks />} title="Nenhuma tarefa" description="Anote o que precisa fazer — compras, treino, consultas, casa. Tarefas com data aparecem também na agenda e no painel." />

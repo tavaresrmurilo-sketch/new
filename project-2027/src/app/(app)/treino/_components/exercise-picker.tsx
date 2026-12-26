@@ -2,6 +2,7 @@
 
 import { Search } from "lucide-react";
 import { useMemo, useState } from "react";
+import { chipClasses } from "@/components/ui/chip";
 import { cn } from "@/lib/cn";
 import { MUSCLE_GROUP_LABEL } from "@/lib/training/exercise-library";
 
@@ -42,16 +43,16 @@ export function ExercisePicker({ options, name = "exerciseId", onPick }: { optio
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Buscar exercício"
-          className="h-11 w-full rounded-2xl border border-line bg-surface-2 pl-10 pr-4 text-base text-fg placeholder:text-dim focus:border-accent focus:outline-none"
+          className="h-11 w-full rounded-xl border border-line-strong bg-surface pl-10 pr-4 text-base text-fg placeholder:text-dim focus:border-accent focus:outline-2 focus:-outline-offset-1 focus:outline-accent-line"
           aria-label="Buscar exercício"
         />
       </div>
       <div className="no-scrollbar -mx-1 mt-3 flex gap-1.5 overflow-x-auto px-1 pb-1">
-        <button type="button" onClick={() => setGroup("")} className={cn("h-8 shrink-0 rounded-full px-3 text-xs font-semibold", group === "" ? "bg-fg text-bg" : "bg-surface-3 text-muted")}>
+        <button type="button" onClick={() => setGroup("")} aria-pressed={group === ""} className={chipClasses(group === "", "h-9 px-3")}>
           Todos
         </button>
         {groups.map((g) => (
-          <button key={g} type="button" onClick={() => setGroup(g)} className={cn("h-8 shrink-0 rounded-full px-3 text-xs font-semibold", group === g ? "bg-fg text-bg" : "bg-surface-3 text-muted")}>
+          <button key={g} type="button" onClick={() => setGroup(g)} aria-pressed={group === g} className={chipClasses(group === g, "h-9 px-3")}>
             {MUSCLE_GROUP_LABEL[g as keyof typeof MUSCLE_GROUP_LABEL] ?? g}
           </button>
         ))}

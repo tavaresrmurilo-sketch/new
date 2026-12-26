@@ -1,9 +1,9 @@
 import { appUrl } from "@/lib/env";
 
 /**
- * Modelos dos e-mails transacionais com a identidade do app (cabeçalho escuro com o ícone e o
- * "2027" turquesa, botão no verde-azulado dos botões do app). Tabelas com estilos inline, que
- * funcionam no Gmail, Outlook, Apple Mail e celulares, e versão em texto puro. Nenhum dado de
+ * Modelos dos e-mails transacionais com a identidade do app (fundo branco, o coração azul com o pulso
+ * verde, botão azul e Times New Roman). Tabelas com estilos inline, que funcionam no Gmail, Outlook,
+ * Apple Mail e celulares, e versão em texto puro. Nenhum dado de
  * saúde vai nos e-mails. O endereço de cada link também vai escrito por extenso, como texto: o
  * provedor reescreve os links clicáveis para contar cliques (no plano gratuito da Brevo isso não
  * pode ser desligado), e o texto continua levando direto ao app mesmo se o domínio de rastreio
@@ -30,22 +30,23 @@ type Block =
   | { kind: "note"; text: string };
 
 const COLORS = {
-  page: "#eef2f4",
-  header: "#071113",
+  /** Fundo, cartão, textos, contornos e botões das telas do app (globals.css). */
+  page: "#ffffff",
   card: "#ffffff",
-  heading: "#0e1726",
-  body: "#1f2937",
-  muted: "#5b6676",
-  link: "#0a6b74",
-  button: "#08808a",
-  buttonFrom: "#0a8466",
-  brand: "#40e0d0",
-  line: "#e3e8ec",
-  footer: "#f7f9fa",
-  note: "#eef7f7",
+  heading: "#020245",
+  body: "#0b0d52",
+  muted: "#353c78",
+  link: "#027f02",
+  button: "#028507",
+  year: "#049903",
+  border: "#93c5fd",
+  line: "#aed4fd",
+  footer: "#f4f9fe",
+  note: "#e6f3fe",
 } as const;
 
-const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+// Tinos e Liberation Serif têm as mesmas medidas da Times (Android e Linux).
+const FONT = "'Times New Roman',Times,Tinos,'Liberation Serif',serif";
 
 /** Endereço público do app (links do rodapé e o ícone do cabeçalho). */
 function baseUrl(): string {
@@ -54,21 +55,21 @@ function baseUrl(): string {
 
 function blockHtml(b: Block): string {
   if (b.kind === "code") {
-    return `<p style="margin:22px 0 20px;padding:18px 0;border-radius:14px;background:${COLORS.note};text-align:center;font-family:'SF Mono',Menlo,Consolas,monospace;font-size:34px;font-weight:800;letter-spacing:10px;color:${COLORS.heading}">${escapeHtml(b.code)}</p>`;
+    return `<p style="margin:22px 0 20px;padding:18px 0;border-radius:12px;background:${COLORS.note};text-align:center;font-family:${FONT};font-size:40px;font-weight:700;letter-spacing:10px;color:${COLORS.heading}">${escapeHtml(b.code)}</p>`;
   }
   if (b.kind === "button") {
     const url = escapeHtml(b.url);
-    return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0 20px"><tr><td style="border-radius:12px;background-color:${COLORS.button};background-image:linear-gradient(135deg,${COLORS.buttonFrom},${COLORS.button})"><a href="${url}" target="_blank" style="display:inline-block;padding:14px 26px;font-family:${FONT};font-size:16px;font-weight:700;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:12px">${escapeHtml(b.label)}</a></td></tr></table>
-<p style="margin:0 0 18px;font-size:13px;line-height:1.5;color:${COLORS.muted}">Se o botão não funcionar, copie e cole este endereço no navegador:<br><span style="color:${COLORS.link};word-break:break-all">${url}</span></p>`;
+    return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0 20px"><tr><td style="border-radius:12px;background:${COLORS.button}"><a href="${url}" target="_blank" style="display:inline-block;padding:14px 26px;font-family:${FONT};font-size:18px;font-weight:700;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:12px">${escapeHtml(b.label)}</a></td></tr></table>
+<p style="margin:0 0 18px;font-size:15px;line-height:1.5;color:${COLORS.muted}">Se o botão não funcionar, copie e cole este endereço no navegador:<br><span style="color:${COLORS.link};word-break:break-all">${url}</span></p>`;
   }
   if (b.kind === "link") {
-    return `<p style="margin:0 0 14px;font-size:16px;line-height:1.6;color:${COLORS.body}">${escapeHtml(b.before)} <a href="${escapeHtml(b.url)}" target="_blank" style="color:${COLORS.link};font-weight:600;text-decoration:underline">${escapeHtml(b.label)}</a></p>`;
+    return `<p style="margin:0 0 14px;font-size:18px;line-height:1.55;color:${COLORS.body}">${escapeHtml(b.before)} <a href="${escapeHtml(b.url)}" target="_blank" style="color:${COLORS.link};font-weight:600;text-decoration:underline">${escapeHtml(b.label)}</a></p>`;
   }
   if (b.kind === "note") {
-    return `<p style="margin:18px 0 0;padding:12px 14px;background:${COLORS.note};border-radius:12px;font-size:13px;line-height:1.55;color:#334155">${escapeHtml(b.text)}</p>`;
+    return `<p style="margin:18px 0 0;padding:12px 14px;background:${COLORS.note};border-radius:12px;font-size:15px;line-height:1.5;color:${COLORS.body}">${escapeHtml(b.text)}</p>`;
   }
-  if (b.kind === "small") return `<p style="margin:16px 0 0;font-size:13px;line-height:1.55;color:${COLORS.muted}">${escapeHtml(b.text)}</p>`;
-  return `<p style="margin:0 0 14px;font-size:16px;line-height:1.6;color:${COLORS.body}">${escapeHtml(b.text)}</p>`;
+  if (b.kind === "small") return `<p style="margin:16px 0 0;font-size:15px;line-height:1.5;color:${COLORS.muted}">${escapeHtml(b.text)}</p>`;
+  return `<p style="margin:0 0 14px;font-size:18px;line-height:1.55;color:${COLORS.body}">${escapeHtml(b.text)}</p>`;
 }
 
 function render(subject: string, preheader: string, heading: string, blocks: Block[], footer: string): RenderedEmail {
@@ -77,23 +78,23 @@ function render(subject: string, preheader: string, heading: string, blocks: Blo
   // Espaços invisíveis depois do resumo: o leitor de e-mail não completa a prévia com o corpo.
   const filler = "&#8199;&#65279;&#847; ".repeat(40);
   const html = `<!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${escapeHtml(subject)}</title></head>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${escapeHtml(subject)}</title><style>@media (max-width:359px){.ecg{display:none!important}}</style></head>
 <body style="margin:0;padding:0;background:${COLORS.page};font-family:${FONT};-webkit-text-size-adjust:100%">
 <div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:${COLORS.page};mso-hide:all">${escapeHtml(preheader)}${filler}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${COLORS.page}"><tr><td align="center" style="padding:28px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px">
-<tr><td style="background-color:${COLORS.header};background-image:linear-gradient(135deg,#0d1a1c,#040809);border-radius:20px 20px 0 0;padding:20px 28px">
-<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-<td style="padding-right:12px;vertical-align:middle"><img src="${escapeHtml(`${base}/icons/icon-192.png`)}" width="40" height="40" alt="" style="display:block;width:40px;height:40px;border:0;border-radius:10px"></td>
-<td style="vertical-align:middle;font-family:${FONT};font-size:19px;font-weight:800;letter-spacing:1px;color:#f4f5f7">PROJECT <span style="color:${COLORS.brand}">2027</span></td>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${COLORS.page}"><tr><td align="center" style="padding:24px 8px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;border:1px solid ${COLORS.border};border-radius:16px;border-collapse:separate">
+<tr><td style="background:${COLORS.card};border-radius:16px 16px 0 0;padding:16px 16px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+<td width="40" style="padding-right:10px;vertical-align:middle"><img src="${escapeHtml(`${base}/icons/icon-192.png`)}" width="40" height="40" alt="" style="display:block;width:40px;height:40px;border:0"></td>
+<td style="padding-left:12px;border-left:1px solid ${COLORS.line};vertical-align:middle;white-space:nowrap;font-family:${FONT};font-size:18px;font-weight:700;color:${COLORS.heading}">PROJECT <span style="color:${COLORS.year}">2027</span></td>
+<td class="ecg" align="right" style="padding-left:10px;vertical-align:middle"><img src="${escapeHtml(`${base}/icons/ecg.png`)}" width="106" height="14" alt="" style="display:block;width:106px;height:14px;border:0"></td>
 </tr></table>
 </td></tr>
-<tr><td style="height:4px;line-height:4px;font-size:0;background-color:${COLORS.brand};background-image:linear-gradient(90deg,#2bd49b,#40e0d0,#45e3f7)">&nbsp;</td></tr>
-<tr><td style="background:${COLORS.card};padding:32px 28px 28px">
-<h1 style="margin:0 0 18px;font-size:22px;line-height:1.3;font-weight:800;color:${COLORS.heading}">${escapeHtml(heading)}</h1>
+<tr><td style="background:${COLORS.card};border-top:1px solid ${COLORS.line};padding:26px 20px 24px">
+<h1 style="margin:0 0 18px;font-size:26px;line-height:1.2;font-weight:700;color:${COLORS.heading}">${escapeHtml(heading)}</h1>
 ${blocks.map(blockHtml).join("\n")}
 </td></tr>
-<tr><td style="background:${COLORS.footer};border-top:1px solid ${COLORS.line};border-radius:0 0 20px 20px;padding:18px 28px;font-size:12px;line-height:1.6;color:${COLORS.muted}">${escapeHtml(footer)}<br>${link("/", "Abrir o PROJECT 2027")} · ${link("/privacidade", "Privacidade")} · ${link("/termos", "Termos de uso")}</td></tr>
+<tr><td style="background:${COLORS.footer};border-top:1px solid ${COLORS.line};border-radius:0 0 16px 16px;padding:16px 20px;font-size:14px;line-height:1.55;color:${COLORS.muted}">${escapeHtml(footer)}<br>${link("/", "Abrir o PROJECT 2027")} · ${link("/privacidade", "Privacidade")} · ${link("/termos", "Termos de uso")}</td></tr>
 </table>
 </td></tr></table>
 </body></html>`;

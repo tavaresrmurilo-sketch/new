@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { buttonClasses } from "@/components/ui/button";
+import Link from "@/components/ui/link";
 import { requireAdmin } from "@/lib/admin/auth";
 import { MFA_SESSION_HOURS, recoveryCodesLeft } from "@/lib/admin/mfa";
 import { RegenerateRecoveryCodesForm } from "../_components/mfa-forms";
@@ -32,7 +32,7 @@ export default async function AdminSecurityPage() {
           Cadastre este aparelho para abrir o painel com o Face ID, a digital, o Windows Hello ou o bloqueio de tela. Não precisa instalar nada, e a sua biometria nunca sai do aparelho.
         </p>
         <AddPasskey first />
-        <Link href="/admin/seguranca/autenticador" className="block text-center text-sm font-semibold text-accent-bright underline underline-offset-2">
+        <Link href="/admin/seguranca/autenticador" className="block text-center text-sm font-bold text-go underline-offset-4 hover:underline">
           Prefiro usar um aplicativo autenticador
         </Link>
       </VerifyShell>
@@ -82,7 +82,7 @@ export default async function AdminSecurityPage() {
           Abrir cópias
         </Link>
       </section>
-      <Link href="/admin" className="block text-center text-sm font-semibold text-accent-bright underline underline-offset-2">
+      <Link href="/admin" className="block text-center text-sm font-bold text-go underline-offset-4 hover:underline">
         Voltar ao painel
       </Link>
     </VerifyShell>

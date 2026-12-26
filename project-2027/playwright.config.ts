@@ -15,7 +15,8 @@ const personSession = { storageState: E2E.storageState };
 // Atrás de um proxy HTTPS (variável HTTPS_PROXY), as requisições que os testes fazem fora do
 // navegador (`request`, `page.request`) também precisam passar por ele no modo remoto.
 const proxyServer = process.env.HTTPS_PROXY || process.env.https_proxy;
-const iphone = { ...devices["iPhone 13 Pro Max"], browserName: "chromium" as const };
+// O tamanho da tela inteira (428 × 926) só chega ao navegador por aqui; sem ele, valeria o da área do Safari (428 × 746).
+const iphone = { ...devices["iPhone 13 Pro Max"], browserName: "chromium" as const, contextOptions: { screen: { width: 428, height: 926 } } };
 
 export default defineConfig({
   testDir: "tests/e2e",
@@ -48,7 +49,7 @@ export default defineConfig({
       // Safari do iPhone emulado no Chromium (tela, user agent e toque do iPhone 13 Pro Max).
       name: "iphone",
       dependencies: ["setup"],
-      testMatch: /(iphone|auditoria|landing)\.spec\.ts/,
+      testMatch: /(iphone|abertura|auditoria|landing)\.spec\.ts/,
       use: { ...iphone, ...personSession },
     },
     {

@@ -1,11 +1,11 @@
-import { ArrowLeft, ChevronRight, MessageSquarePlus } from "lucide-react";
+import { ChevronRight, MessageSquarePlus } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { SectionTop } from "@/components/shell/section-top";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody } from "@/components/ui/card";
 import { LinkButton } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PageHeader } from "@/components/ui/page-header";
+import Link from "@/components/ui/link";
 import { getContext } from "@/lib/context";
 import { listTickets } from "@/lib/support";
 import { SUPPORT_KINDS, SUPPORT_STATUS } from "@/lib/support-options";
@@ -18,13 +18,8 @@ export default async function TicketsPage() {
   const fmt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: tz });
   return (
     <div className="mx-auto max-w-2xl">
-      <Link href="/ajuda" className="-ml-2 mb-2 inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2 text-sm font-medium text-muted hover:text-fg">
-        <ArrowLeft className="size-4" /> Central de ajuda
-      </Link>
-      <PageHeader
-        eyebrow="Suporte"
-        title="Minhas solicitações"
-        subtitle="Acompanhe as respostas da equipe."
+      <SectionTop
+        path="/ajuda/solicitacoes"
         actions={
           <LinkButton href="/ajuda/contato" size="sm">
             <MessageSquarePlus className="size-4" /> Nova

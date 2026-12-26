@@ -1,6 +1,6 @@
 import "server-only";
 import { and, count, desc, eq, gte, isNotNull, isNull, sql } from "drizzle-orm";
-import { copiesStatus, DATABASE_COPY_MAX_AGE_DAYS, type CopiesStatus } from "@/lib/admin/backups";
+import { copiesStatus, type CopiesStatus } from "@/lib/admin/backups";
 import { REFUSED_ACCESS } from "@/lib/admin/audit";
 import { computeUsage, type ComputeUsage } from "@/lib/admin/compute";
 import { lastCronRun } from "@/lib/admin/system";
@@ -52,7 +52,7 @@ export function evaluateSignals(s: {
   emailConfigured: boolean;
   emailErrors24h: number;
   /** null: ainda não dá para criar cópias (falta a chave de dados no servidor). */
-  copies: Pick<CopiesStatus, "keys" | "databaseAgeDays"> | null;
+  copies: Pick<CopiesStatus, "keys" | "database" | "databaseAgeDays"> | null;
   /** Contas sem permissão que tentaram abrir o painel (cada conta conta uma vez por hora). */
   adminRefused24h: number;
   /** Verificações de identidade de administradores que falharam. */
@@ -99,11 +99,13 @@ export function evaluateSignals(s: {
   if (s.copies) {
     const missing = [
       s.copies.keys === "conferida" ? null : s.copies.keys === "desatualizada" ? "As chaves do servidor mudaram depois da última cópia conferida." : "Falta uma cópia conferida das chaves do servidor.",
-      s.copies.databaseAgeDays === null
+      s.copies.database === "nenhuma"
         ? "Ainda não há cópia do banco guardada fora da Neon."
-        : s.copies.databaseAgeDays > DATABASE_COPY_MAX_AGE_DAYS
+        : s.copies.database === "atrasada"
           ? `A última cópia do banco foi há ${s.copies.databaseAgeDays} dias.`
-          : null,
+          : s.copies.database === "nao_conferida"
+            ? "A cópia do banco mais recente ainda não foi conferida."
+            : null,
     ].filter(Boolean);
     if (missing.length > 0) out.push({ kind: "copias", severity: "aviso", title: "Cópias de segurança pendentes", detail: `${missing.join(" ")} Resolva em Administração › Cópias.` });
   }

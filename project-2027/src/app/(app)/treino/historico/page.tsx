@@ -1,22 +1,22 @@
-import { ChevronLeft, ChevronRight, PartyPopper, Trophy } from "lucide-react";
+import { ChevronLeft, ChevronRight, PartyPopper, Trash2, Trophy } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { SectionTop } from "@/components/shell/section-top";
 import { StatTile } from "@/components/charts/stat-tile";
+import { AskAssistant } from "@/components/features/ask-assistant";
 import { buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PageHeader } from "@/components/ui/page-header";
+import Link from "@/components/ui/link";
 import { getContext } from "@/lib/context";
 import { getHistory, getPlansWithItems, getRecentSessions, getSessionDetail } from "@/lib/data/training";
 import { addMonths, capitalize, endOfMonth, formatDateShort, formatMonthYear, startOfMonth, weekdayShort, weekdayOf } from "@/lib/dates";
-import { formatSeconds, isTimedSet } from "@/lib/training/completion";
-import { formatKg } from "@/lib/training/progress";
+import { isTimedSet } from "@/lib/training/completion";
+import { setsText } from "@/lib/training/live";
 import { formatRecord, parseStoredRecords, RECORD_LABEL } from "@/lib/training/records";
 import { isUuid } from "@/lib/validation";
 import { deleteSession } from "../actions";
 import { planColor } from "../_components/plan-color";
-import { TreinoNav } from "../_components/treino-nav";
 
 export const metadata: Metadata = { title: "Histórico de treinos" };
 
@@ -63,15 +63,14 @@ export default async function HistoryPage({ searchParams }: PageProps<"/treino/h
 
   return (
     <div>
-      <PageHeader eyebrow="Treino" title="Histórico" subtitle="Todos os treinos que você registrou, mês a mês." />
-      <TreinoNav />
+      <SectionTop path="/treino/historico" />
 
       {justDone && justDone.status === "concluida" && (
-        <div className="mb-5 overflow-hidden rounded-card border border-accent-line bg-[linear-gradient(135deg,rgb(16_185_129/0.18),rgb(34_211_238/0.04))] p-5">
-          <p className="label-caps flex items-center gap-2 text-accent-bright">
+        <div className="mb-5 overflow-hidden rounded-card border border-accent-line tint-brand p-4">
+          <p className="eyebrow flex items-center gap-2">
             <PartyPopper className="size-4" /> Treino salvo
           </p>
-          <p className="num mt-1 text-[26px] font-bold uppercase leading-tight text-fg">{justDone.planName}</p>
+          <p className="title mt-1 text-[25px] leading-[1.08]">{justDone.planName}</p>
           <p className="mt-1 text-sm text-muted">
             {justDone.summary.completedSets} {justDone.summary.completedSets === 1 ? "série" : "séries"} · {justDone.summary.exercises}{" "}
             {justDone.summary.exercises === 1 ? "exercício" : "exercícios"}
@@ -112,7 +111,7 @@ export default async function HistoryPage({ searchParams }: PageProps<"/treino/h
         <Link href={`/treino/historico?m=${prevMonth}`} className={buttonClasses("secondary", "icon")} aria-label="Mês anterior">
           <ChevronLeft className="size-4" />
         </Link>
-        <h2 className="num text-xl font-bold uppercase tracking-wide text-fg">{capitalize(formatMonthYear(start))}</h2>
+        <h2 className="title text-[20px]">{capitalize(formatMonthYear(start))}</h2>
         {isCurrentMonth ? (
           <span className="size-11" aria-hidden />
         ) : (
@@ -143,13 +142,13 @@ export default async function HistoryPage({ searchParams }: PageProps<"/treino/h
                 <Card className="p-4 sm:p-5">
                   <div className="flex items-start gap-3">
                     <div className="flex w-12 shrink-0 flex-col items-center rounded-2xl border border-line bg-surface-2 py-1.5">
-                      <span className="text-[10px] font-semibold uppercase tracking-wider text-dim">{weekdayShort(weekdayOf(s.date))}</span>
+                      <span className="text-xs font-semibold text-dim">{weekdayShort(weekdayOf(s.date))}</span>
                       <span className="num text-xl font-bold leading-none text-fg">{s.date.slice(8, 10)}</span>
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="flex items-center gap-2 text-[16px] font-semibold text-fg">
-                        <span className="size-2 shrink-0 rounded-full" style={{ background: colorOf(s.planId) }} />
-                        <Link href={`/treino/resumo/${s.id}`} className="-my-2 truncate py-2 hover:underline">
+                      <p className="flex items-start gap-2 text-[16px] font-semibold leading-snug text-fg">
+                        <span className="mt-[0.45em] size-2 shrink-0 rounded-full" style={{ background: colorOf(s.planId) }} />
+                        <Link href={`/treino/resumo/${s.id}`} className="-my-2 min-w-0 break-words py-2 hover:underline">
                           {s.planName}
                         </Link>
                       </p>
@@ -162,41 +161,34 @@ export default async function HistoryPage({ searchParams }: PageProps<"/treino/h
                       {records.length > 0 && (
                         <p className="mt-1.5 flex flex-wrap gap-1.5">
                           {records.map((r) => (
-                            <span key={`${r.exerciseId}-${r.kind}`} className="inline-flex items-center gap-1 rounded-full bg-gold/15 px-2.5 py-1 text-[11px] font-semibold text-gold" title={`${RECORD_LABEL[r.kind]}: ${formatRecord(r)}`}>
+                            <span key={`${r.exerciseId}-${r.kind}`} className="inline-flex items-center gap-1 rounded-xl bg-gold-soft px-2.5 py-1 text-xs font-semibold text-gold" title={`${RECORD_LABEL[r.kind]}: ${formatRecord(r)}`}>
                               <Trophy className="size-3" aria-hidden /> {r.name}: {formatRecord(r).replace(/ \(antes.*\)$/, "")}
                             </span>
                           ))}
                         </p>
                       )}
                     </div>
-                    <ConfirmButton action={deleteSession.bind(null, s.id)} confirmLabel="Excluir?" ariaLabel={`Excluir treino ${s.planName} de ${formatDateShort(s.date)}`}>
-                      Excluir
+                    <ConfirmButton action={deleteSession.bind(null, s.id)} size="icon-sm" confirmLabel="Excluir?" ariaLabel={`Excluir treino ${s.planName} de ${formatDateShort(s.date)}`} className="-mr-2 -mt-1.5 w-auto min-w-9 px-2">
+                      <Trash2 className="size-4" />
                     </ConfirmButton>
                   </div>
                   {s.notes && <p className="mt-3 whitespace-pre-line rounded-xl bg-surface-2 px-3 py-2 text-[13px] leading-relaxed text-muted">{s.notes}</p>}
                   {s.exercises.length > 0 && (
-                    <details className="group mt-3">
-                      <summary className="cursor-pointer list-none text-[13px] font-semibold text-accent-bright marker:hidden">
+                    <details className="group mt-1">
+                      <summary className="-mb-2 flex min-h-11 cursor-pointer list-none items-center text-[13px] font-semibold text-go marker:hidden">
                         <span className="group-open:hidden">Ver séries</span>
                         <span className="hidden group-open:inline">Ocultar séries</span>
                       </summary>
-                      <ul className="mt-3 divide-y divide-line rounded-2xl border border-line">
+                      <ul className="mt-2 divide-y divide-line rounded-2xl border border-line">
                         {s.exercises.map((ex, i) => (
                           <li key={`${ex.exerciseId}-${i}`} className="px-4 py-3">
                             <p className="text-sm font-medium text-fg">{ex.name}</p>
-                            <p className="num mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[15px] text-muted">
-                              {ex.sets.map((set) => (
-                                <span key={set.setNumber} className="tabular-nums">
-                                  {isTimedSet(ex.measure, set)
-                                    ? formatSeconds(set.durationSec)
-                                    : `${set.loadKg ? formatKg(set.loadKg).replace(" kg", "") : "PC"} × ${set.reps ?? "—"}`}
-                                </span>
-                              ))}
+                            <p className="num mt-1 text-[15px] tabular-nums text-muted">
+                              {setsText(ex.sets, ex.sets.some((set) => isTimedSet(ex.measure, set))) || `${ex.sets.length} ${ex.sets.length === 1 ? "série feita" : "séries feitas"}`}
                             </p>
                           </li>
                         ))}
                       </ul>
-                      <p className="mt-2 text-[11px] text-dim">PC = peso corporal (sem carga registrada).</p>
                     </details>
                   )}
                 </Card>
@@ -205,6 +197,8 @@ export default async function HistoryPage({ searchParams }: PageProps<"/treino/h
           })}
         </ul>
       )}
+
+      {sessions.length > 0 && <AskAssistant className="mt-6" questions={["Compara meu último treino com o anterior", "Quantos treinos fiz neste mês?", "Que dia eu mais treino?"]} />}
     </div>
   );
 }

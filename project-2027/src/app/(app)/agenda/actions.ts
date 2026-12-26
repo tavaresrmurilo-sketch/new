@@ -11,7 +11,7 @@ import { db } from "@/lib/db";
 import { events, habitLogs, habits, profiles, tasks, type MealTimes } from "@/lib/db/schema";
 import { deleteGoogleEvent, getGoogleAccount, pushEventToGoogle } from "@/lib/google";
 import { EVENT_CATEGORIES, TASK_CATEGORIES } from "@/lib/labels";
-import { MEAL_SLOTS } from "@/lib/nutrition/slots";
+import { followWorkoutInForm, MEAL_SLOTS } from "@/lib/nutrition/slots";
 import { checkbox, formToObject, zDate, zIntIn, zOptionalDate, zOptionalText, zOptionalTime, zRequiredText, zTime, zUuid, zWeekdays } from "@/lib/validation";
 
 /* ------------------------------- Compromissos ------------------------------ */
@@ -295,7 +295,7 @@ export async function updateRoutine(formData: FormData): Promise<ActionResult> {
   }
   await db
     .update(profiles)
-    .set({ ...parsed.data, mealTimes, updatedAt: new Date() })
+    .set({ ...parsed.data, mealTimes: followWorkoutInForm(mealTimes, profile, parsed.data), updatedAt: new Date() })
     .where(eq(profiles.userId, user.id));
   revalidateApp();
   return done("Rotina atualizada.");

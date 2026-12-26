@@ -1,0 +1,42 @@
+import "server-only";
+// Só esta parte do pacote: a entrada principal traz junto ferramentas da hospedagem que o app não usa.
+import { attachDatabasePool } from "@vercel/functions/db-connections";
+import { Pool } from "pg";
+import { databaseUrl } from "@/lib/env";
+import { safeErrorMessage } from "@/lib/safe-log";
+import { poolOptions } from "./pool";
+
+const early = globalThis as unknown as { __p27pool?: Pool };
+
+function openPool(): Pool {
+  const pool = new Pool(poolOptions(databaseUrl()));
+  // Conexão ociosa derrubada pelo servidor (ex.: Neon suspenso): o pool descarta o cliente.
+  // Sem este ouvinte, o evento "error" derrubaria o processo.
+  pool.on("error", (err) => console.error("[db] conexão ociosa encerrada:", safeErrorMessage(err)));
+  if (process.env.VERCEL) attachDatabasePool(pool);
+  return pool;
+}
+
+/** As conexões do app: as que já foram abertas cedo (wakeDatabase) ou novas. */
+export function takePool(): Pool {
+  const pool = early.__p27pool ?? openPool();
+  early.__p27pool = undefined;
+  return pool;
+}
+
+/**
+ * Abre a primeira conexão sem esperar por ela. Com o app parado há alguns minutos, o banco da Neon está
+ * dormindo e leva de meio segundo a alguns segundos para acordar: começar enquanto o servidor ainda carrega
+ * o código da tela tira essa espera de cima da primeira consulta.
+ */
+export function wakeDatabase(): void {
+  try {
+    early.__p27pool ??= openPool();
+  } catch {
+    return; // sem banco configurado: quem precisar dele recebe a mensagem certa
+  }
+  early.__p27pool
+    .connect()
+    .then((client) => client.release())
+    .catch(() => undefined); // banco fora do ar: a primeira consulta recebe (e trata) o erro
+}

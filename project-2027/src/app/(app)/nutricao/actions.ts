@@ -7,9 +7,8 @@ import { countText } from "@/lib/action-quota";
 import { trackFeature } from "@/lib/activity";
 import { isEnabled } from "@/lib/flags";
 import { done, fail, parse, revalidateApp, type ActionResult } from "@/lib/actions";
-import { assistantMode } from "@/lib/ai/engine";
+import { assistantMode } from "@/lib/ai/mode";
 import { aiErrorMessage } from "@/lib/ai/errors";
-import { generateRecipeDrafts } from "@/lib/ai/nutrition";
 import { validateAiRecipe } from "@/lib/ai/recipe-validation";
 import { getActionContext } from "@/lib/context";
 import { getPantry, getRecipe } from "@/lib/data/nutrition";
@@ -430,6 +429,7 @@ export async function generateAiRecipes(formData: FormData): Promise<ActionResul
   const pantry = useHome ? (await getPantry(user.id)).map((p) => p.name) : [];
   let drafts;
   try {
+    const { generateRecipeDrafts } = await import("@/lib/ai/nutrition");
     drafts = await generateRecipeDrafts(profile, {
       slot: parsed.data.slot ? parsed.data.slot : null,
       maxMinutes: typeof parsed.data.maxMinutes === "number" ? parsed.data.maxMinutes : null,

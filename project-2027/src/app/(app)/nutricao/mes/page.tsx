@@ -1,10 +1,10 @@
 import { CalendarRange, ChevronLeft, ChevronRight, ShoppingBasket } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { SectionTop } from "@/components/shell/section-top";
 import { buttonClasses } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { ActionButton } from "@/components/ui/confirm-button";
-import { PageHeader } from "@/components/ui/page-header";
+import Link from "@/components/ui/link";
 import { cn } from "@/lib/cn";
 import { getContext } from "@/lib/context";
 import { getMealsBetween } from "@/lib/data/nutrition";
@@ -12,7 +12,6 @@ import { addMonths, endOfMonth, formatMonthYear, isValidDate, monthGrid, parseDa
 import { SLOT_LABEL } from "@/lib/nutrition/slots";
 import type { MealSlot } from "@/lib/db/schema";
 import { generateShoppingFromPlan, planMonth } from "../actions";
-import { NutriNav } from "../_components/nutri-nav";
 
 export const metadata: Metadata = { title: "Planejamento do mês" };
 
@@ -36,15 +35,14 @@ export default async function MonthPlanPage({ searchParams }: PageProps<"/nutric
 
   return (
     <div>
-      <PageHeader eyebrow="Alimentação" title="Planejamento do mês" subtitle="Veja o mês inteiro e preencha os horários vazios com receitas variadas, sempre respeitando alergias e preferências." />
-      <NutriNav />
+      <SectionTop path="/nutricao/mes" />
 
       <div className="mb-4 flex items-center justify-between gap-3">
         <Link href={`/nutricao/mes?mes=${addMonths(monthStart, -1).slice(0, 7)}`} className={buttonClasses("secondary", "icon")} aria-label="Mês anterior">
           <ChevronLeft className="size-4" />
         </Link>
         <div className="text-center">
-          <p className="num text-xl font-bold uppercase text-fg">{label}</p>
+          <p className="title text-[20px]">{label}</p>
           <p className="text-xs text-muted">
             {planned} planejadas · {done} feitas · {distinct} {distinct === 1 ? "prato diferente" : "pratos diferentes"}
           </p>
@@ -65,7 +63,7 @@ export default async function MonthPlanPage({ searchParams }: PageProps<"/nutric
 
       <Card>
         <CardBody className="p-2 sm:p-4">
-          <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold uppercase tracking-wide text-dim" aria-hidden>
+          <div className="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-dim" aria-hidden>
             {WEEK.map((w) => (
               <span key={w} className="py-1">
                 {weekdayShort(w)}
@@ -78,19 +76,19 @@ export default async function MonthPlanPage({ searchParams }: PageProps<"/nutric
               const outside = !inMonth(d);
               const isToday = d === today;
               return (
-                <li key={d} className={cn("min-h-[5.5rem] rounded-xl border p-1 text-left sm:min-h-[7rem] sm:p-1.5", outside ? "border-transparent opacity-40" : "border-line bg-surface-2", isToday && "border-accent-line")}>
+                <li key={d} className={cn("min-h-[5.5rem] rounded-xl border p-1 text-left sm:min-h-[7rem] sm:p-1.5", outside ? "border-transparent" : "border-line bg-surface-2", isToday && "border-accent-line")}>
                   <Link href={`/nutricao?d=${d}`} className="block h-full" aria-label={`${parseDate(d).d}: ${list.length ? list.map((m) => `${SLOT_LABEL[m.slot as MealSlot] ?? m.slot} ${m.title}`).join(", ") : "nada planejado"}`}>
-                    <span className={cn("num text-xs font-bold", isToday ? "text-accent-bright" : "text-fg")}>{parseDate(d).d}</span>
+                    <span className={cn("num text-xs", !outside && "font-bold", isToday ? "text-accent-bright" : outside ? "text-dim" : "text-fg")}>{parseDate(d).d}</span>
                     <span className="mt-0.5 hidden space-y-0.5 sm:block">
                       {list.slice(0, 3).map((m) => (
-                        <span key={m.id} className={cn("block truncate text-[10.5px] leading-tight", m.status === "feita" ? "text-ok" : m.status === "pulada" ? "text-dim line-through" : "text-muted")}>
+                        <span key={m.id} className={cn("block truncate text-xs leading-tight", m.status === "pulada" ? "text-dim line-through" : outside ? "text-dim" : m.status === "feita" ? "text-ok" : "text-muted")}>
                           {m.title}
                         </span>
                       ))}
-                      {list.length > 3 && <span className="block text-[10px] text-dim">+{list.length - 3}</span>}
+                      {list.length > 3 && <span className="block text-xs text-dim">+{list.length - 3}</span>}
                     </span>
                     {list.length > 0 && (
-                      <span className="mt-1 flex flex-wrap gap-0.5 sm:hidden" aria-hidden>
+                      <span className={cn("mt-1 flex flex-wrap gap-0.5 sm:hidden", outside && "opacity-55")} aria-hidden>
                         {list.slice(0, 5).map((m) => (
                           <span key={m.id} className={cn("size-1.5 rounded-full", m.status === "feita" ? "bg-ok" : m.status === "pulada" ? "bg-line-strong" : "bg-accent")} />
                         ))}

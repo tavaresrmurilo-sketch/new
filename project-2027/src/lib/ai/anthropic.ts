@@ -2,22 +2,13 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import type { AssistantActionView } from "@/lib/db/schema";
 import type { AiConfig } from "@/lib/env";
+import { AiTurnError } from "./errors";
 import { buildContextBlock, SYSTEM_PROMPT } from "./prompt";
 import { ASSISTANT_TOOLS, runTool, toolJsonSchema } from "./tools";
 import type { ChatTurn, StreamCallbacks, ToolContext } from "./types";
 
 const MAX_TOOL_ROUNDS = 6;
 const MAX_TOKENS = 8000;
-
-export class AiTurnError extends Error {
-  constructor(
-    readonly kind: "auth" | "rate_limit" | "bad_request" | "unavailable",
-    message: string,
-    readonly emittedText: boolean,
-  ) {
-    super(message);
-  }
-}
 
 function client(config: AiConfig) {
   return new Anthropic({ apiKey: config.apiKey, baseURL: config.baseUrl, maxRetries: 2, timeout: 90_000 });

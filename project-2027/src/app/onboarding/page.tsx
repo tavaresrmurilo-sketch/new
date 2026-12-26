@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { LogoMark, Wordmark } from "@/components/shell/logo";
+import { BrandRow } from "@/components/shell/brand-row";
 import { getProfile, needsOnboarding, requireUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
@@ -25,13 +25,10 @@ export default async function OnboardingPage() {
     .where(eq(users.id, user.id))
     .limit(1);
   return (
-    <main className="app-backdrop min-h-dvh px-5 pb-[calc(4rem+env(safe-area-inset-bottom))] pt-[calc(2rem+env(safe-area-inset-top))] sm:px-8">
+    <main className="bg-bg min-h-dvh px-5 pb-[calc(4rem+env(safe-area-inset-bottom))] pt-[calc(22*var(--u)+env(safe-area-inset-top))] sm:px-8">
+      <BrandRow className="u-px-31 -mx-5 mb-9 sm:mx-0 sm:px-0" />
       <div className="mx-auto max-w-md">
-        <div className="mb-10 flex items-center gap-3">
-          <LogoMark className="size-10" />
-          <Wordmark className="text-[22px]" />
-        </div>
-        <h1 className="num text-[40px] font-bold uppercase leading-none tracking-tight">Falta pouco</h1>
+        <h1 className="title text-[34px] leading-[1.08]">Falta pouco</h1>
         <p className="mt-3 text-base leading-relaxed text-muted">Só o essencial para começar. O resto você ajusta depois, quando quiser.</p>
         <div className="mt-8">
           <QuickSetupForm

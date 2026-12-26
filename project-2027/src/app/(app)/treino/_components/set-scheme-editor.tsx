@@ -16,7 +16,7 @@ const toEntry = (r: Row): SetSchemeEntry => {
 const same = (rows: Row[]) => rows.every((r) => r.reps === rows[0]?.reps && r.kg === rows[0]?.kg);
 
 const input =
-  "h-11 w-full min-w-0 rounded-xl border border-line bg-surface-2 px-3 text-center text-base font-semibold text-fg placeholder:font-normal placeholder:text-dim focus:border-accent focus:outline-none";
+  "h-11 w-full min-w-0 rounded-xl border border-line-strong bg-surface px-3 text-center text-base font-semibold text-fg placeholder:font-normal placeholder:text-dim focus:border-accent focus:outline-2 focus:-outline-offset-1 focus:outline-accent-line";
 
 /**
  * Séries do exercício como na ficha da academia: a mesma meta em todas (ex.: 4 × 10 com 20 kg) ou
@@ -50,7 +50,7 @@ export function SetSchemeEditor({ initial, measure = "reps", idPrefix }: { initi
               setPerSet(e.target.checked);
               if (!e.target.checked) setAll({ reps: rows[0]?.reps ?? "10", kg: rows[0]?.kg ?? "" });
             }}
-            className="size-4 accent-[var(--color-accent)]"
+            className="tick"
           />
           Diferente em cada série
         </label>
@@ -85,7 +85,7 @@ export function SetSchemeEditor({ initial, measure = "reps", idPrefix }: { initi
         </div>
       ) : (
         <div>
-          <div className="grid grid-cols-[3.5rem_1fr_1fr_2.75rem] gap-2 px-1 pb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-dim">
+          <div className="grid grid-cols-[3.5rem_1fr_1fr_2.75rem] gap-2 px-1 pb-1.5 text-xs font-semibold text-dim">
             <span>Série</span>
             <span>{repsLabel}</span>
             <span>Carga (kg)</span>
@@ -121,7 +121,7 @@ export function SetSchemeEditor({ initial, measure = "reps", idPrefix }: { initi
             type="button"
             onClick={() => setCount(rows.length + 1)}
             disabled={rows.length >= MAX_SETS}
-            className="mt-2 inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2 text-[13px] font-semibold text-accent-bright hover:bg-surface-2 disabled:opacity-40"
+            className="mt-2 inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2 text-[13px] font-semibold text-go hover:bg-surface-2 disabled:opacity-40"
           >
             <Plus className="size-4" /> Adicionar série
           </button>

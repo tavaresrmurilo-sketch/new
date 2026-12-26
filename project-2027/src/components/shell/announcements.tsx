@@ -15,7 +15,7 @@ export async function Announcements({ userId }: { userId: string }) {
   const items = await activeAnnouncementsFor(userId, account?.plan ?? "free");
   if (items.length === 0) return null;
   return (
-    <div className="mb-5 space-y-2" role="region" aria-label="Comunicados">
+    <div className="mb-6 space-y-2" role="region" aria-label="Comunicados">
       {items.map((a) => (
         <div
           key={a.id}
@@ -24,7 +24,7 @@ export async function Announcements({ userId }: { userId: string }) {
             a.level === "importante" ? "border-accent-line bg-accent-soft" : "border-line bg-surface",
           )}
         >
-          <Megaphone className="mt-0.5 size-4 shrink-0 text-accent-bright" aria-hidden />
+          <Megaphone className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-fg">{a.title}</p>
             <p className="mt-0.5 whitespace-pre-line text-sm leading-relaxed text-muted">{a.body}</p>

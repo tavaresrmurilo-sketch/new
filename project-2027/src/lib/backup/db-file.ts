@@ -14,8 +14,9 @@ import { pipeline, Readable, Transform } from "node:stream";
 import { createGzip, gunzipSync } from "node:zlib";
 import type { ClientBase, PoolClient } from "pg";
 import { databaseCopyKey } from "../data-crypto";
+import { DATABASE_COPY_MAGIC } from "./file-kind";
 
-const MAGIC = Buffer.from("P27BANCO1\n", "utf8");
+const MAGIC = Buffer.from(DATABASE_COPY_MAGIC, "utf8");
 const TAG = 16;
 const BATCH = 500;
 

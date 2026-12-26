@@ -48,7 +48,7 @@ test.describe("Treino ao vivo: pausa, treino esquecido e resumo", () => {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByText("Treino concluído")).toBeVisible();
     await expect(page.getByText("Séries", { exact: true })).toBeVisible();
-    await expect(page.getByText("10 × 5 kg")).toBeVisible();
+    await expect(page.getByText("5 kg × 10")).toBeVisible();
     await snap(page, "treino-resumo");
   });
 

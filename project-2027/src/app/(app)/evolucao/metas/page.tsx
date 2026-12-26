@@ -1,23 +1,24 @@
 import { Check, Pause, Pencil, Play, Plus, Target, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
+import { SectionTop } from "@/components/shell/section-top";
 import { Meter } from "@/components/charts/stat-tile";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { ActionButton, ConfirmButton } from "@/components/ui/confirm-button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PageHeader, SectionTitle } from "@/components/ui/page-header";
+import { SectionTitle } from "@/components/ui/page-header";
 import { SheetButton } from "@/components/ui/sheet";
 import { getContext } from "@/lib/context";
 import { getGoals } from "@/lib/data/sports";
 import { diffDays, formatDateBr } from "@/lib/dates";
 import { GOAL_CATEGORIES, labelOf } from "@/lib/labels";
+import { decimalText } from "@/lib/number";
 import { deleteGoal, setGoalStatus } from "../actions";
-import { EvoNav } from "../_components/evo-nav";
 import { GoalForm, GoalProgressForm } from "../_components/forms";
 
 export const metadata: Metadata = { title: "Metas" };
 
-const fmt = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+const fmt = (v: number) => decimalText(v, 2);
 
 export default async function GoalsPage() {
   const { user, today } = await getContext();
@@ -28,17 +29,14 @@ export default async function GoalsPage() {
 
   return (
     <div>
-      <PageHeader
-        eyebrow="Evolução"
-        title="Metas"
-        subtitle="Metas claras, com prazo e medida, transformam intenção em hábito. Comece pequeno e ajuste quando precisar."
+      <SectionTop
+        path="/evolucao/metas"
         actions={
           <SheetButton title="Nova meta" label="Nova" icon={<Plus className="size-4" />}>
             <GoalForm />
           </SheetButton>
         }
       />
-      <EvoNav />
 
       <div className="mb-6 grid grid-cols-3 gap-3">
         <div className="rounded-2xl border border-line bg-surface p-4">
@@ -73,7 +71,7 @@ export default async function GoalsPage() {
             const daysLeft = g.targetDate ? diffDays(today, g.targetDate) : null;
             return (
               <li key={g.id}>
-                <Card className="flex h-full flex-col p-5">
+                <Card className="flex h-full flex-col p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <Badge tone="accent">{labelOf(GOAL_CATEGORIES, g.category)}</Badge>
@@ -87,7 +85,7 @@ export default async function GoalsPage() {
                   {g.targetDate && (
                     <p className={daysLeft !== null && daysLeft < 0 ? "mt-2 text-xs font-semibold text-warn" : "mt-2 text-xs text-dim"}>
                       Prazo: {formatDateBr(g.targetDate)}
-                      {daysLeft !== null && (daysLeft > 0 ? ` · faltam ${daysLeft} dias` : daysLeft === 0 ? " · é hoje" : " · prazo vencido")}
+                      {daysLeft !== null && (daysLeft === 1 ? " · falta 1 dia" : daysLeft > 0 ? ` · faltam ${daysLeft} dias` : daysLeft === 0 ? " · é hoje" : " · prazo vencido")}
                     </p>
                   )}
                   {measurable && (
@@ -147,13 +145,13 @@ export default async function GoalsPage() {
           <SectionTitle>Conquistadas</SectionTitle>
           <ul className="space-y-2">
             {completed.map((g) => (
-              <li key={g.id} className="flex items-center gap-3 rounded-2xl border border-ok/25 bg-ok/5 px-4 py-3">
-                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-ok/20 text-ok">
+              <li key={g.id} className="flex items-center gap-3 rounded-2xl border border-leaf-line bg-ok-soft px-4 py-3">
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-ok-soft text-ok">
                   <Check className="size-4" strokeWidth={3} />
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-fg">{g.title}</p>
-                  {g.completedAt && <p className="text-[11px] text-dim">Concluída em {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short" }).format(g.completedAt)}</p>}
+                  {g.completedAt && <p className="text-xs text-dim">Concluída em {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short" }).format(g.completedAt)}</p>}
                 </div>
                 <ActionButton action={setGoalStatus.bind(null, g.id, "ativa")} variant="ghost" size="sm">
                   Reabrir

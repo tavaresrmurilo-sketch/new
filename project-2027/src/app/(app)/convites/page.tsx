@@ -1,9 +1,9 @@
 import { Gift, Lock, ShieldCheck, Trophy, UserCheck } from "lucide-react";
 import type { Metadata } from "next";
 import { StatTile } from "@/components/charts/stat-tile";
+import { SectionTop } from "@/components/shell/section-top";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/lib/cn";
 import { getContext } from "@/lib/context";
 import { isMinorOrUnknown } from "@/lib/profile-options";
@@ -20,7 +20,7 @@ export default async function InvitesPage() {
   if (isMinorOrUnknown(age)) {
     return (
       <div className="mx-auto max-w-3xl space-y-5">
-        <PageHeader eyebrow="Convites" title="Convidar amigos" />
+        <SectionTop path="/convites" />
         <Card>
           <EmptyState
             icon={<ShieldCheck />}
@@ -38,13 +38,12 @@ export default async function InvitesPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
-      <PageHeader eyebrow="Convites" title="Convidar amigos" subtitle="Saúde fica mais fácil em boa companhia. Convide quem você quiser: o app é grátis para todo mundo." />
+      <SectionTop path="/convites" subtitle="Saúde fica mais fácil em boa companhia. Convide quem você quiser: o app é grátis para todo mundo." />
 
-      <Card className="relative overflow-hidden">
-        <div className="pointer-events-none absolute -right-16 -top-20 size-64 rounded-full bg-accent/12 blur-3xl" aria-hidden />
-        <CardBody className="relative space-y-5 pt-5">
+      <Card>
+        <CardBody className="space-y-5 pt-4">
           <div>
-            <p className="label-caps">Seu link de convite</p>
+            <p className="group-title">Seu link de convite</p>
             <p className="mt-2 break-all rounded-2xl border border-line bg-surface-2 px-4 py-3 font-mono text-sm text-fg" data-testid="link-convite">
               {link}
             </p>
@@ -78,8 +77,8 @@ export default async function InvitesPage() {
                   </span>
                 </div>
                 <p className="mt-0.5 text-sm text-muted">{m.description}</p>
-                <div className="mt-2 h-2 rounded-full bg-surface-3" role="progressbar" aria-label={m.title} aria-valuemin={0} aria-valuemax={m.target} aria-valuenow={m.current}>
-                  <div className={cn("h-2 rounded-full", m.unlocked ? "bg-accent-bright" : "bg-accent")} style={{ width: `${Math.max(m.current > 0 ? 6 : 0, (m.current / m.target) * 100)}%` }} />
+                <div className="bar-track mt-2" role="progressbar" aria-label={m.title} aria-valuemin={0} aria-valuemax={m.target} aria-valuenow={m.current}>
+                  <div className={m.unlocked ? "h-full rounded-full bg-go-fill" : "bar-fill"} style={{ width: `${Math.max(m.current > 0 ? 6 : 0, (m.current / m.target) * 100)}%` }} />
                 </div>
               </li>
             ))}
@@ -99,7 +98,7 @@ export default async function InvitesPage() {
             {REFERRAL_RULES.perReferrerPerDay} cadastros no mesmo dia. Contas excluídas deixam de contar.
           </p>
           <p className="flex items-start gap-2">
-            <Lock className="mt-0.5 size-4 shrink-0 text-accent-bright" aria-hidden />
+            <Lock className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
             <span>Você vê só as contagens: o nome, o e-mail e os dados de quem entrou pelo seu convite continuam privados.</span>
           </p>
           {stats.invalid > 0 && (

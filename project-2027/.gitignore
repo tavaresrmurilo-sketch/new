@@ -14,3 +14,4 @@ blob-report/
 .DS_Store
 tests/e2e/.auth/
 /public/ocr/
+/public/abertura/

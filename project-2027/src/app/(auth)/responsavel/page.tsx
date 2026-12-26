@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { peekEmailToken } from "@/lib/auth/email-tokens";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
@@ -15,7 +15,7 @@ export default async function GuardianPage({ searchParams }: PageProps<"/respons
   const [teen] = pending ? await db.select({ name: users.name }).from(users).where(eq(users.id, pending.userId)).limit(1) : [];
   return (
     <div>
-      <h1 className="num text-[38px] font-bold uppercase leading-none tracking-tight">Autorização do responsável</h1>
+      <h1 className="title text-[33px] leading-[1.08]">Autorização do responsável</h1>
       {pending && teen ? (
         <>
           <p className="mt-3 text-base leading-relaxed text-muted">
@@ -38,11 +38,11 @@ export default async function GuardianPage({ searchParams }: PageProps<"/respons
             </ul>
             <p>
               Leia os{" "}
-              <Link href="/termos" target="_blank" className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
+              <Link href="/termos" target="_blank" className="font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
                 Termos de Uso
               </Link>{" "}
               e a{" "}
-              <Link href="/privacidade" target="_blank" className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
+              <Link href="/privacidade" target="_blank" className="font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
                 Política de Privacidade
               </Link>
               .

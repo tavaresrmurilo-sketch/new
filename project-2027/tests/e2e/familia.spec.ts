@@ -81,8 +81,9 @@ test.describe("Painel da família", () => {
       await expect(family.getByText(/Ninguém ainda/)).toBeVisible();
       await expect(teen.getByTestId("supervisao-ativa")).toHaveCount(0);
       await expect(family.getByText("Precisa de autorização", { exact: true })).toHaveCount(3);
-      await expect(teen.getByText(/Criar links para profissionais precisa da autorização/)).toBeVisible();
       await shot(teen, "1-adolescente-familia-sem-responsavel", family);
+      await teen.goto("/ajustes#profissional");
+      await expect(teen.getByText(/Criar links para profissionais precisa da autorização/)).toBeVisible();
       await teen.goto("/convites");
       await expect(teen.getByText("Indisponível para menores de 18 anos")).toBeVisible();
 
@@ -125,6 +126,14 @@ test.describe("Painel da família", () => {
       // 5) O adolescente vê o aviso de supervisão ativa, quem acompanha, o que mudou e já pode criar o link do profissional.
       await teen.goto("/hoje");
       await expect(teen.getByTestId("supervisao-ativa")).toBeVisible();
+      // Menores não veem calorias: o cartão do alto fala em refeições.
+      await expect(teen.getByRole("region", { name: "Refeições", exact: true })).toBeVisible();
+      await expect(teen.locator("main").getByText(/caloria|kcal/i)).toHaveCount(0);
+      // Os pontos do adolescente são só dele: sem ranking e sem convite para entrar, com qualquer permissão.
+      await teen.goto("/evolucao/ranking");
+      await expect(teen.getByTestId("pontos-hoje")).toBeVisible();
+      await expect(teen.getByTestId("ranking-fechado")).toContainText("O ranking é só para maiores de 18 anos.");
+      await expect(teen.getByRole("button", { name: "Participar do ranking" })).toHaveCount(0);
       await teen.goto("/ajustes#familia");
       await expect(family.getByText(E2E.person.name, { exact: true })).toBeVisible();
       await expect(family.getByText("Liberado", { exact: true })).toHaveCount(1);
@@ -132,6 +141,7 @@ test.describe("Painel da família", () => {
       await expect(family.getByText(/^Permissões alteradas/)).toBeVisible();
       await expect(family.getByText("Não vê", { exact: true })).toBeVisible();
       await shot(teen, "4-adolescente-familia-com-responsavel", family);
+      await teen.goto("/ajustes#profissional");
       await teen.fill("#share-label", "Personal Rui");
       await serverAction(teen, () => teen.getByRole("button", { name: "Gerar link" }).click());
       await expect(teen.getByRole("textbox", { name: "Link do profissional" })).toHaveValue(/\/instrutor\//);

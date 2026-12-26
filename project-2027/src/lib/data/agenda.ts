@@ -3,7 +3,7 @@ import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, ne, or } from "driz
 import { addDays, formatDuration, minutesToTime, timeToMinutes, weekdayOf } from "@/lib/dates";
 import { openRows } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
-import { batchedByRange } from "./batch";
+import { batchedByRange, batchedPerUser } from "./batch";
 import {
   events,
   meals,
@@ -12,6 +12,7 @@ import {
   workoutPlans,
   workoutSessions,
   type CalendarEvent,
+  type Meal,
   type Profile,
   type Task,
   type WorkoutPlan,
@@ -60,13 +61,14 @@ export function planForWeekday<T extends WorkoutPlan>(plans: T[], weekday: numbe
   return plans.filter((p) => p.isActive && p.weekdays.includes(weekday)).sort((a, b) => a.sortOrder - b.sortOrder)[0] ?? null;
 }
 
-export async function getActivePlans(userId: string): Promise<WorkoutPlan[]> {
-  return db
+/** Fichas ativas: a agenda e o cartão do treino pedem ao mesmo tempo, e vai uma consulta só. */
+export const getActivePlans: (userId: string) => Promise<WorkoutPlan[]> = batchedPerUser((userId: string) =>
+  db
     .select()
     .from(workoutPlans)
     .where(and(eq(workoutPlans.userId, userId), eq(workoutPlans.isActive, true)))
-    .orderBy(asc(workoutPlans.sortOrder), asc(workoutPlans.createdAt));
-}
+    .orderBy(asc(workoutPlans.sortOrder), asc(workoutPlans.createdAt)),
+);
 
 const restDaysByRange = batchedByRange(
   async (userId: string, start: string, end: string) =>
@@ -103,6 +105,8 @@ export type DayAgenda = {
   plan: WorkoutPlan | null;
   sessionDone: boolean;
   untimedTasks: Task[];
+  /** Refeições planejadas ou feitas no dia (quando a agenda inclui as refeições). */
+  meals: Meal[];
 };
 
 type RangeOptions = { includeMeals?: boolean; includeRoutine?: boolean; includeGoogle?: boolean };
@@ -131,7 +135,11 @@ export async function getAgendaRange(
       // Sem ordem definida, a conversão dos textos cifrados (que regrava as linhas) embaralharia a lista.
       .orderBy(asc(tasks.createdAt)),
     includeMeals
-      ? db.select().from(meals).where(and(eq(meals.userId, userId), gte(meals.date, start), lte(meals.date, end)))
+      ? db
+          .select()
+          .from(meals)
+          .where(and(eq(meals.userId, userId), gte(meals.date, start), lte(meals.date, end)))
+          .orderBy(asc(meals.createdAt))
       : Promise.resolve([]),
     includeGoogle ? listGoogleEvents(userId, start, end, profile.timezone) : Promise.resolve([]),
   ]);
@@ -149,6 +157,7 @@ export async function getAgendaRange(
       plan: gymDay ? planForWeekday(plans, weekdayOf(d)) : null,
       sessionDone: sessionRows.some((s) => s.date === d && s.status === "concluida"),
       untimedTasks: [],
+      meals: mealRows.filter((m) => m.date === d),
     });
   }
 
@@ -238,9 +247,8 @@ export async function getAgendaRange(
       });
     }
     if (includeMeals) {
-      const planned = mealRows.filter((m) => m.date === date);
       for (const s of daySchedule(profile.mealTimes, day.gymDay)) {
-        const meal = planned.find((m) => m.slot === s.slot);
+        const meal = day.meals.find((m) => m.slot === s.slot);
         day.items.push({
           key: `meal:${date}:${s.slot}`,
           kind: "refeicao",

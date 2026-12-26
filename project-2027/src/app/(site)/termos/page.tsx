@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { LegalPage, LegalSection } from "../_components/legal";
 
 export const metadata: Metadata = {
@@ -11,12 +11,12 @@ export default function TermsPage() {
   return (
     <LegalPage
       title="Termos de Uso"
-      updated="18 de dezembro de 2026"
+      updated="25 de dezembro de 2026"
       intro={
         <p>
           Ao criar uma conta no PROJECT 2027, você concorda com estes termos. Eles existem para que a plataforma seja segura, útil e justa para todas as pessoas que a
           usam. Leia também a{" "}
-          <Link href="/privacidade" className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
+          <Link href="/privacidade" className="font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
             Política de Privacidade
           </Link>
           .
@@ -49,7 +49,10 @@ export default function TermsPage() {
             Entre 13 e 17 anos, somente com a ciência e a concordância do responsável legal, que deve acompanhar o uso. Quando o envio de e-mails está ativo, o
             responsável confirma a autorização por um link; se não autorizar, a conta é excluída.
           </li>
-          <li>Para menores, o app aplica regras próprias: sem dietas restritivas, contagem de calorias ou metas de emagrecimento, e sem assistente com IA externa.</li>
+          <li>
+            Para menores, o app aplica regras próprias: sem dietas restritivas, contagem de calorias ou metas de emagrecimento, sem assistente com IA externa e fora do
+            ranking de pontos.
+          </li>
           <li>
             O responsável pode acompanhar a conta pelo painel da família, com uma conta própria criada a partir do convite enviado ao e-mail dele. Para contas de
             menores, compartilhar com profissionais, conectar o Google Agenda e ativar testes ou cupons dependem da permissão do responsável, e o programa de
@@ -76,8 +79,13 @@ export default function TermsPage() {
           <li>criar contas em massa, automatizar cadastros ou acessos, ou contornar limites e proteções de segurança;</li>
           <li>tentar acessar dados de outras pessoas, explorar falhas ou sobrecarregar o serviço;</li>
           <li>usar o assistente para obter conteúdo ilegal, perigoso ou que incentive transtornos alimentares, uso de substâncias ou automutilação;</li>
-          <li>compartilhar links de acesso do profissional com quem não deveria vê-los.</li>
+          <li>compartilhar links de acesso do profissional com quem não deveria vê-los;</li>
+          <li>criar registros falsos ou automáticos para somar pontos no ranking.</li>
         </ul>
+        <p>
+          Os pontos servem só para você acompanhar a sua constância: não valem dinheiro nem prêmios. O ranking é opcional, só para maiores de 18 anos, e mostra um apelido
+          sorteado pelo app.
+        </p>
         <p>Contas que violarem estas regras podem ser suspensas ou excluídas para proteger as demais pessoas.</p>
       </LegalSection>
 

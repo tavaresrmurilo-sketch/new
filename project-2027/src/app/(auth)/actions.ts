@@ -16,7 +16,7 @@ import { countSignupFailure, forgetSignupSource, referralCodeFor, rememberEmailS
 import { isTestAccountEmail } from "@/lib/auth/test-accounts";
 import { attachReferral, findReferrer } from "@/lib/referrals";
 import { completeSignupAction } from "./acesso-actions";
-import { createSession, destroySession, getProfile, getSession } from "@/lib/auth/session";
+import { createSession, getProfile, getSession } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { emailAvailable } from "@/lib/email/send";
@@ -235,11 +235,4 @@ export async function guardianDecisionAction(formData: FormData): Promise<Action
   // Sem autorização do responsável, a conta e todos os dados são excluídos (ON DELETE CASCADE).
   await db.delete(users).where(eq(users.id, user.id));
   return done("A conta e todos os dados foram excluídos.", { decision: "recusado" });
-}
-
-/* ---------------------------------- Sair ---------------------------------- */
-
-export async function logoutAction(): Promise<void> {
-  await destroySession();
-  redirect("/entrar");
 }

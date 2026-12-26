@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { buttonClasses } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
+import Link from "@/components/ui/link";
 import { useSheet } from "@/components/ui/sheet";
 import { FLAG_LABEL, PREFERENCE_FLAGS, TIME_OPTIONS, type RecipeFilters } from "@/lib/nutrition/recipe-filters";
 
@@ -13,7 +13,7 @@ function Choice({ type, name, value, defaultChecked, children }: { type: "radio"
   return (
     <label className="cursor-pointer">
       <input type={type} name={name} value={value} defaultChecked={defaultChecked} className="peer sr-only" />
-      <span className="inline-flex h-10 items-center rounded-full border border-line bg-surface-2 px-4 text-[13px] font-semibold text-muted transition-colors peer-checked:border-transparent peer-checked:bg-fg peer-checked:text-bg peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-bright">
+      <span className="num inline-flex h-10 items-center rounded-xl border border-line bg-surface px-3.5 text-base text-fg transition-colors peer-checked:border-accent-line peer-checked:bg-accent-soft peer-checked:font-bold peer-checked:text-accent-bright peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-bright">
         {children}
       </span>
     </label>
@@ -107,13 +107,13 @@ export function RecipeFiltersForm({ filters, dislikes }: { filters: RecipeFilter
         <p className="text-[13px] font-semibold text-fg">Alimentos que você não gosta</p>
         <p className="mt-1 text-xs leading-relaxed text-muted">
           {dislikes.length > 0 ? `${dislikes.join(", ")}. Receitas com eles ficam fora das sugestões e do plano da semana.` : "Nenhum marcado. Marque em Ajustes para não receber sugestões com eles."}{" "}
-          <Link href="/ajustes#alimentacao" className="font-semibold text-accent-bright underline underline-offset-2">
+          <Link href="/ajustes#alimentacao" className="font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
             Editar
           </Link>
         </p>
         {dislikes.length > 0 && (
           <label className="mt-3 flex cursor-pointer items-center gap-2.5 text-sm text-fg">
-            <input type="checkbox" name="naogosto" value="1" defaultChecked={Boolean(filters.naogosto)} className="size-5 accent-[var(--color-accent)]" />
+            <input type="checkbox" name="naogosto" value="1" defaultChecked={Boolean(filters.naogosto)} className="tick" />
             Mostrar também receitas com esses alimentos
           </label>
         )}

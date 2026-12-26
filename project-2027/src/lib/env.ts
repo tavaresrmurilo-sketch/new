@@ -318,6 +318,9 @@ export function googleConfig(): { clientId: string; clientSecret: string } | nul
   return { clientId, clientSecret };
 }
 
+/** Versão do app que as pessoas veem; acompanha a do package.json (conferido nos testes). */
+export const RELEASE = "1.2";
+
 /** Versão publicada (7 primeiros caracteres do commit na Vercel; "local" fora dela). */
 export function appVersion(): string {
   const sha = process.env.VERCEL_GIT_COMMIT_SHA?.trim();

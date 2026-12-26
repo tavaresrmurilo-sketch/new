@@ -60,18 +60,55 @@ export const HELP_ARTICLES: HelpArticle[] = [
     keywords: "android chrome instalar app tela inicial pwa",
   },
   {
+    slug: "personalizar-o-app",
+    category: "primeiros",
+    title: "Personalizar o app em 1 minuto",
+    summary: "Conte seus objetivos, dias de treino e preferências de alimentação num passo a passo opcional.",
+    steps: [
+      "Em Ajustes, toque em “Personalizar em 1 minuto” (nos primeiros dias, o atalho também aparece na tela Hoje).",
+      "Escolha até 3 objetivos, onde e quando você treina e o que gosta ou não de comer. Nada é obrigatório.",
+      "Toque em “Continuar”: cada etapa fica salva. Para parar no meio, use “Salvar e sair”.",
+      "No fim, confira o resumo, toque em uma linha se quiser mudar e depois em “Começar”.",
+    ],
+    tips: ["As respostas mudam as sugestões de refeição, os treinos prontos e os horários dos lembretes. Dá para refazer quando quiser, e nada do seu histórico é apagado."],
+    action: { href: "/personalizar", label: "Personalizar agora" },
+    keywords: "configuracao inicial objetivos preferencias rotina comecar onboarding",
+  },
+  {
     slug: "personalizar-o-painel",
     category: "primeiros",
     title: "Personalizar a tela Hoje",
-    summary: "Escolha quais cartões aparecem no painel e em que ordem.",
+    summary: "Água e alimentação no alto, a rotina do dia por horário e, embaixo, o acompanhamento que você escolher.",
     steps: [
-      "Na tela Hoje, toque no botão “Personalizar o painel” (ao lado do sino).",
-      "Ligue ou desligue os cartões que quiser ver.",
-      "Use as setas para mudar a ordem e salve.",
+      "No fim da tela Hoje, toque em “Personalizar o painel”.",
+      "Ligue ou desligue o que quiser ver: água, alimentação, treino, sono, compromissos, tarefas, hábitos e os outros cartões.",
+      "Em “Acompanhamento”, use as setas para mudar a ordem. Depois, salve.",
     ],
-    tips: ["Cartões escondidos não carregam dados, e a tela abre mais rápido."],
+    tips: [
+      "Na rotina, toque em um item para abrir os detalhes e as ações: iniciar o treino, registrar a refeição, concluir a tarefa.",
+      "À vista ficam os seus compromissos e a próxima refeição. “Ver o dia inteiro” mostra tudo, do acordar ao dormir.",
+      "O que está escondido não carrega dados, e a tela abre mais rápido.",
+    ],
     action: { href: "/hoje", label: "Abrir a tela Hoje" },
-    keywords: "painel cartoes dashboard ordem esconder",
+    keywords: "painel cartoes dashboard ordem esconder rotina linha do tempo horario",
+  },
+  {
+    slug: "pontos-e-ranking",
+    category: "primeiros",
+    title: "Pontos e ranking",
+    summary: "Como os pontos são contados e o que aparece no ranking opcional.",
+    steps: [
+      "Na tela Hoje, toque nos seus pontos (o símbolo dourado) ou abra Evolução › Pontos.",
+      "Veja de onde vêm: treino ou descanso, água, refeições, hábitos e tarefas, sono e check-in, e o dia planejado. Cada dia vale até 100.",
+      "Acompanhe a semana, que soma os seus cinco melhores dias: dois dias de folga não mudam nada.",
+      "Se tiver 18 anos ou mais e quiser comparar, toque em “Participar do ranking”. O app sorteia um apelido, e você pode sortear outro ou sair quando quiser.",
+    ],
+    tips: [
+      "Descansar vale o mesmo que treinar. Peso, medidas, cargas e calorias nunca contam pontos.",
+      "No ranking aparecem só o apelido, a posição e os pontos. Quem tem menos de 18 anos acompanha a própria pontuação e não entra no ranking.",
+    ],
+    action: { href: "/evolucao/ranking", label: "Ver meus pontos" },
+    keywords: "pontuacao xp nivel ranking posicao apelido classificacao comparar simbolo dourado",
   },
   {
     slug: "cadastrar-ficha",
@@ -99,17 +136,18 @@ export const HELP_ARTICLES: HelpArticle[] = [
     summary: "Traga a ficha de outro app ou do papel e confira tudo antes de salvar.",
     steps: [
       "Abra Treino › Fichas › Importar.",
-      "Escolha a origem: colar o texto, foto ou captura de tela, arquivo PDF, ou começar do zero.",
-      "Revise o que foi encontrado: nomes, séries, repetições, cargas, descanso e observações. Corrija o que for preciso.",
+      "Escolha a origem: colar o texto, foto ou captura de tela (uma ou várias), arquivo PDF, ou começar do zero.",
+      "Confira o que foi encontrado. O sinal verde é leitura segura; o laranja pede a sua conferência e mostra o trecho da foto. Toque num exercício para corrigir nome, séries, repetições, carga, descanso e observações.",
+      "Exercícios e fichas repetidos são apontados: você decide se junta as séries, remove ou deixa assim.",
       "Toque em “Salvar” para criar as fichas.",
     ],
     tips: [
-      "A foto e o PDF são lidos no próprio celular (sem enviar o arquivo para ninguém). Fotos nítidas, retas e bem iluminadas dão melhor resultado.",
-      "Nada é salvo antes da sua revisão.",
+      "A foto e o PDF são lidos no próprio celular (sem enviar o arquivo para ninguém), inclusive o PDF digitalizado. Folha inteira, de frente e com boa luz dá o melhor resultado.",
+      "Nada é salvo antes da sua revisão. Se precisar parar no meio, ela fica guardada só neste aparelho por três dias.",
       "Com o assistente de IA ativo e permitido para você, também dá para pedir a leitura por IA.",
     ],
     action: { href: "/treino/importar", label: "Importar ficha" },
-    keywords: "importar ocr foto print captura pdf texto outro app",
+    keywords: "importar ocr foto print captura pdf texto outro app digitalizado escaneado scanner repetido duplicado duvida",
   },
   {
     slug: "treino-ao-vivo",
@@ -117,15 +155,35 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Fazer o treino com a ficha",
     summary: "Siga a ficha série por série, com o planejado ao lado do que você fez.",
     steps: [
-      "Em Treino (ou na ficha), toque em “Iniciar”.",
-      "O exercício atual aparece como “Agora”. A coluna “Ficha” mostra a carga e as repetições planejadas de cada série.",
-      "Ajuste a carga e as repetições que fez e toque em ✓ para concluir a série. O descanso começa sozinho e mostra o próximo passo.",
-      "Use a pausa se precisar parar e toque em “Concluir” no fim.",
+      "Em Treino, toque em “Começar treino” (na página da ficha, “Iniciar”).",
+      "O exercício atual aparece como “Agora”. A coluna “Meta” mostra a carga e as repetições planejadas, e “Última vez” mostra o que você fez antes.",
+      "Ajuste a carga e as repetições digitando ou com − e +. A carga vale também para as séries seguintes. Toque em ✓ para concluir a série: o descanso começa sozinho e mostra o próximo passo.",
+      "Aparelho ocupado? Marque uma série de outro exercício: “Agora” passa a ser ele, e o que ficou para trás volta no fim.",
+      "Séries por tempo (como prancha) têm “Contar”: alguns segundos para se posicionar e a contagem na tela.",
+      "Use a pausa se precisar parar e toque em “Concluir” no fim. O resumo compara cada exercício com a última vez.",
       "Se quiser levar as cargas de hoje para a ficha, marque “Atualizar a ficha com as cargas de hoje” ao concluir.",
     ],
     tips: ["Mudar a carga durante o treino não altera a ficha, a não ser que você peça ao concluir."],
     action: { href: "/treino", label: "Abrir o treino" },
     keywords: "sessao treino ao vivo series descanso cronometro concluir carga",
+  },
+  {
+    slug: "evolucao-e-relatorios",
+    category: "treino",
+    title: "Ver a sua evolução e os relatórios",
+    summary: "Gráficos de cargas, repetições, frequência e desempenho, por exercício e por período.",
+    steps: [
+      "Em Treino › Evolução, escolha o período: 12 semanas, 6 meses, 1 ano ou tudo.",
+      "Escolha um exercício para ver a carga e as repetições treino a treino. Toque no gráfico para ler os valores.",
+      "Em Evolução › Relatório, veja a semana, o mês, 3 meses ou o ano, com treinos, água, sono e hábitos, e baixe em PDF se quiser.",
+      "Prefere perguntar? No Assistente, escreva “evoluí no supino?”, “quantos treinos fiz este mês?” ou “há quanto tempo não treino perna?”.",
+    ],
+    tips: [
+      "Só entram as séries que você marcou como feitas em treinos concluídos.",
+      "“1RM estimado” é um cálculo a partir da carga e das repetições: serve para comparar, não é um peso para tentar.",
+    ],
+    action: { href: "/treino/evolucao", label: "Ver a evolução" },
+    keywords: "evolucao progresso grafico relatorio pdf carga repeticoes frequencia desempenho recorde mes ano semana",
   },
   {
     slug: "lembrete-da-ficha",
@@ -205,9 +263,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Registrar a água do dia",
     summary: "Um toque por copo ou garrafa, com meta ajustada à sua idade.",
     steps: [
-      "Na tela Hoje (ações rápidas) ou em Nutrição › Água, toque no recipiente que você usou.",
-      "Errou? Use “Desfazer”.",
-      "Para mudar a meta ou os recipientes, use as opções da tela de água.",
+      "Na tela Hoje, toque em “Registrar” no cartão Água: ele soma o copo de sempre. Tocar no alto do cartão abre as outras quantidades e o registro por voz.",
+      "Errou? Use “Desfazer”, no aviso que aparece ou nas outras quantidades.",
+      "Para mudar a meta ou os recipientes, abra Nutrição › Água.",
     ],
     tips: ["Sem internet, o registro fica guardado no aparelho e sincroniza sozinho quando a conexão volta."],
     action: { href: "/nutricao/agua", label: "Abrir a água" },
@@ -265,7 +323,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Central de notificações",
     summary: "Veja o histórico do que o app avisou, com lidas e não lidas.",
     steps: [
-      "Toque no sino da tela Hoje (ou em Mais › Notificações).",
+      "Abra Mais › Notificações (no computador, no menu ao lado). Um ponto verde em “Mais” avisa que há não lidas.",
       "Toque num aviso para abrir a tela dele; ele passa a contar como lido.",
       "Filtre por categoria ou por não lidas, e use “Marcar todas como lidas” quando quiser.",
     ],
@@ -318,15 +376,21 @@ export const HELP_ARTICLES: HelpArticle[] = [
     slug: "assistente",
     category: "conta",
     title: "Usar o assistente",
-    summary: "Pergunte sobre o seu dia, treino e alimentação; ele só cria ou muda algo depois que você confirma.",
+    summary: "Pergunte do seu jeito sobre o dia, o treino e a alimentação; ele só cria ou muda algo depois que você confirma.",
     steps: [
       "Abra Assistente (ou o botão redondo no canto da tela).",
       "Escreva ou dite a pergunta, como “Qual é meu treino de hoje?” ou “O que posso comer agora?”.",
-      "Quando ele sugerir criar ou mudar algo, confira e toque em confirmar.",
+      "Pergunte também sobre os treinos que você já fez: “evoluí no supino?”, “onde estou parado?”, “quantos treinos fiz este mês?”.",
+      "Continue a conversa sem repetir tudo: “e amanhã?”, “e no agachamento?”, “outra opção”, “como faz a primeira?”.",
+      "Quando ele sugerir criar ou mudar algo, confira e toque em confirmar. Para corrigir antes, diga “não, às 16h”.",
     ],
-    tips: ["A memória do assistente pode ser vista, apagada e exportada em Ajustes › Assistente."],
+    tips: [
+      "Para ele guardar algo sobre você, diga “lembre que eu prefiro treinar de manhã”; para apagar, “esquece que eu prefiro treinar de manhã”.",
+      "A memória do assistente pode ser vista, apagada e exportada em Ajustes › Assistente.",
+      "Se a resposta falhar, toque em “Tentar de novo”: sua mensagem não se perde.",
+    ],
     action: { href: "/assistente", label: "Abrir o assistente" },
-    keywords: "assistente ia chat perguntar memoria voz",
+    keywords: "assistente ia chat perguntar memoria voz evolucao historico",
   },
 ];
 
@@ -382,4 +446,22 @@ export function searchHelp(query: string): { articles: HelpArticle[]; faq: HelpF
 
 export function helpArticle(slug: string): HelpArticle | undefined {
   return HELP_ARTICLES.find((a) => a.slug === slug);
+}
+
+const HELP_STOP = new Set("como eu me o a os as um uma de da do das dos e em no na nos nas para pra que faco fazer faz posso consigo quero queria preciso onde qual quais quando app aplicativo project 2027 meu minha meus minhas seu sua isso aqui ajuda ajudar vejo ver fica ficam acho encontro mudo mudar usar uso".split(" "));
+const helpTerms = (text: string) => normalizeSearch(text).split(" ").filter((t) => t.length >= 3 && !HELP_STOP.has(t));
+/** Começo da palavra, para "importo", "importar" e "importação" contarem como a mesma. */
+const helpStem = (t: string) => t.slice(0, Math.max(4, Math.min(6, t.length - 2)));
+
+/** O artigo que mais combina com uma pergunta em texto livre, ou null quando nenhum fala disso. */
+export function bestHelpArticle(question: string): HelpArticle | null {
+  const terms = [...new Set(helpTerms(question).map(helpStem))];
+  if (!terms.length) return null;
+  const has = (text: string, stem: string) => normalizeSearch(text).split(" ").some((w) => w.startsWith(stem));
+  let best: { article: HelpArticle; score: number } | null = null;
+  for (const article of HELP_ARTICLES) {
+    const score = terms.reduce((sum, t) => sum + (has(article.title, t) ? 3 : has(article.keywords ?? "", t) ? 2 : has(article.summary, t) ? 1 : 0), 0);
+    if (score >= Math.max(2, terms.length) && (!best || score > best.score)) best = { article, score };
+  }
+  return best?.article ?? null;
 }

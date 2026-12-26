@@ -64,7 +64,7 @@ export function FeatureTour({ items }: { items: TourItem[] }) {
               onClick={() => setActive(i)}
               onKeyDown={(e) => onKeyDown(e, i)}
               className={cn(
-                "h-11 shrink-0 rounded-full border px-4 text-sm font-semibold transition-colors",
+                "h-11 shrink-0 rounded-xl border px-4 text-sm font-semibold transition-colors",
                 i === active ? "border-accent-line bg-accent-soft text-accent-bright" : "border-line bg-surface text-muted hover:border-line-strong hover:text-fg",
               )}
             >
@@ -74,12 +74,12 @@ export function FeatureTour({ items }: { items: TourItem[] }) {
         </div>
         {items.map((item, i) => (
           <div key={item.id} role="tabpanel" id={`tour-panel-${item.id}`} aria-labelledby={`tour-tab-${item.id}`} hidden={i !== active} className="fade-swap mt-7">
-            <h3 className="num text-3xl font-bold uppercase leading-none tracking-tight text-fg sm:text-4xl">{item.title}</h3>
+            <h3 className="title text-[26px] leading-[1.08] sm:text-[32px]">{item.title}</h3>
             <p className="mt-4 max-w-xl text-base leading-relaxed text-muted">{item.text}</p>
             <ul className="mt-5 space-y-2.5">
               {item.points.map((point) => (
                 <li key={point} className="flex items-start gap-3 text-[15px] text-fg">
-                  <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent-bright">
+                  <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-ok-soft text-ok">
                     <Check className="size-3.5" aria-hidden />
                   </span>
                   {point}

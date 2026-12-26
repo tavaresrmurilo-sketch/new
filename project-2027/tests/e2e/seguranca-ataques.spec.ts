@@ -86,7 +86,9 @@ test.describe("Ataques simulados (ambiente de testes)", () => {
     }
     for (const path of ["/agenda/tarefas", "/hoje"]) {
       await page.goto(path);
-      await expect(page.getByText(payloads[0]!, { exact: true }).first()).toBeVisible();
+      // Na tela inicial, as tarefas sem horário ficam num cartão que abre com um toque.
+      if (path === "/hoje") await page.getByRole("button", { name: /Tarefas sem horário$/ }).click();
+      for (const text of payloads) await expect(page.getByText(text, { exact: true }).first()).toBeVisible();
       expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss), path).toBeUndefined();
     }
   });
@@ -106,6 +108,7 @@ test.describe("Ataques simulados (ambiente de testes)", () => {
     await sheet.locator("#task-title").fill(title);
     await sheet.locator("#task-date").fill(todayInTestZone());
     await sheet.getByRole("button", { name: "Adicionar tarefa" }).click();
+    await expect(sheet).toBeHidden(); // o app confirmou
     await page.reload();
     await expect(page.getByRole("checkbox", { name: `Concluir: ${title}` })).toBeVisible();
     expect((await page.request.get("/api/health")).ok()).toBe(true);
@@ -163,7 +166,7 @@ test.describe("Ataques simulados (ambiente de testes)", () => {
     expect(cookie.sameSite).toBe("Lax");
     expect(await page.evaluate(() => document.cookie)).not.toContain("p27_session");
     // Sair apaga a sessão no servidor: o mesmo valor copiado antes não entra mais.
-    await page.goto("/ajustes");
+    await page.goto("/ajustes#seguranca");
     await page.getByRole("button", { name: "Sair deste aparelho" }).click();
     await page.waitForURL(/\/entrar/);
     const thief = await browser.newContext(LOGGED_OUT);

@@ -56,8 +56,8 @@ describe("registros sem dados pessoais", () => {
 });
 
 /**
- * Cada tela, rota e ação confere sozinha quem está pedindo. O layout e o proxy não bastam: o Next.js
- * pode montar a tela sem rodar o layout, e o proxy só vê se existe um cookie. Estes testes leem todos os
+ * Cada tela, rota e ação confere sozinha quem está pedindo. O layout e o middleware não bastam: o Next.js
+ * pode montar a tela sem rodar o layout, e o middleware só vê se existe um cookie. Estes testes leem todos os
  * arquivos: uma tela, rota ou ação nova sem a própria checagem reprova aqui.
  */
 describe("cada tela, rota e ação confere o acesso por conta própria", () => {
@@ -98,7 +98,8 @@ describe("cada tela, rota e ação confere o acesso por conta própria", () => {
     for (const file of files) {
       for (const { name, body } of exportedFunctions(read(file))) {
         // Ativação do primeiro administrador: exige login e o token do servidor (testada em admin.test.ts).
-        const guard = name === "claimFirstAdmin" ? /await getSession\(\)/ : /^[^\n]*\n\s*const admin = await requireAdmin\(/;
+        // adminOrConfirm devolve null quando falta confirmar a identidade: a linha seguinte precisa parar ali.
+        const guard = name === "claimFirstAdmin" ? /await getSession\(\)/ : /^[^\n]*\n\s*(?:(?:const admin = )?await requireAdmin\(|const admin = await adminOrConfirm\(\w+\);\n\s*if \(!admin\) return )/;
         expect(body, `${file}: ${name}`).toMatch(guard);
       }
     }

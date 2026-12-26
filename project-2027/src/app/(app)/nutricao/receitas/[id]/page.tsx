@@ -1,10 +1,11 @@
-import { AlertTriangle, ArrowLeft, Clock, Lightbulb, ShieldAlert, ShoppingBasket, Users, Wallet } from "lucide-react";
+import { AlertTriangle, Clock, Lightbulb, ShieldAlert, ShoppingBasket, Users, Wallet } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/ui/back-link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ActionButton, ConfirmButton } from "@/components/ui/confirm-button";
+import Link from "@/components/ui/link";
 import { SheetButton } from "@/components/ui/sheet";
 import { getContext } from "@/lib/context";
 import { getRestDaysBetween, isGymDay } from "@/lib/data/agenda";
@@ -59,9 +60,7 @@ export default async function RecipePage({ params }: PageProps<"/nutricao/receit
 
   return (
     <div className="mx-auto max-w-3xl">
-      <Link href="/nutricao/receitas" className="-ml-2 mb-2 inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2 text-sm font-medium text-muted hover:text-fg">
-        <ArrowLeft className="size-4" /> Receitas
-      </Link>
+      <BackLink href="/nutricao/receitas">Receitas</BackLink>
 
       <header className="mb-5">
         <RecipeHero recipe={{ title: recipe.title, slots: recipe.slots, ingredients: recipe.ingredients }}>
@@ -72,7 +71,7 @@ export default async function RecipePage({ params }: PageProps<"/nutricao/receit
             {recipe.source === "usuario" && <Badge tone="accent">Minha receita</Badge>}
             {recipe.source === "ia" && <Badge tone="accent">Criada pela IA</Badge>}
           </div>
-          <h1 className="num text-[30px] font-bold uppercase leading-[0.95] text-fg sm:text-[40px]">{recipe.title}</h1>
+          <h1 className="title text-[28px] leading-[1.08] sm:text-[34px]">{recipe.title}</h1>
         </RecipeHero>
         {recipe.description && <p className="mt-3 text-[15px] leading-relaxed text-muted">{recipe.description}</p>}
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted">
@@ -104,7 +103,7 @@ export default async function RecipePage({ params }: PageProps<"/nutricao/receit
         </p>
       )}
       {!evaluation.allowed && (
-        <div className="mb-4 flex gap-3 rounded-card border border-danger/40 bg-danger/10 p-4">
+        <div className="mb-4 flex gap-3 rounded-card border border-danger-line bg-danger-soft p-4">
           <ShieldAlert className="mt-0.5 size-5 shrink-0 text-danger" />
           <div>
             <p className="text-sm font-semibold text-fg">Não recomendada para você</p>
@@ -117,7 +116,7 @@ export default async function RecipePage({ params }: PageProps<"/nutricao/receit
         </div>
       )}
       {evaluation.warnings.length > 0 && (
-        <div className="mb-4 flex gap-3 rounded-card border border-warn/30 bg-warn/10 p-4">
+        <div className="mb-4 flex gap-3 rounded-card border border-warn-line bg-warn-soft p-4">
           <AlertTriangle className="mt-0.5 size-5 shrink-0 text-warn" />
           <ul className="space-y-1 text-sm text-fg">
             {evaluation.warnings.map((w) => (
@@ -141,9 +140,10 @@ export default async function RecipePage({ params }: PageProps<"/nutricao/receit
         <FavoriteButton recipeId={recipe.id} favorite={favorites.has(recipe.id)} withLabel />
       </div>
 
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 gap-4">
         <Card>
           <CardHeader
+            className="flex-wrap"
             label="Ingredientes"
             title={evaluation.missing.length === 0 ? "Você tem tudo" : `Você tem ${evaluation.haveCount} de ${evaluation.requiredCount}`}
             action={
@@ -193,7 +193,7 @@ export default async function RecipePage({ params }: PageProps<"/nutricao/receit
             label="Modo de preparo"
             title={`${recipe.steps.length} ${recipe.steps.length === 1 ? "passo" : "passos"}`}
             action={
-              <Link href={`/nutricao/receitas/${recipe.id}/cozinhar`} className="text-sm font-semibold text-accent-bright hover:underline">
+              <Link href={`/nutricao/receitas/${recipe.id}/cozinhar`} className="-my-3 inline-flex min-h-11 items-center text-right text-sm font-semibold text-go hover:underline">
                 Passo a passo com cronômetro
               </Link>
             }
@@ -217,7 +217,7 @@ export default async function RecipePage({ params }: PageProps<"/nutricao/receit
       </div>
 
       {own && (
-        <div className="mt-6 border-t border-line pt-5">
+        <div className="mt-6 border-t border-line pt-4">
           <ConfirmButton action={deleteRecipe.bind(null, recipe.id)} confirmLabel="Excluir a receita?">
             Excluir receita
           </ConfirmButton>

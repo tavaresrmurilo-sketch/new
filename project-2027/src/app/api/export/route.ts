@@ -7,6 +7,7 @@ import { trackFeature } from "@/lib/activity";
 import { takeSlot } from "@/lib/auth/rate-limit";
 import { getSession, getProfile } from "@/lib/auth/session";
 import { zonedNow } from "@/lib/dates";
+import { pointsExport } from "@/lib/data/points";
 import { openRows } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
 import * as t from "@/lib/db/schema";
@@ -163,6 +164,8 @@ export async function GET() {
     recovery: { sleep: sleep.map((r) => openSleep(userId, r)), hydration, checkins: checkins.map((r) => openCheckin(userId, r)), restDays: own(restDays), mobility },
     assistant: { conversations: own(conversations), messages: own(messages), memories: own(memories) },
     instructorLinks: shareLinks,
+    // Pontos por dia e a participação no ranking (com o apelido), se houver.
+    points: await pointsExport(userId),
     // Central de notificações (últimos 90 dias).
     notifications: inbox,
     // Central de suporte: solicitações, mensagens e a avaliação do app.

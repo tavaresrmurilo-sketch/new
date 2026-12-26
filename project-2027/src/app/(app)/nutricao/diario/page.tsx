@@ -1,10 +1,10 @@
 import { NotebookPen } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { foodDiarySubtitle, SectionTop } from "@/components/shell/section-top";
 import { Card } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PageHeader } from "@/components/ui/page-header";
+import Link from "@/components/ui/link";
 import { getContext } from "@/lib/context";
 import { getFoodEntriesBetween } from "@/lib/data/nutrition";
 import { addDays, capitalize, formatDateLong, relativeDayLabel } from "@/lib/dates";
@@ -13,7 +13,6 @@ import { OFF_CITATION, sumNutrients, TACO_CITATION } from "@/lib/nutrition/foods
 import { MEAL_SLOTS, SLOT_LABEL } from "@/lib/nutrition/slots";
 import { isMinorOrUnknown } from "@/lib/profile-options";
 import { deleteFoodEntry } from "../diary-actions";
-import { NutriNav } from "../_components/nutri-nav";
 
 export const metadata: Metadata = { title: "Diário alimentar" };
 
@@ -29,12 +28,7 @@ export default async function DiaryPage() {
 
   return (
     <div>
-      <PageHeader
-        eyebrow="Nutrição"
-        title="Diário alimentar"
-        subtitle={minor ? "O que você comeu nos últimos 14 dias, refeição por refeição." : "O que você comeu nos últimos 14 dias, com valores aproximados por dia."}
-      />
-      <NutriNav />
+      <SectionTop path="/nutricao/diario" subtitle={foodDiarySubtitle(minor ? "refeição por refeição" : "com valores aproximados por dia")} />
       {days.length === 0 ? (
         <Card>
           <EmptyState
@@ -42,7 +36,7 @@ export default async function DiaryPage() {
             title="Nenhum alimento registrado"
             description="Registre o que comeu na tela Hoje (botão “Alimento”): pela busca na tabela brasileira de alimentos, pelo código de barras ou manualmente."
             action={
-              <Link href="/nutricao" className="text-sm font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
+              <Link href="/nutricao" className="text-sm font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
                 Ir para Hoje
               </Link>
             }
@@ -71,7 +65,7 @@ export default async function DiaryPage() {
                   <div className="mt-3 space-y-3">
                     {slots.map((slot) => (
                       <div key={slot}>
-                        <p className="label-caps mb-1">{SLOT_LABEL[slot as MealSlot]}</p>
+                        <p className="group-title mb-1">{SLOT_LABEL[slot as MealSlot]}</p>
                         <ul className="divide-y divide-line rounded-2xl border border-line">
                           {list
                             .filter((e) => e.slot === slot)
@@ -82,7 +76,7 @@ export default async function DiaryPage() {
                                     {e.name}
                                     {e.brand ? <span className="text-muted"> · {e.brand}</span> : null}
                                   </p>
-                                  <p className="text-[11px] text-dim">
+                                  <p className="text-xs text-dim">
                                     {[e.portionLabel, !minor && e.kcal !== null ? `≈ ${Math.round(e.kcal)} kcal` : null, SOURCE_LABEL[e.source] ?? e.source].filter(Boolean).join(" · ")}
                                   </p>
                                 </div>
@@ -101,7 +95,7 @@ export default async function DiaryPage() {
           })}
         </ol>
       )}
-      <p className="mt-6 text-[11px] leading-relaxed text-dim">
+      <p className="mt-6 text-xs leading-relaxed text-dim">
         Fontes: {TACO_CITATION}; medidas caseiras do IBGE (POF 2008-2009); {OFF_CITATION}. {minor ? "Sem contagem de calorias para menores de 18 anos." : "Valores aproximados, não medições."} O diário não substitui o acompanhamento de um nutricionista.
       </p>
     </div>

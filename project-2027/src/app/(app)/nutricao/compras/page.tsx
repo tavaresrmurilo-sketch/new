@@ -1,13 +1,12 @@
 import { CalendarRange, ShoppingCart } from "lucide-react";
 import type { Metadata } from "next";
+import { SectionTop } from "@/components/shell/section-top";
 import { Card, CardBody } from "@/components/ui/card";
 import { ActionButton, ConfirmButton } from "@/components/ui/confirm-button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PageHeader } from "@/components/ui/page-header";
 import { getContext } from "@/lib/context";
 import { getShoppingList } from "@/lib/data/nutrition";
 import { boughtToPantry, clearCheckedShopping, generateShoppingFromPlan } from "../actions";
-import { NutriNav } from "../_components/nutri-nav";
 import { ShoppingQuickAdd } from "../_components/pantry-forms";
 import { ShoppingList } from "../_components/shopping-list";
 
@@ -20,11 +19,10 @@ export default async function ShoppingPage() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <PageHeader eyebrow="Nutrição" title="Compras" subtitle="Monte a lista à mão, com o que falta nas receitas ou a partir das refeições planejadas." />
-      <NutriNav />
+      <SectionTop path="/nutricao/compras" />
 
       <Card className="mb-4">
-        <CardBody className="space-y-3 pt-5">
+        <CardBody className="space-y-3 pt-4">
           <ShoppingQuickAdd />
           <div className="flex flex-wrap gap-2">
             <ActionButton action={generateShoppingFromPlan} variant="soft" size="sm">

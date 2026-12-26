@@ -1,21 +1,15 @@
-export const PLAN_COLOR_VAR: Record<string, string> = {
-  blue: "#2f7cff",
-  cyan: "#2ad1f4",
-  violet: "#9887ef",
-  amber: "#ffb224",
-  green: "#34d27b",
-  rose: "#ff6b8b",
-};
-
+/** Cor de cada ficha, à escolha da pessoa. Os tons ficam no tema (globals.css), legíveis no claro e no escuro. */
 export const PLAN_COLOR_OPTIONS = [
   { value: "blue", label: "Azul" },
-  { value: "cyan", label: "Ciano" },
-  { value: "violet", label: "Violeta" },
-  { value: "amber", label: "Âmbar" },
   { value: "green", label: "Verde" },
+  { value: "cyan", label: "Petróleo" },
+  { value: "amber", label: "Dourado" },
+  { value: "violet", label: "Violeta" },
   { value: "rose", label: "Rosa" },
 ];
 
+const KNOWN = new Set(PLAN_COLOR_OPTIONS.map((c) => c.value));
+
 export function planColor(color: string): string {
-  return PLAN_COLOR_VAR[color] ?? PLAN_COLOR_VAR.blue;
+  return `var(--plan-${KNOWN.has(color) ? color : "blue"})`;
 }

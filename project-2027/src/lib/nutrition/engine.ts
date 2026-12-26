@@ -19,11 +19,35 @@ export function customIngredientKey(name: string): string {
 }
 
 /**
+ * Lembra o que se tira de um texto enquanto existir o objeto dono dele. A biblioteca de receitas fica em memória e é
+ * avaliada uma vez por refeição, em toda visita: cada nome é analisado só na primeira. As receitas e preferências de
+ * uma pessoa são lidas do banco a cada visita e saem da memória com ela. A chave é o texto: se ele muda, calcula de novo.
+ */
+function rememberText<T>(compute: (text: string) => T): (owner: object, text: string) => T {
+  const kept = new WeakMap<object, Map<string, T>>();
+  return (owner, text) => {
+    let known = kept.get(owner);
+    if (!known) kept.set(owner, (known = new Map()));
+    if (!known.has(text)) known.set(text, compute(text));
+    return known.get(text)!;
+  };
+}
+
+const allergensIn = rememberText<readonly Allergen[]>(detectAllergensInText);
+const ingredientKeyIn = rememberText(resolveIngredientKey);
+const OFF_DIET: Record<DietaryPattern, (owner: object, text: string) => boolean> = {
+  onivoro: () => false,
+  pescetariano: rememberText((text) => violatesDiet(text, "pescetariano")),
+  vegetariano: rememberText((text) => violatesDiet(text, "vegetariano")),
+  vegano: rememberText((text) => violatesDiet(text, "vegano")),
+};
+
+/**
  * Alérgenos de um ingrediente: os do catálogo somados aos citados no nome. Assim um item
  * cadastrado como "mel" mas escrito "mel ou pasta de amendoim" também é bloqueado.
  */
-function allergensOf(ing: { key: string; name: string }): Allergen[] {
-  const fromName = detectAllergensInText(ing.name);
+function allergensOf(ing: { key: string; name: string }): readonly Allergen[] {
+  const fromName = allergensIn(ing, ing.name);
   const info = ingredientInfo(ing.key);
   if (!info) return fromName;
   return [...new Set([...(info.allergens ?? []), ...fromName])];
@@ -35,9 +59,10 @@ function allergensOf(ing: { key: string; name: string }): Allergen[] {
  */
 export function safeSubstitutions(substitutions: RecipeSubstitution[], profile: Pick<NutritionProfile, "allergies" | "dietaryPattern">): RecipeSubstitution[] {
   const allergies = new Set(profile.allergies);
-  const diet = (profile.dietaryPattern || "onivoro") as DietaryPattern;
+  // Um padrão que o app não conhece vale como o mais restrito, igual a `violatesDiet`.
+  const offDiet = OFF_DIET[(profile.dietaryPattern || "onivoro") as DietaryPattern] ?? OFF_DIET.vegano;
   return substitutions
-    .map((s) => ({ ...s, options: s.options.filter((o) => !detectAllergensInText(o).some((a) => allergies.has(a)) && !violatesDiet(o, diet)) }))
+    .map((s) => ({ ...s, options: s.options.filter((o) => !allergensIn(s, o).some((a) => allergies.has(a)) && !offDiet(s, o)) }))
     .filter((s) => s.options.length > 0);
 }
 
@@ -212,8 +237,8 @@ export function evaluateRecipe(recipe: RecipeLike, pantry: Set<string>, profile:
   const coverage = required.length === 0 ? 1 : have.length / required.length;
 
   // Preferências.
-  const dislikedKeys = new Set(profile.dislikes.map((d) => resolveIngredientKey(d)).filter(Boolean) as string[]);
-  const likedKeys = new Set(profile.likes.map((d) => resolveIngredientKey(d)).filter(Boolean) as string[]);
+  const dislikedKeys = new Set(profile.dislikes.map((d) => ingredientKeyIn(profile.dislikes, d)).filter(Boolean) as string[]);
+  const likedKeys = new Set(profile.likes.map((d) => ingredientKeyIn(profile.likes, d)).filter(Boolean) as string[]);
   let preference = 0;
   const disliked: string[] = [];
   for (const ing of required) {
@@ -225,12 +250,11 @@ export function evaluateRecipe(recipe: RecipeLike, pantry: Set<string>, profile:
     if (likedKeys.has(ing.key)) preference += 8;
   }
 
-  const substitutionHints = safeSubstitutions(recipe.substitutions, profile).filter((s) =>
-    missingItems.some((m) => {
-      const key = resolveIngredientKey(s.ingredient);
-      return key ? key === m.key : s.ingredient.toLowerCase().includes(m.name.toLowerCase().split(" ")[0]);
-    }),
-  );
+  const forMissing = recipe.substitutions.filter((s) => {
+    const key = ingredientKeyIn(s, s.ingredient);
+    return missingItems.some((m) => (key ? key === m.key : s.ingredient.toLowerCase().includes(m.name.toLowerCase().split(" ")[0])));
+  });
+  const substitutionHints = safeSubstitutions(forMissing, profile);
 
   const goal = goalMatch(recipe, profile.goals);
   // Pontos da despensa: só ingredientes que não são básicos (sal, água, azeite) contam. Sem nada
@@ -324,7 +348,7 @@ export function suggestRecipes(options: SuggestOptions): RecipeEvaluation[] {
     if (!options.includeDisliked && evaluation.disliked.length > 0) continue;
     if (options.onlyWithPantry && evaluation.missing.length > 1) continue;
     if (recent.has(recipe.id)) evaluation.score -= 15;
-    else if (recentFamilies.has(recipeFamily(recipe))) evaluation.score -= 6;
+    else if (recentFamilies.size > 0 && recentFamilies.has(recipeFamily(recipe))) evaluation.score -= 6;
     if (options.seed) evaluation.score += hash01(`${options.seed}|${recipe.id}`) * VARIETY_POINTS;
     results.push(evaluation);
   }

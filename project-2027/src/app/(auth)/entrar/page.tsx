@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
+import Link from "@/components/ui/link";
 import { googleLoginAvailable } from "@/lib/auth/google-login";
 import { registrationState } from "@/lib/auth/registration";
 import { issueFormToken } from "@/lib/auth/form-token";
@@ -38,7 +38,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/entrar">) 
           {googleMessage}
         </p>
       )}
-      <h1 className="num text-[40px] font-bold uppercase leading-none tracking-tight">Bem-vindo de volta</h1>
+      <h1 className="title text-[34px] leading-[1.08]">Bem-vindo de volta</h1>
       <p className="mt-3 text-base text-muted">
         {codeLogin ? "Digite seu e-mail e use o código que vamos enviar. Sem senha." : "Entre para ver seu dia, seus treinos, sua alimentação e sua evolução."}
       </p>
@@ -67,7 +67,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/entrar">) 
       {registration !== "closed" && (
         <p className="mt-8 text-center text-sm text-muted">
           Ainda não tem conta?{" "}
-          <Link href="/cadastro" className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
+          <Link href="/cadastro" className="font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
             Criar conta grátis
           </Link>
         </p>

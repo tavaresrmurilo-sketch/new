@@ -3,6 +3,7 @@
  * as suas repetições (ou tempo, ex.: "30s") e a sua carga. Fichas antigas guardavam uma meta só
  * (séries × repetições e uma carga-alvo); para elas, as séries são a mesma meta repetida.
  */
+import { decimalText } from "@/lib/number";
 
 export type SetSchemeEntry = { reps: string; loadKg: number | null };
 
@@ -49,7 +50,7 @@ export function summarizeScheme(scheme: SetSchemeEntry[]): { sets: number; reps:
   };
 }
 
-const kg = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+const kg = (n: number) => decimalText(n, 2);
 
 /** Texto curto: "4 × 10 · 20 kg", "3 × 12/10/8 · 20/25/30 kg" ou "3 × 30s". */
 export function describeScheme(scheme: SetSchemeEntry[]): string {

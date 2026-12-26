@@ -58,6 +58,7 @@ export const FEATURES = {
   modo_preparo: "Modo de preparo (receitas)",
   plano_mes: "Planejar o mês (refeições)",
   lista_compartilhada: "Compartilhar lista de compras",
+  ranking: "Participar do ranking",
 } as const;
 
 export type FeatureKey = keyof typeof FEATURES;

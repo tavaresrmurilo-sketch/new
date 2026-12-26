@@ -8,7 +8,11 @@ const MESSAGES: Record<string, Record<string, string>> = {
   email: { confirmado: "E-mail confirmado. Obrigado!" },
   acesso: { renovado: "E-mail confirmado. Por segurança, a senha antiga e os outros aparelhos desta conta foram desligados. Se quiser, crie uma senha em Ajustes." },
   senha: { alterada: "Senha alterada. Os outros aparelhos foram desconectados." },
-  bemvindo: { "1": "Conta pronta! Ajuste objetivos, rotina e alimentação quando quiser, em Ajustes." },
+  bemvindo: { "1": "Conta pronta! Veja por onde começar, no seu ritmo." },
+  personalizado: {
+    "1": "Tudo certo! O painel, as sugestões e os lembretes já seguem as suas respostas.",
+    parte: "Respostas guardadas. Para continuar depois, abra Ajustes › Personalizar.",
+  },
 };
 
 /** Mostra uma vez as confirmações que chegam pela URL (ex.: ?email=confirmado) e limpa o endereço. */

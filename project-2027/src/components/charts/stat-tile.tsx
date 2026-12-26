@@ -1,8 +1,10 @@
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
+import { decimalText } from "@/lib/number";
 
-export type Delta = { value: number; label: string; goodWhenUp?: boolean; format?: (v: number) => string };
+/** `neutral`: mostra a variação sem cor de bom ou ruim (ex.: volume de treino, em que mais nem sempre é melhor). */
+export type Delta = { value: number; label: string; goodWhenUp?: boolean; neutral?: boolean; format?: (v: number) => string };
 
 /** Indicador: rótulo, valor (dados reais) e variação opcional contra um período nomeado. */
 export function StatTile({
@@ -22,20 +24,20 @@ export function StatTile({
   className?: string;
   icon?: ReactNode;
 }) {
-  const good = delta ? (delta.value === 0 ? null : (delta.value > 0) === (delta.goodWhenUp ?? true)) : null;
-  const fmt = delta?.format ?? ((v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 1 }));
+  const good = delta && !delta.neutral ? (delta.value === 0 ? null : (delta.value > 0) === (delta.goodWhenUp ?? true)) : null;
+  const fmt = delta?.format ?? ((v: number) => decimalText(v, 1));
   return (
-    <div className={cn("rounded-2xl border border-line bg-surface-2/60 p-4", className)}>
-      <p className="flex items-center gap-1.5 text-xs font-medium text-muted">
+    <div className={cn("rounded-2xl border border-line bg-surface-2/60 p-4 max-[374px]:p-3", className)}>
+      <p className="flex items-center gap-1.5 text-xs font-medium text-muted [&>svg]:shrink-0 max-[374px]:[&>svg]:hidden">
         {icon}
         {label}
       </p>
-      <p className="mt-2 flex items-baseline gap-1">
+      <p className="mt-2 flex flex-wrap items-baseline gap-x-1">
         <span className="num text-[30px] font-bold leading-none text-fg">{value}</span>
-        {unit && <span className="text-sm font-medium text-muted">{unit}</span>}
+        {unit && <span className="text-sm font-medium text-muted max-[374px]:text-xs">{unit}</span>}
       </p>
       {delta && (
-        <p className="mt-2 text-[11px] leading-tight">
+        <p className="mt-2 text-xs leading-tight">
           <span className={cn("inline-flex items-center gap-0.5 font-semibold", good === null ? "text-muted" : good ? "text-ok" : "text-danger")}>
             {delta.value === 0 ? <Minus className="size-3" aria-hidden /> : delta.value > 0 ? <ArrowUpRight className="size-3" aria-hidden /> : <ArrowDownRight className="size-3" aria-hidden />}
             {delta.value > 0 ? "+" : delta.value < 0 ? "−" : ""}
@@ -44,7 +46,7 @@ export function StatTile({
           <span className="block text-dim">{delta.label}</span>
         </p>
       )}
-      {hint && <p className="mt-2 text-[11px] leading-snug text-dim">{hint}</p>}
+      {hint && <p className="mt-2 text-xs leading-snug text-dim">{hint}</p>}
     </div>
   );
 }
@@ -59,20 +61,21 @@ export function Meter({
 }: {
   value: number;
   max: number;
-  tone?: "accent" | "ok" | "warn" | "danger";
+  tone?: "accent" | "ok" | "warn" | "danger" | "gold";
   label?: string;
   className?: string;
 }) {
   const ratio = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
   const colors = {
-    accent: ["bg-accent", "bg-accent/18"],
-    ok: ["bg-ok", "bg-ok/18"],
-    warn: ["bg-warn", "bg-warn/18"],
-    danger: ["bg-danger", "bg-danger/18"],
+    accent: ["bar-fill", "bg-surface-4"],
+    ok: ["bg-go-fill", "bg-ok-soft"],
+    warn: ["bg-warn", "bg-warn-soft"],
+    danger: ["bg-danger", "bg-danger-soft"],
+    gold: ["bg-(--mark-gold)", "bg-gold-soft"],
   }[tone];
   return (
     <div
-      className={cn("h-2 w-full overflow-hidden rounded-full", colors[1], className)}
+      className={cn("bar-track w-full", colors[1], className)}
       role="meter"
       aria-valuemin={0}
       aria-valuemax={max}

@@ -58,9 +58,8 @@ export async function passkeyLoginAction(response: unknown): Promise<ActionResul
   return done();
 }
 
-/** Código do aplicativo, de recuperação ou de ativação para liberar esta sessão no painel. */
-export async function verifyMfaAction(formData: FormData): Promise<ActionResult> {
-  const admin = await requireAdmin({ mfa: "pendente" });
+/** Confere o código do aplicativo, de recuperação ou de ativação e libera esta sessão. null = aceito. */
+async function acceptCode(admin: AdminSession, formData: FormData): Promise<ActionResult | null> {
   const result = await verifyMfa(admin.id, admin.sessionId, formData.get("code"));
   if (!result.ok) {
     if (!result.blocked) await logRefused(admin, "codigo");
@@ -68,7 +67,21 @@ export async function verifyMfaAction(formData: FormData): Promise<ActionResult>
   }
   await onVerified(admin, result.method);
   refreshPanel();
+  return null;
+}
+
+/** Código do aplicativo, de recuperação ou de ativação para liberar esta sessão no painel. */
+export async function verifyMfaAction(formData: FormData): Promise<ActionResult> {
+  const admin = await requireAdmin({ mfa: "pendente" });
+  const refused = await acceptCode(admin, formData);
+  if (refused) return refused;
   redirect(safeAdminPath(formData.get("next")));
+}
+
+/** A mesma verificação, sem sair da tela: o que a pessoa já digitou nela continua lá. */
+export async function confirmWithCodeAction(formData: FormData): Promise<ActionResult> {
+  const admin = await requireAdmin({ mfa: "pendente" });
+  return (await acceptCode(admin, formData)) ?? done();
 }
 
 /** Último recurso: prova de controle do servidor com o ADMIN_SETUP_TOKEN. */

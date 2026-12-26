@@ -64,7 +64,7 @@ export function UsageTracker({ initialMinutes, limit }: { initialMinutes: number
 
   if (currentLimit === null || minutes < currentLimit || dismissed) return null;
   return (
-    <div role="status" className="mb-5 flex items-center gap-3 rounded-2xl border border-warn/30 bg-warn/10 px-4 py-3" data-testid="aviso-tempo">
+    <div role="status" className="mb-5 flex items-center gap-3 rounded-2xl border border-warn-line bg-warn-soft px-4 py-3" data-testid="aviso-tempo">
       <Hourglass className="size-4 shrink-0 text-warn" aria-hidden />
       <p className="min-w-0 flex-1 text-sm text-fg">
         Você já usou o app por {formatMinutes(minutes)} hoje, mais que o combinado com seu responsável ({formatMinutes(currentLimit)}). Que tal uma pausa?

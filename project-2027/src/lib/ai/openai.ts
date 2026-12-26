@@ -2,7 +2,7 @@ import "server-only";
 import type { AssistantActionView } from "@/lib/db/schema";
 import type { AiConfig } from "@/lib/env";
 import { safeErrorMessage } from "@/lib/safe-log";
-import { AiTurnError } from "./anthropic";
+import { AiTurnError } from "./errors";
 import { AiMessageError } from "./errors";
 import { buildContextBlock, SYSTEM_PROMPT } from "./prompt";
 import { addToolCallDelta, finishedToolCalls, isRetryableStatus, sseData, trimHistory, type ToolCallDelta, type ToolCallSlot } from "./openai-stream";

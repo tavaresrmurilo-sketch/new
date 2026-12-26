@@ -6,15 +6,22 @@ import { getPeriodReport } from "@/lib/data/reports";
 import { db } from "@/lib/db";
 import { profiles, users } from "@/lib/db/schema";
 import { zonedNow } from "@/lib/dates";
-import { ageGroupOf, ageOn, sleepRange } from "@/lib/profile-options";
-import { monthPeriod, weekPeriod } from "@/lib/reports";
+import { ageGroupOf, ageOn, isMinorOrUnknown, sleepRange } from "@/lib/profile-options";
+import { periodFrom, type ReportPeriod } from "@/lib/reports";
 import { renderReportPdf } from "@/lib/reports-pdf";
 import { eq } from "drizzle-orm";
 
 export const dynamic = "force-dynamic";
 
+function fileSuffix(period: ReportPeriod): string {
+  if (period.kind === "mes") return period.start.slice(0, 7);
+  if (period.kind === "trimestre") return `3-meses-ate-${period.end}`;
+  if (period.kind === "ano") return `12-meses-ate-${period.end.slice(0, 7)}`;
+  return period.start;
+}
+
 /**
- * Relatório em PDF da própria pessoa (semana ou mês). Só com sessão; o arquivo é montado na hora
+ * Relatório em PDF da própria pessoa (semana, mês, 3 meses ou ano). Só com sessão; o arquivo é montado na hora
  * e não fica guardado em lugar nenhum.
  */
 export async function GET(request: NextRequest) {
@@ -25,14 +32,15 @@ export async function GET(request: NextRequest) {
   if (!row) return NextResponse.json({ error: "Conclua a configuração inicial primeiro." }, { status: 409 });
   const { profile } = row;
   const now = zonedNow(profile.timezone);
-  const sleep = sleepRange(ageGroupOf(ageOn(row.birthDate, now.date)));
+  const age = ageOn(row.birthDate, now.date);
+  const sleep = sleepRange(ageGroupOf(age));
   const sp = request.nextUrl.searchParams;
-  const period = sp.get("periodo") === "mes" ? monthPeriod(sp.get("mes"), now.date) : weekPeriod(sp.get("semana") ?? now.date, now.date);
+  const period = periodFrom({ periodo: sp.get("periodo"), semana: sp.get("semana"), mes: sp.get("mes"), fim: sp.get("fim") }, now.date);
   const report = await getPeriodReport(session.user.id, profile, period, sleep);
   const generatedAt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: profile.timezone }).format(new Date());
-  const pdf = await renderReportPdf(report, { firstName: session.user.name.split(" ")[0] ?? session.user.name, hydrationGoalMl: profile.hydrationGoalMl, sleep }, generatedAt);
+  const pdf = await renderReportPdf(report, { firstName: session.user.name.split(" ")[0] ?? session.user.name, hydrationGoalMl: profile.hydrationGoalMl, sleep, minor: isMinorOrUnknown(age) }, generatedAt);
   await trackFeature(session.user.id, "relatorio_pdf");
-  const file = `project-2027-relatorio-${period.kind === "mes" ? period.start.slice(0, 7) : period.start}.pdf`;
+  const file = `project-2027-relatorio-${fileSuffix(period)}.pdf`;
   return new NextResponse(Buffer.from(pdf), {
     headers: {
       "Content-Type": "application/pdf",

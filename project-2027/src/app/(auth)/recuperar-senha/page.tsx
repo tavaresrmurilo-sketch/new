@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { emailAvailable } from "@/lib/email/send";
 import { privacyContact } from "@/lib/env";
 import { ResetRequestForm } from "../auth-forms";
@@ -11,7 +11,7 @@ export default function ResetRequestPage() {
   const contact = privacyContact();
   return (
     <div>
-      <h1 className="num text-[40px] font-bold uppercase leading-none tracking-tight">Esqueci minha senha</h1>
+      <h1 className="title text-[34px] leading-[1.08]">Esqueci minha senha</h1>
       {available ? (
         <>
           <p className="mt-3 text-base leading-relaxed text-muted">Informe o e-mail da sua conta. Enviaremos um link para você criar uma nova senha.</p>
@@ -30,7 +30,7 @@ export default function ResetRequestPage() {
       )}
       <p className="mt-8 text-center text-sm text-muted">
         Lembrou?{" "}
-        <Link href="/entrar" className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
+        <Link href="/entrar" className="font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
           Voltar para entrar
         </Link>
       </p>

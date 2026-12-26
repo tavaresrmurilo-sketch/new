@@ -21,7 +21,7 @@ export function PlanForm({ defaults, action }: { defaults?: PlanDefaults; action
         <Input id="plan-focus" name="focus" defaultValue={defaults?.focus} maxLength={160} placeholder="Ex.: Peito, ombros e tríceps" />
       </Field>
       <Field label="Dias da semana" hint="Em quais dias esta ficha é feita. Os lembretes de academia seguem os dias das suas fichas.">
-        <ChipGroup name="weekdays" size="sm" options={WEEKDAY_OPTIONS} defaultValue={(defaults?.weekdays ?? []).map(String)} />
+        <ChipGroup name="weekdays" week options={WEEKDAY_OPTIONS} defaultValue={(defaults?.weekdays ?? []).map(String)} />
       </Field>
       <Field label="Horário do treino (opcional)" htmlFor="plan-time" hint="Usado no lembrete desta ficha. Em branco: o horário de academia dos seus ajustes.">
         <Input id="plan-time" name="reminderTime" type="time" defaultValue={defaults?.reminderTime ?? ""} className="w-36" />

@@ -14,18 +14,34 @@ export type ToolContext = {
   conversationId: string;
   /** Lembranças que a própria pessoa confirmou (Ajustes › Assistente). */
   memories: string[];
+  /** Começo de uma conversa longa, resumido, quando não cabe no histórico enviado à IA. */
+  earlier?: string | null;
 };
 
 export type ToolOutcome = { content: string; isError?: boolean; action?: AssistantActionView };
 
-export type ChatTurn = { role: "user" | "assistant"; content: string };
+export type ChatTurn = {
+  role: "user" | "assistant";
+  content: string;
+  /** Propostas feitas nesta resposta e a situação delas agora (só para o app; não vai ao provedor). */
+  proposals?: Array<Pick<AssistantActionView, "id" | "type" | "status">>;
+};
 
 export type StreamCallbacks = {
   onText: (delta: string) => void;
   onTool?: (name: string) => void;
   onAction?: (action: AssistantActionView) => void;
+  /** Uma proposta de antes mudou de situação (trocada ou cancelada pela conversa). */
+  onActionStatus?: (id: string, status: AssistantActionView["status"]) => void;
 };
 
 export type Engine = "anthropic" | "openai" | "cloudflare" | "local";
 
-export type TurnResult = { text: string; actions: AssistantActionView[]; engine: Engine; notice?: string };
+export type TurnResult = {
+  text: string;
+  actions: AssistantActionView[];
+  engine: Engine;
+  notice?: string;
+  /** Resposta fixa de proteção (crise, dieta de risco…): não leva sugestões de próximos passos. */
+  guarded?: boolean;
+};

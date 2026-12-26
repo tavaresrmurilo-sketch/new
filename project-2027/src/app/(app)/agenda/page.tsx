@@ -1,17 +1,17 @@
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { AgendaTimeline } from "@/components/features/agenda-timeline";
 import { TaskCheckbox } from "@/components/features/task-item";
+import { SectionTop } from "@/components/shell/section-top";
 import { Card, CardBody } from "@/components/ui/card";
-import { PageHeader } from "@/components/ui/page-header";
+import { CHIP_ON } from "@/components/ui/chip";
+import Link from "@/components/ui/link";
 import { SheetButton } from "@/components/ui/sheet";
 import { cn } from "@/lib/cn";
 import { getContext } from "@/lib/context";
 import { getAgendaRange, getEventsBetween, hasGoogleConnected } from "@/lib/data/agenda";
 import { addMonths, capitalize, formatDateLong, formatMonthYear, isValidDate, monthGrid, parseDate, startOfMonth } from "@/lib/dates";
 import { categoryColor } from "@/lib/labels";
-import { AgendaNav } from "./_components/agenda-nav";
 import { EventForm, type EventDefaults } from "./_components/event-form";
 
 export const metadata: Metadata = { title: "Agenda" };
@@ -60,23 +60,20 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
 
   return (
     <div>
-      <PageHeader
-        eyebrow="Organização"
-        title="Agenda"
-        subtitle="Compromissos, treinos, refeições e tarefas em um só calendário."
+      <SectionTop
+        path="/agenda"
         actions={
           <SheetButton title="Novo compromisso" label="Novo" icon={<Plus className="size-4" />} size="md">
             <EventForm defaults={{ date: selected, category: "pessoal" }} googleConnected={googleConnected} />
           </SheetButton>
         }
       />
-      <AgendaNav />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <Card>
-          <CardBody className="pt-5">
+          <CardBody className="pt-4">
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="num text-2xl font-bold uppercase tracking-tight">{formatMonthYear(anchor)}</h2>
+              <h2 className="title text-[23px]">{formatMonthYear(anchor)}</h2>
               <div className="flex items-center gap-1">
                 <Link href={`/agenda?m=${prevMonth}&d=${selected}`} prefetch={false} scroll={false} className="flex size-9 items-center justify-center rounded-xl text-muted hover:bg-surface-2 hover:text-fg" aria-label="Mês anterior">
                   <ChevronLeft className="size-5" />
@@ -91,7 +88,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
             </div>
             <div className="grid grid-cols-7 gap-1 text-center">
               {WEEK_HEADER.map((w) => (
-                <span key={w} className="pb-2 text-[11px] font-semibold uppercase tracking-wider text-dim">
+                <span key={w} className="pb-2 text-xs font-semibold text-dim">
                   {w}
                 </span>
               ))}
@@ -110,23 +107,22 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
                     aria-label={formatDateLong(date)}
                     aria-current={isSelected ? "date" : undefined}
                     className={cn(
-                      "relative flex aspect-square flex-col items-center justify-start rounded-2xl pt-1.5 transition-colors sm:pt-2",
-                      isSelected ? "bg-accent text-white" : isToday ? "bg-accent-soft text-accent-bright" : "hover:bg-surface-2",
-                      !inMonth && !isSelected && "opacity-55",
+                      "relative flex aspect-square flex-col items-center justify-start rounded-xl border pt-1.5 transition-colors sm:pt-2",
+                      isSelected ? CHIP_ON : cn("border-transparent hover:bg-surface-2", isToday ? "text-accent-bright" : !inMonth && "text-dim"),
                     )}
                   >
-                    <span className="num text-[17px] font-semibold leading-none tabular-nums">{parseDate(date).d}</span>
-                    <span className="mt-1.5 flex h-1.5 items-center gap-0.5">
-                      {info?.gymDay && <span className={cn("h-1 w-2.5 rounded-full", isSelected ? "bg-white" : info.sessionDone ? "bg-ok" : "bg-accent")} />}
+                    <span className={cn("num text-[17px] leading-none tabular-nums", inMonth && "font-semibold")}>{parseDate(date).d}</span>
+                    <span className={cn("mt-1.5 flex h-1.5 items-center gap-0.5", !inMonth && !isSelected && "opacity-55")}>
+                      {info?.gymDay && <span className={cn("h-1 w-2.5 rounded-full", info.sessionDone ? "bg-ok" : "bg-accent")} />}
                       {markers.slice(0, 3).map((m) => (
-                        <span key={m.key} className="size-1.5 rounded-full" style={{ background: isSelected ? "#fff" : m.kind === "google" ? "var(--color-silver)" : categoryColor(m.category) }} />
+                        <span key={m.key} className="size-1.5 rounded-full" style={{ background: m.kind === "google" ? "var(--color-silver)" : categoryColor(m.category) }} />
                       ))}
                     </span>
                   </Link>
                 );
               })}
             </div>
-            <ul className="mt-5 flex flex-wrap gap-x-4 gap-y-2 border-t border-line pt-4 text-[11px] text-muted">
+            <ul className="mt-5 flex flex-wrap gap-x-4 gap-y-2 border-t border-line pt-4 text-xs text-muted">
               <li className="flex items-center gap-1.5"><span className="h-1 w-2.5 rounded-full bg-accent" /> Treino</li>
               <li className="flex items-center gap-1.5"><span className="h-1 w-2.5 rounded-full bg-ok" /> Treino feito</li>
               <li className="flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-cyan" /> Estudos e trabalho</li>
@@ -137,10 +133,10 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
         </Card>
 
         <Card>
-          <CardBody className="pt-5">
+          <CardBody className="pt-4">
             <div className="mb-2 flex items-start justify-between gap-3">
               <div>
-                <p className="label-caps">{selected === today ? "Hoje" : "Dia selecionado"}</p>
+                <p className="eyebrow">{selected === today ? "Hoje" : "Dia selecionado"}</p>
                 <h2 className="mt-1 text-xl font-semibold tracking-tight">{capitalize(formatDateLong(selected))}</h2>
               </div>
               <SheetButton title="Novo compromisso" ariaLabel="Novo compromisso neste dia" icon={<Plus className="size-4" />} variant="secondary" size="icon-sm">
@@ -155,7 +151,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
             />
             {day.untimedTasks.length > 0 && (
               <div className="mt-4 border-t border-line pt-3">
-                <p className="label-caps mb-1">Tarefas do dia</p>
+                <p className="group-title mb-1">Tarefas do dia</p>
                 <div className="divide-y divide-line">
                   {day.untimedTasks.map((t) => (
                     <TaskCheckbox
@@ -170,7 +166,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
             {!googleConnected && (
               <p className="mt-5 text-xs leading-relaxed text-dim">
                 Quer ver também os eventos do Google Agenda? Conecte em{" "}
-                <Link href="/ajustes#integracoes" className="text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
+                <Link href="/ajustes#integracoes" className="text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
                   Ajustes › Integrações
                 </Link>
                 .

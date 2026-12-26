@@ -3,6 +3,7 @@
  * registrou antes. Só conta como recorde quando existe uma marca anterior para superar (o
  * primeiro registro de um exercício não é recorde). Módulo puro.
  */
+import { formatSeconds } from "@/lib/training/completion";
 import { formatKg } from "@/lib/training/progress";
 
 export type RecordKind = "carga" | "repeticoes" | "tempo";
@@ -72,7 +73,7 @@ export function detectRecords(sets: readonly RecordSet[], previous: ReadonlyMap<
   return out.sort((a, b) => a.name.localeCompare(b.name, "pt-BR") || a.kind.localeCompare(b.kind));
 }
 
-/** "62,5 kg (antes: 60 kg)", "15 repetições (antes: 12)", "50 s (antes: 45 s)". */
+/** "62,5 kg (antes: 60 kg)", "15 repetições (antes: 12)", "1 min (antes: 45 s)". */
 export function formatRecord(r: Pick<WorkoutRecord, "kind" | "value" | "previous">): string {
   switch (r.kind) {
     case "carga":
@@ -80,7 +81,7 @@ export function formatRecord(r: Pick<WorkoutRecord, "kind" | "value" | "previous
     case "repeticoes":
       return `${r.value} repetições (antes: ${r.previous})`;
     default:
-      return `${r.value} s (antes: ${r.previous} s)`;
+      return `${formatSeconds(r.value)} (antes: ${formatSeconds(r.previous)})`;
   }
 }
 

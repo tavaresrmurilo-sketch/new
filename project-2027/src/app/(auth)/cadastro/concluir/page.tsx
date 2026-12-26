@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import Link from "next/link";
 import { redirect } from "next/navigation";
+import Link from "@/components/ui/link";
 import { registrationState } from "@/lib/auth/registration";
 import { getSession } from "@/lib/auth/session";
 import { EMAIL_SIGNUP_COOKIE, openEmailSignup } from "@/lib/auth/signup";
@@ -20,13 +20,14 @@ export default async function CompleteSignupPage() {
   const referral = pending?.referralCode ?? normalizeReferralCode(jar.get(REFERRAL_COOKIE)?.value);
   return (
     <div>
-      <h1 className="num text-[40px] font-bold uppercase leading-none tracking-tight">Quase lá</h1>
+      {pending && state !== "closed" && <p className="eyebrow mb-2">Passo 3 de 3</p>}
+      <h1 className="title text-[34px] leading-[1.08]">Quase lá</h1>
       {!pending ? (
         <div className="mt-6 space-y-4">
           <p className="rounded-2xl border border-line bg-surface px-4 py-3 text-sm text-muted" role="status">
             O tempo para concluir o cadastro acabou. Peça um novo código.
           </p>
-          <Link href="/cadastro" className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
+          <Link href="/cadastro" className="font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
             Voltar ao cadastro
           </Link>
         </div>

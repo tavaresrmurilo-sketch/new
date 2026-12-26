@@ -1,7 +1,7 @@
 import { and, count, desc, eq, notInArray } from "drizzle-orm";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/ui/back-link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ActionButton, ConfirmButton } from "@/components/ui/confirm-button";
@@ -83,11 +83,9 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/usuari
   const self = u.id === admin.id;
   return (
     <div className="space-y-5">
-      <p className="text-sm">
-        <Link href="/admin/usuarios" className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
-          ← Usuários
-        </Link>
-      </p>
+      <BackLink href="/admin/usuarios" className="mb-0">
+        Usuários
+      </BackLink>
       <PageHeader eyebrow="Conta" title={u.name} subtitle={u.email} />
       <div className="flex flex-wrap gap-1.5">
         {u.role === "admin" && <Badge tone="accent">Admin</Badge>}
@@ -183,9 +181,9 @@ export default async function AdminUserPage({ params }: PageProps<"/admin/usuari
               </div>
             )}
             {!self && u.role !== "admin" && (
-              <details className="rounded-2xl border border-danger/30 bg-danger/5">
+              <details className="rounded-2xl border border-danger-line bg-danger-soft">
                 <summary className="cursor-pointer list-none px-4 py-3 text-sm font-semibold text-danger marker:content-none">Excluir conta</summary>
-                <div className="border-t border-danger/20 px-4 pb-4 pt-3">
+                <div className="border-t border-danger-line px-4 pb-4 pt-3">
                   <DeleteUserForm id={u.id} />
                 </div>
               </details>

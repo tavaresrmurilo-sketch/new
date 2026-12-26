@@ -10,7 +10,8 @@ import {
   requestResetAction,
   resetPasswordAction,
 } from "@/app/(auth)/actions";
-import { deleteAccount, logoutEverywhere, resendVerificationEmail } from "@/app/(app)/ajustes/actions";
+import { deleteAccount, logoutEverywhere } from "@/app/(app)/ajustes/actions";
+import { resendVerificationEmail } from "@/app/(app)/ajustes/email-actions";
 import { GET as googleCallback } from "@/app/api/auth/google/callback/route";
 import { GET as outboxRoute } from "@/app/api/test/outbox/route";
 import { peekEmailToken } from "@/lib/auth/email-tokens";

@@ -1,10 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
+import { BirthDateField } from "@/components/features/birth-date-field";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Checkbox, Field, Input } from "@/components/ui/field";
-import { ADULT_AGE, ageOn } from "@/lib/profile-options";
+import Link from "@/components/ui/link";
+import { ADULT_AGE, ageOn, MIN_AGE } from "@/lib/profile-options";
 import { completeQuickSetup } from "./actions";
 
 const noSubscribe = () => () => {};
@@ -25,9 +26,7 @@ export function QuickSetupForm({ birthDate: saved, needsConsents, guardianConsen
     <ActionForm action={completeQuickSetup} className="space-y-5">
       <input type="hidden" name="timezone" value={timezone} />
       {!saved && (
-        <Field label="Data de nascimento" htmlFor="birthDate" hint="Para adaptar as recomendações à sua idade.">
-          <Input id="birthDate" name="birthDate" type="date" required min="1900-01-01" max={today || undefined} autoComplete="bday" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} />
-        </Field>
+        <BirthDateField hint="Para adaptar as recomendações à sua idade." minAge={MIN_AGE} tooYoung={`O PROJECT 2027 é para pessoas a partir de ${MIN_AGE} anos.`} onChange={setBirthDate} />
       )}
       <div>
         <div className="grid grid-cols-2 gap-3">
@@ -81,7 +80,7 @@ export function QuickSetupForm({ birthDate: saved, needsConsents, guardianConsen
         Começar
       </SubmitButton>
       <p className="text-center text-xs leading-relaxed text-dim">
-        Quer responder sobre objetivos, rotina e alimentação agora? Depois de começar, abra Ajustes ou o passo a passo em “Personalizar o app”.
+        Objetivos, treino e alimentação ficam para depois: a tela Hoje mostra por onde começar.
       </p>
     </ActionForm>
   );

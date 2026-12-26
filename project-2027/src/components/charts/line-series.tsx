@@ -1,23 +1,24 @@
 "use client";
 
-import { CartesianGrid, Line, LineChart, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { ChartTooltip } from "./chart-tooltip";
 import { DataTable } from "./data-table";
-import { formatLabel, formatValue, type LabelFormat, type ValueFormat } from "./formats";
-import { axisTick, CHART } from "./tokens";
+import { formatLabel, formatValue, withUnit, type LabelFormat, type Unit, type ValueFormat } from "./formats";
+import { ChartNote, Plot, plotHeight } from "./plot";
+import { axisOf, depthOf, positionsOf, smoothPath } from "./scale";
+import { CHART } from "./tokens";
 
 export type LineSeriesDef = { key: string; label: string };
 
-/** Linhas (tendência no tempo) para 1 a 3 séries, com mira vertical e tooltip único. */
+/** Linhas (tendência no tempo) para 1 a 3 séries, com a leitura de todas as séries no mesmo ponto. */
 export function LineSeries({
   data,
   xKey,
-  xFormat: xFormatName = "raw",
+  xFormat = "raw",
   series,
   height = 220,
-  format: formatName = "decimal",
+  format = "decimal",
   unit,
   band,
+  line,
   tableCaption,
   yDomain,
 }: {
@@ -27,103 +28,95 @@ export function LineSeries({
   series: LineSeriesDef[];
   height?: number;
   format?: ValueFormat;
-  unit?: string;
+  unit?: Unit;
   band?: { from: number; to: number; label?: string };
+  line?: { y: number; label?: string };
   tableCaption: string;
-  yDomain?: [number | "auto" | "dataMin", number | "auto" | "dataMax"];
+  yDomain?: [number | "auto", number | "auto"];
 }) {
-  const format = (v: number) => formatValue(v, formatName);
-  const xFormat = (v: string) => formatLabel(v, xFormatName);
-  const showDots = data.length <= 16;
-  const last = data.length - 1;
+  const at = data.map((d) => String(d[xKey]));
+  const labels = at.map((v) => formatLabel(v, xFormat));
+  const positions = positionsOf(at);
+  const value = (d: (typeof data)[number], key: string) => (typeof d[key] === "number" ? (d[key] as number) : null);
+  const values = data.flatMap((d) => series.flatMap((s) => value(d, s.key) ?? []));
+  const fixed = (end: number | "auto" | undefined) => (typeof end === "number" ? end : undefined);
+  const axis = axisOf([...values, ...(band ? [band.from, band.to] : []), ...(line ? [line.y] : [])], {
+    from: fixed(yDomain?.[0]),
+    to: fixed(yDomain?.[1]),
+    integer: format === "int" || format === "percent",
+  });
+  const inner = plotHeight(height);
+  const single = series.length === 1;
+  const drawn = series.map((s, i) => ({
+    ...s,
+    color: CHART.series[i]!,
+    // Um dia sem registro não interrompe a linha: ela liga os dias registrados.
+    points: data.flatMap((d, n) => {
+      const v = value(d, s.key);
+      return v === null ? [] : [{ x: positions[n]! * 100, y: depthOf(axis, v) * inner, v }];
+    }),
+  }));
+  const last = drawn[0]?.points.at(-1);
   return (
     <div>
-      {series.length > 1 && (
+      {!single && (
         <ul className="mb-3 flex flex-wrap gap-x-4 gap-y-1" aria-label="Legenda">
-          {series.map((s, i) => (
+          {drawn.map((s) => (
             <li key={s.key} className="flex items-center gap-1.5 text-xs text-muted">
-              <span className="h-0.5 w-4 rounded-full" style={{ background: CHART.series[i] }} aria-hidden />
+              <span className="h-0.5 w-4 rounded-full" style={{ background: s.color }} aria-hidden />
               {s.label}
             </li>
           ))}
         </ul>
       )}
-      <div style={{ height }} className="-ml-2">
-        <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ top: 12, right: series.length === 1 ? 44 : 12, bottom: 0, left: 0 }}>
-            <CartesianGrid vertical={false} stroke={CHART.grid} />
-            {band && <ReferenceArea y1={band.from} y2={band.to} fill={CHART.band} stroke="none" ifOverflow="extendDomain" />}
-            <XAxis
-              dataKey={xKey}
-              tick={axisTick}
-              tickLine={false}
-              axisLine={{ stroke: CHART.axis }}
-              tickFormatter={(v: string) => xFormat(String(v))}
-              interval="preserveStartEnd"
-              minTickGap={16}
-            />
-            <YAxis
-              tick={axisTick}
-              tickLine={false}
-              axisLine={false}
-              width={44}
-              tickFormatter={(v: number) => format(v)}
-              domain={yDomain ?? ["auto", "auto"]}
-            />
-            <Tooltip
-              cursor={{ stroke: CHART.inkMuted, strokeWidth: 1 }}
-              content={(props) => (
-                <ChartTooltip
-                  active={props.active}
-                  payload={props.payload as never}
-                  label={props.label as string}
-                  labelFormat={xFormat}
-                  format={(v) => `${format(v)}${unit ? ` ${unit}` : ""}`}
-                />
-              )}
-            />
-            {series.map((s, i) => (
-              <Line
-                key={s.key}
-                type="monotone"
-                dataKey={s.key}
-                name={s.label}
-                stroke={CHART.series[i]}
-                strokeWidth={2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                connectNulls
-                isAnimationActive
-                animationDuration={800}
-                dot={showDots ? { r: 4, fill: CHART.series[i], stroke: CHART.surface, strokeWidth: 2 } : false}
-                activeDot={{ r: 6, fill: CHART.series[i], stroke: CHART.surface, strokeWidth: 2 }}
-                label={
-                  series.length === 1
-                    ? (props: { x?: number | string; y?: number | string; index?: number; value?: unknown }) =>
-                        props.index === last && typeof props.value === "number" ? (
-                          <text x={Number(props.x) + 10} y={Number(props.y) + 4} fill={CHART.ink} fontSize={12} fontWeight={700} fontFamily="var(--font-barlow-condensed)">
-                            {format(props.value)}
-                          </text>
-                        ) : (
-                          <g />
-                        )
-                    : false
-                }
-              />
+      <Plot
+        height={height}
+        axis={axis}
+        tick={(v) => formatValue(v, format)}
+        positions={positions}
+        labels={labels}
+        tips={data.map((d, n) => ({
+          title: labels[n]!,
+          rows: drawn.map((s) => {
+            const v = value(d, s.key);
+            return { value: v === null ? "Sem registro" : withUnit(v, format, unit), ...(single ? {} : { name: s.label, color: s.color }) };
+          }),
+        }))}
+        caption={tableCaption}
+        cursor="linha"
+        band={band}
+        line={line}
+        right={single ? 44 : 10}
+      >
+        <div className="line-draw absolute inset-0">
+          <svg className="absolute inset-0 size-full overflow-visible" viewBox={`0 0 100 ${inner}`} preserveAspectRatio="none" aria-hidden>
+            {drawn.map((s) => (
+              <path key={s.key} d={smoothPath(s.points)} fill="none" stroke={s.color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
             ))}
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
-      {band?.label && (
-        <p className="mt-2 flex items-center gap-2 text-[11px] text-muted">
-          <span className="inline-block h-2.5 w-4 rounded-sm" style={{ background: "rgb(24 170 180 / 0.25)" }} aria-hidden />
-          {band.label}
-        </p>
-      )}
+          </svg>
+          {/* Pontos em HTML: o desenho estica com a largura, e os pontos continuam redondos. */}
+          {drawn.map((s) =>
+            (s.points.length <= 16 ? s.points : s.points.slice(-1)).map((p, n) => (
+              <span
+                key={`${s.key}-${n}`}
+                className="absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface"
+                style={{ left: `${p.x}%`, top: p.y, background: s.color }}
+              />
+            )),
+          )}
+        </div>
+        {single && last && (
+          <span className="num pointer-events-none absolute -translate-y-1/2 pl-2.5 text-xs font-bold leading-none text-fg" style={{ left: `${last.x}%`, top: last.y }}>
+            {formatValue(last.v, format)}
+          </span>
+        )}
+      </Plot>
+      {band?.label && <ChartNote mark="faixa">{band.label}</ChartNote>}
+      {line?.label && <ChartNote mark="linha">{line.label}</ChartNote>}
       <DataTable
         caption={tableCaption}
         columns={["Data", ...series.map((s) => s.label)]}
-        rows={data.map((d) => [xFormat(String(d[xKey])), ...series.map((s) => (typeof d[s.key] === "number" ? format(d[s.key] as number) : "—"))])}
+        rows={data.map((d, n) => [labels[n]!, ...series.map((s) => (value(d, s.key) === null ? "—" : formatValue(value(d, s.key)!, format)))])}
       />
     </div>
   );

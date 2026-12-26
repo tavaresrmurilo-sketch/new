@@ -70,6 +70,18 @@ export async function requireAdmin(options: AdminOptions = {}): Promise<AdminSes
   redirect(verifyUrl(options.voltar, check.reason === "confirmar"));
 }
 
+/**
+ * A mesma exigência de `requireAdmin` com `recente`, para telas em que sair no meio faria a pessoa
+ * perder o que digitou: quando esta sessão já foi verificada e só falta confirmar de novo que é a
+ * pessoa, devolve null, e a própria tela pede a confirmação. Nada é liberado antes disso; sessão sem
+ * verificação, conta comum e quem não entrou têm a resposta de sempre.
+ */
+export async function adminOrConfirm(voltar: string): Promise<AdminSession | null> {
+  const check = await checkAdmin({ recente: true });
+  if (check.ok) return check.admin;
+  return check.reason === "confirmar" ? null : requireAdmin({ recente: true, voltar });
+}
+
 export async function isAdmin(userId: string): Promise<boolean> {
   const [row] = await db.select({ role: users.role }).from(users).where(eq(users.id, userId)).limit(1);
   return row?.role === "admin";

@@ -1,7 +1,7 @@
 # Registro das operações de tratamento de dados pessoais (LGPD art. 37)
 
 **Minuta para revisão do controlador e da assessoria jurídica.** Este documento não é parecer jurídico.
-Ele foi montado a partir do que o código do PROJECT 2027 faz em 22/12/2026. Os pontos
+Ele foi montado a partir do que o código do PROJECT 2027 faz em 25/12/2026. Os pontos
 marcados com **[revisar]** dependem de decisão do controlador.
 
 | Campo | Valor |
@@ -34,6 +34,7 @@ marcados com **[revisar]** dependem de decisão do controlador.
 | 16 | Exportação e exclusão | Usuários e responsáveis | Todos os dados da conta | Direitos do titular (art. 18) | Cumprimento de obrigação legal (art. 7º, II) | Exportação gerada na hora; exclusão imediata no app, ou em 7 dias quando pedida pelo responsável (as cópias de segurança seguem a operação 18) |
 | 17 | Código de barras e relatórios | Usuários | Só o código de barras vai ao Open Food Facts; relatórios PDF montados na hora | Identificar produtos e gerar relatórios | Execução de contrato | Cache de produtos sem dados pessoais (até 120 dias); PDF não é guardado |
 | 18 | Cópias de segurança do banco | Todos | Todos os dados do app, em um arquivo cifrado criado pelo administrador e guardado fora do servidor. Não leva sessões, códigos, links de uso único, tentativas de acesso nem registros de erro | Recuperar o app em caso de perda da infraestrutura | Segurança e prevenção (art. 46); legítimo interesse (art. 7º, IX); para dados de saúde, art. 11, II, "g" [revisar] | Cada cópia, no máximo 30 dias. Quem guarda é o administrador, que apaga as antigas |
+| 19 | Pontos e ranking (o ranking só tem quem escolheu participar e é maior de 18 anos) | Usuários; no ranking, adultos participantes | Total de pontos de cada dia, calculado no servidor pelos registros da própria pessoa; de quem participa, apelido sorteado pelo app e data de entrada. As outras pessoas veem só posição, apelido e total | Mostrar a constância e, para quem quiser, comparar com outras pessoas | Pontos: execução de contrato (art. 7º, V). Ranking: consentimento (art. 7º, I), retirado ao sair [revisar] | Pontos: enquanto a conta existir. Ranking: até a pessoa sair, com exclusão imediata |
 
 ## 2. Operadores e outros destinatários
 

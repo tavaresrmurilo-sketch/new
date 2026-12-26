@@ -1,10 +1,10 @@
-import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/ui/back-link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ActionButton } from "@/components/ui/confirm-button";
+import Link from "@/components/ui/link";
 import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/lib/cn";
 import { adminGetTicket } from "@/lib/support";
@@ -29,9 +29,7 @@ export default async function AdminTicketPage({ params }: PageProps<"/admin/supo
   const fmt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
   return (
     <div className="space-y-5">
-      <Link href="/admin/suporte" className="-ml-2 inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2 text-sm font-medium text-muted hover:text-fg">
-        <ArrowLeft className="size-4" /> Suporte
-      </Link>
+      <BackLink href="/admin/suporte" className="mb-0">Suporte</BackLink>
       <PageHeader eyebrow={SUPPORT_KINDS[t.kind]?.label ?? "Solicitação"} title={t.subject} />
       <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
         <Card>
@@ -40,8 +38,8 @@ export default async function AdminTicketPage({ params }: PageProps<"/admin/supo
             <ol className="space-y-3">
               {t.messageList.map((m) => (
                 <li key={m.id} className={cn("flex", m.author === "equipe" ? "justify-end" : "justify-start")}>
-                  <div className={cn("max-w-[88%] rounded-2xl px-4 py-3", m.author === "equipe" ? "bg-accent-soft" : "bg-surface-3")}>
-                    <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-dim">
+                  <div className={cn("max-w-[88%] rounded-2xl px-4 py-3", m.author === "equipe" ? "bg-accent-soft" : "border border-line")}>
+                    <p className="mb-1 text-xs font-semibold text-dim">
                       {m.author === "equipe" ? "Equipe" : t.userName} · {fmt.format(m.createdAt)}
                     </p>
                     <p className="whitespace-pre-line text-[15px] leading-relaxed text-fg">{m.body}</p>
@@ -64,7 +62,7 @@ export default async function AdminTicketPage({ params }: PageProps<"/admin/supo
               <div>
                 <dt className="text-xs text-dim">Pessoa</dt>
                 <dd className="text-fg">
-                  <Link href={`/admin/usuarios/${t.userId}`} className="font-semibold text-accent-bright hover:underline">
+                  <Link href={`/admin/usuarios/${t.userId}`} className="font-semibold text-go hover:underline">
                     {t.userName}
                   </Link>{" "}
                   · {t.userEmail} · plano {t.userPlan}

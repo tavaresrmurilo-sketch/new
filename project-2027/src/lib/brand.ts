@@ -1,72 +1,95 @@
 /**
- * Marca do PROJECT 2027: um coração em duas fitas — esmeralda e turquesa — cujo traço direito
- * se abre e sobe. Saúde (coração), movimento (fitas) e evolução (o traço que sobe), num quadro
- * de 64×64. Fonte única para o ícone do app (scripts/generate-icons.ts), o logotipo e a página
- * offline.
+ * Marca do PROJECT 2027: um coração azul em contorno com um pulso verde dentro, o traço de um
+ * eletrocardiograma. O mesmo desenho em dourado é o símbolo dos pontos. Quadro de 64×64.
+ *
+ * Fonte única para o ícone do app (scripts/generate-icons.ts), o logotipo, o eletrocardiograma do alto
+ * das telas, a página offline e o PDF. As cores das telas (e as do tema escuro) ficam em globals.css.
  */
 
 export const BRAND = {
-  bgFrom: "#0d1a1c",
-  bgTo: "#040809",
-  emerald: "#10b981",
-  emeraldDeep: "#059d6b",
-  emeraldLight: "#2bd49b",
-  teal: "#11b3a3",
-  turquoise: "#45e3f7",
+  /** O coração e o traço de cima do eletrocardiograma. */
+  blue: "#0202fd",
+  /** O pulso dentro do coração. */
+  pulse: "#04b003",
+  /** O traço de baixo do eletrocardiograma e o "2027". */
+  green: "#049903",
+  /** Os textos. */
+  navy: "#020245",
+  /** O símbolo dos pontos. */
+  gold: "#d59f0f",
+  /** Contorno dos cartões. */
+  line: "#93c5fd",
+  white: "#ffffff",
 } as const;
 
-/** Lado esquerdo do coração (fita esmeralda). */
-export const MARK_LEFT = "M30.5 49 C 18.5 41, 11 33.5, 11 25 C 11 18.8, 15.5 14.5, 21 14.5 C 25.5 14.5, 29 17.5, 30.5 22";
-/** Lóbulo direito, interrompido (fita turquesa). */
-export const MARK_LOBE = "M30.5 22 C 32 17.5, 35.5 14.5, 40 14.5 C 42.1 14.5, 43.9 15.1, 45.4 16.2";
-/** Traço que sai da ponta do coração e sobe (fita turquesa). */
-export const MARK_RISE = "M30.5 49 C 39 43.5, 45 37.5, 48.3 30.5 L 53.5 15.5";
+/** O contorno do coração e, dentro dele, o pulso de um lado ao outro. */
+export const MARK_HEART =
+  "M32 9.68C29.38 6.71 25.28 5.15 21.03 5.15C11.13 5.15 3.59 13.07 3.59 22.98C3.59 36.56 16.01 46.75 32 58C47.99 46.75 60.41 36.56 60.41 22.98C60.41 13.07 52.87 5.15 42.97 5.15C38.72 5.15 34.62 6.71 32 9.68Z";
+export const MARK_PULSE = "M4.83 31.04H18.34L24.85 18.73L31.58 42.44L39.08 25.03L41.62 31.04H59.31";
 
-export const MARK_STROKE = 7;
+/** Espessura do contorno; o pulso é um pouco mais fino. Em tamanhos pequenos a marca pede traço mais grosso. */
+export const MARK_STROKE = 3.2;
+export const MARK_STROKE_SMALL = 4.4;
+export const pulseStroke = (stroke: number) => Number((stroke * 0.91).toFixed(2));
 
-/** SVG interno da marca (sem fundo), com gradientes e brilho opcionais. `id` evita colisão de ids. */
-export function markSvg(opts: { id?: string; glow?: boolean; stroke?: number; mono?: string } = {}): string {
-  const id = opts.id ?? "p27";
-  const w = opts.stroke ?? MARK_STROKE;
-  if (opts.mono) {
-    return [MARK_LEFT, MARK_LOBE, MARK_RISE]
-      .map((d) => `<path d="${d}" fill="none" stroke="${opts.mono}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`)
-      .join("");
-  }
-  const defs = `<defs>
-    <linearGradient id="${id}-em" x1="0.2" y1="1" x2="0.5" y2="0"><stop offset="0" stop-color="${BRAND.emeraldDeep}"/><stop offset="1" stop-color="${BRAND.emeraldLight}"/></linearGradient>
-    <linearGradient id="${id}-tq" x1="0.5" y1="1" x2="0.9" y2="0"><stop offset="0" stop-color="${BRAND.teal}"/><stop offset="1" stop-color="${BRAND.turquoise}"/></linearGradient>
-    <filter id="${id}-glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.4"/></filter>
-  </defs>`;
-  const stroke = (d: string, grad: string, extra = "") =>
-    `<path d="${d}" fill="none" stroke="url(#${id}-${grad})" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${extra}/>`;
-  const glow = opts.glow
-    ? stroke(MARK_LEFT, "em", ` filter="url(#${id}-glow)" opacity="0.45"`) + stroke(MARK_RISE, "tq", ` filter="url(#${id}-glow)" opacity="0.5"`)
-    : "";
-  return `${defs}${glow}${stroke(MARK_LEFT, "em")}${stroke(MARK_LOBE, "tq")}${stroke(MARK_RISE, "tq")}`;
+export type MarkTone = "cor" | "ouro";
+
+/** Cores do coração e do pulso em cada versão da marca. */
+export const MARK_COLORS: Record<MarkTone, { heart: string; pulse: string }> = {
+  cor: { heart: BRAND.blue, pulse: BRAND.pulse },
+  ouro: { heart: BRAND.gold, pulse: BRAND.gold },
+};
+
+/** SVG interno da marca (sem fundo). `mono` pinta tudo de uma cor só (selo da barra de status do Android). */
+export function markSvg(opts: { tone?: MarkTone; stroke?: number; mono?: string } = {}): string {
+  const stroke = opts.stroke ?? MARK_STROKE;
+  const { heart, pulse } = opts.mono ? { heart: opts.mono, pulse: opts.mono } : MARK_COLORS[opts.tone ?? "cor"];
+  // O pulso vai por baixo: o contorno do coração passa por cima das pontas dele.
+  return `<path d="${MARK_PULSE}" fill="none" stroke="${pulse}" stroke-width="${pulseStroke(stroke)}" stroke-linejoin="round"/><path d="${MARK_HEART}" fill="none" stroke="${heart}" stroke-width="${stroke}"/>`;
 }
 
-/** Fundo escuro com brilhos suaves de esmeralda (baixo) e turquesa (alto). */
-export function backgroundSvg(opts: { id?: string; radius?: number; border?: boolean } = {}): string {
-  const id = opts.id ?? "p27";
-  const rx = opts.radius ?? 0;
-  return `<defs>
-    <linearGradient id="${id}-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${BRAND.bgFrom}"/><stop offset="1" stop-color="${BRAND.bgTo}"/></linearGradient>
-    <radialGradient id="${id}-ga" cx="0.28" cy="0.78" r="0.6"><stop offset="0" stop-color="${BRAND.emerald}" stop-opacity="0.22"/><stop offset="1" stop-color="${BRAND.emerald}" stop-opacity="0"/></radialGradient>
-    <radialGradient id="${id}-gb" cx="0.8" cy="0.18" r="0.55"><stop offset="0" stop-color="#22d3ee" stop-opacity="0.18"/><stop offset="1" stop-color="#22d3ee" stop-opacity="0"/></radialGradient>
-  </defs>
-  <rect width="64" height="64" rx="${rx}" fill="url(#${id}-bg)"/>
-  <rect width="64" height="64" rx="${rx}" fill="url(#${id}-ga)"/>
-  <rect width="64" height="64" rx="${rx}" fill="url(#${id}-gb)"/>${
-    opts.border ? `<rect x="0.5" y="0.5" width="63" height="63" rx="${Math.max(0, rx - 0.5)}" fill="none" stroke="rgba(255,255,255,0.09)"/>` : ""
-  }`;
-}
-
-/** Ícone completo em SVG (64×64). `scale` reduz a marca para caber na área segura. */
-export function iconSvg(opts: { radius?: number; border?: boolean; scale?: number; glow?: boolean; stroke?: number; id?: string } = {}): string {
+/** Ícone completo em SVG (64×64), sobre fundo branco. `scale` reduz a marca para caber na área segura. */
+export function iconSvg(opts: { radius?: number; border?: boolean; scale?: number; stroke?: number } = {}): string {
   const scale = opts.scale ?? 1;
-  const offset = (64 - 64 * scale) / 2;
-  const mark = markSvg({ id: opts.id, glow: opts.glow ?? true, stroke: opts.stroke });
-  const inner = scale === 1 ? mark : `<g transform="translate(${offset} ${offset}) scale(${scale})">${mark}</g>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${backgroundSvg({ id: opts.id, radius: opts.radius, border: opts.border })}${inner}</svg>`;
+  const rx = opts.radius ?? 0;
+  // O coração tem mais peso no alto do que na ponta: desce um pouco para parecer no centro.
+  const x = Number(((64 - 64 * scale) / 2).toFixed(3));
+  const y = Number((x + 0.9 * scale).toFixed(3));
+  const border = opts.border ? `<rect x="0.5" y="0.5" width="63" height="63" rx="${Math.max(0, rx - 0.5)}" fill="none" stroke="#aed4fd"/>` : "";
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="${rx}" fill="${BRAND.white}"/>${border}<g transform="translate(${x} ${y}) scale(${scale})">${markSvg({ stroke: opts.stroke })}</g></svg>`;
 }
+
+/* ------------------------------ Eletrocardiograma ------------------------------ */
+
+/**
+ * O eletrocardiograma duplo do alto das telas: dois traços que correm juntos, o azul em cima e o verde
+ * logo abaixo, com três batimentos. Quadro usado nas telas e no PDF.
+ */
+export const ECG_BOX = { width: 408, height: 54 } as const;
+export const ECG_STROKE = 3.2;
+
+/** Onde fica o pico de cada batimento. */
+const BEATS = [66.2, 197.6, 325] as const;
+
+type Beat = ReadonlyArray<readonly [dx: number, y: number]>;
+
+/** Linha de base em `y`, com o desenho do batimento repetido em cada pico. */
+export function ecgPath(y: number, beat: Beat): string {
+  const n = (v: number) => Number(v.toFixed(2));
+  const [start, ...rest] = beat;
+  const beats = BEATS.map((x) => `H${n(x + start![0])}${rest.map(([dx, py]) => `L${n(x + dx)} ${py}`).join("")}`);
+  return `M0 ${y}${beats.join("")}H${ECG_BOX.width}`;
+}
+
+export const ECG_BLUE = ecgPath(26.05, [
+  [-9.5, 26.05],
+  [0, 4.65],
+  [13.1, 37.2],
+  [19.8, 26.05],
+]);
+export const ECG_GREEN = ecgPath(34, [
+  [-6.3, 34],
+  [-0.1, 19.9],
+  [12, 51.3],
+  [21.1, 34],
+]);

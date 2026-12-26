@@ -1,14 +1,13 @@
-import { Brain, CalendarClock, CalendarDays, ChevronRight, Download, EyeOff, HeartHandshake, LifeBuoy, Link2, LogOut, MonitorSmartphone, ShieldCheck, Sparkles, Trash2, TriangleAlert } from "lucide-react";
+import { BellRing, Brain, CalendarClock, ChevronRight, Clock, Download, EyeOff, Flag, HeartHandshake, Info, LifeBuoy, Link2, LogOut, MonitorSmartphone, Palette, ShieldCheck, Sparkles, Target, Trash2, TriangleAlert, UserRound } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
-import { cookies } from "next/headers";
-import type { ReactNode } from "react";
-import { logoutAction } from "@/app/(auth)/actions";
+import { logoutAction } from "@/app/(auth)/logout-action";
+import { LogoutForm } from "@/components/shell/logout-form";
+import { SectionTop } from "@/components/shell/section-top";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClasses, LinkButton } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { ActionButton, ConfirmButton } from "@/components/ui/confirm-button";
-import { PageHeader } from "@/components/ui/page-header";
+import Link from "@/components/ui/link";
+import { AppleIcon, CalendarIcon } from "@/components/ui/symbols";
 import { needsEmailCode, RECENT_LOGIN_MINUTES } from "@/lib/auth/identity";
 import { getSession, liveSession } from "@/lib/auth/session";
 import { getContext } from "@/lib/context";
@@ -18,16 +17,18 @@ import { and, desc, eq } from "drizzle-orm";
 import { bodyOf } from "@/lib/health-numbers";
 import { countSubscriptions, vapidPublicKey } from "@/lib/push";
 import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
-import { parseTheme, THEME_COOKIE } from "@/lib/theme";
-import { assistantMode, PROVIDER_LABEL } from "@/lib/ai/engine";
+import { currentTheme } from "@/lib/theme-cookie";
+import { assistantMode, PROVIDER_LABEL } from "@/lib/ai/mode";
 import { quotaResetLabel, quotaToday } from "@/lib/ai/quota";
-import { aiConfig, aiPaidTier, appVersion, cronSecret } from "@/lib/env";
+import { aiConfig, aiPaidTier, appVersion, cronSecret, RELEASE } from "@/lib/env";
 import { isEnabled } from "@/lib/flags";
 import { planMatrix, planStatus, TRIAL_DAYS } from "@/lib/monetization";
 import { ENTITLEMENT_LABEL, PREMIUM_PRICE_LABEL } from "@/lib/plans";
 import { clearAssistantHistory, clearAssistantMemories, deleteAssistantMemory } from "../assistente/actions";
 import { getMemories, MAX_MEMORIES } from "@/lib/ai/memory";
-import { disconnectGoogleAction, inviteGuardianToPanel, logoutEverywhere, resendVerificationEmail, revokeOtherSessions, revokeSession, revokeShareLink, startPremiumTrial, testAiConnection, unlinkGoogleLogin } from "./actions";
+import { disconnectGoogleAction, inviteGuardianToPanel, logoutEverywhere, revokeOtherSessions, revokeSession, revokeShareLink, startPremiumTrial, testAiConnection, unlinkGoogleLogin } from "./actions";
+import { resendVerificationEmail } from "./email-actions";
+import { Section, SettingsSections, type SettingsGroup } from "./_components/settings-sections";
 import { ShareLinkCreator } from "./_components/share-link-creator";
 import { PushControl } from "./_components/push-control";
 import {
@@ -55,18 +56,6 @@ import { pick } from "@/lib/validation";
 
 export const metadata: Metadata = { title: "Ajustes" };
 
-function Section({ id, title, description, children }: { id: string; title: string; description?: string; children: ReactNode }) {
-  return (
-    <section id={id} className="scroll-mt-24">
-      <Card className="p-5 sm:p-6">
-        <h2 className="text-lg font-semibold text-fg">{title}</h2>
-        {description && <p className="mt-1 text-sm leading-relaxed text-muted">{description}</p>}
-        <div className="mt-5">{children}</div>
-      </Card>
-    </section>
-  );
-}
-
 /** Descrição curta do aparelho a partir do user-agent (só para reconhecer as sessões). */
 function deviceName(ua: string | null): string {
   if (!ua) return "Aparelho desconhecido";
@@ -75,21 +64,28 @@ function deviceName(ua: string | null): string {
   return `${browser} · ${os}`;
 }
 
-const NAV = [
-  ["perfil", "Perfil"],
-  ["aparencia", "Aparência"],
-  ["objetivos", "Objetivos"],
-  ["rotina", "Rotina"],
-  ["alimentacao", "Alimentação"],
-  ["notificacoes", "Lembretes"],
-  ["marco", "Marco pessoal"],
-  ["integracoes", "Integrações"],
-  ["profissional", "Profissional"],
-  ["assistente", "Assistente"],
-  ["seguranca", "Segurança"],
-  ["dados", "Seus dados"],
-  ["sobre", "Sobre"],
-] as const;
+type SectionLink = SettingsGroup["items"][number];
+
+/** Índice dos ajustes: o que existe em cada seção, na ordem em que aparecem. */
+const YOU: SectionLink[] = [
+  { id: "perfil", label: "Perfil", text: "Nome, nascimento, peso, altura e fuso horário", icon: <UserRound /> },
+  { id: "aparencia", label: "Aparência", text: "Tema claro, escuro ou automático", icon: <Palette /> },
+  { id: "objetivos", label: "Objetivos", text: "O que você busca, nível, local e equipamentos", icon: <Target /> },
+  { id: "rotina", label: "Rotina", text: "Dias e horários de treino, sono e refeições", icon: <Clock /> },
+  { id: "alimentacao", label: "Alimentação", text: "Padrão alimentar, alergias e preferências", icon: <AppleIcon /> },
+  { id: "marco", label: "Marco pessoal", text: "Contagem regressiva para uma data sua", icon: <Flag /> },
+];
+const APP: SectionLink[] = [
+  { id: "notificacoes", label: "Lembretes", text: "Notificações, horários e tipos de aviso", icon: <BellRing /> },
+  { id: "integracoes", label: "Integrações", text: "Google Agenda e o que depende de app nativo", icon: <CalendarIcon /> },
+  { id: "profissional", label: "Profissional", text: "Link para o seu personal ajustar as fichas", icon: <Link2 /> },
+  { id: "assistente", label: "Assistente", text: "Memória, respostas e privacidade", icon: <Brain /> },
+];
+const ACCOUNT: SectionLink[] = [
+  { id: "seguranca", label: "Segurança", text: "Senha, aparelhos conectados e sair", icon: <ShieldCheck /> },
+  { id: "dados", label: "Seus dados", text: "Baixar uma cópia ou excluir a conta", icon: <Download /> },
+  { id: "sobre", label: "Sobre", text: "Versão, termos, privacidade e contato", icon: <Info /> },
+];
 
 /** Aviso sobre o tratamento de dados pelo provedor de IA (Cloudflare; Google Gemini no plano gratuito). */
 function aiProviderNote(config: ReturnType<typeof aiConfig>): string | null {
@@ -197,43 +193,50 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
   // acompanham alguém ganham um atalho para o painel.
   const family = minor ? await teenFamilyView(user.id) : null;
   const followed = minor ? 0 : await guardianLinkCount(user.id);
-  const nav: ReadonlyArray<readonly [string, string]> = family || followed > 0 ? [NAV[0], ["familia", "Família"], ...NAV.slice(1)] : NAV;
+  const groups: SettingsGroup[] = [
+    {
+      label: "Você",
+      items: family || followed > 0 ? [YOU[0]!, { id: "familia", label: "Família", text: family ? "Quem acompanha sua conta e o que está liberado" : "Contas de adolescentes que você acompanha", icon: <HeartHandshake /> }, ...YOU.slice(1)] : YOU,
+    },
+    { label: "App", items: APP },
+    {
+      label: "Conta",
+      items: planInfo ? [ACCOUNT[0]!, { id: "plano", label: "Seu plano", text: "O que está incluído hoje, sem cobrança", icon: <Sparkles /> }, ...ACCOUNT.slice(1)] : ACCOUNT,
+    },
+  ];
   const publicKey = vapidPublicKey();
   const schedulerReady = Boolean(cronSecret());
 
   return (
     <div className="max-w-3xl">
-      <PageHeader eyebrow="Configurações" title="Ajustes" subtitle="Seu perfil, objetivos, rotina, preferências e segurança da conta." />
-      <Link
-        href="/personalizar"
-        className="mb-5 flex items-center gap-3 rounded-2xl border border-accent-line bg-accent-soft/40 px-4 py-3 text-sm transition-colors hover:border-accent"
-      >
-        <Sparkles className="size-4 shrink-0 text-accent-bright" aria-hidden />
-        <span className="min-w-0 flex-1 text-fg">
-          <strong className="font-semibold">Personalizar em 1 minuto</strong>
-          <span className="block text-xs text-muted">Objetivos, atividade, rotina e alimentação num passo a passo. Opcional.</span>
-        </span>
-        <ChevronRight className="size-4 shrink-0 text-dim" aria-hidden />
-      </Link>
-
       {googleLoginStatus && (
         <p className="mb-5 rounded-2xl border border-line bg-surface px-4 py-3 text-sm" role="status">
           <Badge tone={googleLoginStatus.tone}>{googleLoginStatus.tone === "ok" ? "Pronto" : "Atenção"}</Badge> <span className="ml-1 text-muted">{googleLoginStatus.text}</span>
         </p>
       )}
-      <nav aria-label="Seções dos ajustes" className="no-scrollbar -mx-4 mb-5 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
-        {nav.map(([id, label]) => (
-          <a key={id} href={`#${id}`} className="shrink-0 rounded-full border border-line bg-surface px-3.5 py-1.5 text-[13px] font-medium text-muted transition-colors hover:border-line-strong hover:text-fg">
-            {label}
-          </a>
-        ))}
-      </nav>
-
-      <div className="space-y-4">
+      <SettingsSections
+        groups={groups}
+        intro={
+          <>
+            <SectionTop path="/ajustes" />
+            <Link
+              href="/personalizar"
+              className="mb-5 flex items-center gap-3 rounded-2xl border border-accent-line bg-accent-soft/40 px-4 py-3 text-sm transition-colors hover:border-accent"
+            >
+              <Sparkles className="size-4 shrink-0 text-accent" aria-hidden />
+              <span className="min-w-0 flex-1 text-fg">
+                <strong className="font-semibold">Personalizar em 1 minuto</strong>
+                <span className="block text-xs text-muted">Objetivos, atividade, rotina e alimentação num passo a passo. Opcional.</span>
+              </span>
+              <ChevronRight className="size-4 shrink-0 text-dim" aria-hidden />
+            </Link>
+          </>
+        }
+      >
         <Section id="perfil" title="Perfil">
           <BasicsForm defaults={{ name: user.name, email: user.email, birthDate: user.birthDate, timezone: profile.timezone, ...bodyOf(user.id, profile) }} minor={minor} />
           {(mailOn || account?.emailVerifiedAt) && (
-            <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-line pt-5">
+            <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-line pt-4">
               {account?.emailVerifiedAt ? (
                 <Badge tone="ok">
                   <ShieldCheck className="size-3.5" /> E-mail confirmado em {dateOnly.format(account.emailVerifiedAt)}
@@ -249,7 +252,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
             </div>
           )}
           {minor && (
-            <div id="responsavel" className="mt-6 border-t border-line pt-5">
+            <div id="responsavel" className="mt-6 border-t border-line pt-4">
               <h3 className="text-[15px] font-semibold text-fg">Autorização do responsável</h3>
               {account?.guardianConfirmedAt ? (
                 <p className="mt-2 text-sm text-muted">
@@ -272,11 +275,11 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
         {family && (
           <Section id="familia" title="Família" description="Pelo painel da família, seu responsável acompanha a segurança da sua conta. Aqui você vê tudo o que ele pode ver e mudar.">
             {user.deletionScheduledFor && (
-              <div className="mb-5 flex gap-3 rounded-2xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-fg" role="status">
+              <div className="mb-5 flex gap-3 rounded-2xl border border-danger-line bg-danger-soft px-4 py-3 text-sm text-fg" role="status">
                 <TriangleAlert className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden />
                 <p>
                   Seu responsável pediu a exclusão da conta. Ela e todos os dados serão apagados em <strong>{when.format(user.deletionScheduledFor)}</strong>. Até lá, você pode baixar seus dados em{" "}
-                  <a href="#dados" className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2">
+                  <a href="#dados" className="font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
                     Seus dados
                   </a>
                   . Se achar que é um engano, converse com ele: o pedido pode ser cancelado no painel.
@@ -290,7 +293,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
               <ul className="mt-2 space-y-1.5">
                 {family.guardians.map((g) => (
                   <li key={g.linkId} className="flex flex-wrap items-center gap-2 text-sm">
-                    <HeartHandshake className="size-4 shrink-0 text-accent-bright" aria-hidden />
+                    <HeartHandshake className="size-4 shrink-0 text-accent" aria-hidden />
                     <span className="font-medium text-fg">{g.name}</span>
                     <span className="text-xs text-dim">
                       {g.email} · desde {dateOnly.format(g.since)}
@@ -314,7 +317,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
                 <p className="mt-2 text-xs leading-relaxed text-dim">Para convidar, é preciso ter o e-mail do responsável na conta (Perfil › Autorização do responsável) e o envio de e-mails ativo.</p>
               ))}
 
-            <div className="mt-6 border-t border-line pt-5">
+            <div className="mt-6 border-t border-line pt-4">
               <h3 className="text-[15px] font-semibold text-fg">Permissões aplicadas agora</h3>
               <ul className="mt-3 space-y-2 text-sm">
                 {(
@@ -339,9 +342,9 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
               </p>
             </div>
 
-            <div className="mt-6 border-t border-line pt-5">
+            <div className="mt-6 border-t border-line pt-4">
               <h3 className="flex items-center gap-2 text-[15px] font-semibold text-fg">
-                <EyeOff className="size-4 text-accent-bright" aria-hidden /> O que o responsável vê
+                <EyeOff className="size-4 text-accent" aria-hidden /> O que o responsável vê
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-muted">
                 As permissões acima, as integrações, os links de profissionais, o tempo total de uso por dia (hoje: {formatMinutes(family.todayMinutes)}) e o histórico abaixo.{" "}
@@ -350,7 +353,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
             </div>
 
             {family.events.length > 0 && (
-              <div className="mt-6 border-t border-line pt-5">
+              <div className="mt-6 border-t border-line pt-4">
                 <h3 className="text-[15px] font-semibold text-fg">Histórico recente</h3>
                 <ul className="mt-2 divide-y divide-line">
                   {family.events.map((e) => {
@@ -372,7 +375,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
             )}
             <p className="mt-5 text-xs leading-relaxed text-dim">
               Se algo no acompanhamento te deixar desconfortável ou inseguro, fale com a gente em{" "}
-              <Link href="/ajuda/contato" className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2">
+              <Link href="/ajuda/contato" className="font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
                 Ajuda › Falar com a equipe
               </Link>{" "}
               (há a opção Denúncia).
@@ -387,8 +390,8 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
           </Section>
         )}
 
-        <Section id="aparencia" title="Aparência" description="Tema escuro (padrão), claro ou automático, conforme o aparelho.">
-          <ThemeForm current={parseTheme((await cookies()).get(THEME_COOKIE)?.value)} />
+        <Section id="aparencia" title="Aparência" description="Tema claro (padrão), escuro ou automático, conforme o aparelho.">
+          <ThemeForm current={await currentTheme()} />
         </Section>
 
         <Section id="objetivos" title="Objetivos e atividade física" description="Personalizam o painel, as sugestões de refeição, os planos de treino e o assistente.">
@@ -414,6 +417,10 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
           <FoodForm defaults={{ dietaryPattern: profile.dietaryPattern, allergies: profile.allergies, dislikes: profile.dislikes, likes: profile.likes, hydrationGoalMl: profile.hydrationGoalMl }} />
         </Section>
 
+        <Section id="marco" title="Marco pessoal" description="Opcional: uma data importante para você (uma prova, uma viagem, o fim do primeiro mês). O painel mostra a contagem regressiva.">
+          <MilestoneForm today={today} defaults={{ returnDate: profile.returnDate, returnTime: profile.returnTime, returnLabel: profile.returnLabel }} />
+        </Section>
+
         <Section id="notificacoes" title="Notificações e lembretes" description="Lembretes no celular mesmo com o app fechado: água, refeições, treino, alongamento, hábitos, compromissos e sono.">
           <PushControl publicKey={publicKey} deviceCount={deviceCount} />
           {publicKey && (
@@ -423,7 +430,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
                 {schedulerReady
                   ? lastReminder
                     ? `Último lembrete enviado em ${when.format(lastReminder.sentAt)}.`
-                    : "Nenhum lembrete enviado ainda. Eles saem no horário de cada item do seu dia (o agendador externo chama o app a cada 15 minutos; veja o README)."
+                    : "Nenhum lembrete enviado ainda. Eles saem no horário de cada item do seu dia (o app confere a cada 15 minutos)."
                   : "Os lembretes ainda não estão agendados: defina CRON_SECRET na Vercel e configure o agendador externo (passo a passo no README). Sem o CRON_SECRET, nenhum lembrete é enviado."}
               </span>
             </p>
@@ -432,33 +439,29 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
             href="/ajustes/lembretes"
             className="mt-4 flex items-center gap-3 rounded-2xl border border-line bg-surface-2 px-4 py-3 transition-colors hover:border-line-strong"
           >
-            <CalendarClock className="size-5 shrink-0 text-accent-bright" aria-hidden />
+            <CalendarClock className="size-5 shrink-0 text-accent" aria-hidden />
             <span className="min-w-0 flex-1">
               <span className="block text-[15px] font-semibold text-fg">Lembretes de hoje</span>
               <span className="block text-xs text-muted">Veja o que vai chegar e adie ou pule um lembrete só hoje.</span>
             </span>
             <ChevronRight className="size-4 text-dim" aria-hidden />
           </Link>
-          <div className="mt-6 border-t border-line pt-5">
+          <div className="mt-6 border-t border-line pt-4">
             <h3 className="mb-3 text-[15px] font-semibold text-fg">O que lembrar</h3>
             <NotificationPrefsForm prefs={{ ...DEFAULT_NOTIFICATION_PREFS, ...profile.notificationPrefs }} wakeTime={profile.wakeTime} />
           </div>
         </Section>
 
-        <Section id="marco" title="Marco pessoal" description="Opcional: uma data importante para você (uma prova, uma viagem, o fim do primeiro mês). O painel mostra a contagem regressiva.">
-          <MilestoneForm today={today} defaults={{ returnDate: profile.returnDate, returnTime: profile.returnTime, returnLabel: profile.returnLabel }} />
-        </Section>
-
         <Section id="integracoes" title="Integrações · Google Agenda" description="Opcional. Veja seus eventos do Google dentro do app e envie compromissos do app para o Google Agenda.">
           {googleStatus && (
-            <p className={googleStatus.tone === "ok" ? "mb-4 rounded-2xl border border-ok/30 bg-ok/10 px-4 py-3 text-sm text-ok" : "mb-4 rounded-2xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-warn"} role="status">
+            <p className={googleStatus.tone === "ok" ? "mb-4 rounded-2xl border border-leaf-line bg-ok-soft px-4 py-3 text-sm text-ok" : "mb-4 rounded-2xl border border-warn-line bg-warn-soft px-4 py-3 text-sm text-warn"} role="status">
               {googleStatus.text}
             </p>
           )}
           {google ? (
             <div className="space-y-4">
               <div className="flex items-start gap-3 rounded-2xl border border-line bg-surface-2 p-4">
-                <CalendarDays className="mt-0.5 size-4 shrink-0 text-ok" />
+                <CalendarIcon className="mt-0.5 size-4 shrink-0 text-ok" />
                 <div className="min-w-0 text-sm">
                   <p className="font-semibold text-fg">Conectado{google.email ? ` como ${google.email}` : ""}</p>
                   <p className="mt-0.5 text-muted">Desde {dateOnly.format(google.connectedAt)}. Para enviar um compromisso ao Google, ative “Enviar para o Google Agenda” ao criá-lo.</p>
@@ -488,13 +491,13 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
           ) : googleAvailable() ? (
             <div className="space-y-3">
               <a href="/api/google/connect" className={buttonClasses("secondary")}>
-                <CalendarDays className="size-4" /> Conectar Google Agenda
+                <CalendarIcon className="size-4" /> Conectar Google Agenda
               </a>
               <p className="text-xs leading-relaxed text-dim">O app pede acesso só aos eventos da agenda. Os tokens ficam cifrados no banco e você pode desconectar quando quiser.</p>
             </div>
           ) : (
             <div className="flex items-start gap-3 rounded-2xl border border-line bg-surface-2 p-4 text-sm">
-              <CalendarDays className="mt-0.5 size-4 shrink-0 text-muted" />
+              <CalendarIcon className="mt-0.5 size-4 shrink-0 text-muted" />
               <div className="min-w-0">
                 <p className="font-semibold text-fg">Não configurado no servidor</p>
                 <p className="mt-0.5 leading-relaxed text-muted">
@@ -503,7 +506,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
               </div>
             </div>
           )}
-          <div id="outras-integracoes" className="mt-6 scroll-mt-24 border-t border-line pt-5">
+          <div id="outras-integracoes" className="mt-6 scroll-mt-24 border-t border-line pt-4">
             <h3 className="text-sm font-semibold text-fg">Saúde do celular, relógios e widgets</h3>
             <p className="mt-1 text-sm leading-relaxed text-muted">
               O PROJECT 2027 é um app web instalável. Algumas integrações só existem para apps baixados da App Store ou do Google Play, por isso ainda não estão
@@ -612,7 +615,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
                 />
                 <div id="memoria" className="scroll-mt-24 border-t border-line pt-4">
                   <h3 className="flex items-center gap-2 text-sm font-semibold text-fg">
-                    <Brain className="size-4 text-accent-bright" /> Memória do assistente
+                    <Brain className="size-4 text-accent" /> Memória do assistente
                     <span className="text-xs font-normal text-dim">
                       {memories.length} de {MAX_MEMORIES}
                     </span>
@@ -684,10 +687,10 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
           <div className="mt-8 border-t border-line pt-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h3 className="flex items-center gap-2 text-[15px] font-semibold text-fg">
-                <MonitorSmartphone className="size-4 text-accent-bright" /> Aparelhos conectados
+                <MonitorSmartphone className="size-4 text-accent" /> Aparelhos conectados
               </h3>
               {devices.length > 1 && (
-                <ActionButton action={revokeOtherSessions} variant="ghost" size="sm">
+                <ActionButton action={revokeOtherSessions} variant="quiet" size="sm">
                   Desconectar os outros
                 </ActionButton>
               )}
@@ -714,16 +717,16 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
               ))}
             </ul>
             <div className="mt-4 flex flex-wrap gap-3">
-              <form action={logoutAction}>
+              <LogoutForm action={logoutAction}>
                 <Button type="submit" variant="secondary">
                   <LogOut className="size-4" /> Sair deste aparelho
                 </Button>
-              </form>
-              <form action={logoutEverywhere}>
-                <Button type="submit" variant="ghost">
+              </LogoutForm>
+              <LogoutForm action={logoutEverywhere}>
+                <Button type="submit" variant="quiet">
                   Sair de todos os aparelhos
                 </Button>
-              </form>
+              </LogoutForm>
             </div>
           </div>
         </Section>
@@ -759,9 +762,9 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
           <a href="/api/export" className={buttonClasses("secondary")} download>
             <Download className="size-4" /> Baixar meus dados (JSON)
           </a>
-          <details className="group mt-6 rounded-2xl border border-danger/30 bg-danger/5">
+          <details className="group mt-6 rounded-2xl border border-danger-line bg-danger-soft">
             <summary className="cursor-pointer list-none px-4 py-3 text-sm font-semibold text-danger marker:content-none">Excluir conta</summary>
-            <div className="border-t border-danger/20 px-4 pb-4 pt-3">
+            <div className="border-t border-danger-line px-4 pb-4 pt-3">
               <DeleteAccountForm passwordSet={user.passwordSet} needsCode={needsCode} />
             </div>
           </details>
@@ -770,42 +773,42 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
         <Section id="sobre" title="Sobre o PROJECT 2027">
           <ul className="space-y-3 text-sm leading-relaxed text-muted">
             <li className="flex gap-3">
-              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent-bright" />
+              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent" />
               <span>
                 O app organiza a rotina e acompanha sua evolução, mas <strong className="text-fg">não substitui</strong> médicos, nutricionistas, profissionais de educação física ou fisioterapeutas. Em caso de dor, sintomas ou condição de saúde, procure um profissional.
               </span>
             </li>
             <li className="flex gap-3">
-              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent-bright" />
+              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent" />
               <span>As sugestões de alimentação priorizam comida de verdade, variada e suficiente, sem dietas restritivas, jejum ou contagem de calorias. Para menores de 18 anos, não há metas de peso.</span>
             </li>
             <li className="flex gap-3">
-              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent-bright" />
+              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent" />
               <span>
                 Leia os{" "}
-                <a href="/termos" className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
+                <a href="/termos" className="font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
                   Termos de Uso
                 </a>{" "}
                 e a{" "}
-                <a href="/privacidade" className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
+                <a href="/privacidade" className="font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
                   Política de Privacidade
                 </a>
                 .
               </span>
             </li>
             <li className="flex gap-3">
-              <LifeBuoy className="mt-0.5 size-4 shrink-0 text-accent-bright" />
+              <LifeBuoy className="mt-0.5 size-4 shrink-0 text-accent" />
               <span>
                 Dúvidas, problemas ou sugestões? Veja a{" "}
-                <Link href="/ajuda" className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
+                <Link href="/ajuda" className="font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
                   central de ajuda
                 </Link>{" "}
-                ou fale com a equipe. Versão {appVersion()}.
+                ou fale com a equipe. Versão {RELEASE} ({appVersion()}).
               </span>
             </li>
           </ul>
         </Section>
-      </div>
+      </SettingsSections>
     </div>
   );
 }

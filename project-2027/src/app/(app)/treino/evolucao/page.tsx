@@ -1,182 +1,136 @@
-import { Dumbbell } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { BarSeries, LineSeries } from "@/components/charts/lazy";
+import { SectionTop } from "@/components/shell/section-top";
+import { BarSeries } from "@/components/charts/bar-series";
+import { LineSeries } from "@/components/charts/line-series";
 import { StatTile } from "@/components/charts/stat-tile";
+import { AskAssistant } from "@/components/features/ask-assistant";
 import { ParamSelect } from "@/components/features/param-select";
+import { FrequencyCard, LoadsCard, loadsWithin, PerformanceCard, RepsCard, VolumeCard } from "@/components/features/training-charts";
 import { LinkButton } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PageHeader } from "@/components/ui/page-header";
+import { SegmentNav } from "@/components/ui/segment-nav";
+import { DumbbellIcon } from "@/components/ui/symbols";
 import { getContext } from "@/lib/context";
-import { getExerciseHistory, getLoggedExercises, getSessionsBetween, getStrengthBests } from "@/lib/data/training";
-import { addDays, formatDateBr, formatDateShort, formatDayMonth, startOfWeek } from "@/lib/dates";
+import { getExerciseDays } from "@/lib/data/evolution";
+import { getDoneSessions, getLoggedExercises, getStrengthBests } from "@/lib/data/training";
+import { addDays, diffDays, formatDateBr, formatDateShort, startOfWeek } from "@/lib/dates";
+import { isMinorOrUnknown } from "@/lib/profile-options";
+import { bucketIndex, byWeekday, changesWithin, performanceIndex, RANGES, rangeOf, trainingByBucket, trendsOf, type Bucket, type BucketSize, type ExerciseDay, type ExerciseTrend } from "@/lib/training/evolution";
+import { decimalText } from "@/lib/number";
 import { MUSCLE_GROUP_LABEL } from "@/lib/training/exercise-library";
 import { formatRecord, parseStoredRecords, RECORD_LABEL } from "@/lib/training/records";
-import { TreinoNav } from "../_components/treino-nav";
 
 export const metadata: Metadata = { title: "Evolução de força" };
 
-const WEEKS = 12;
-const kg = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+const PATH = "/treino/evolucao";
+const kg = (v: number) => decimalText(v, 1);
+const sum = (rows: ExerciseDay[]) => Math.round(rows.reduce((a, r) => a + r.volumeKg, 0));
 
 export default async function StrengthProgressPage({ searchParams }: PageProps<"/treino/evolucao">) {
   const sp = await searchParams;
-  const { user, profile, today } = await getContext();
-  const currentWeek = startOfWeek(today);
-  const firstWeek = addDays(currentWeek, -7 * (WEEKS - 1));
-  const [logged, sessions, bests] = await Promise.all([
-    getLoggedExercises(user.id),
-    getSessionsBetween(user.id, firstWeek, today),
-    getStrengthBests(user.id),
-  ]);
-  const selectedId = typeof sp.e === "string" && logged.some((l) => l.id === sp.e) ? sp.e : logged[0]?.id;
-  const history = selectedId ? await getExerciseHistory(user.id, selectedId) : [];
-  const selected = logged.find((l) => l.id === selectedId);
+  const { user, profile, today, age } = await getContext();
+  const range = RANGES.find((r) => r.key === sp.periodo) ?? RANGES[0];
+  // Os indicadores do alto comparam esta semana com a passada, qualquer que seja o período escolhido.
+  const week = startOfWeek(today);
+  const lastWeek = addDays(week, -7);
+  const [logged, everySession, bests] = await Promise.all([getLoggedExercises(user.id), getDoneSessions(user.id), getStrengthBests(user.id)]);
+  const { start, size, buckets } = rangeOf(range.key, today, everySession[0]?.date ?? null);
+  const everyRow = await getExerciseDays(user.id, start < lastWeek ? start : lastWeek, today);
 
-  const weeks = Array.from({ length: WEEKS }, (_, i) => addDays(firstWeek, i * 7));
-  const perWeek = weeks.map((ws) => {
-    const inWeek = sessions.filter((s) => startOfWeek(s.date) === ws);
-    return { ws, count: inWeek.length, volume: inWeek.reduce((a, s) => a + s.summary.volumeKg, 0) };
-  });
-  const thisWeek = perWeek[perWeek.length - 1];
-  const lastWeek = perWeek[perWeek.length - 2];
-  const daysIntoWeek = Math.min(7, Math.max(1, (new Date(`${today}T12:00:00Z`).getTime() - new Date(`${currentWeek}T12:00:00Z`).getTime()) / 86400000 + 1));
-  const lastWeekSamePeriod = sessions.filter((s) => s.date >= addDays(currentWeek, -7) && s.date <= addDays(currentWeek, -7 + daysIntoWeek - 1));
-  const hasLoad = history.some((p) => p.bestLoad > 0);
+  const rows = everyRow.filter((r) => r.date >= start);
+  const sessions = everySession.filter((s) => s.date >= start && s.date <= today);
+  const training = trainingByBucket(rows, sessions, buckets);
+  const trends = trendsOf(rows);
+
+  const between = <T extends { date: string }>(list: T[], from: string, to: string) => list.filter((x) => x.date >= from && x.date <= to);
+  const sameDay = addDays(lastWeek, diffDays(week, today));
+  const [sessionsNow, sessionsThen] = [between(everySession, week, today), between(everySession, lastWeek, sameDay)];
+  const [volumeNow, volumeThen] = [sum(between(everyRow, week, today)), sum(between(everyRow, lastWeek, sameDay))];
+  const [lastCount, lastVolume] = [between(everySession, lastWeek, addDays(week, -1)).length, sum(between(everyRow, lastWeek, addDays(week, -1)))];
+  const vs = "vs. mesmo período da semana passada";
+
+  // O exercício escolhido ou, na falta, o mais treinado do período.
+  const selected = logged.find((l) => l.id === sp.e) ?? logged.find((l) => l.id === trends[0]?.exerciseId) ?? logged[0];
+  const trend = trends.find((t) => t.exerciseId === selected?.id);
+  const hrefWith = (params: { e?: string; periodo: string }) => `${PATH}?${new URLSearchParams({ ...(params.e ? { e: params.e } : {}), ...(params.periodo === RANGES[0].key ? {} : { periodo: params.periodo }) })}`;
   // Recordes guardados em cada treino concluído (mais recentes primeiro).
-  const recentRecords = sessions.flatMap((s) => parseStoredRecords(s.records).map((r) => ({ ...r, date: s.date, sessionId: s.id })));
-  const firstPoint = history.find((p) => p.e1rm > 0);
-  const lastPoint = [...history].reverse().find((p) => p.e1rm > 0);
-  const e1rmChange = firstPoint && lastPoint && firstPoint.date !== lastPoint.date ? Math.round((lastPoint.e1rm - firstPoint.e1rm) * 10) / 10 : null;
+  const recentRecords = [...sessions].reverse().flatMap((s) => parseStoredRecords(s.records).map((r) => ({ ...r, date: s.date, sessionId: s.id })));
 
   return (
     <div>
-      <PageHeader eyebrow="Treino" title="Evolução de força" subtitle="Carga, volume e frequência a partir dos seus registros. Progrida aos poucos e com supervisão." />
-      <TreinoNav />
+      <SectionTop path="/treino/evolucao" />
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile
-          label="Treinos nesta semana"
-          value={thisWeek.count}
-          unit={`/ ${profile.gymDays.length}`}
-          delta={{ value: thisWeek.count - lastWeekSamePeriod.length, label: "vs. mesmo período da semana passada" }}
-        />
+        <StatTile label="Treinos nesta semana" value={sessionsNow.length} unit={`/ ${profile.gymDays.length}`} delta={{ value: sessionsNow.length - sessionsThen.length, label: vs }} />
         <StatTile
           label="Volume nesta semana"
-          value={thisWeek.volume > 0 ? thisWeek.volume.toLocaleString("pt-BR") : "0"}
+          value={volumeNow.toLocaleString("pt-BR")}
           unit="kg"
-          delta={
-            lastWeekSamePeriod.length || thisWeek.volume
-              ? { value: thisWeek.volume - lastWeekSamePeriod.reduce((a, s) => a + s.summary.volumeKg, 0), label: "vs. mesmo período da semana passada", format: (v) => `${kg(Math.abs(v))} kg` }
-              : null
-          }
+          delta={sessionsThen.length || volumeNow ? { value: volumeNow - volumeThen, label: vs, neutral: true, format: (v) => `${kg(Math.abs(v))} kg` } : null}
         />
-        <StatTile label="Semana passada" value={lastWeek.count} unit={lastWeek.count === 1 ? "treino" : "treinos"} hint={lastWeek.volume > 0 ? `${lastWeek.volume.toLocaleString("pt-BR")} kg de volume` : undefined} />
-        <StatTile label={`Últimas ${WEEKS} semanas`} value={sessions.length} unit={sessions.length === 1 ? "treino" : "treinos"} />
+        <StatTile label="Semana passada" value={lastCount} unit={lastCount === 1 ? "treino" : "treinos"} hint={lastVolume > 0 ? `${lastVolume.toLocaleString("pt-BR")} kg de volume` : undefined} />
+        <StatTile label={range.title} value={sessions.length} unit={sessions.length === 1 ? "treino" : "treinos"} />
       </div>
 
       {logged.length === 0 ? (
         <Card>
           <EmptyState
-            icon={<Dumbbell />}
+            icon={<DumbbellIcon />}
             title="Ainda sem dados de força"
             description="Conclua treinos marcando as séries com carga e repetições. Os gráficos aparecem a partir do primeiro registro."
             action={<LinkButton href="/treino">Ir para o treino de hoje</LinkButton>}
           />
         </Card>
       ) : (
-        <Card className="mb-4">
-          <CardHeader label="Progresso por exercício" title={selected?.name} />
-          <CardBody>
-            <Suspense>
-              <ParamSelect
-                param="e"
-                value={selectedId ?? ""}
-                label="Escolha o exercício"
-                options={logged.map((l) => ({ value: l.id, label: `${l.name} · ${MUSCLE_GROUP_LABEL[l.muscleGroup as keyof typeof MUSCLE_GROUP_LABEL] ?? l.muscleGroup} (${l.sessions})` }))}
-                className="mb-5 max-w-md"
-              />
-            </Suspense>
-            {hasLoad ? (
-              <>
-                {e1rmChange !== null && firstPoint && (
-                  <p className="mb-4 text-sm text-muted">
-                    {e1rmChange > 0 ? (
-                      <>
-                        1RM estimado subiu <span className="font-semibold text-ok">+{kg(e1rmChange)} kg</span> desde {formatDateBr(firstPoint.date)}.
-                      </>
-                    ) : e1rmChange < 0 ? (
-                      <>
-                        1RM estimado está <span className="font-semibold text-fg">{kg(Math.abs(e1rmChange))} kg</span> abaixo do registro de {formatDateBr(firstPoint.date)}. Oscilações são normais: sono, recuperação e técnica contam.
-                      </>
-                    ) : (
-                      <>1RM estimado estável desde {formatDateBr(firstPoint.date)}.</>
-                    )}
-                  </p>
-                )}
-                <LineSeries
-                  data={history.map((p) => ({ date: p.date, bestLoad: p.bestLoad || null, e1rm: p.e1rm || null }))}
-                  xKey="date"
-                  xFormat="dateShort"
-                  series={[
-                    { key: "bestLoad", label: "Maior carga da sessão" },
-                    { key: "e1rm", label: "1RM estimado (referência)" },
-                  ]}
-                  format="kg"
-                  unit="kg"
-                  height={240}
-                  tableCaption={`Cargas por sessão — ${selected?.name ?? "exercício"}`}
+        <>
+          <SegmentNav label="Período dos gráficos" className="mb-4" items={RANGES.map((r) => ({ href: hrefWith({ e: typeof sp.e === "string" ? selected?.id : undefined, periodo: r.key }), label: r.label, active: r.key === range.key }))} />
+
+          <Card id="exercicio" className="mb-4 scroll-mt-4">
+            <CardHeader label="Progresso por exercício" title={selected?.name} />
+            <CardBody>
+              <Suspense>
+                <ParamSelect
+                  param="e"
+                  value={selected?.id ?? ""}
+                  label="Escolha o exercício"
+                  options={logged.map((l) => ({ value: l.id, label: `${l.name} · ${MUSCLE_GROUP_LABEL[l.muscleGroup as keyof typeof MUSCLE_GROUP_LABEL] ?? l.muscleGroup} (${l.sessions})` }))}
+                  className="mb-5 max-w-md"
                 />
-              </>
-            ) : (
-              <BarSeries
-                data={history.map((p) => ({ label: formatDateShort(p.date), value: p.bestReps, full: formatDateBr(p.date) }))}
-                unit="reps"
-                tableCaption={`Melhores repetições por sessão — ${selected?.name ?? "exercício"}`}
-              />
-            )}
-            <p className="mt-4 text-xs leading-relaxed text-dim">
-              O 1RM estimado (fórmula de Epley) é só uma referência de progresso calculada das suas séries. Não faça testes de carga máxima sem a supervisão de um profissional.
-            </p>
-          </CardBody>
-        </Card>
+              </Suspense>
+              {trend && trend.marks.length > 0 ? (
+                <ExerciseCharts trend={trend} days={rows.filter((r) => r.exerciseId === trend.exerciseId && r.sets > 0)} buckets={buckets} size={size} />
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-line-strong px-4 py-4">
+                  <p className="text-sm text-muted">{trend ? "As séries deste exercício foram marcadas sem carga, repetições ou tempo." : "Nenhuma série deste exercício neste período."}</p>
+                  {!trend && range.key !== "tudo" && (
+                    <LinkButton href={hrefWith({ e: selected?.id, periodo: "tudo" })} variant="secondary" size="sm" scroll={false}>
+                      Ver desde o começo
+                    </LinkButton>
+                  )}
+                </div>
+              )}
+            </CardBody>
+          </Card>
+        </>
       )}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader label="Volume semanal" title="Carga × repetições" />
-          <CardBody>
-            <BarSeries
-              data={perWeek.map((w) => ({ label: formatDayMonth(w.ws), value: w.volume, full: `Semana de ${formatDateShort(w.ws)}`, emphasis: w.ws === currentWeek }))}
-              emphasisMode
-              unit="kg"
-              format="int"
-              axisFormat="kgCompact"
-              tableCaption="Volume por semana (kg)"
-            />
-            <p className="mt-2 text-[11px] text-muted">Semana atual em destaque. Aumentos graduais de volume reduzem o risco de lesão.</p>
-          </CardBody>
-        </Card>
-        <Card>
-          <CardHeader label="Frequência" title="Treinos por semana" />
-          <CardBody>
-            <BarSeries
-              data={perWeek.map((w) => ({ label: formatDayMonth(w.ws), value: w.count, full: `Semana de ${formatDateShort(w.ws)}`, emphasis: w.ws === currentWeek }))}
-              emphasisMode
-              line={{ y: profile.gymDays.length, label: "Planejado" }}
-              tableCaption="Treinos concluídos por semana"
-            />
-            <p className="mt-2 flex items-center gap-2 text-[11px] text-muted">
-              <span className="inline-block h-px w-4 bg-muted" aria-hidden /> Planejado: {profile.gymDays.length} por semana
-            </p>
-          </CardBody>
-        </Card>
-      </div>
+      {logged.length > 0 && (
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+          <PerformanceCard className="min-w-0 lg:col-span-2" buckets={buckets} performance={performanceIndex(trends, buckets)} changes={changesWithin(trends)} from="comeco-do-periodo" before="" />
+          <LoadsCard className="min-w-0 lg:col-span-2" rows={loadsWithin(trends)} minor={isMinorOrUnknown(age)} hrefOf={(id) => `${hrefWith({ e: id, periodo: range.key })}#exercicio`} />
+          <FrequencyCard className="min-w-0" buckets={training} size={size} today={today} since={everySession[0]?.date ?? today} perWeek={profile.gymDays.length} weekdays={byWeekday(sessions)} />
+          <RepsCard className="min-w-0" buckets={training} size={size} today={today} />
+          <VolumeCard className="min-w-0 lg:col-span-2" buckets={training} size={size} today={today} note={`${size === "semana" ? "Semana atual" : "Mês atual"} em destaque. Aumentos graduais de volume reduzem o risco de lesão.`} />
+        </div>
+      )}
+
+      {logged.length > 0 && <AskAssistant className="mt-6" questions={[...(selected ? [`Minha evolução: ${selected.name}`] : []), "Onde eu mais evoluí?", "Onde estou parado?", "O que estou deixando de treinar?"]} />}
 
       {recentRecords.length > 0 && (
         <Card className="mt-4">
-          <CardHeader label="Recordes pessoais" title={`Batidos nas últimas ${WEEKS} semanas`} />
+          <CardHeader label="Recordes pessoais" title={`Batidos ${WHEN[range.key]}`} />
           <CardBody className="pt-2">
             <ul className="divide-y divide-line">
               {recentRecords.slice(0, 12).map((r) => (
@@ -218,5 +172,82 @@ export default async function StrengthProgressPage({ searchParams }: PageProps<"
         </Card>
       )}
     </div>
+  );
+}
+
+const WHEN = { "12s": "nas últimas 12 semanas", "6m": "nos últimos 6 meses", "1a": "no último ano", tudo: "desde o começo" } as const;
+
+/** A história de um exercício: carga e força estimada ou, sem carga, repetições ou tempo da melhor série; e as repetições por semana. */
+function ExerciseCharts({ trend, days, buckets, size }: { trend: ExerciseTrend; days: ExerciseDay[]; buckets: Bucket[]; size: BucketSize }) {
+  const [first, last] = [trend.marks[0]!, trend.marks.at(-1)!];
+  const change = first.date === last.date ? null : Math.round((last.value - first.value) * 10) / 10;
+  // Exercícios longos (esteira, bicicleta) em minutos; pranchas e isometrias em segundos.
+  const inMinutes = trend.kind === "tempo" && Math.max(...trend.marks.map((m) => m.value)) >= 300;
+  const reps = buckets.map((b) => days.filter((d) => d.date >= b.start && d.date <= b.end).reduce((a, d) => a + d.reps, 0));
+  const lastUsed = bucketIndex(buckets, last.date);
+  return (
+    <>
+      {trend.kind === "forca" && change !== null && (
+        <p className="mb-4 text-sm text-muted">
+          {change > 0 ? (
+            <>
+              1RM estimado subiu <span className="font-semibold text-ok">+{kg(change)} kg</span> desde {formatDateBr(first.date)}.
+            </>
+          ) : change < 0 ? (
+            <>
+              1RM estimado está <span className="font-semibold text-fg">{kg(Math.abs(change))} kg</span> abaixo do registro de {formatDateBr(first.date)}. Oscilações são normais: sono, recuperação e técnica contam.
+            </>
+          ) : (
+            <>1RM estimado estável desde {formatDateBr(first.date)}.</>
+          )}
+        </p>
+      )}
+      {trend.kind === "forca" ? (
+        <LineSeries
+          data={days.map((d) => ({ date: d.date, bestLoad: d.bestLoad, e1rm: d.e1rm }))}
+          xKey="date"
+          xFormat="dateShort"
+          series={[
+            { key: "bestLoad", label: "Maior carga do treino" },
+            { key: "e1rm", label: "1RM estimado (referência)" },
+          ]}
+          format="kg"
+          unit="kg"
+          height={240}
+          tableCaption={`Cargas por treino: ${trend.name}`}
+        />
+      ) : (
+        <>
+          <p className="mb-3 text-sm font-semibold text-fg">{trend.kind === "tempo" ? "Tempo da melhor série" : "Repetições da melhor série"}</p>
+          <LineSeries
+            data={trend.marks.map((m) => ({ date: m.date, melhor: inMinutes ? m.value / 60 : m.value }))}
+            xKey="date"
+            xFormat="dateShort"
+            series={[{ key: "melhor", label: "Melhor série" }]}
+            format={inMinutes ? "decimal" : "int"}
+            unit={trend.kind === "tempo" ? (inMinutes ? "min" : "s") : ["repetição", "repetições"]}
+            tableCaption={`Melhor série por treino: ${trend.name}`}
+          />
+        </>
+      )}
+      {reps.some((r) => r > 0) && (
+        <div className="mt-6 border-t border-line pt-4">
+          <p className="mb-3 text-sm font-semibold text-fg">Repetições {size === "semana" ? "por semana" : "por mês"}</p>
+          <BarSeries
+            data={buckets.map((b, i) => ({ label: b.label, full: b.full, value: i > lastUsed ? null : reps[i]!, emphasis: i === buckets.length - 1 }))}
+            emphasisMode
+            height={160}
+            unit={["repetição", "repetições"]}
+            axisFormat="compact"
+            tableCaption={`Repetições: ${trend.name}`}
+          />
+        </div>
+      )}
+      {trend.kind === "forca" && (
+        <p className="mt-4 text-xs leading-relaxed text-dim">
+          O 1RM estimado (fórmula de Epley) é só uma referência de progresso calculada das suas séries. Não faça testes de carga máxima sem a supervisão de um profissional.
+        </p>
+      )}
+    </>
   );
 }

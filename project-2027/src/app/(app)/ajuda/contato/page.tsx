@@ -1,8 +1,7 @@
-import { ArrowLeft, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { SectionTop } from "@/components/shell/section-top";
 import { Card, CardBody } from "@/components/ui/card";
-import { PageHeader } from "@/components/ui/page-header";
 import { isSupportArea, isSupportKind, SUPPORT_LIMITS } from "@/lib/support-options";
 import { TicketForm } from "../_components/forms";
 
@@ -15,12 +14,9 @@ export default async function ContactPage({ searchParams }: PageProps<"/ajuda/co
   const area = one(sp.area);
   return (
     <div className="mx-auto max-w-2xl">
-      <Link href="/ajuda" className="-ml-2 mb-2 inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2 text-sm font-medium text-muted hover:text-fg">
-        <ArrowLeft className="size-4" /> Central de ajuda
-      </Link>
-      <PageHeader eyebrow="Suporte" title="Falar com a equipe" subtitle="Dúvidas, problemas, sugestões ou elogios. Você acompanha a resposta em Ajuda › Minhas solicitações." />
+      <SectionTop path="/ajuda/contato" />
       <Card>
-        <CardBody className="pt-5">
+        <CardBody className="pt-4">
           <TicketForm defaultKind={isSupportKind(kind) ? kind : "duvida"} defaultSubject={one(sp.assunto).slice(0, SUPPORT_LIMITS.subjectMax)} defaultArea={isSupportArea(area) ? area : ""} />
         </CardBody>
       </Card>

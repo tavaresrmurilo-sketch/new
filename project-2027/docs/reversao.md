@@ -41,6 +41,8 @@ Observação: no plano gratuito (Hobby), a Vercel pode limitar a volta à public
   3. Apague a branch de conferência: ela guarda dados pessoais.
 - Esse caminho foi testado em 22/12/2026: branch separada do dia 18/12, com esquema idêntico, as 24 migrações da época, nenhuma linha órfã e uma conta de teste já excluída de volta. A branch foi apagada em seguida.
 - **Voltar para antes das passkeys (migração `0025`):** pode reverter sem mexer no banco. A versão anterior ignora as tabelas novas; o painel volta a pedir o aplicativo autenticador. As chaves antigas continuam recusadas (de propósito) e os códigos de recuperação continuam valendo.
+- **Voltar da 1.2 para a 1.1 (migração `0030`):** direto, sem mexer no banco. A 1.1 ignora as tabelas de pontos e de ranking, e nada do que foi registrado se perde.
+- **Voltar da 1.1 para a 1.0:** direto, sem mexer no banco. A 1.1 não tem migração; o que foi registrado nela continua aberto e editável na 1.0. Ensaiado em 24/12/2026 em banco local com um ano de histórico, com a criptografia desligada e ligada: nenhuma linha perdida na ida, na volta nem ao avançar de novo.
 - **Voltar para antes da proteção dos dados (migrações `0026` e `0029`):** depende do estado da criptografia. Veja o passo a passo abaixo.
 - Antes de uma migração arriscada, crie uma branch manual: ela não vence em 6 horas (apague depois de validar).
 - Registre o ocorrido. Se houve risco a dados pessoais, siga `docs/protecao-de-dados/plano-de-incidentes.md`.

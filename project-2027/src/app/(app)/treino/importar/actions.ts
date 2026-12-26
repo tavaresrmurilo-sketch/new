@@ -4,17 +4,16 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { trackFeature } from "@/lib/activity";
 import { done, fail, revalidateApp, type ActionResult } from "@/lib/actions";
-import { assistantMode } from "@/lib/ai/engine";
+import { assistantMode } from "@/lib/ai/mode";
 import { aiErrorMessage } from "@/lib/ai/errors";
 import { readSheetImage } from "@/lib/ai/workout-sheet";
 import { countAction } from "@/lib/action-quota";
 import { getActionContext } from "@/lib/context";
-import { db } from "@/lib/db";
-import { workoutPlanExercises } from "@/lib/db/schema";
 import { PLANS_FULL } from "@/lib/limits";
-import { createPlanFor, exerciseResolver, PLAN_COLORS, roomForPlans, syncGymDaysFor } from "@/lib/training/plan-mutations";
+import { importPlansFor, roomForPlans, syncGymDaysFor, type ImportedPlan } from "@/lib/training/plan-mutations";
+import { DEFAULT_REST, MAX_EXERCISES, MAX_SHEETS } from "@/lib/training/sheet-draft";
 import type { ParsedSheet } from "@/lib/training/sheet-parser";
-import { parseSchemeInput, summarizeScheme } from "@/lib/training/set-scheme";
+import { parseSchemeInput } from "@/lib/training/set-scheme";
 import { safeErrorMessage } from "@/lib/safe-log";
 import { zTime } from "@/lib/validation";
 
@@ -51,11 +50,11 @@ const importSchema = z.object({
             }),
           )
           .min(1, { error: "Cada ficha precisa de pelo menos um exercício." })
-          .max(40),
+          .max(MAX_EXERCISES, { error: `Cada ficha pode ter até ${MAX_EXERCISES} exercícios.` }),
       }),
     )
     .min(1)
-    .max(8),
+    .max(MAX_SHEETS, { error: `Dá para salvar até ${MAX_SHEETS} fichas de uma vez.` }),
 });
 
 export type ImportPayload = z.input<typeof importSchema>;
@@ -68,38 +67,20 @@ export async function saveImportedSheets(input: ImportPayload): Promise<ActionRe
   const { user } = await getActionContext();
   const parsed = importSchema.safeParse(input);
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Confira as fichas antes de salvar.");
-  if (!(await roomForPlans(user.id, parsed.data.sheets.length))) return fail(PLANS_FULL);
-  await countAction(user.id, parsed.data.sheets.reduce((n, sheet) => n + sheet.exercises.length, 0));
-  const actor = { kind: "atleta" as const, name: user.name };
-  const resolver = await exerciseResolver(user.id);
-  const created: string[] = [];
-  for (const [i, sheet] of parsed.data.sheets.entries()) {
-    const planId = await createPlanFor(user.id, actor, {
-      name: sheet.name,
-      focus: sheet.focus,
-      notes: "",
-      weekdays: [...new Set(sheet.weekdays)].sort((a, b) => a - b),
-      color: PLAN_COLORS[i % PLAN_COLORS.length]!,
-      reminderTime: sheet.reminderTime ? sheet.reminderTime : null,
-    });
-    created.push(planId);
-    let position = 0;
-    for (const exercise of sheet.exercises) {
-      const scheme = parseSchemeInput(exercise.scheme);
-      if (!scheme) continue;
-      const resolved = await resolver.resolve({ name: exercise.name, reps: scheme.map((s) => s.reps) });
-      if (!resolved) continue;
-      await db.insert(workoutPlanExercises).values({
-        planId,
-        exerciseId: resolved.id,
-        position: position++,
-        ...summarizeScheme(scheme),
-        restSeconds: exercise.restSeconds ?? 60,
-        notes: exercise.notes.trim(),
-        setScheme: scheme,
-      });
+  const sheets: ImportedPlan[] = [];
+  for (const sheet of parsed.data.sheets) {
+    const exercises: ImportedPlan["exercises"] = [];
+    for (const { name, scheme: raw, restSeconds, notes } of sheet.exercises) {
+      const scheme = parseSchemeInput(raw);
+      // Nada fica de fora em silêncio: a pessoa corrige e salva de novo.
+      if (!scheme) return fail(`Confira as repetições de “${name}” (ex.: 10, 8-12 ou 30s).`);
+      exercises.push({ name, scheme, restSeconds: restSeconds ?? DEFAULT_REST, notes: notes.trim() });
     }
+    sheets.push({ name: sheet.name, focus: sheet.focus, weekdays: [...new Set(sheet.weekdays)].sort((a, b) => a - b), reminderTime: sheet.reminderTime || null, exercises });
   }
+  if (!(await roomForPlans(user.id, sheets.length))) return fail(PLANS_FULL);
+  await countAction(user.id, sheets.reduce((n, sheet) => n + sheet.exercises.length, 0));
+  const created = await importPlansFor(user.id, { kind: "atleta", name: user.name }, sheets);
   await syncGymDaysFor(user.id);
   await trackFeature(user.id, "ficha_importada");
   revalidateApp();

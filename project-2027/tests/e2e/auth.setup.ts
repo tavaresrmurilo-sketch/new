@@ -50,6 +50,9 @@ setup("cria a conta, conclui a configuração inicial e chega ao painel", async 
   await expect(page.locator("#weightKg")).toHaveCount(0);
   await page.fill("#birthDate", birthDateForAge(32));
   await expect(page.locator("#guardianEmail")).toHaveCount(0);
+  // Peso e altura são opcionais e ficam recolhidos: só aparecem para quem quiser informar.
+  await expect(page.locator("#weightKg")).toHaveCount(0);
+  await page.getByRole("button", { name: "Adicionar peso e altura (opcional)" }).click();
   await page.fill("#weightKg", "72,5");
   await page.fill("#heightCm", "178");
   await shot(page, "cadastro-3-concluir");
@@ -76,15 +79,16 @@ setup("cria a conta, conclui a configuração inicial e chega ao painel", async 
   await page.getByText("Intermediário", { exact: true }).click();
   await page.getByRole("button", { name: "Continuar" }).click();
 
-  // Etapa 2: atividade física (academia; dias padrão seg, qua e sex).
+  // Etapa 2: atividade física (academia).
   await expect(page.getByRole("heading", { name: "Atividade física" })).toBeVisible();
-  await expect(page.locator("#gymTime")).toBeVisible();
-  // Dias de treino são opcionais; a conta de testes escolhe seg, qua e sex.
-  for (const day of ["Seg", "Qua", "Sex"]) await page.getByText(day, { exact: true }).click();
   await page.getByRole("button", { name: "Continuar" }).click();
 
-  // Etapa 3: rotina.
+  // Etapa 3: rotina. Dias de treino são opcionais (o horário só aparece com algum dia); a conta de
+  // testes escolhe seg, qua e sex.
   await expect(page.getByRole("heading", { name: "Sua rotina" })).toBeVisible();
+  await expect(page.locator("#gymTime")).toBeHidden();
+  for (const day of ["Seg", "Qua", "Sex"]) await page.getByText(day, { exact: true }).click();
+  await expect(page.locator("#gymTime")).toBeVisible();
   await page.getByRole("button", { name: "Continuar" }).click();
 
   // Etapa 4: alimentação — alergia a amendoim e um alimento que a pessoa não come.
@@ -104,15 +108,18 @@ setup("cria a conta, conclui a configuração inicial e chega ao painel", async 
   await page.getByText("Usar um treino pronto (opcional)", { exact: true }).click();
   await expect(ready).toBeChecked();
   await page.getByRole("button", { name: "Começar" }).click();
-  await page.waitForURL("**/hoje");
+  await page.waitForURL(/\/hoje/);
+  await expect(page.locator("[data-sonner-toast]").getByText(/Tudo certo!/)).toBeVisible();
 
-  await expect(page.getByText(/(Bom dia|Boa tarde|Boa noite), Alex/)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /^(Bom dia|Boa tarde|Boa noite), Alex!$/ })).toBeVisible();
   await expect(page.getByText("Dia 1 da sua jornada")).toBeVisible();
-  for (const card of ["Progresso de hoje", "Resumo da semana", "Água", "Compromissos de hoje", "Sono e disposição"]) {
-    await expect(page.getByText(card, { exact: true }).first()).toBeVisible();
-  }
-  await expect(page.getByText(/^(Treino de hoje|Próximo treino)$/).first()).toBeVisible();
-  await expect(page.getByText(/^(Próxima refeição|Amanhã cedo)$/).first()).toBeVisible();
+  // Conta nova: água e calorias no alto, a rotina do dia já montada com os horários dela e os pontos em zero.
+  for (const region of ["Água", "Calorias"]) await expect(page.getByRole("region", { name: region, exact: true })).toBeVisible();
+  await expect(page.getByTestId("botao-pontos")).toContainText(/\d+ de 100 pontos hoje/);
+  await page.getByRole("button", { name: "Ver o dia inteiro" }).click();
+  const routine = page.getByRole("list", { name: "Rotina de hoje, por horário" });
+  for (const item of [/Acordar/, /Café da manhã/, /Almoço/, /Hora de dormir/]) await expect(routine.getByRole("button", { name: item }).first()).toBeVisible();
+  for (const card of ["Progresso de hoje", "Resumo da semana"]) await expect(page.getByText(card, { exact: true }).first()).toBeVisible();
 
   await page.context().storageState({ path: E2E.storageState });
 });

@@ -1,28 +1,33 @@
-import { AlertTriangle, ClipboardList, FileUp, Plus, Sparkles, UserRound } from "lucide-react";
+import { AlertTriangle, ChevronDown, ClipboardList, FileUp, Plus, Sparkles, UserRound } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { SectionTop } from "@/components/shell/section-top";
 import { Badge } from "@/components/ui/badge";
 import { LinkButton } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { ActionButton, ConfirmButton } from "@/components/ui/confirm-button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PageHeader, SectionTitle } from "@/components/ui/page-header";
+import Link from "@/components/ui/link";
+import { SectionTitle } from "@/components/ui/page-header";
 import { SheetButton } from "@/components/ui/sheet";
+import { cn } from "@/lib/cn";
 import { getContext } from "@/lib/context";
 import { getPlansWithItems } from "@/lib/data/training";
 import { weekdayLong, weekdayShort } from "@/lib/dates";
+import { plural } from "@/lib/plural";
 import { LEVEL_LABEL, PLACE_LABEL } from "@/lib/profile-options";
 import { TEMPLATE_BY_KEY, TEMPLATE_SETS, templateSetFor, type TemplateSet } from "@/lib/training/templates";
 import { importSuggestedPlans } from "../actions";
 import { PlanForm } from "../_components/plan-form";
 import { planColor } from "../_components/plan-color";
-import { TreinoNav } from "../_components/treino-nav";
 
 export const metadata: Metadata = { title: "Fichas de treino" };
 
 function sortWeekdays(days: number[]) {
   return [...days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
 }
+
+/** A letra de "Treino A · Peito e tríceps": no celular, cada dia da semana só tem a largura de uma palavra curta. */
+const planLetter = (name: string) => name.match(/^\S+ ([A-Z])(?=\W|$)/)?.[1];
 
 function setPlans(set: TemplateSet) {
   return [...set.rotation, ...set.extras.filter((k) => !set.rotation.includes(k))]
@@ -36,7 +41,7 @@ function TemplatePicker({ recommended, compact = false }: { recommended: Templat
   return (
     <div className={compact ? "" : "mt-2"}>
       <div className="rounded-[var(--radius-card)] border border-accent/30 bg-accent-soft p-4">
-        <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-accent-bright">
+        <p className="flex items-center gap-1.5 text-xs font-semibold text-accent-bright">
           <Sparkles className="size-3.5" aria-hidden /> Recomendado para você
         </p>
         <p className="mt-2 font-semibold text-fg">{recommended.name}</p>
@@ -51,7 +56,7 @@ function TemplatePicker({ recommended, compact = false }: { recommended: Templat
       <details className="group mt-3 rounded-[var(--radius-card)] border border-line bg-surface">
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-fg">
           Ver outros planos prontos
-          <span className="text-dim transition-transform group-open:rotate-180" aria-hidden>▾</span>
+          <ChevronDown className="size-5 shrink-0 text-leaf transition-transform group-open:rotate-180" aria-hidden />
         </summary>
         <ul className="divide-y divide-line border-t border-line">
           {others.map((s) => (
@@ -84,25 +89,30 @@ function WeekOverview({ plans, gymDays }: { plans: Array<{ id: string; name: str
   const outside = days.filter((d) => !d.gym && d.plans.length > 0);
   return (
     <Card className="mb-5">
-      <CardBody className="pt-5">
-        <p className="label-caps mb-3">Sua semana</p>
+      <CardBody className="pt-4">
+        <p className="group-title mb-3">Sua semana</p>
         <ol className="grid grid-cols-7 gap-1.5">
           {days.map((d) => {
             const plan = d.gym ? d.plans[0] : undefined;
             return (
               <li
                 key={d.day}
-                className="flex min-h-[86px] flex-col items-center gap-1.5 rounded-2xl border border-line bg-surface-2/50 px-1 py-2.5 text-center"
+                className="flex min-h-[86px] flex-col items-center gap-1.5 rounded-2xl border border-line bg-surface-2/50 px-1 py-2.5 text-center max-[374px]:min-h-14 max-[374px]:px-0"
               >
-                <span className="sr-only">{`${weekdayLong(d.day)}: ${plan ? "" : d.gym ? "treino livre" : "descanso"}`}</span>
-                <span aria-hidden className={d.gym ? "text-[11px] font-semibold uppercase text-accent-bright" : "text-[11px] font-semibold uppercase text-dim"}>{weekdayShort(d.day)}</span>
+                <span className="sr-only">{`${weekdayLong(d.day)}: ${plan ? plan.name : d.gym ? "treino livre" : "descanso"}`}</span>
+                <span aria-hidden className={cn("text-xs font-semibold max-[374px]:text-[10px]", d.gym ? "text-accent-bright" : "text-dim")}>{weekdayShort(d.day)}</span>
                 {plan ? (
                   <>
                     <span className="h-1.5 w-6 rounded-full" style={{ background: planColor(plan.color) }} aria-hidden />
-                    <span className="line-clamp-3 text-[11px] font-medium leading-tight text-fg">{plan.name}</span>
+                    <span aria-hidden className="line-clamp-3 text-xs font-medium leading-tight text-fg max-sm:hidden">{plan.name}</span>
+                    <span aria-hidden className={cn("text-fg sm:hidden", planLetter(plan.name) ? "text-[15px] font-semibold leading-tight" : "line-clamp-3 w-full text-xs leading-tight break-words hyphens-auto max-[374px]:hidden")}>
+                      {planLetter(plan.name) ?? plan.name}
+                    </span>
                   </>
                 ) : (
-                  <span aria-hidden className="mt-auto text-[10.5px] leading-tight text-dim">{d.gym ? "Livre" : "Descanso"}</span>
+                  <span aria-hidden className="mt-auto text-xs leading-tight text-dim max-[374px]:hidden">
+                    {d.gym ? "Livre" : <><span className="sm:hidden">Folga</span><span className="max-sm:hidden">Descanso</span></>}
+                  </span>
                 )}
               </li>
             );
@@ -117,7 +127,7 @@ function WeekOverview({ plans, gymDays }: { plans: Array<{ id: string; name: str
         {outside.length > 0 && (
           <p className="mt-2 text-xs leading-relaxed text-dim">
             {outside.map((d) => weekdayLong(d.day)).join(", ")} {outside.length === 1 ? "tem ficha, mas não é dia" : "têm ficha, mas não são dias"} de treino na sua rotina.{" "}
-            <Link href="/ajustes#rotina" className="text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
+            <Link href="/ajustes#rotina" className="text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
               Ajustar dias de treino
             </Link>
           </p>
@@ -135,9 +145,7 @@ function OptionalTemplates({ recommended }: { recommended: TemplateSet }) {
         <span>
           Não tem uma ficha? <span className="text-muted">Use um treino pronto (opcional)</span>
         </span>
-        <span className="text-dim transition-transform group-open:rotate-180" aria-hidden>
-          ▾
-        </span>
+        <ChevronDown className="size-5 shrink-0 text-leaf transition-transform group-open:rotate-180" aria-hidden />
       </summary>
       <div className="border-t border-line px-4 pb-4 pt-3">
         <p className="mb-3 text-xs leading-relaxed text-dim">Os treinos prontos são um ponto de partida geral. Se você treina com instrutor ou personal, prefira cadastrar a ficha que recebeu.</p>
@@ -158,10 +166,8 @@ export default async function PlansPage({ searchParams }: PageProps<"/treino/fic
 
   return (
     <div>
-      <PageHeader
-        eyebrow="Treino"
-        title="Fichas"
-        subtitle="Cadastre exatamente o treino que você recebeu da academia ou do personal: fichas A, B, C... com séries, repetições, cargas e descanso."
+      <SectionTop
+        path="/treino/fichas"
         actions={
           <>
             <LinkButton href="/treino/importar" variant="secondary" size="md" aria-label="Importar ficha">
@@ -173,10 +179,9 @@ export default async function PlansPage({ searchParams }: PageProps<"/treino/fic
           </>
         }
       />
-      <TreinoNav />
 
       {imported > 0 && (
-        <p role="status" className="mb-4 rounded-card border border-accent-line bg-accent-soft px-5 py-4 text-sm text-fg">
+        <p role="status" className="mb-4 rounded-card border border-accent-line bg-accent-soft px-4 py-4 text-sm text-fg">
           {imported} {imported === 1 ? "ficha importada" : "fichas importadas"}. Confira os dias e horários de cada uma: os lembretes de academia seguem as suas fichas.
         </p>
       )}
@@ -210,7 +215,7 @@ export default async function PlansPage({ searchParams }: PageProps<"/treino/fic
             {active.map((p) => (
               <Link key={p.id} href={`/treino/fichas/${p.id}`} className="group">
                 <Card className="h-full transition-colors group-hover:border-line-strong">
-                  <CardBody className="pt-5">
+                  <CardBody className="pt-4">
                     <div className="flex items-start justify-between gap-3">
                       <span className="mt-1 h-8 w-1.5 rounded-full" style={{ background: planColor(p.color) }} aria-hidden />
                       <div className="min-w-0 flex-1">
@@ -228,9 +233,9 @@ export default async function PlansPage({ searchParams }: PageProps<"/treino/fic
                           </Badge>
                         ))
                       )}
-                      <Badge>{p.items.length} exercícios</Badge>
+                      <Badge>{plural(p.items.length, "exercício", "exercícios")}</Badge>
                     </div>
-                    <p className="mt-4 flex items-center gap-1.5 text-[11px] text-dim">
+                    <p className="mt-4 flex items-center gap-1.5 text-xs text-dim">
                       {p.updatedBy === "instrutor" && <UserRound className="size-3" />}
                       Atualizada em {fmt.format(p.updatedAt)}
                       {p.updatedBy === "instrutor" ? ` pelo profissional${p.updatedByName ? ` ${p.updatedByName}` : ""}` : ""}
@@ -241,10 +246,12 @@ export default async function PlansPage({ searchParams }: PageProps<"/treino/fic
             ))}
           </div>
 
-          <div className="mt-6 flex flex-wrap items-center gap-3 rounded-[var(--radius-card)] border border-line bg-surface px-5 py-4">
-            <UserRound className="size-5 text-accent" />
-            <p className="min-w-0 flex-1 text-sm text-muted">Treina com personal ou professor? Gere um link para ele ajustar suas fichas (acesso só a fichas e histórico de treinos).</p>
-            <LinkButton href="/ajustes#profissional" variant="secondary" size="sm">
+          <div className="mt-6 rounded-[var(--radius-card)] border border-line bg-surface px-4 py-4 sm:flex sm:items-center sm:gap-4">
+            <p className="flex items-start gap-3 text-sm leading-relaxed text-muted sm:flex-1">
+              <UserRound className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden />
+              Treina com personal ou professor? Gere um link para ele ajustar suas fichas (acesso só a fichas e histórico de treinos).
+            </p>
+            <LinkButton href="/ajustes#profissional" variant="secondary" size="sm" className="mt-3 max-sm:ml-8 sm:mt-0">
               Compartilhar
             </LinkButton>
           </div>

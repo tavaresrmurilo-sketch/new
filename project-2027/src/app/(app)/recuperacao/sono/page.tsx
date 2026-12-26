@@ -1,19 +1,19 @@
 import { Moon, Plus, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
-import { BarSeries } from "@/components/charts/lazy";
+import { SectionTop, sleepSubtitle } from "@/components/shell/section-top";
+import { BarSeries } from "@/components/charts/bar-series";
 import { StatTile } from "@/components/charts/stat-tile";
 import { SleepForm } from "@/components/features/sleep-form";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PageHeader, SectionTitle } from "@/components/ui/page-header";
+import { SectionTitle } from "@/components/ui/page-header";
 import { SheetButton } from "@/components/ui/sheet";
 import { getContext } from "@/lib/context";
 import { getSleepLogs } from "@/lib/data/recovery";
 import { addDays, eachDay, formatDateShort, formatDuration, minutesToTime, timeToMinutes, weekdayLong, weekdayOf, weekdayShort } from "@/lib/dates";
 import { deleteSleep } from "../actions";
-import { RecNav } from "../_components/rec-nav";
 
 export const metadata: Metadata = { title: "Sono" };
 
@@ -58,17 +58,15 @@ export default async function SleepPage() {
 
   return (
     <div>
-      <PageHeader
-        eyebrow="Recuperação"
-        title="Sono"
-        subtitle={`A referência para a sua idade é de ${sleep.min} a ${sleep.max} horas por noite. Dormir bem melhora a disposição, o humor, a concentração e a recuperação dos treinos.`}
+      <SectionTop
+        path="/recuperacao/sono"
+        subtitle={sleepSubtitle(`${sleep.min} a ${sleep.max}`)}
         actions={
           <SheetButton title="Como foi sua noite?" label="Registrar" icon={<Plus className="size-4" />}>
             <SleepForm date={today} maxDate={today} defaults={byDate.get(today) ? { bedtime: byDate.get(today)?.bedtime, wakeTime: byDate.get(today)?.wakeTime, quality: byDate.get(today)?.quality, notes: byDate.get(today)?.notes } : { bedtime: profile.sleepTime, wakeTime: profile.wakeTime }} />
           </SheetButton>
         }
       />
-      <RecNav />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatTile
@@ -77,7 +75,7 @@ export default async function SleepPage() {
           delta={avg7 !== null && avgPrev7 !== null ? { value: Math.round(avg7 - avgPrev7), label: "vs. 7 noites anteriores", format: (v) => `${Math.abs(v)} min` } : null}
           hint={`${last7.length} de 7 noites registradas`}
         />
-        <StatTile label="Na faixa de 8–10 h" value={last14.filter((l) => inRange(l.durationMin)).length} unit={`/ ${last14.length}`} hint="últimas 14 noites registradas" />
+        <StatTile label={`Na faixa de ${sleep.min}–${sleep.max} h`} value={last14.filter((l) => inRange(l.durationMin)).length} unit={`/ ${last14.length}`} hint="últimas 14 noites registradas" />
         <StatTile label="Horário médio de dormir" value={bedAvg !== null ? minutesToTime(Math.round(bedAvg + 18 * 60) % (24 * 60)) : "—"} hint={bedSpread !== null ? `varia ±${Math.round(bedSpread)} min` : `planejado ${profile.sleepTime}`} />
         <StatTile label="Qualidade média" value={quality7 !== null ? quality7.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) : "—"} unit={quality7 !== null ? "/5" : undefined} hint="últimas 7 noites" />
       </div>
@@ -94,7 +92,7 @@ export default async function SleepPage() {
       </Card>
 
       {bedSpread !== null && bedSpread > 45 && (
-        <p className="mt-4 rounded-2xl border border-warn/30 bg-warn/5 px-4 py-3 text-sm leading-relaxed text-fg/90">
+        <p className="mt-4 rounded-2xl border border-warn-line bg-warn-soft px-4 py-3 text-sm leading-relaxed text-fg/90">
           Seu horário de dormir variou cerca de ±{Math.round(bedSpread)} minutos nas últimas duas semanas. Horários regulares (inclusive nas férias) ajudam a dormir mais rápido e acordar mais disposto.
         </p>
       )}
@@ -107,21 +105,19 @@ export default async function SleepPage() {
       ) : (
         <Card className="divide-y divide-line">
           {recent.map((l) => (
-            <div key={l.id} className="flex items-center gap-4 px-4 py-3">
-              <div className="w-20 shrink-0">
+            <div key={l.id} className="grid grid-cols-[2.75rem_1fr_auto_auto] items-center gap-x-3 gap-y-1 px-4 py-3 sm:grid-cols-[4rem_1fr_auto_auto]">
+              <div>
                 <p className="text-sm font-semibold capitalize text-fg">{weekdayShort(weekdayOf(l.date))}</p>
-                <p className="text-[11px] text-dim">{formatDateShort(l.date)}</p>
+                <p className="text-xs text-dim">{formatDateShort(l.date)}</p>
               </div>
-              <div className="min-w-0 flex-1">
-                <p className="num text-xl font-bold leading-none text-fg">{formatDuration(l.durationMin)}</p>
-                <p className="mt-1 truncate text-xs text-muted">
-                  {l.bedtime} → {l.wakeTime} · qualidade {l.quality}/5{l.notes ? ` · ${l.notes}` : ""}
-                </p>
-              </div>
+              <p className="num whitespace-nowrap text-xl font-bold leading-none text-fg">{formatDuration(l.durationMin)}</p>
               <Badge tone={inRange(l.durationMin) ? "ok" : l.durationMin < sleep.min * 60 ? "warn" : "neutral"}>{inRange(l.durationMin) ? "Na faixa" : l.durationMin < sleep.min * 60 ? "Pouco" : `Acima de ${sleep.max} h`}</Badge>
               <ConfirmButton action={deleteSleep.bind(null, l.id)} size="icon-sm" confirmLabel="Excluir?" ariaLabel={`Excluir sono de ${formatDateShort(l.date)}`}>
                 <Trash2 className="size-4" />
               </ConfirmButton>
+              <p className="col-span-3 col-start-2 line-clamp-2 text-xs leading-relaxed text-muted">
+                {l.bedtime} → {l.wakeTime} · qualidade {l.quality}/5{l.notes ? ` · ${l.notes}` : ""}
+              </p>
             </div>
           ))}
         </Card>
@@ -135,7 +131,7 @@ export default async function SleepPage() {
           ["Jantar e ceia leves", "Uma ceia leve ajuda; refeições muito pesadas tarde atrapalham."],
           ["Cafeína só cedo", "Evite café, chá-preto, mate e refrigerante de cola à tarde e à noite."],
         ].map(([title, text]) => (
-          <li key={title} className="rounded-card border border-line bg-surface p-4">
+          <li key={title} className="rounded-card border border-card-line bg-surface p-4">
             <p className="text-sm font-semibold text-fg">{title}</p>
             <p className="mt-1 text-sm leading-relaxed text-muted">{text}</p>
           </li>

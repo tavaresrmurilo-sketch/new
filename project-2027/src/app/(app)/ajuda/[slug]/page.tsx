@@ -1,9 +1,10 @@
-import { ArrowLeft, ArrowRight, Lightbulb, MessageSquarePlus } from "lucide-react";
+import { ArrowRight, Lightbulb, MessageSquarePlus } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/ui/back-link";
 import { Card, CardBody } from "@/components/ui/card";
 import { LinkButton } from "@/components/ui/button";
+import Link from "@/components/ui/link";
 import { PageHeader } from "@/components/ui/page-header";
 import { trackFeature } from "@/lib/activity";
 import { getContext } from "@/lib/context";
@@ -23,13 +24,11 @@ export default async function HelpArticlePage({ params }: PageProps<"/ajuda/[slu
 
   return (
     <div className="mx-auto max-w-2xl">
-      <Link href="/ajuda" className="-ml-2 mb-2 inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2 text-sm font-medium text-muted hover:text-fg">
-        <ArrowLeft className="size-4" /> Central de ajuda
-      </Link>
+      <BackLink href="/ajuda">Central de ajuda</BackLink>
       <PageHeader eyebrow={HELP_CATEGORIES[article.category]} title={article.title} subtitle={article.summary} />
       <Card>
-        <CardBody className="pt-5">
-          <h2 className="label-caps mb-3">Passo a passo</h2>
+        <CardBody className="pt-4">
+          <h2 className="group-title mb-3">Passo a passo</h2>
           <ol className="space-y-3">
             {article.steps.map((step, i) => (
               <li key={i} className="flex gap-3">
@@ -58,7 +57,7 @@ export default async function HelpArticlePage({ params }: PageProps<"/ajuda/[slu
 
       {related.length > 0 && (
         <div className="mt-5">
-          <h2 className="label-caps mb-2 px-1">Veja também</h2>
+          <h2 className="group-title mb-2 px-1">Veja também</h2>
           <ul className="space-y-1">
             {related.map((a) => (
               <li key={a.slug}>
@@ -71,7 +70,7 @@ export default async function HelpArticlePage({ params }: PageProps<"/ajuda/[slu
         </div>
       )}
 
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-surface px-4 py-3">
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-card border border-card-line bg-surface px-4 py-3">
         <p className="text-sm text-muted">Ainda precisa de ajuda?</p>
         <LinkButton href={`/ajuda/contato?assunto=${encodeURIComponent(article.title)}`} variant="secondary" size="sm">
           <MessageSquarePlus className="size-4" /> Falar com a equipe

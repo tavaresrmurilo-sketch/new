@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { getSession } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
@@ -20,7 +20,7 @@ export default async function FamilyInvitePage({ searchParams }: { searchParams:
   if (!invite || typeof token !== "string") {
     return (
       <div>
-        <h1 className="num text-[38px] font-bold uppercase leading-none tracking-tight">Painel da família</h1>
+        <h1 className="title text-[33px] leading-[1.08]">Painel da família</h1>
         <p className="mt-6 rounded-2xl border border-line bg-surface px-4 py-3 text-sm leading-relaxed text-muted" role="status">
           Este convite expirou ou já foi usado. Peça para o adolescente enviar um novo pelo app (Ajustes › Família).
         </p>
@@ -32,7 +32,7 @@ export default async function FamilyInvitePage({ searchParams }: { searchParams:
   const back = `/responsavel/vincular?token=${encodeURIComponent(token)}`;
   return (
     <div>
-      <h1 className="num text-[38px] font-bold uppercase leading-none tracking-tight">Painel da família</h1>
+      <h1 className="title text-[33px] leading-[1.08]">Painel da família</h1>
       <p className="mt-3 text-base leading-relaxed text-muted">
         Acompanhe a conta de <strong className="text-fg">{invite.teenFirstName}</strong> no PROJECT 2027.
       </p>
@@ -54,14 +54,14 @@ export default async function FamilyInvitePage({ searchParams }: { searchParams:
           session.user.email.toLowerCase() === invite.email ? (
             <AcceptInviteForm token={token} />
           ) : (
-            <p className="rounded-2xl border border-warn/40 bg-warn/10 px-4 py-3 text-sm leading-relaxed text-fg" role="alert">
+            <p className="rounded-2xl border border-warn-line bg-warn-soft px-4 py-3 text-sm leading-relaxed text-fg" role="alert">
               Você entrou com outra conta. Este convite é para {maskGuardianEmail(invite.email)}: saia e entre com a conta desse e-mail, ou abra o link em outro navegador.
             </p>
           )
         ) : existing ? (
           <p className="rounded-2xl border border-line bg-surface px-4 py-3 text-sm leading-relaxed text-muted">
             Já existe uma conta com {maskGuardianEmail(invite.email)}.{" "}
-            <Link href={`/entrar?next=${encodeURIComponent(back)}`} className="font-semibold text-accent-bright underline-offset-2 hover:underline">
+            <Link href={`/entrar?next=${encodeURIComponent(back)}`} className="font-semibold text-go underline-offset-2 hover:underline">
               Entre com ela para vincular
             </Link>
             .

@@ -26,7 +26,7 @@ export function FavoriteButton({ recipeId, favorite, withLabel = false }: { reci
           }
         });
       }}
-      className={cn(buttonClasses(withLabel ? "secondary" : "ghost", withLabel ? "md" : "icon-sm"), fav && "text-danger")}
+      className={cn(buttonClasses(withLabel ? "secondary" : "ghost", withLabel ? "lg" : "icon-sm"), withLabel && "px-4", fav && "text-danger")}
     >
       <Heart className={cn("size-4", fav && "fill-current")} aria-hidden />
       {withLabel && (fav ? "Favorita" : "Favoritar")}

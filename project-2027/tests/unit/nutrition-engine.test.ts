@@ -61,6 +61,24 @@ describe("avaliação de receitas", () => {
     expect(evaluateRecipe(vitamina, new Set(), profile({ allergies: ["leite"] })).allowed).toBe(false);
   });
 
+  it("analisa de novo quando o nome do ingrediente muda: alergia nunca depende de uma resposta antiga", () => {
+    const molho = { key: "x_molho_da_casa", name: "Molho da casa" };
+    const prato: RecipeLike = { ...omelete, id: "r9", ingredients: [molho], substitutions: [{ ingredient: "Molho da casa", options: ["azeite"] }] };
+    const alergia = profile({ allergies: ["amendoim"] });
+    expect(evaluateRecipe(prato, new Set(), alergia)).toMatchObject({ allowed: true, substitutionHints: [{ options: ["azeite"] }] });
+    molho.name = "Molho de amendoim";
+    prato.substitutions[0].options = ["pasta de amendoim"];
+    prato.substitutions[0].ingredient = "Molho de amendoim";
+    expect(evaluateRecipe(prato, new Set(), alergia)).toMatchObject({ allowed: false, blockedReasons: ["Contém amendoim (molho de amendoim)"], substitutionHints: [] });
+  });
+
+  it("avaliar a mesma receita outra vez, para outra pessoa, dá a resposta dela", () => {
+    const primeira = JSON.stringify(evaluateRecipe(vitamina, new Set(), profile()));
+    expect(evaluateRecipe(vitamina, new Set(), profile({ allergies: ["amendoim"] })).allowed).toBe(false);
+    expect(evaluateRecipe(vitamina, new Set(), profile({ dietaryPattern: "vegano", dislikes: ["banana"] }))).toMatchObject({ allowed: false, disliked: ["Banana"] });
+    expect(JSON.stringify(evaluateRecipe(vitamina, new Set(), profile()))).toBe(primeira);
+  });
+
   it("respeita o padrão alimentar", () => {
     expect(evaluateRecipe(frango, new Set(), profile({ dietaryPattern: "vegetariano" })).allowed).toBe(false);
     expect(evaluateRecipe(omelete, new Set(), profile({ dietaryPattern: "vegetariano" })).allowed).toBe(true);
@@ -131,6 +149,13 @@ describe("substituições seguras", () => {
       { ingredient: "Leite", options: ["Bebida vegetal", "Iogurte + água"] },
       { ingredient: "Carne moída", options: ["Lentilha"] },
     ]);
+  });
+
+  it("um padrão alimentar que o app não conhece vale como o mais restrito", async () => {
+    const { safeSubstitutions } = await import("@/lib/nutrition/engine");
+    const trocas = [{ ingredient: "Frango", options: ["carne moída", "atum", "ovos", "grão-de-bico"] }];
+    expect(safeSubstitutions(trocas, { allergies: [], dietaryPattern: "outro" })).toEqual(safeSubstitutions(trocas, { allergies: [], dietaryPattern: "vegano" }));
+    expect(safeSubstitutions(trocas, { allergies: [], dietaryPattern: "vegano" })).toEqual([{ ingredient: "Frango", options: ["grão-de-bico"] }]);
   });
 
   it("dicas de substituição na avaliação também são filtradas", () => {

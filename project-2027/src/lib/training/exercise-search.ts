@@ -15,6 +15,11 @@ const words = (text: string) => normalizeText(text).split(" ").filter((w) => w &
 /** Plural simples → singular, para "agachamentos" achar "agachamento". */
 const stem = (w: string) => (w.length > 4 && w.endsWith("s") ? w.slice(0, -1) : w);
 
+/** A versão mais comum de cada movimento: "agachamento" sozinho não é o búlgaro. */
+const USUAL = new Set(
+  ["Agachamento com barra", "Supino reto com barra", "Remada curvada com halteres", "Tríceps na polia", "Afundo alternado com halteres", "Prancha frontal", "Flexão de braços", "Elevação lateral", "Bicicleta ergométrica", "Corrida leve"].map((n) => normalizeText(n)),
+);
+
 export function exerciseScore(e: SearchableExercise, query: string): number {
   const q = normalizeText(query);
   if (!q) return 0;
@@ -37,7 +42,7 @@ export function exerciseScore(e: SearchableExercise, query: string): number {
   if (inName + inExtra === 0) return 0;
   const coverage = (inName + inExtra) / qWords.length;
   let score = 50 * coverage + 10 * inName;
-  if (name.startsWith(q)) score += 20;
+  if (name.startsWith(q)) score += USUAL.has(name) ? 25 : 20;
   // Nomes mais curtos ganham por pouco em empate ("Prancha" antes de "Prancha lateral").
   score -= Math.min(5, nameWords.length - inName);
   return Math.max(1, Math.round(score));
@@ -53,11 +58,15 @@ export function searchExercises<T extends SearchableExercise>(pool: readonly T[]
     .map((r) => r.e);
 }
 
-/** O exercício que a busca descreve, quando a correspondência é forte o bastante. */
-export function bestExerciseMatch<T extends SearchableExercise>(pool: readonly T[], query: string): T | null {
+/**
+ * O exercício que a busca descreve, quando a correspondência é forte o bastante. Entre nomes
+ * parecidos, `mine` (o que está nas fichas da pessoa, por exemplo) desempata.
+ */
+export function bestExerciseMatch<T extends SearchableExercise>(pool: readonly T[], query: string, mine?: (e: T) => boolean): T | null {
   const [first] = pool
     .map((e) => ({ e, score: exerciseScore(e, query) }))
     .filter((r) => r.score >= 50)
+    .map((r) => ({ ...r, score: r.score + (r.score < 100 && mine?.(r.e) ? 8 : 0) }))
     .sort((a, b) => b.score - a.score);
   return first?.e ?? null;
 }

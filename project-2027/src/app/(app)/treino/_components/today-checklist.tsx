@@ -1,10 +1,10 @@
 "use client";
 
 import { CheckCheck } from "lucide-react";
-import Link from "next/link";
 import { startTransition, useOptimistic } from "react";
 import { toast } from "sonner";
 import { buttonClasses } from "@/components/ui/button";
+import Link from "@/components/ui/link";
 import { cn } from "@/lib/cn";
 import { setExerciseDone } from "../actions";
 
@@ -55,8 +55,8 @@ export function TodayChecklist({ planId, sessionId, rows }: { planId: string | n
           </span>
           <span className="num font-semibold text-fg">{pct}%</span>
         </div>
-        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-label="Progresso do treino de hoje" aria-valuemin={0} aria-valuemax={totalSets} aria-valuenow={doneSets} aria-valuetext={`${pct}% das séries`}>
-          <div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${pct}%` }} />
+        <div className="bar-track mt-2" role="progressbar" aria-label="Progresso do treino de hoje" aria-valuemin={0} aria-valuemax={totalSets} aria-valuenow={doneSets} aria-valuetext={`${pct}% das séries`}>
+          <div className="bar-fill transition-[width] duration-300" style={{ width: `${pct}%` }} />
         </div>
       </div>
       <ol className="divide-y divide-line rounded-2xl border border-line">
@@ -72,14 +72,14 @@ export function TodayChecklist({ planId, sessionId, rows }: { planId: string | n
                 aria-label={done ? `Desfazer conclusão de ${row.name}` : `${i + 1}. Marcar ${row.name} como concluído`}
                 className={cn(
                   "num flex size-11 shrink-0 items-center justify-center rounded-2xl border text-sm font-bold transition-all active:scale-90",
-                  done ? "border-ok bg-ok text-white" : partial ? "border-accent-line bg-accent-soft text-accent-bright" : "border-line-strong bg-surface-2 text-muted hover:text-fg",
+                  done ? "border-ok bg-ok text-bg" : partial ? "border-accent-line bg-accent-soft text-accent-bright" : "border-line-strong bg-surface-2 text-muted hover:text-fg",
                 )}
               >
                 {done ? <CheckCheck className="check-pop size-5" strokeWidth={2.5} /> : i + 1}
               </button>
               <div className="min-w-0 flex-1">
                 <p className={cn("truncate text-[15px] font-medium", done ? "text-ok" : "text-fg")}>{row.name}</p>
-                <p className="text-xs text-muted">
+                <p className="text-pretty text-xs text-muted">
                   <span className="font-medium text-fg">Planejado:</span> {row.planned}
                 </p>
                 {row.realized && row.doneSets > 0 && (

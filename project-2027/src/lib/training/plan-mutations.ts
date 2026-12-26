@@ -117,6 +117,48 @@ export async function createPlanFor(userId: string, actor: Actor, data: z.output
   return plan.id;
 }
 
+export type ImportedPlan = Pick<z.output<typeof planSchema>, "name" | "focus" | "weekdays"> & {
+  reminderTime: string | null;
+  exercises: Array<{ name: string; scheme: SetSchemeEntry[]; restSeconds: number; notes: string }>;
+};
+
+/** Cria de uma vez as fichas importadas: ou todas entram, com todos os exercícios, ou nenhuma. */
+export async function importPlansFor(userId: string, actor: Actor, sheets: ImportedPlan[]): Promise<string[]> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx.select({ top: max(workoutPlans.sortOrder) }).from(workoutPlans).where(eq(workoutPlans.userId, userId));
+    const first = (row?.top ?? -1) + 1;
+    const plans = await tx
+      .insert(workoutPlans)
+      .values(
+        sheets.map(({ name, focus, weekdays, reminderTime }, i) => ({
+          userId,
+          name,
+          focus,
+          notes: "",
+          weekdays,
+          reminderTime,
+          color: PLAN_COLORS[i % PLAN_COLORS.length]!,
+          sortOrder: first + i,
+          updatedBy: actor.kind,
+          updatedByName: actor.name,
+        })),
+      )
+      .returning({ id: workoutPlans.id, sortOrder: workoutPlans.sortOrder });
+    const ids = plans.sort((a, b) => a.sortOrder - b.sortOrder).map((p) => p.id);
+    const resolver = await exerciseResolver(userId, tx);
+    const items: Array<typeof workoutPlanExercises.$inferInsert> = [];
+    for (const [i, sheet] of sheets.entries()) {
+      for (const [position, e] of sheet.exercises.entries()) {
+        const exercise = await resolver.resolve({ name: e.name, reps: e.scheme.map((s) => s.reps) });
+        if (!exercise) throw new Error("exercício sem nome válido");
+        items.push({ planId: ids[i]!, exerciseId: exercise.id, position, ...summarizeScheme(e.scheme), restSeconds: e.restSeconds, notes: e.notes, setScheme: e.scheme });
+      }
+    }
+    if (items.length > 0) await tx.insert(workoutPlanExercises).values(items);
+    return ids;
+  });
+}
+
 export async function updatePlanFor(userId: string, actor: Actor, planId: string, data: z.output<typeof planSchema>): Promise<boolean> {
   if (!(await ownedPlan(userId, planId))) return false;
   await db.update(workoutPlans).set({ ...data }).where(eq(workoutPlans.id, planId));
@@ -361,8 +403,8 @@ function guessEquipment(name: string): string {
  *   movimento (para a demonstração e o "como fazer").
  * Carrega a lista uma vez: numa importação, nomes repetidos viram o mesmo exercício.
  */
-export async function exerciseResolver(userId: string) {
-  const pool = await db
+export async function exerciseResolver(userId: string, on: Pick<typeof db, "select" | "insert"> = db) {
+  const pool = await on
     .select({ id: exercises.id, name: exercises.name, userId: exercises.userId, muscleGroup: exercises.muscleGroup, category: exercises.category, equipment: exercises.equipment, measure: exercises.measure })
     .from(exercises)
     .where(and(or(isNull(exercises.userId), eq(exercises.userId, userId)), isNull(exercises.archivedAt)));
@@ -381,7 +423,7 @@ export async function exerciseResolver(userId: string) {
       const base = match ? library.find((e) => e.id === match.id) : undefined;
       const guess = guessMuscleGroup(name);
       const measure = input.reps && input.reps.length > 0 ? guessMeasure(input.reps) : (base?.measure ?? "reps");
-      const [row] = await db
+      const [row] = await on
         .insert(exercises)
         .values({
           userId,

@@ -16,11 +16,11 @@ export function StartWorkoutButton({
   icon,
 }: {
   planId?: string | null;
-  label?: string;
+  label?: ReactNode;
   variant?: ButtonVariant;
   size?: ButtonSize;
   className?: string;
-  /** Ícone no lugar do "play" padrão (ex.: nas ações rápidas). */
+  /** Ícone no lugar do "play" padrão (`null`: sem ícone). */
   icon?: ReactNode;
 }) {
   const [pending, startTransition] = useTransition();
@@ -41,7 +41,7 @@ export function StartWorkoutButton({
       }
       className={buttonClasses(variant, size, className)}
     >
-      {pending ? <Spinner /> : (icon ?? <Play className="size-4 fill-current" />)}
+      {pending ? <Spinner /> : icon === undefined ? <Play className="size-4 fill-current" /> : icon}
       {label}
     </button>
   );

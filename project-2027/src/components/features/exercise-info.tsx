@@ -23,19 +23,19 @@ export function ExerciseInfo({ exercise, note }: { exercise: ExerciseDetails; no
       {note && <p className="rounded-xl bg-surface-2 px-3 py-2 text-[13px] text-muted">{note}</p>}
       {exercise.instructions && (
         <div>
-          <p className="label-caps mb-1.5">Como executar</p>
+          <p className="group-title mb-1.5">Como executar</p>
           <p className="whitespace-pre-line text-fg/90">{exercise.instructions}</p>
         </div>
       )}
       {exercise.safetyTips && (
         <div>
-          <p className="label-caps mb-1.5 text-warn">Segurança</p>
+          <p className="group-title mb-1.5 text-warn">Segurança</p>
           <p className="whitespace-pre-line text-muted">{exercise.safetyTips}</p>
         </div>
       )}
       {exercise.benefit && (
         <div>
-          <p className="label-caps mb-1.5 text-accent-bright">Benefícios</p>
+          <p className="group-title mb-1.5">Benefícios</p>
           <p className="whitespace-pre-line text-muted">{exercise.benefit}</p>
         </div>
       )}

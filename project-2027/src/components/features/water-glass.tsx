@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState, useSyncExternalStore } from "react";
 import { queuedOfflineMl, subscribeWaterQueue } from "@/lib/client/water-queue";
+import { decimalText } from "@/lib/number";
 
 /**
  * Copo que enche conforme a água do dia, com uma onda suave na superfície. A altura anima ao
@@ -26,8 +27,8 @@ export function WaterGlass({ ratio, label, size = 160 }: { ratio: number; label:
           <path d="M20 14 L120 14 L108 186 Q107 194 99 194 L41 194 Q33 194 32 186 Z" />
         </clipPath>
         <linearGradient id={`${clipId}-water`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" style={{ stopColor: "var(--color-accent-bright)", stopOpacity: 0.95 }} />
-          <stop offset="1" style={{ stopColor: "var(--color-accent-deep)", stopOpacity: 0.95 }} />
+          <stop offset="0" style={{ stopColor: "#4f97f7", stopOpacity: 0.95 }} />
+          <stop offset="1" style={{ stopColor: "var(--color-accent)", stopOpacity: 0.95 }} />
         </linearGradient>
       </defs>
       <g clipPath={`url(#${clipId})`}>
@@ -41,12 +42,12 @@ export function WaterGlass({ ratio, label, size = 160 }: { ratio: number; label:
         </g>
       </g>
       <path d="M20 14 L120 14 L108 186 Q107 194 99 194 L41 194 Q33 194 32 186 Z" fill="none" style={{ stroke: "var(--color-line-strong)" }} strokeWidth="3" strokeLinejoin="round" />
-      <path d="M30 30 L36 170" style={{ stroke: "rgb(255 255 255 / 0.12)" }} strokeWidth="5" strokeLinecap="round" />
+      <path d="M30 30 L36 170" style={{ stroke: "rgb(255 255 255 / 0.28)" }} strokeWidth="5" strokeLinecap="round" />
     </svg>
   );
 }
 
-const liters = (ml: number) => (ml / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+const liters = (ml: number) => decimalText(ml / 1000, 2);
 
 /** Copo da tela de hidratação: inclui a água registrada sem internet que ainda vai sincronizar. */
 export function LiveWaterGlass({ total, goal, size }: { total: number; goal: number; size?: number }) {

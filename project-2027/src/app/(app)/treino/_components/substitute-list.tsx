@@ -55,7 +55,7 @@ export function SubstituteList({
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-[11px] leading-relaxed text-dim">
+      <p className="mt-2 text-xs leading-relaxed text-dim">
         {equipmentInformed ? "Considerando os equipamentos que você informou em Ajustes." : "Considerando o seu local de treino. Informe seus equipamentos em Ajustes para sugestões mais precisas."}
       </p>
     </div>

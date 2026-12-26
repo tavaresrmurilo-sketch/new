@@ -1,13 +1,13 @@
 import { Plus, Search, ShieldCheck, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { SectionTop } from "@/components/shell/section-top";
 import { buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { chipClasses } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PageHeader } from "@/components/ui/page-header";
+import Link from "@/components/ui/link";
 import { SheetButton } from "@/components/ui/sheet";
-import { cn } from "@/lib/cn";
-import { assistantMode } from "@/lib/ai/engine";
+import { assistantMode } from "@/lib/ai/mode";
 import { getContext } from "@/lib/context";
 import { evaluateForUser, getFavoriteIds, getNutritionKit } from "@/lib/data/nutrition";
 import { ALLERGEN_LABEL, type Allergen } from "@/lib/nutrition/ingredients";
@@ -22,7 +22,6 @@ import {
   type RecipeFilters,
 } from "@/lib/nutrition/recipe-filters";
 import { MEAL_SLOTS, SLOT_LABEL } from "@/lib/nutrition/slots";
-import { NutriNav } from "../_components/nutri-nav";
 import { RecipeCard } from "../_components/recipe-card";
 import { AiRecipeForm } from "../_components/ai-recipe-form";
 import { RecipeFiltersForm } from "../_components/recipe-filters-form";
@@ -40,7 +39,7 @@ function Chip({ href, active, children }: { href: string; active: boolean; child
       scroll={false}
       // Link de filtro: "aria-current" marca o filtro ativo (aria-pressed só vale para botões).
       aria-current={active ? "true" : undefined}
-      className={cn("inline-flex h-9 shrink-0 items-center rounded-full px-4 text-[13px] font-semibold transition-colors", active ? "bg-fg text-bg" : "bg-surface-3 text-muted hover:text-fg")}
+      className={chipClasses(active)}
     >
       {children}
     </Link>
@@ -85,10 +84,8 @@ export default async function RecipesPage({ searchParams }: PageProps<"/nutricao
 
   return (
     <div>
-      <PageHeader
-        eyebrow="Nutrição"
-        title="Receitas"
-        subtitle="Práticas, variadas e pensadas para quem treina. A barra mostra quantos ingredientes você já tem."
+      <SectionTop
+        path="/nutricao/receitas"
         actions={
           <>
             {aiAvailable && (
@@ -102,7 +99,6 @@ export default async function RecipesPage({ searchParams }: PageProps<"/nutricao
           </>
         }
       />
-      <NutriNav />
 
       <form action="/nutricao/receitas" method="get" className="relative mb-3" role="search">
         {recipeFiltersEntries(base, { q: undefined }).map(([k, v]) => (
@@ -115,11 +111,11 @@ export default async function RecipesPage({ searchParams }: PageProps<"/nutricao
           defaultValue={filters.q}
           placeholder="Buscar por nome ou ingrediente"
           aria-label="Buscar receitas"
-          className="h-12 w-full rounded-2xl border border-line bg-surface pl-11 pr-4 text-base text-fg placeholder:text-dim focus:border-accent focus:outline-none"
+          className="h-12 w-full rounded-xl border border-line-strong bg-surface pl-11 pr-4 text-base text-fg placeholder:text-dim focus:border-accent focus:outline-2 focus:-outline-offset-1 focus:outline-accent-line"
         />
       </form>
 
-      <div className="scroll-fade-x no-scrollbar -mx-4 mb-2 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+      <div className="scroll-fade-x no-scrollbar -mx-(--page-x) mb-2 flex gap-1.5 overflow-x-auto px-(--page-x) pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
         <SheetButton
           title="Filtros"
           description="Combine tempo, custo, ingredientes e preferências. Alergias e restrições continuam sempre aplicadas."
@@ -127,7 +123,7 @@ export default async function RecipesPage({ searchParams }: PageProps<"/nutricao
           icon={<SlidersHorizontal className="size-4" />}
           variant={sheetCount > 0 ? "primary" : "secondary"}
           size="sm"
-          className="h-9 shrink-0 rounded-full px-4"
+          className="h-9 shrink-0 rounded-xl px-4"
         >
           <RecipeFiltersForm filters={filters} dislikes={profile.dislikes} />
         </SheetButton>
@@ -147,7 +143,7 @@ export default async function RecipesPage({ searchParams }: PageProps<"/nutricao
           Minhas
         </Chip>
       </div>
-      <div className="scroll-fade-x no-scrollbar -mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+      <div className="scroll-fade-x no-scrollbar -mx-(--page-x) mb-3 flex gap-1.5 overflow-x-auto px-(--page-x) pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
         <Chip href={recipeFiltersHref(base, { refeicao: undefined })} active={!filters.refeicao}>
           Todas as refeições
         </Chip>
@@ -167,7 +163,7 @@ export default async function RecipesPage({ searchParams }: PageProps<"/nutricao
                 prefetch={false}
                 scroll={false}
                 aria-label={`Remover filtro ${pill.label}`}
-                className="inline-flex h-8 items-center gap-1 rounded-full border border-accent-line bg-accent-soft pl-3 pr-2 text-xs font-semibold text-fg transition-colors hover:bg-accent-soft/70"
+                className="inline-flex h-8 items-center gap-1 rounded-full border border-accent-line bg-accent-soft pl-3 pr-2 text-xs font-semibold text-fg transition-colors hover:bg-accent/16/70"
               >
                 {pill.label} <X className="size-3.5 text-muted" aria-hidden />
               </Link>
@@ -181,7 +177,7 @@ export default async function RecipesPage({ searchParams }: PageProps<"/nutricao
         {anyFilter && (
           <>
             {" · "}
-            <Link href="/nutricao/receitas" className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
+            <Link href="/nutricao/receitas" className="font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
               limpar filtros
             </Link>
           </>

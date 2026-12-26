@@ -2,7 +2,8 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { NextRequest } from "next/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { completeSignupAction, requestCodeAction, verifyCodeAction } from "@/app/(auth)/acesso-actions";
-import { confirmEmailAction, loginAction, logoutAction, requestResetAction, resetPasswordAction } from "@/app/(auth)/actions";
+import { confirmEmailAction, loginAction, requestResetAction, resetPasswordAction } from "@/app/(auth)/actions";
+import { logoutAction } from "@/app/(auth)/logout-action";
 import { changePassword, deleteAccount, revokeOtherSessions, revokeSession, sendConfirmationCode, unlinkGoogleLogin } from "@/app/(app)/ajustes/actions";
 import * as adminActions from "@/app/admin/actions";
 import * as copiasActions from "@/app/admin/copias-actions";
@@ -564,7 +565,7 @@ describe("painel administrativo", () => {
     // claimFirstAdmin é a exceção: só vale sem nenhum administrador e com o token do servidor (admin.test.ts).
     const actions = Object.entries({ ...adminActions, ...copiasActions, ...mfaActions }).filter(([name]) => name !== "claimFirstAdmin") as Array<[string, (...args: unknown[]) => Promise<unknown>]>;
     /** Usadas pela própria tela de verificação, antes de a sessão estar verificada. */
-    const VERIFYING = ["verifyMfaAction", "verifyServerTokenAction", "passkeyLoginOptionsAction", "passkeyLoginAction"];
+    const VERIFYING = ["verifyMfaAction", "confirmWithCodeAction", "verifyServerTokenAction", "passkeyLoginOptionsAction", "passkeyLoginAction"];
     let person: TestUser;
     /** Os mesmos argumentos servem para as ações que recebem um formulário e para as que recebem o id. */
     const outcome = async (run: (...args: unknown[]) => Promise<unknown>) => {

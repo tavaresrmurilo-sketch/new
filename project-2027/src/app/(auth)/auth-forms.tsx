@@ -1,10 +1,13 @@
 "use client";
 
 import { Eye, EyeOff } from "lucide-react";
-import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
+import { buttonClasses } from "@/components/ui/button";
+import { BirthDateField } from "@/components/features/birth-date-field";
+import { GuardianEmailField } from "@/components/features/email-doubt";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Checkbox, Field, Input } from "@/components/ui/field";
+import Link from "@/components/ui/link";
 import { ADULT_AGE, ageOn, MIN_AGE } from "@/lib/profile-options";
 import {
   confirmEmailAction,
@@ -82,7 +85,7 @@ export function GoogleButton({ next, label = "Continuar com Google" }: { next?: 
 
 export function OrDivider() {
   return (
-    <div className="my-6 flex items-center gap-3 text-xs font-semibold uppercase tracking-wider text-dim" aria-hidden>
+    <div className="my-6 flex items-center gap-3 text-xs font-semibold text-dim" aria-hidden>
       <span className="h-px flex-1 bg-line" /> ou <span className="h-px flex-1 bg-line" />
     </div>
   );
@@ -96,7 +99,7 @@ export function ResetRequestForm() {
         <p className="rounded-2xl border border-accent-line bg-accent-soft px-4 py-3 text-sm leading-relaxed text-fg" role="status">
           Se houver uma conta com este e-mail, você vai receber um link em alguns minutos. O link vale por 1 hora e só o mais recente funciona. Confira também a caixa de spam.
         </p>
-        <button type="button" onClick={() => setSent(false)} className="w-full text-center text-sm font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
+        <button type="button" onClick={() => setSent(false)} className="w-full text-center text-sm font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
           Não chegou? Pedir outro link
         </button>
       </div>
@@ -160,7 +163,7 @@ export function GuardianDecisionForm({ token }: { token: string }) {
               Defina as permissões da conta, revogue acessos de profissionais, veja o tempo de uso por dia e, se precisar, peça a exclusão da conta. Conversas, diário, refeições, treinos e sono
               continuam privados do adolescente.
             </p>
-            <a href={panelUrl} className="mt-3 inline-flex h-11 items-center rounded-2xl bg-accent px-4 text-sm font-semibold text-white hover:brightness-110">
+            <a href={panelUrl} className={buttonClasses("primary", "md", "mt-3")}>
               Criar meu acesso ao painel
             </a>
           </div>
@@ -206,7 +209,7 @@ export function GuardianDecisionForm({ token }: { token: string }) {
   );
 }
 
-const linkClass = "font-semibold text-accent-bright underline-offset-2 hover:underline";
+const linkClass = "font-semibold text-go underline-offset-2 hover:underline";
 
 /** Campos de idade + aceites (cadastro com senha e pelo Google). */
 function AgeAndConsents({ emailMode }: { emailMode: boolean }) {
@@ -214,30 +217,11 @@ function AgeAndConsents({ emailMode }: { emailMode: boolean }) {
   const [birthDate, setBirthDate] = useState("");
   const age = today ? ageOn(birthDate, today) : null;
   const minor = age !== null && age >= MIN_AGE && age < ADULT_AGE;
-  const tooYoung = age !== null && age < MIN_AGE;
   return (
     <>
-      <Field
-        label="Data de nascimento"
-        htmlFor="birthDate"
-        hint={tooYoung ? `O PROJECT 2027 é para pessoas a partir de ${MIN_AGE} anos.` : "Usada para adaptar as recomendações à sua idade."}
-      >
-        <Input
-          id="birthDate"
-          name="birthDate"
-          type="date"
-          required
-          min="1900-01-01"
-          max={today || undefined}
-          autoComplete="bday"
-          value={birthDate}
-          onChange={(e) => setBirthDate(e.target.value)}
-        />
-      </Field>
+      <BirthDateField hint="Usada para adaptar as recomendações à sua idade." minAge={MIN_AGE} tooYoung={`O PROJECT 2027 é para pessoas a partir de ${MIN_AGE} anos.`} onChange={setBirthDate} />
       {minor && emailMode && (
-        <Field label="E-mail do seu pai, mãe ou responsável" htmlFor="guardianEmail" hint="Enviamos um link para a pessoa responsável confirmar a autorização.">
-          <Input id="guardianEmail" name="guardianEmail" type="email" inputMode="email" autoComplete="off" required />
-        </Field>
+        <GuardianEmailField label="E-mail do seu pai, mãe ou responsável" hint="Enviamos um link para a pessoa responsável confirmar a autorização." />
       )}
       <div className="space-y-1 rounded-2xl border border-line bg-surface px-4 py-3">
         <Checkbox

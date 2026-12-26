@@ -1,7 +1,7 @@
 /**
- * Gamificação do PROJECT 2027, calculada só a partir dos registros da pessoa (nada é guardado à
- * parte). Princípios:
- * - Constância acima de volume: o XP conta DIAS (dois treinos no mesmo dia valem como um).
+ * Gamificação do PROJECT 2027: níveis, conquistas, missões e desafios, a partir dos registros da
+ * pessoa. O nível vem dos pontos (regras em lib/points/engine). Princípios:
+ * - Constância acima de volume: contam DIAS (dois treinos no mesmo dia valem como um).
  * - Descanso conta: dia de descanso planejado vale tanto quanto uma sessão de mobilidade.
  * - Nada de peso, restrição alimentar, calorias ou treinar todos os dias: nenhuma conquista,
  *   missão ou desafio premia isso.
@@ -42,6 +42,10 @@ export type Totals = {
   validReferrals: number;
 };
 
+/**
+ * Pesos da contagem anterior aos pontos. Só servem para dar o ponto de partida de cada conta (lib/data/points):
+ * o que a pessoa já tinha somado continua valendo.
+ */
 export const XP_WEIGHTS: Record<keyof Totals, number> = {
   workoutDays: 50,
   mobilityDays: 20,
@@ -60,7 +64,7 @@ export function xpFrom(totals: Totals): number {
   return (Object.keys(XP_WEIGHTS) as Array<keyof Totals>).reduce((sum, k) => sum + Math.max(0, totals[k]) * XP_WEIGHTS[k], 0);
 }
 
-/** XP necessário para chegar ao nível n (n ≥ 1): 0, 100, 300, 600, 1000, 1500… */
+/** Pontos para chegar ao nível n (n ≥ 1): 0, 100, 300, 600, 1000, 1500… */
 export function levelThreshold(n: number): number {
   return 50 * n * (n - 1);
 }
@@ -74,14 +78,14 @@ const LEVEL_TITLES: Array<[number, string]> = [
   [1, "Primeiros passos"],
 ];
 
-export type Level = { level: number; title: string; xp: number; floor: number; next: number; progress: number };
+export type Level = { level: number; title: string; points: number; floor: number; next: number; progress: number };
 
-export function levelFor(xp: number): Level {
+export function levelFor(points: number): Level {
   let level = 1;
-  while (levelThreshold(level + 1) <= xp) level++;
+  while (levelThreshold(level + 1) <= points) level++;
   const floor = levelThreshold(level);
   const next = levelThreshold(level + 1);
-  return { level, title: LEVEL_TITLES.find(([min]) => level >= min)![1], xp, floor, next, progress: (xp - floor) / (next - floor) };
+  return { level, title: LEVEL_TITLES.find(([min]) => level >= min)![1], points, floor, next, progress: (points - floor) / (next - floor) };
 }
 
 /** Dia ativo: qualquer cuidado registrado — treino, mobilidade, descanso planejado, água, hábito, check-in ou sono. */

@@ -4,16 +4,17 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { and, desc, eq, isNull, ne, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loginAction } from "@/app/(auth)/actions";
-import { checkDatabaseCopyAction, checkKeyCopyAction, createKeyCopyAction } from "@/app/admin/copias-actions";
+import { checkDatabaseCopyAction, checkKeyCopyAction, createKeyCopyAction, databaseCopyArrivedAction } from "@/app/admin/copias-actions";
 import { POST as downloadCopy } from "@/app/api/admin/copia-do-banco/route";
 import { GET as exportData } from "@/app/api/export/route";
 import { copiesStatus } from "@/lib/admin/backups";
 import { checkIncidents } from "@/lib/admin/incidents";
 import { NOT_COPIED, openDatabaseCopy, readCopyHeader, tableColumns } from "@/lib/backup/db-file";
+import { keyFilePage, parseKeyFile, sealKeys } from "@/lib/backup/keys-file";
 import { currentKeyId, dataKeyProblem, sealFor } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
 import * as t from "@/lib/db/schema";
@@ -144,57 +145,94 @@ describe("cópia cifrada das chaves pelo painel", () => {
   afterAll(() => restoreEnv(Object.keys(EMAIL)));
 
   let html = "";
-  const asFile = (text: string) => new File([text], "chaves.html", { type: "text/html" });
-  const check = (text: string, passphrase = PASS) => {
+  const asFile = (content: BlobPart) => new File([content], "chaves.html", { type: "text/html" });
+  const check = (content: BlobPart, passphrase = PASS) => {
     const fd = form({ passphrase });
-    fd.append("file", asFile(text));
+    fd.append("file", asFile(content));
     return checkKeyCopyAction(fd);
   };
+  const events = (...actions: string[]) => db.select().from(t.adminAuditLog).where(and(eq(t.adminAuditLog.adminId, admin.id), inArray(t.adminAuditLog.action, actions))).orderBy(t.adminAuditLog.id);
 
   it("exige verificação recente, senha forte repetida e o token do servidor", async () => {
+    const calls = [() => createKeyCopyAction(form({ passphrase: PASS, token: TOKEN })), () => check("<html></html>"), () => databaseCopyArrivedAction("0".repeat(64)), () => checkDatabaseCopyAction("0".repeat(64))];
+    const verifiedAt = (mfaVerifiedAt: Date | null) => db.update(t.sessions).set({ mfaVerifiedAt }).where(eq(t.sessions.userId, admin.id));
     actAs(ana);
-    await expect(createKeyCopyAction(form({ passphrase: PASS, confirm: PASS, token: TOKEN }))).rejects.toThrow();
+    for (const call of calls) await expect(call()).rejects.toMatchObject({ digest: expect.stringContaining("404") });
     actAs(admin);
-    await db.update(t.sessions).set({ mfaVerifiedAt: new Date(Date.now() - 11 * 60_000) }).where(eq(t.sessions.userId, admin.id));
-    await expectRedirect(createKeyCopyAction(form({ passphrase: PASS, confirm: PASS, token: TOKEN })), /^\/admin\/verificar\?confirmar=1/);
+    // Sessão sem verificação: vai para a tela de verificação.
+    await verifiedAt(null);
+    for (const call of calls) await expect(call()).rejects.toMatchObject({ digest: expect.stringContaining("/admin/verificar") });
+    // Verificada há mais de 10 minutos: nada é feito, e a tela pede a confirmação ali mesmo.
+    await verifiedAt(new Date(Date.now() - 11 * 60_000));
+    for (const call of calls.slice(0, 2)) expect(await call()).toMatchObject({ ok: false, reason: "identidade" });
+    expect(await events("recusou_copia_das_chaves", "recusou_conferencia_das_chaves", "recusou_conferencia_do_banco", "criou_copia_das_chaves")).toEqual([]);
     await db.update(t.sessions).set({ mfaVerifiedAt: new Date() }).where(eq(t.sessions.userId, admin.id));
-    expect(await createKeyCopyAction(form({ passphrase: "curta", confirm: "curta", token: TOKEN }))).toMatchObject({ ok: false, error: expect.stringMatching(/16 caracteres/) });
-    expect(await createKeyCopyAction(form({ passphrase: PASS, confirm: `${PASS}x`, token: TOKEN }))).toMatchObject({ ok: false, error: expect.stringMatching(/não são iguais/) });
-    expect(await createKeyCopyAction(form({ passphrase: TOKEN, confirm: TOKEN, token: TOKEN }))).toMatchObject({ ok: false, error: expect.stringMatching(/diferente do token/) });
-    expect(await createKeyCopyAction(form({ passphrase: PASS, confirm: PASS, token: "errado" }))).toMatchObject({ ok: false, error: "Token incorreto." });
-    const refused = await db.select().from(t.adminAuditLog).where(and(eq(t.adminAuditLog.adminId, admin.id), eq(t.adminAuditLog.action, "recusou_copia_das_chaves")));
-    expect(refused).toHaveLength(1);
+    expect(await createKeyCopyAction(form({ passphrase: "curta", token: TOKEN }))).toMatchObject({ ok: false, error: expect.stringMatching(/16 caracteres/) });
+    expect(await createKeyCopyAction(form({ passphrase: TOKEN, token: TOKEN }))).toMatchObject({ ok: false, error: expect.stringMatching(/colou o token do servidor no campo da senha/) });
+    // Com o token errado, a resposta não diz se a senha digitada era o token (isso ajudaria a adivinhá-lo).
+    const wrong = await createKeyCopyAction(form({ passphrase: PASS, token: "errado" }));
+    expect(wrong).toMatchObject({ ok: false, error: expect.stringMatching(/^Token do servidor incorreto\./) });
+    expect(await createKeyCopyAction(form({ passphrase: TOKEN, token: "errado" }))).toEqual(wrong);
+    expect((await events("recusou_copia_das_chaves")).map((e) => e.details.motivo)).toEqual(["token", "token"]);
+    expect((await copiesStatus()).keysCreateRefused).toMatchObject({ reason: "token" });
   });
 
   it("entrega só o arquivo cifrado, registra na auditoria e avisa por e-mail", async () => {
     actAs(admin);
     expect((await copiesStatus()).keys).toBe("nenhuma");
     expect(await pendingReminder()).toMatch(/Falta uma cópia conferida das chaves do servidor\. Ainda não há cópia do banco/);
-    const result = await createKeyCopyAction(form({ passphrase: PASS, confirm: PASS, token: TOKEN }));
-    expect(result).toMatchObject({ ok: true, data: { fileName: expect.stringMatching(/^project-2027-chaves-\d{4}-\d{2}-\d{2}\.html$/) } });
+    const result = await createKeyCopyAction(form({ passphrase: PASS, token: TOKEN }));
+    // Com a hora no nome, duas cópias do mesmo dia não se confundem.
+    expect(result).toMatchObject({ ok: true, data: { fileName: expect.stringMatching(/^project-2027-chaves-\d{4}-\d{2}-\d{2}-\d{2}h\d{2}\.html$/) } });
     html = (result as { data: { html: string } }).data.html;
     for (const secret of [process.env.APP_SECRET!, process.env.DATA_ENCRYPTION_KEY!, "chave-privada-de-teste", TOKEN, PASS]) expect(html).not.toContain(secret);
     const [audit] = await db.select().from(t.adminAuditLog).where(eq(t.adminAuditLog.action, "criou_copia_das_chaves")).orderBy(desc(t.adminAuditLog.id)).limit(1);
-    expect(audit!.details).toMatchObject({ chaves: ["DATA_ENCRYPTION_KEY", "APP_SECRET", "VAPID_PRIVATE_KEY"] });
+    expect(audit!.details).toMatchObject({ chaves: ["DATA_ENCRYPTION_KEY", "APP_SECRET", "VAPID_PRIVATE_KEY"], criadaEm: parseKeyFile(html)!.criadoEm });
     for (const secret of [process.env.APP_SECRET!, process.env.DATA_ENCRYPTION_KEY!, PASS]) expect(JSON.stringify(audit)).not.toContain(secret);
     await settled();
     const [mail] = await db.select().from(t.emailLog).where(and(eq(t.emailLog.kind, "seguranca"), eq(t.emailLog.testTo, admin.email))).orderBy(desc(t.emailLog.id)).limit(1);
     expect(mail?.testBody).toMatch(/criou uma cópia cifrada das chaves do servidor/);
-    expect((await copiesStatus()).keys).toBe("nao_conferida");
+    // Criar o arquivo encerra o aviso da tentativa anterior, mas ainda falta conferir.
+    expect(await copiesStatus()).toMatchObject({ keys: "nao_conferida", keysCreatedCurrent: true, keysCreateRefused: null });
+  });
+
+  it("cada conferência recusada fica registrada com o motivo, e a tela consegue mostrar", async () => {
+    actAs(admin);
+    const reason = async () => (await copiesStatus()).keysCheckRefused?.reason;
+    expect(await reason()).toBeUndefined();
+    expect(await check(html, `${PASS}x`)).toMatchObject({ ok: false, error: expect.stringMatching(/^A senha não abriu o arquivo criado em \d{2}\/\d{2}\/\d{4}, \d{2}:\d{2}\. Cada arquivo tem a própria senha/) });
+    expect(await reason()).toBe("senha");
+    expect(await check(html, TOKEN)).toMatchObject({ ok: false, error: expect.stringMatching(/^Você colou o token do servidor/) });
+    expect(await reason()).toBe("token_como_senha");
+    expect(await check("<html>outra coisa</html>")).toMatchObject({ ok: false, error: expect.stringMatching(/não é uma cópia/) });
+    expect(await check("x".repeat(300_000))).toMatchObject({ ok: false, error: expect.stringMatching(/não é uma cópia/) });
+    expect(await reason()).toBe("arquivo");
+    const database = Buffer.from(await (await call()).arrayBuffer());
+    expect(await check(new Uint8Array(database))).toMatchObject({ ok: false, error: expect.stringMatching(/^Este é o arquivo do banco/) });
+    expect(await reason()).toBe("arquivo_trocado");
+    // Arquivo de outro painel (a prévia, por exemplo), com a senha errada e com a certa.
+    const other = keyFilePage(await sealKeys({ APP_SECRET: "segredo-de-outro-lugar" }, PASS, new Date("2026-01-02T03:04:05Z"), 100_000));
+    expect(await check(other, `${PASS}x`)).toMatchObject({ ok: false, error: expect.stringMatching(/não foi criado neste painel: pode ser um arquivo da prévia/) });
+    expect(await check(other)).toMatchObject({ ok: true, data: { complete: false, madeHere: false } });
+    expect(await reason()).toBe("chaves_diferentes");
+    const logged = await events("recusou_conferencia_das_chaves");
+    expect(logged.map((e) => e.details.motivo)).toEqual(["senha", "token_como_senha", "arquivo", "arquivo", "arquivo_trocado", "senha", "chaves_diferentes"]);
+    for (const typed of [PASS, TOKEN]) expect(JSON.stringify(logged)).not.toContain(typed);
+    // Nenhuma recusa libera a proteção dos textos nem conta como conferência.
+    expect(await copiesStatus()).toMatchObject({ keys: "nao_conferida", dataKeyVerified: false });
+    expect(dataKeyProblem(await db.select().from(t.dataKeys))).toMatch(/ainda não tem cópia conferida/);
+    await db.delete(t.adminAuditLog).where(and(eq(t.adminAuditLog.adminId, admin.id), eq(t.adminAuditLog.action, "criou_copia_do_banco")));
   });
 
   it("conferir a cópia não mostra valores e libera a proteção dos textos", async () => {
     actAs(admin);
     await db.delete(t.dataKeys);
     expect(dataKeyProblem(await db.select().from(t.dataKeys))).toMatch(/ainda não tem cópia conferida/);
-    expect(await check(html, `${PASS}x`)).toMatchObject({ ok: false, error: "Senha incorreta ou arquivo alterado." });
-    expect(await check("<html>outra coisa</html>")).toMatchObject({ ok: false, error: expect.stringMatching(/não é uma cópia/) });
-    expect(dataKeyProblem(await db.select().from(t.dataKeys))).toMatch(/ainda não tem cópia conferida/);
     const ok = await check(html);
     expect(ok).toMatchObject({ ok: true, data: { complete: true, items: [{ name: "DATA_ENCRYPTION_KEY", state: "igual" }, { name: "APP_SECRET", state: "igual" }, { name: "VAPID_PRIVATE_KEY", state: "igual" }] } });
     expect(JSON.stringify(ok)).not.toContain(process.env.APP_SECRET!);
     expect(dataKeyProblem(await db.select().from(t.dataKeys))).toBeNull();
-    expect(await copiesStatus()).toMatchObject({ keys: "conferida", dataKeyVerified: true });
+    expect(await copiesStatus()).toMatchObject({ keys: "conferida", dataKeyVerified: true, keysCheckRefused: null });
   });
 
   it("chave trocada depois: a cópia antiga deixa de valer e o painel avisa", async () => {
@@ -219,7 +257,7 @@ describe("cópia cifrada das chaves pelo painel", () => {
       // Etapa 1 e 2: disponível como adicional, com cópia criada e conferida.
       Object.assign(process.env, { DATA_ENCRYPTION_KEY: old, DATA_ENCRYPTION_KEYS_OLD: next });
       expect(await problem()).toBeNull();
-      const copy = await createKeyCopyAction(form({ passphrase: PASS, confirm: PASS, token: TOKEN }));
+      const copy = await createKeyCopyAction(form({ passphrase: PASS, token: TOKEN }));
       expect(await check((copy as { data: { html: string } }).data.html)).toMatchObject({ ok: true, data: { complete: true } });
       // Etapa 3: as duas trocam de lugar e a publicação é aceita.
       Object.assign(process.env, { DATA_ENCRYPTION_KEY: next, DATA_ENCRYPTION_KEYS_OLD: old });
@@ -235,6 +273,16 @@ describe("cópia cifrada das chaves pelo painel", () => {
       await db.delete(t.dataKeys).where(ne(t.dataKeys.kid, kid));
     }
     expect(await check(html)).toMatchObject({ ok: true, data: { complete: true } });
+  });
+
+  it("reconhece os arquivos criados antes desta versão, cujo registro não guardava o horário", async () => {
+    actAs(admin);
+    await db.update(t.adminAuditLog).set({ details: sql`${t.adminAuditLog.details} - 'criadaEm'` }).where(eq(t.adminAuditLog.action, "criou_copia_das_chaves"));
+    expect(await check(html)).toMatchObject({ ok: true, data: { complete: true, madeHere: true } });
+    // E as recusas antigas, sem motivo guardado, eram sempre do token.
+    await db.insert(t.adminAuditLog).values({ adminId: admin.id, adminEmail: admin.email, action: "recusou_copia_das_chaves", details: {}, createdAt: new Date(Date.now() + 1_000) });
+    expect((await copiesStatus()).keysCreateRefused).toMatchObject({ reason: "token" });
+    await db.delete(t.adminAuditLog).where(and(eq(t.adminAuditLog.adminId, admin.id), eq(t.adminAuditLog.action, "recusou_copia_das_chaves")));
   });
 
   it("o comando de terminal abre a mesma cópia", () => {
@@ -263,7 +311,7 @@ describe("perda total e recuperação em outro banco", () => {
     for (const personal of [ana.email, ana.id, admin.email, "Joelho", "Supino"]) expect(text).not.toContain(personal);
     // O cabeçalho aberto só tem nomes de tabelas e colunas.
     expect(Object.keys(readCopyHeader(bytes).header).sort()).toEqual(["app", "colunas", "criadoEm", "iv", "kid", "migracoes", "sal"]);
-    expect(await copiesStatus()).toMatchObject({ databaseAgeDays: 0 });
+    expect(await copiesStatus()).toMatchObject({ database: "nao_conferida", databaseAgeDays: 0 });
   });
 
   it("leva todas as tabelas, menos as descartáveis declaradas", async () => {
@@ -277,9 +325,15 @@ describe("perda total e recuperação em outro banco", () => {
   it("o resumo do arquivo confirma que ele chegou inteiro", async () => {
     actAs(admin);
     const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
-    expect(await checkDatabaseCopyAction(sha(bytes))).toMatchObject({ ok: true, message: expect.stringMatching(/^Arquivo íntegro: cópia de .* registros\.$/) });
-    expect(await checkDatabaseCopyAction(sha(bytes.subarray(0, -1)))).toMatchObject({ ok: false });
+    // Chegar inteiro ao aparelho ainda não é conferir o arquivo guardado.
+    expect(await databaseCopyArrivedAction(sha(bytes))).toMatchObject({ ok: true });
+    expect(await databaseCopyArrivedAction(sha(bytes.subarray(0, -1)))).toMatchObject({ ok: false, error: expect.stringMatching(/não chegou inteiro/) });
+    expect((await copiesStatus()).database).toBe("nao_conferida");
+    expect(await checkDatabaseCopyAction(sha(bytes.subarray(0, -1)))).toMatchObject({ ok: false, error: expect.stringMatching(/não é igual a nenhuma cópia/) });
     expect(await checkDatabaseCopyAction("' or 1=1 --")).toMatchObject({ ok: false });
+    expect(await copiesStatus()).toMatchObject({ database: "nao_conferida", databaseCheckRefused: { reason: "arquivo" } });
+    expect(await checkDatabaseCopyAction(sha(bytes))).toMatchObject({ ok: true, data: { createdAt: expect.any(String), rows: openDatabaseCopy(bytes).summary.linhas } });
+    expect(await copiesStatus()).toMatchObject({ database: "conferida", databaseCheckRefused: null });
     actAs(ana);
     await expect(checkDatabaseCopyAction(sha(bytes))).rejects.toThrow();
   });

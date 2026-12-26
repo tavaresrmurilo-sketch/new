@@ -64,7 +64,7 @@ export function WaterSettingsForm({ goal, containers, range }: { goal: number; c
               setRows((prev) => [...prev, { id: nextId, label: "", ml: "" }]);
               setNextId((n) => n + 1);
             }}
-            className="mt-1 inline-flex min-h-10 items-center gap-1.5 text-[13px] font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright"
+            className="mt-1 inline-flex min-h-10 items-center gap-1.5 text-[13px] font-bold text-go underline-offset-4 hover:underline"
           >
             <Plus className="size-3.5" /> Adicionar recipiente
           </button>

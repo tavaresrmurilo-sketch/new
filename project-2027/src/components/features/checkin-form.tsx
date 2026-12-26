@@ -24,7 +24,7 @@ export function CheckinForm({ defaults }: { defaults?: CheckinDefaults | null })
         <ScalePicker name="stress" defaultValue={defaults?.stress} labels={["Tranquilo", "Muito estressado"]} />
       </Field>
       <label className="flex cursor-pointer items-center gap-3 rounded-2xl border border-line bg-surface-2 p-4">
-        <input type="checkbox" name="pain" checked={pain} onChange={(e) => setPain(e.target.checked)} className="size-5 accent-[var(--color-danger)]" />
+        <input type="checkbox" name="pain" checked={pain} onChange={(e) => setPain(e.target.checked)} className="tick checked:border-danger checked:bg-danger" />
         <span className="text-[15px] font-medium text-fg">Estou com alguma dor (não é só cansaço muscular)</span>
       </label>
       {pain && (

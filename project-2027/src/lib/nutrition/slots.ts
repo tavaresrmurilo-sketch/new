@@ -1,3 +1,4 @@
+import { minutesToTime } from "@/lib/dates";
 import type { MealSlot, MealTimes } from "@/lib/db/schema";
 
 export const MEAL_SLOTS: MealSlot[] = [
@@ -40,6 +41,37 @@ export function isMealSlot(value: string): value is MealSlot {
 export function timeToMinutes(time: string): number {
   const [h, m] = time.split(":").map(Number);
   return (h || 0) * 60 + (m || 0);
+}
+
+type WorkoutTime = { gymTime: string; gymDurationMin: number };
+
+/** Pré-treino 1 h antes e pós-treino 30 min depois do fim, sem virar o dia. */
+function aroundWorkout({ gymTime, gymDurationMin }: WorkoutTime): { pre_treino: string; pos_treino: string } {
+  const start = timeToMinutes(gymTime);
+  return { pre_treino: minutesToTime(Math.max(0, start - 60)), pos_treino: minutesToTime(Math.min(23 * 60 + 45, start + gymDurationMin + 30)) };
+}
+
+/**
+ * O treino mudou de horário: o pré e o pós-treino vão junto, para a agenda e os lembretes não pedirem
+ * o pós-treino antes do treino. Um horário que a pessoa escolheu fica como está.
+ */
+export function followWorkout(mealTimes: MealTimes, from: WorkoutTime, to: WorkoutTime): MealTimes {
+  const before = aroundWorkout(from);
+  const after = aroundWorkout(to);
+  const next = { ...mealTimes };
+  for (const slot of ["pre_treino", "pos_treino"] as const) {
+    const current = mealTimes[slot] ?? DEFAULT_MEAL_TIMES[slot];
+    if (current.time === before[slot] || current.time === DEFAULT_MEAL_TIMES[slot].time) next[slot] = { ...current, time: after[slot] };
+  }
+  return next;
+}
+
+/** Rotina salva num formulário com tudo à vista: só acompanha se o treino mudou e no que a pessoa não mexeu. */
+export function followWorkoutInForm(sent: MealTimes, saved: WorkoutTime & { mealTimes: MealTimes }, to: WorkoutTime): MealTimes {
+  if (to.gymTime === saved.gymTime && to.gymDurationMin === saved.gymDurationMin) return sent;
+  const followed = followWorkout(sent, saved, to);
+  const pick = (slot: "pre_treino" | "pos_treino") => (sent[slot].time === saved.mealTimes[slot]?.time ? followed[slot] : sent[slot]);
+  return { ...sent, pre_treino: pick("pre_treino"), pos_treino: pick("pos_treino") };
 }
 
 export type SlotSchedule = { slot: MealSlot; time: string; minutes: number };

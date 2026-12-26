@@ -9,26 +9,24 @@ export function SkeletonPage({ children, label = "Carregando" }: { children: Rea
   );
 }
 
-export function SkeletonHeader({ withNav = false }: { withNav?: boolean }) {
+/** O alto de uma tela (ui/page-header.tsx), com as mesmas medidas, enquanto o título não chega. */
+export function SkeletonHeader() {
   return (
-    <div className="mb-6">
-      <div className="skeleton mb-3 h-3 w-24" />
-      <div className="skeleton mb-3 h-10 w-56" />
-      <div className="skeleton h-4 w-full max-w-md" />
-      {withNav && (
-        <div className="mt-5 flex gap-2 overflow-hidden">
-          {Array.from({ length: 5 }, (_, i) => (
-            <div key={i} className="skeleton h-11 w-24 shrink-0 rounded-2xl" />
-          ))}
-        </div>
-      )}
+    <div className="mb-5 px-1">
+      <div className="mb-0.5 flex h-5.5 items-center">
+        <div className="skeleton h-3 w-24" />
+      </div>
+      <div className="skeleton h-8 w-52" />
+      <div className="mt-1.5 flex h-6 items-center">
+        <div className="skeleton h-4 w-full max-w-md" />
+      </div>
     </div>
   );
 }
 
 export function SkeletonCard({ className, lines = 3 }: { className?: string; lines?: number }) {
   return (
-    <div className={cn("rounded-card border border-line bg-surface p-5", className)}>
+    <div className={cn("rounded-card border border-card-line bg-surface p-4", className)}>
       <div className="skeleton mb-2 h-3 w-20" />
       <div className="skeleton mb-4 h-5 w-40" />
       {Array.from({ length: lines }, (_, i) => (

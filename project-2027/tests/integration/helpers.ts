@@ -222,7 +222,7 @@ export function onboardingForm(overrides: SignupInput = {}): FormData {
 export async function createUser(options: { signup?: SignupInput; onboarding?: SignupInput } = {}): Promise<TestUser> {
   const user = await register(options.signup);
   actAs(user);
-  await expectRedirect(completeOnboarding(onboardingForm(options.onboarding)), "/hoje");
+  await expectRedirect(completeOnboarding(onboardingForm(options.onboarding)), "/hoje?personalizado=1");
   return user;
 }
 

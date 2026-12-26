@@ -75,8 +75,8 @@ export function ShoppingList({ items }: { items: ShoppingItemView[] }) {
         aria-label={item.checked ? `Desmarcar ${item.name}` : `Marcar ${item.name} como comprado`}
         className={cn(
           // A área de toque vai além da caixinha (44 px), sem mudar o visual.
-          "relative flex size-7 shrink-0 items-center justify-center rounded-lg border transition-colors before:absolute before:-inset-2 before:content-[''] active:scale-90",
-          item.checked ? "border-accent bg-accent text-white" : "border-line-strong bg-surface-2 text-transparent hover:text-dim",
+          "relative flex size-7 shrink-0 items-center justify-center rounded-lg border-2 transition-colors before:absolute before:-inset-2 before:content-[''] active:scale-90",
+          item.checked ? "border-go-fill bg-go-fill text-white" : "border-line-strong bg-surface text-transparent hover:border-leaf hover:text-leaf",
         )}
       >
         <Check className="size-4" strokeWidth={3} />
@@ -86,7 +86,7 @@ export function ShoppingList({ items }: { items: ShoppingItemView[] }) {
           {item.name}
           {item.quantity && <span className="ml-1.5 text-sm text-muted">{item.quantity}</span>}
         </span>
-        {item.sourceLabel && !item.checked && <span className="block truncate text-[11px] text-dim">para {item.sourceLabel}</span>}
+        {item.sourceLabel && !item.checked && <span className="block truncate text-xs text-dim">para {item.sourceLabel}</span>}
       </button>
       <button type="button" onClick={() => remove(item)} className={buttonClasses("ghost", "icon-sm")} aria-label={`Remover ${item.name}`}>
         <X className="size-4" />
@@ -113,14 +113,14 @@ export function ShoppingList({ items }: { items: ShoppingItemView[] }) {
         </div>
       )}
       {groups.map((g) => (
-        <section key={g.cat} className="mb-4 rounded-card border border-line bg-surface px-4 py-2">
-          <h2 className="pt-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-dim">{PANTRY_CATEGORY_LABEL[g.cat]}</h2>
+        <section key={g.cat} className="mb-4 rounded-card border border-card-line bg-surface px-4 py-2">
+          <h2 className="pt-2 text-xs font-semibold text-dim">{PANTRY_CATEGORY_LABEL[g.cat]}</h2>
           <ul className="divide-y divide-line">{g.list.map(row)}</ul>
         </section>
       ))}
       {done.length > 0 && (
-        <section className="rounded-card border border-line bg-surface/50 px-4 py-2">
-          <h2 className="pt-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-dim">No carrinho · {done.length}</h2>
+        <section className="rounded-card border border-card-line bg-surface/50 px-4 py-2">
+          <h2 className="pt-2 text-xs font-semibold text-dim">No carrinho · {done.length}</h2>
           <ul className="divide-y divide-line">{done.map(row)}</ul>
         </section>
       )}

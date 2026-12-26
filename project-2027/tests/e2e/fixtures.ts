@@ -15,6 +15,12 @@ async function streamed(page: Page): Promise<void> {
   await page.waitForFunction(() => !document.querySelector('div[hidden][id^="S:"]'), undefined, { timeout: 30_000 }).catch(() => {});
 }
 
+/** No celular, os Ajustes mostram um índice e uma seção por vez: as verificações de tela passam por todas. */
+export const SETTINGS_PATHS = [
+  "/ajustes",
+  ...["perfil", "aparencia", "objetivos", "rotina", "alimentacao", "marco", "notificacoes", "integracoes", "profissional", "assistente", "seguranca", "dados", "sobre"].map((id) => `/ajustes#${id}`),
+];
+
 export const test = base.extend<{ failOnPageError: void }>({
   page: async ({ page }, provide) => {
     const session = async () => (await page.context().cookies()).find((c) => c.name === "p27_session")?.value;
@@ -58,7 +64,8 @@ export async function serverAction(page: Page, trigger: () => Promise<unknown>):
   const pending = new Set<Request>();
   const problems: string[] = [];
   let started = 0;
-  const isAction = (req: Request) => req.method() === "POST" && Boolean(req.headers()["next-action"]);
+  // Ações do servidor e o salvamento das séries do treino, que tem um caminho próprio e leve.
+  const isAction = (req: Request) => req.method() === "POST" && (Boolean(req.headers()["next-action"]) || new URL(req.url()).pathname === "/api/treino/series");
   const onRequest = (req: Request) => {
     if (!isAction(req)) return;
     pending.add(req);

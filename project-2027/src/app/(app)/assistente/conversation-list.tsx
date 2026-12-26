@@ -1,7 +1,7 @@
 "use client";
 
 import { MessageSquare, Plus, Trash2 } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useSheet } from "@/components/ui/sheet";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { cn } from "@/lib/cn";
@@ -39,7 +39,7 @@ export function ConversationList({ items, activeId }: { items: ConversationItem[
               <MessageSquare className="mt-0.5 size-4 shrink-0 text-dim" />
               <span className="min-w-0">
                 <span className="block truncate text-[13.5px] font-medium">{c.title}</span>
-                <span className="block text-[11px] text-dim">{c.when}</span>
+                <span className="block text-xs text-dim">{c.when}</span>
               </span>
             </Link>
             <div className="absolute right-1.5 top-1/2 -translate-y-1/2 opacity-100 transition-opacity lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100">

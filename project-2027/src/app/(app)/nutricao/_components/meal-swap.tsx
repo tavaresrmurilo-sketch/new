@@ -1,6 +1,6 @@
 import { Clock, Shuffle } from "lucide-react";
-import Link from "next/link";
 import { ActionButton } from "@/components/ui/confirm-button";
+import Link from "@/components/ui/link";
 import { SheetButton } from "@/components/ui/sheet";
 import { COST_LABEL, recipeCostTier } from "@/lib/nutrition/cost";
 import type { RecipeEvaluation } from "@/lib/nutrition/engine";
@@ -58,7 +58,7 @@ export function MealSwap({ mealId, title, slot, options }: { mealId: string; tit
             <Shuffle className="size-3.5" /> Outra opção
           </ActionButton>
         )}
-        <Link href={`/nutricao/receitas?refeicao=${slot}`} className="text-sm font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2">
+        <Link href={`/nutricao/receitas?refeicao=${slot}`} className="text-sm font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
           Ver todas as receitas
         </Link>
       </div>

@@ -119,7 +119,7 @@ describe("notificações: silêncio, limite e adiar", () => {
 });
 
 describe("gamificação a partir dos registros", () => {
-  it("totais, XP, nível, sequência e missões — sem misturar contas", async () => {
+  it("totais, pontos, nível, sequência e missões — sem misturar contas", async () => {
     const d = today();
     const y = addDays(d, -1);
     await db.insert(t.workoutSessions).values([
@@ -140,7 +140,9 @@ describe("gamificação a partir dos registros", () => {
     expect(totals).toMatchObject({ workoutDays: 2, restDays: 1, waterDays: 1, checkins: 1, mobilityDays: 0 });
 
     const g = await getGamification(player.id, profile!, d, { min: 7, max: 9 });
-    expect(g.level.xp).toBe(2 * 50 + 20 + 10 + 5);
+    // Primeira conta dos pontos: o que a pessoa já tinha somado continua valendo, nem mais nem menos.
+    expect(g.level.points).toBe(2 * 50 + 20 + 10 + 5);
+    expect(g.points.total).toBe(g.level.points);
     expect(g.level.level).toBe(2);
     expect(g.streak).toBe(4); // -3 treino, -2 descanso, -1 treino, hoje água + check-in
     expect(g.missions).toHaveLength(3);

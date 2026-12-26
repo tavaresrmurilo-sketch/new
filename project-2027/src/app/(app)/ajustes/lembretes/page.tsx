@@ -1,11 +1,11 @@
-import { ArrowLeft, BellOff, BellRing, Check, Clock, MoonStar, SkipForward, Undo2 } from "lucide-react";
+import { BellOff, BellRing, Check, Clock, MoonStar, SkipForward, Undo2 } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { SectionTop } from "@/components/shell/section-top";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody } from "@/components/ui/card";
 import { ActionButton } from "@/components/ui/confirm-button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PageHeader } from "@/components/ui/page-header";
+import Link from "@/components/ui/link";
 import { SheetButton } from "@/components/ui/sheet";
 import { cn } from "@/lib/cn";
 import { getContext } from "@/lib/context";
@@ -33,17 +33,14 @@ export default async function TodayRemindersPage() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <Link href="/ajustes#notificacoes" className="-ml-2 mb-2 inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2 text-sm font-medium text-muted hover:text-fg">
-        <ArrowLeft className="size-4" /> Ajustes
-      </Link>
-      <PageHeader eyebrow="Notificações" title="Lembretes de hoje" subtitle="Ajuste só o dia de hoje: adie ou pule um lembrete. Os horários de sempre ficam em Ajustes › Notificações." />
+      <SectionTop path="/ajustes/lembretes" />
 
       {devices === 0 && (
-        <div className="mb-4 flex items-start gap-3 rounded-card border border-warn/30 bg-warn/10 p-4">
+        <div className="mb-4 flex items-start gap-3 rounded-card border border-warn-line bg-warn-soft p-4">
           <BellOff className="mt-0.5 size-5 shrink-0 text-warn" aria-hidden />
           <p className="text-sm text-fg">
             Nenhum aparelho com notificações ativas nesta conta: os lembretes abaixo não vão chegar.{" "}
-            <Link href="/ajustes#notificacoes" className="font-semibold text-accent-bright underline underline-offset-2">
+            <Link href="/ajustes#notificacoes" className="font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
               Ativar neste aparelho
             </Link>
           </p>
@@ -51,7 +48,7 @@ export default async function TodayRemindersPage() {
       )}
 
       <Card>
-        <CardBody className="pt-5">
+        <CardBody className="pt-4">
           {items.length === 0 ? (
             <EmptyState title="Nenhum lembrete para hoje" description="Ligue os tipos de lembrete que quiser em Ajustes › Notificações." />
           ) : (
@@ -69,7 +66,7 @@ export default async function TodayRemindersPage() {
                       <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-muted">{item.body}</p>
                       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                         <Badge tone={status.tone}>{item.status === "adiado" && item.snoozedTo ? `Adiado para ${item.snoozedTo}` : status.label}</Badge>
-                        {item.essential && <span className="text-[11px] text-dim">Compromisso: passa pelo horário silencioso</span>}
+                        {item.essential && <span className="text-xs text-dim">Compromisso: passa pelo horário silencioso</span>}
                       </div>
                     </div>
                     <div className="flex shrink-0 items-center gap-1">

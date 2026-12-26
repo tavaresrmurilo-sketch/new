@@ -1,26 +1,59 @@
-import { CheckCircle2, Footprints, Moon, Timer } from "lucide-react";
+import { CheckCircle2, ChevronRight, ClipboardList, FileUp, Footprints, Moon, Sparkles, Timer } from "lucide-react";
 import type { Metadata } from "next";
 import { StartWorkoutButton } from "@/components/features/start-workout";
+import { SectionTop } from "@/components/shell/section-top";
 import { Badge } from "@/components/ui/badge";
 import { LinkButton } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PageHeader } from "@/components/ui/page-header";
+import Link from "@/components/ui/link";
 import { cn } from "@/lib/cn";
 import { getContext } from "@/lib/context";
 import { getAgendaRange } from "@/lib/data/agenda";
 import { ActiveSessionNotice } from "@/components/features/active-session";
 import { getActiveSession, getPlansWithItems, getRecentSessions, getSessionDetail, type SetView } from "@/lib/data/training";
 import { addDays, formatDateShort, formatDuration, relativeDayLabel, startOfWeek, weekdayOf, weekdayShort } from "@/lib/dates";
+import { plural } from "@/lib/plural";
 import { describeScheme, schemeOf } from "@/lib/training/set-scheme";
-import { formatSeconds, isTimedExercise, isTimedSet } from "@/lib/training/completion";
-import { TreinoNav } from "./_components/treino-nav";
+import { isTimedExercise, isTimedSet } from "@/lib/training/completion";
+import { setsText } from "@/lib/training/live";
 import { planColor } from "./_components/plan-color";
 import { TodayChecklist, type ChecklistRow } from "./_components/today-checklist";
 
 export const metadata: Metadata = { title: "Treino" };
 
-const kg = (n: number) => `${n.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} kg`;
+const WAYS_TO_START = [
+  { href: "/treino/importar", icon: FileUp, title: "Importar a minha ficha", text: "PDF, foto, captura de tela ou texto. Você confere tudo antes de salvar." },
+  { href: "/treino/fichas", icon: ClipboardList, title: "Cadastrar à mão", text: "Exercícios, séries, repetições, cargas e descanso." },
+  { href: "/treino/fichas#prontos", icon: Sparkles, title: "Usar um treino pronto", text: "Para academia, casa ou ar livre, no seu nível." },
+];
+
+/** Quem ainda não tem ficha: os três caminhos para ter uma, no lugar de uma semana vazia. */
+function StartHere() {
+  return (
+    <Card className="mb-4 border-accent-line">
+      <CardHeader label="Comece por aqui" title="Qual treino você vai seguir?" />
+      <CardBody className="pt-1">
+        <ul className="divide-y divide-line">
+          {WAYS_TO_START.map(({ href, icon: Icon, title, text }) => (
+            <li key={href}>
+              <Link href={href} className="group flex min-h-16 items-center gap-3 py-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-tile text-accent">
+                  <Icon className="size-[18px]" aria-hidden />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-semibold text-fg group-hover:text-accent-bright">{title}</span>
+                  <span className="mt-0.5 block text-xs leading-relaxed text-muted">{text}</span>
+                </span>
+                <ChevronRight className="size-4 shrink-0 text-dim" aria-hidden />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </CardBody>
+    </Card>
+  );
+}
 
 /** Linhas da ficha do dia a partir do treino aberto: planejado (da ficha) e o que já foi feito. */
 function rowsFromSession(sets: SetView[]): ChecklistRow[] {
@@ -33,16 +66,14 @@ function rowsFromSession(sets: SetView[]): ChecklistRow[] {
       const timed = isTimedExercise(first.exercise.measure, first.targetReps);
       const scheme = describeScheme(list.map((s) => ({ reps: s.targetReps ?? "", loadKg: timed ? null : s.targetLoadKg })));
       const done = list.filter((s) => s.completed);
-      const realized = done
-        .map((s) => (timed || isTimedSet(s.exercise.measure, s) ? (s.durationSec ? formatSeconds(s.durationSec) : "feita") : `${s.loadKg ? `${kg(s.loadKg)} × ` : ""}${s.reps ?? "feita"}`))
-        .join(", ");
+      const realized = setsText(done, timed || done.some((s) => isTimedSet(s.exercise.measure, s)));
       return {
         position,
         name: first.exercise.name,
-        planned: `${scheme}${first.restSeconds > 0 ? ` · descanso ${first.restSeconds} s` : ""}`,
+        planned: `${scheme}${first.restSeconds > 0 ? ` · descanso ${first.restSeconds}\u00a0s` : ""}`,
         totalSets: list.length,
         doneSets: done.length,
-        realized: done.length > 0 ? `${done.length} de ${list.length} séries · ${realized}` : null,
+        realized: done.length > 0 ? `${done.length} de ${list.length} ${list.length === 1 ? "série" : "séries"}${realized ? ` · ${realized}` : ""}` : null,
       };
     });
 }
@@ -66,18 +97,19 @@ export default async function TrainingPage() {
       ? plan.items.map((item, position) => ({
           position,
           name: item.exercise.name,
-          planned: `${describeScheme(schemeOf(item))}${item.restSeconds > 0 ? ` · descanso ${item.restSeconds} s` : ""}`,
+          planned: `${describeScheme(schemeOf(item))}${item.restSeconds > 0 ? ` · descanso ${item.restSeconds}\u00a0s` : ""}`,
           totalSets: schemeOf(item).length,
           doneSets: 0,
           realized: null,
         }))
       : [];
-  const checklistTitle = activeDetail?.planName ?? plan?.name ?? (day.gymDay ? "Treino livre" : day.restDay ? "Dia de descanso" : "Sem academia hoje");
+  const noPlans = plans.length === 0 && !activeDetail;
+  const noDays = profile.gymDays.length === 0;
+  const checklistTitle = activeDetail?.planName ?? plan?.name ?? (day.gymDay ? "Treino livre" : day.restDay ? "Dia de descanso" : "Sem treino hoje");
 
   return (
     <div>
-      <PageHeader eyebrow="Movimento" title="Treino" subtitle="Força, condicionamento e mobilidade no seu ritmo — na academia, em casa ou ao ar livre." />
-      <TreinoNav />
+      <SectionTop path="/treino" />
 
       {active && (
         <div className="mb-4">
@@ -85,10 +117,12 @@ export default async function TrainingPage() {
         </div>
       )}
 
+      {noPlans && <StartHere />}
+
       {/* Semana */}
       <Card className="mb-4">
-        <CardBody className="pt-5">
-          <p className="label-caps mb-3">Esta semana</p>
+        <CardBody className="pt-4">
+          <p className="group-title mb-3">Esta semana</p>
           <div className="grid grid-cols-7 gap-1.5">
             {[...range.entries()].map(([date, info]) => {
               const isToday = date === today;
@@ -100,7 +134,7 @@ export default async function TrainingPage() {
                     isToday ? "border-accent-line bg-accent-soft" : "border-line bg-surface-2/50",
                   )}
                 >
-                  <span className={cn("text-[11px] font-semibold uppercase", isToday ? "text-accent-bright" : "text-dim")}>{weekdayShort(weekdayOf(date))}</span>
+                  <span className={cn("text-xs font-semibold", isToday ? "text-accent-bright" : "text-dim")}>{weekdayShort(weekdayOf(date))}</span>
                   <span className="num text-lg font-bold leading-none text-fg">{formatDateShort(date).slice(0, 2)}</span>
                   <span className="flex h-5 items-center">
                     {info.sessionDone ? (
@@ -117,7 +151,7 @@ export default async function TrainingPage() {
               );
             })}
           </div>
-          <p className="mt-3 text-[11px] text-dim">Turquesa: treino previsto · verde: treino registrado · vermelho: previsto e não registrado.</p>
+          <p className="mt-3 text-xs text-dim">Azul: treino previsto · verde: treino registrado · vermelho: previsto e não registrado.</p>
         </CardBody>
       </Card>
 
@@ -129,17 +163,17 @@ export default async function TrainingPage() {
               <TodayChecklist planId={activeDetail.planId} sessionId={activeDetail.id} rows={rows} />
             ) : day.gymDay && plan && !day.sessionDone ? (
               <>
-                <p className="mb-3 text-sm text-muted">
-                  {plan.reminderTime ?? profile.gymTime} · {formatDuration(profile.gymDurationMin)} · {plan.items.length} exercícios. Toque no número para marcar o exercício como feito.
+                <p className="text-sm text-muted">
+                  {plan.reminderTime ?? profile.gymTime} · {formatDuration(profile.gymDurationMin)} · {plural(plan.items.length, "exercício", "exercícios")}{plan.focus ? ` · ${plan.focus}` : ""}
                 </p>
-                {plan.focus && <p className="-mt-2 mb-3 text-sm text-dim">{plan.focus}</p>}
-                <TodayChecklist planId={plan.id} sessionId={null} rows={rows} />
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <StartWorkoutButton planId={plan.id} label="Abrir treino com cronômetro" variant="secondary" size="lg" />
-                  <LinkButton href={`/treino/fichas/${plan.id}`} variant="ghost" size="lg">
-                    Editar ficha
+                <div className="mb-5 mt-3 flex flex-wrap gap-2">
+                  <StartWorkoutButton planId={plan.id} label="Começar treino" size="lg" className="flex-1" />
+                  <LinkButton href={`/treino/fichas/${plan.id}`} variant="secondary" size="lg">
+                    Ver ficha
                   </LinkButton>
                 </div>
+                <p className="mb-3 text-xs leading-relaxed text-dim">Já fez? Toque no número para marcar o exercício inteiro, com os valores da ficha.</p>
+                <TodayChecklist planId={plan.id} sessionId={null} rows={rows} />
               </>
             ) : day.gymDay && plan ? (
               <>
@@ -161,6 +195,11 @@ export default async function TrainingPage() {
                   </LinkButton>
                 </div>
               </>
+            ) : day.gymDay && noPlans ? (
+              <div>
+                <p className="text-sm leading-relaxed text-muted">Ainda sem ficha? Faça um treino livre e registre os exercícios na hora.</p>
+                <StartWorkoutButton label="Treino livre" variant="secondary" className="mt-3" />
+              </div>
             ) : day.gymDay ? (
               <EmptyState
                 compact
@@ -177,7 +216,16 @@ export default async function TrainingPage() {
                 }
               />
             ) : (
-              <p className="text-sm leading-relaxed text-muted">{day.restDay ? "Dia de descanso planejado." : "Hoje não é dia de treino na sua rotina."}</p>
+              <div>
+                <p className="text-sm leading-relaxed text-muted">
+                  {day.restDay ? "Dia de descanso planejado." : noDays ? "Você ainda não escolheu os dias de treino. Com eles, a ficha do dia aparece aqui e os lembretes funcionam." : "Hoje não é dia de treino na sua rotina."}
+                </p>
+                {noDays && !day.restDay && (
+                  <LinkButton href="/agenda/rotina" variant="secondary" size="sm" className="mt-3">
+                    Escolher os dias
+                  </LinkButton>
+                )}
+              </div>
             )}
           </CardBody>
         </Card>
@@ -228,7 +276,7 @@ export default async function TrainingPage() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[15px] font-medium text-fg">{s.planName}</p>
                     <p className="text-xs text-muted">
-                      {relativeDayLabel(s.date, today)} · {s.summary.completedSets} séries
+                      {relativeDayLabel(s.date, today)} · {plural(s.summary.completedSets, "série", "séries")}
                       {s.summary.volumeKg > 0 ? ` · ${s.summary.volumeKg.toLocaleString("pt-BR")} kg` : ""}
                       {s.perceivedEffort ? ` · esforço ${s.perceivedEffort}/10` : ""}
                     </p>

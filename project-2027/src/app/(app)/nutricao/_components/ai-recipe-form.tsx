@@ -1,10 +1,10 @@
 "use client";
 
 import { ArrowRight, Sparkles } from "lucide-react";
-import Link from "next/link";
 import { useState } from "react";
 import { ActionForm, SubmitButton, type FormResult } from "@/components/ui/action-form";
 import { Field, Input, Select, Toggle } from "@/components/ui/field";
+import Link from "@/components/ui/link";
 import { MEAL_SLOTS, SLOT_LABEL } from "@/lib/nutrition/slots";
 import { generateAiRecipes } from "../actions";
 
@@ -66,7 +66,7 @@ export function AiRecipeForm({ allergiesLabel }: { allergiesLabel: string }) {
               <li key={r.id}>
                 <Link href={`/nutricao/receitas/${r.id}`} className="flex items-center justify-between gap-3 rounded-xl bg-surface px-3 py-2.5 text-sm font-medium text-fg hover:bg-surface-2">
                   <span className="truncate">{r.title}</span>
-                  <ArrowRight className="size-4 shrink-0 text-accent-bright" />
+                  <ArrowRight className="size-4 shrink-0 text-accent" />
                 </Link>
               </li>
             ))}

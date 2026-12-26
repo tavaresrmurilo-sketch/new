@@ -1,10 +1,11 @@
 import { Activity, MousePointerClick, ShieldCheck, UserPlus, Users } from "lucide-react";
 import type { Metadata } from "next";
-import { BarSeries, LineSeries } from "@/components/charts/lazy";
+import { BarSeries } from "@/components/charts/bar-series";
+import { LineSeries } from "@/components/charts/line-series";
 import { StatTile } from "@/components/charts/stat-tile";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import Link from "@/components/ui/link";
 import { PageHeader } from "@/components/ui/page-header";
-import Link from "next/link";
 import { openIncidents } from "@/lib/admin/incidents";
 import { activeByDay, landingSummary, overview, retentionCohorts, signupsByDay, topFeatures } from "@/lib/admin/metrics";
 import { formatDayMonth } from "@/lib/dates";
@@ -33,7 +34,7 @@ export default async function AdminOverviewPage() {
     <div className="space-y-5">
       <PageHeader eyebrow="Administração" title="Visão geral" subtitle="Indicadores agregados do app. Nenhum dado de saúde, conversa ou anotação aparece aqui." />
       {incidents.length > 0 && (
-        <Link href="/admin/sistema#incidentes" className="flex items-center gap-3 rounded-card border border-danger/40 bg-danger/10 px-4 py-3 text-sm font-semibold text-fg" role="alert">
+        <Link href="/admin/sistema#incidentes" className="flex items-center gap-3 rounded-card border border-danger-line bg-danger-soft px-4 py-3 text-sm font-semibold text-fg" role="alert">
           {incidents.length === 1 ? `Incidente aberto: ${incidents[0]!.title}` : `${incidents.length} incidentes abertos`} — ver em Sistema
         </Link>
       )}
@@ -67,7 +68,7 @@ export default async function AdminOverviewPage() {
               <table className="w-full min-w-[360px] text-sm">
                 <caption className="sr-only">Visitas e cadastros por origem nos últimos 30 dias</caption>
                 <thead>
-                  <tr className="text-left text-[11px] uppercase tracking-wider text-dim">
+                  <tr className="text-left text-xs text-dim">
                     <th className="pb-2 font-semibold">Origem</th>
                     <th className="pb-2 text-right font-semibold">Visitas</th>
                     <th className="pb-2 text-right font-semibold">Cadastros</th>
@@ -129,7 +130,7 @@ export default async function AdminOverviewPage() {
               <table className="w-full min-w-[440px] text-sm">
                 <caption className="sr-only">Retenção semanal por semana de cadastro</caption>
                 <thead>
-                  <tr className="text-left text-[11px] uppercase tracking-wider text-dim">
+                  <tr className="text-left text-xs text-dim">
                     <th className="pb-2 font-semibold">Semana do cadastro</th>
                     <th className="pb-2 text-right font-semibold">Pessoas</th>
                     {[1, 2, 3, 4].map((w) => (
@@ -149,7 +150,7 @@ export default async function AdminOverviewPage() {
                           {r === null ? (
                             <span className="text-dim">—</span>
                           ) : (
-                            <span className="rounded-md px-1.5 py-0.5 text-fg" style={{ background: `rgb(24 170 180 / ${0.08 + r * 0.5})` }}>
+                            <span className="rounded-md px-1.5 py-0.5 text-fg" style={{ background: `rgb(15 91 208 / ${0.06 + r * 0.32})` }}>
                               {pct(r)}
                             </span>
                           )}
@@ -178,8 +179,8 @@ export default async function AdminOverviewPage() {
                         {f.uses.toLocaleString("pt-BR")} usos · {f.people} {f.people === 1 ? "pessoa" : "pessoas"}
                       </span>
                     </div>
-                    <div className="h-2 rounded-full bg-surface-3" role="img" aria-label={`${f.label}: ${f.uses} usos`}>
-                      <div className="h-2 rounded-full bg-accent" style={{ width: `${Math.max(4, (f.uses / maxUses) * 100)}%` }} />
+                    <div className="bar-track" role="img" aria-label={`${f.label}: ${f.uses} usos`}>
+                      <div className="bar-fill" style={{ width: `${Math.max(4, (f.uses / maxUses) * 100)}%` }} />
                     </div>
                   </li>
                 ))}

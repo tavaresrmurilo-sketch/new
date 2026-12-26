@@ -1,11 +1,12 @@
 import { Pencil, Plus, Refrigerator, ShoppingBasket, X } from "lucide-react";
 import type { Metadata } from "next";
+import { SectionTop } from "@/components/shell/section-top";
 import { Badge } from "@/components/ui/badge";
 import { LinkButton } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ActionButton, ConfirmButton } from "@/components/ui/confirm-button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PageHeader, SectionTitle } from "@/components/ui/page-header";
+import { SectionTitle } from "@/components/ui/page-header";
 import { SheetButton } from "@/components/ui/sheet";
 import { getContext } from "@/lib/context";
 import { getFavoriteIds, getNutritionKit, getPantry, suggestForSlot } from "@/lib/data/nutrition";
@@ -14,7 +15,6 @@ import { ingredientInfo, normalizeText, PANTRY_CATEGORY_LABEL, type PantryCatego
 import { MEAL_SLOTS } from "@/lib/nutrition/slots";
 import { PANTRY_LOCATION_LABEL, type PantryLocation } from "@/lib/nutrition/service";
 import { addPantryItem, deletePantryItem, pantryToShopping } from "../actions";
-import { NutriNav } from "../_components/nutri-nav";
 import { PantryItemForm, PantryQuickAdd } from "../_components/pantry-forms";
 import { RecipeCard } from "../_components/recipe-card";
 
@@ -54,8 +54,7 @@ export default async function PantryPage() {
 
   return (
     <div>
-      <PageHeader eyebrow="Nutrição" title="Geladeira" subtitle="O que você tem em casa. As sugestões de refeições e a lista de compras partem daqui." />
-      <NutriNav />
+      <SectionTop path="/nutricao/geladeira" />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-7">
@@ -79,7 +78,7 @@ export default async function PantryPage() {
           </Card>
 
           {useSoon.length > 0 && (
-            <div className="rounded-card border border-warn/30 bg-warn/10 p-4">
+            <div className="rounded-card border border-warn-line bg-warn-soft p-4">
               <p className="text-sm font-semibold text-fg">Use logo</p>
               <p className="mt-1 text-sm text-muted">{useSoon.map((i) => i.name).join(", ")}</p>
             </div>
@@ -103,7 +102,7 @@ export default async function PantryPage() {
                     <CardBody className="pt-2">
                       {categories.map((cat) => (
                         <div key={cat} className="py-2">
-                          <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-dim">{PANTRY_CATEGORY_LABEL[cat] ?? cat}</p>
+                          <p className="mb-1 text-xs font-semibold text-dim">{PANTRY_CATEGORY_LABEL[cat] ?? cat}</p>
                           <ul className="divide-y divide-line">
                             {list
                               .filter((i) => i.category === cat)

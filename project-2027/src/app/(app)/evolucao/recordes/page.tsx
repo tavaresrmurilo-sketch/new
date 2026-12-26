@@ -1,24 +1,25 @@
 import { Plus, Trash2, TrendingUp } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { SectionTop } from "@/components/shell/section-top";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PageHeader, SectionTitle } from "@/components/ui/page-header";
+import Link from "@/components/ui/link";
+import { SectionTitle } from "@/components/ui/page-header";
 import { SheetButton } from "@/components/ui/sheet";
 import { getContext } from "@/lib/context";
 import { getPersonalRecords } from "@/lib/data/sports";
 import { getStrengthBests } from "@/lib/data/training";
 import { formatDateBr, formatDateShort } from "@/lib/dates";
 import { labelOf, PR_CATEGORIES } from "@/lib/labels";
+import { decimalText } from "@/lib/number";
 import { deleteRecord } from "../actions";
-import { EvoNav } from "../_components/evo-nav";
 import { RecordForm } from "../_components/forms";
 
 export const metadata: Metadata = { title: "Recordes" };
 
-const fmt = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+const fmt = (v: number) => decimalText(v, 2);
 
 export default async function RecordsPage() {
   const { user, today } = await getContext();
@@ -38,17 +39,14 @@ export default async function RecordsPage() {
 
   return (
     <div>
-      <PageHeader
-        eyebrow="Evolução"
-        title="Recordes"
-        subtitle="Suas melhores marcas: as que você registra (corrida, prancha, flexibilidade, cargas) e as calculadas dos seus treinos."
+      <SectionTop
+        path="/evolucao/recordes"
         actions={
           <SheetButton title="Nova marca" label="Nova" icon={<Plus className="size-4" />}>
             <RecordForm today={today} />
           </SheetButton>
         }
       />
-      <EvoNav />
 
       <SectionTitle className="mt-0">Força · calculado dos seus treinos</SectionTitle>
       <Card>
@@ -62,7 +60,7 @@ export default async function RecordsPage() {
                 <li key={s.exerciseId} className="flex items-center justify-between gap-3 py-2.5 sm:border-b sm:border-line">
                   <span className="min-w-0">
                     <span className="block truncate text-sm text-fg">{s.name}</span>
-                    <span className="block text-[11px] text-dim">
+                    <span className="block text-xs text-dim">
                       {s.reps}×{fmt(s.bestLoad)} kg · {formatDateShort(s.date)}
                     </span>
                   </span>
@@ -71,7 +69,7 @@ export default async function RecordsPage() {
               ))}
             </ul>
           )}
-          <p className="mt-2 text-[11px] leading-relaxed text-dim">Referência calculada das suas séries, não um teste de carga máxima.</p>
+          <p className="mt-2 text-xs leading-relaxed text-dim">Referência calculada das suas séries, não um teste de carga máxima.</p>
         </CardBody>
       </Card>
 
@@ -100,7 +98,7 @@ export default async function RecordsPage() {
                       <p className="num text-3xl font-bold leading-none text-fg">
                         {fmt(g.best.value)} <span className="text-base text-muted">{g.best.unit}</span>
                       </p>
-                      <p className="mt-1 text-[11px] text-dim">Melhor · {formatDateBr(g.best.date)}</p>
+                      <p className="mt-1 text-xs text-dim">Melhor · {formatDateBr(g.best.date)}</p>
                     </div>
                   </div>
                   {improved && (
@@ -130,7 +128,7 @@ export default async function RecordsPage() {
         </ul>
       )}
       <p className="mt-4 text-xs text-dim">
-        Para registrar uma nova marca de um teste já existente, use o mesmo nome. <Link href="/evolucao/metas" className="text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">Transforme marcas em metas</Link>.
+        Para registrar uma nova marca de um teste já existente, use o mesmo nome. <Link href="/evolucao/metas" className="text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">Transforme marcas em metas</Link>.
       </p>
     </div>
   );

@@ -1,10 +1,10 @@
 import { Star } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { chipClasses } from "@/components/ui/chip";
+import Link from "@/components/ui/link";
 import { PageHeader } from "@/components/ui/page-header";
-import { cn } from "@/lib/cn";
 import { adminListTickets, ratingSummary, supportOverview } from "@/lib/support";
 import { isSupportKind, isSupportStatus, SUPPORT_KINDS, SUPPORT_STATUS, type SupportKind, type SupportStatus } from "@/lib/support-options";
 import { logAdminView } from "@/lib/admin/audit";
@@ -18,7 +18,7 @@ function Chip({ href, active, children }: { href: string; active: boolean; child
     <Link
       href={href}
       aria-current={active ? "true" : undefined}
-      className={cn("inline-flex h-8 shrink-0 items-center rounded-full px-3.5 text-[13px] font-semibold", active ? "bg-fg text-bg" : "bg-surface-3 text-muted hover:text-fg")}
+      className={chipClasses(active, "h-9")}
     >
       {children}
     </Link>
@@ -50,14 +50,14 @@ export default async function AdminSupportPage({ searchParams }: PageProps<"/adm
         {(Object.keys(SUPPORT_STATUS) as SupportStatus[]).map((s) => (
           <Card key={s}>
             <CardBody className="pt-4">
-              <p className="label-caps">{SUPPORT_STATUS[s].label}</p>
+              <p className="group-title">{SUPPORT_STATUS[s].label}</p>
               <p className="num mt-1 text-3xl font-bold text-fg">{overview.byStatus[s]}</p>
             </CardBody>
           </Card>
         ))}
         <Card>
           <CardBody className="pt-4">
-            <p className="label-caps">1ª resposta (mediana, 30 dias)</p>
+            <p className="group-title">1ª resposta (mediana, 30 dias)</p>
             <p className="num mt-1 text-3xl font-bold text-fg">{overview.medianFirstReplyHours === null ? "—" : `${overview.medianFirstReplyHours.toLocaleString("pt-BR")} h`}</p>
           </CardBody>
         </Card>
@@ -126,8 +126,8 @@ export default async function AdminSupportPage({ searchParams }: PageProps<"/adm
                           {s} <Star className="inline size-3 fill-gold text-gold" aria-label="estrelas" />
                         </th>
                         <td className="py-0.5">
-                          <div className="h-2 rounded-full bg-surface-3">
-                            <div className="h-2 rounded-full bg-accent" style={{ width: `${(ratings.distribution[s - 1]! / maxDist) * 100}%` }} />
+                          <div className="bar-track">
+                            <div className="bar-fill" style={{ width: `${(ratings.distribution[s - 1]! / maxDist) * 100}%` }} />
                           </div>
                         </td>
                         <td className="w-8 py-0.5 text-right tabular-nums text-fg">{ratings.distribution[s - 1]}</td>
@@ -137,7 +137,7 @@ export default async function AdminSupportPage({ searchParams }: PageProps<"/adm
                 </table>
               </div>
               <div>
-                <p className="label-caps mb-2">Comentários recentes (sem nomes)</p>
+                <p className="group-title mb-2">Comentários recentes (sem nomes)</p>
                 {ratings.comments.length === 0 ? (
                   <p className="text-sm text-muted">Sem comentários.</p>
                 ) : (

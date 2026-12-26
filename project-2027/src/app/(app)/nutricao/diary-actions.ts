@@ -5,7 +5,6 @@ import { z } from "zod";
 import { trackFeature } from "@/lib/activity";
 import { done, fail, parse, revalidateApp, type ActionResult } from "@/lib/actions";
 import { aiErrorMessage } from "@/lib/ai/errors";
-import { identifyFoodsInPhoto } from "@/lib/ai/food-photo";
 import { takeSlot } from "@/lib/auth/rate-limit";
 import { getActionContext, getContext } from "@/lib/context";
 import { addDays } from "@/lib/dates";
@@ -226,6 +225,7 @@ export async function identifyPhotoAction(dataUrl: string): Promise<ActionResult
   if (blocked) return fail(blocked);
   if (!(await takeSlot(`foto:${ctx.user.id}`, 10, 24 * 60))) return fail("Limite de 10 fotos por dia atingido. Registre pela busca ou manualmente.");
   try {
+    const { identifyFoodsInPhoto } = await import("@/lib/ai/food-photo");
     const { foods, note } = await identifyFoodsInPhoto(dataUrl, ctx.user.id);
     const items = foods.map((f) => {
       const match = searchFoods(f.name, 1)[0] ?? null;

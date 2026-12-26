@@ -1,6 +1,7 @@
 "use client";
 
 import { FoodPicker } from "@/components/features/food-picker";
+import { GoalPicker } from "@/components/features/goal-picker";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Checkbox, ChipGroup, Field, Input, Segmented, Select, Textarea, Toggle } from "@/components/ui/field";
 import type { MealTimes, NotificationPrefs } from "@/lib/db/schema";
@@ -112,7 +113,7 @@ export function GoalsForm({
   return (
     <ActionForm action={updateGoals} className="space-y-5">
       <Field label={`Objetivos (até ${MAX_GOALS})`}>
-        <ChipGroup name="goals" size="sm" options={goalsForAge(age)} defaultValue={defaults.goals} />
+        <GoalPicker options={goalsForAge(age)} defaultValue={defaults.goals} />
       </Field>
       <Field label="Nível de experiência">
         <Segmented name="experienceLevel" defaultValue={defaults.experienceLevel} options={LEVELS.map((l) => ({ value: l.value, label: l.label }))} />
@@ -172,7 +173,7 @@ export function RoutineForm({
         </Field>
       </div>
       <Field label="Dias de treino" hint="Os outros dias contam como descanso e recuperação.">
-        <ChipGroup name="gymDays" options={WEEKDAYS} defaultValue={defaults.gymDays.map(String)} />
+        <ChipGroup name="gymDays" week options={WEEKDAYS} defaultValue={defaults.gymDays.map(String)} />
       </Field>
       <div className="grid grid-cols-2 gap-4">
         <Field label="Horário do treino" htmlFor="s-gymtime">
@@ -183,20 +184,20 @@ export function RoutineForm({
         </Field>
       </div>
       <fieldset>
-        <legend className="mb-2 text-[13px] font-semibold text-fg">Horários das refeições</legend>
-        <p className="mb-3 text-xs leading-relaxed text-dim">Pré e pós-treino aparecem apenas nos dias de treino. Desative as refeições que você não faz.</p>
-        <div className="divide-y divide-line rounded-2xl border border-line bg-surface-2">
+        <legend className="num mb-1.5 text-base font-bold text-fg">Horários das refeições</legend>
+        <p className="mb-3 text-xs leading-relaxed text-dim">Pré e pós-treino aparecem apenas nos dias de treino e acompanham o horário dele, se você não escolher outro. Desative as refeições que você não faz.</p>
+        <div className="divide-y divide-line rounded-2xl border border-line-strong">
           {MEAL_SLOTS.map((slot) => (
             <label key={slot} className="flex items-center gap-3 px-4 py-2.5">
-              <input type="checkbox" name={`meal_${slot}_on`} defaultChecked={defaults.mealTimes[slot]?.enabled ?? true} className="size-5 shrink-0 accent-[var(--color-accent)]" />
-              <span className="min-w-0 flex-1 text-sm text-fg">{SLOT_LABEL[slot]}</span>
+              <input type="checkbox" name={`meal_${slot}_on`} defaultChecked={defaults.mealTimes[slot]?.enabled ?? true} className="tick" />
+              <span className="num min-w-0 flex-1 text-base text-fg">{SLOT_LABEL[slot]}</span>
               <input
                 type="time"
                 name={`meal_${slot}`}
                 defaultValue={defaults.mealTimes[slot]?.time ?? "12:00"}
                 required
                 aria-label={`Horário: ${SLOT_LABEL[slot]}`}
-                className="num h-10 w-28 rounded-xl border border-line bg-surface px-3 text-center text-base text-fg focus:border-accent focus:outline-none"
+                className="num h-10 min-w-24 shrink-0 rounded-xl border border-line-strong bg-surface px-3 text-base text-fg focus:border-accent focus:outline-2 focus:-outline-offset-1 focus:outline-accent-line"
               />
             </label>
           ))}
@@ -308,7 +309,7 @@ function TimeRow({ name, label, value }: { name: string; label: string; value: s
         name={name}
         defaultValue={value}
         required
-        className="num h-10 w-32 shrink-0 rounded-xl border border-line bg-surface px-3 text-center text-base text-fg focus:border-accent focus:outline-none"
+        className="num h-10 w-32 shrink-0 rounded-xl border border-line-strong bg-surface px-3 text-center text-base text-fg focus:border-accent focus:outline-2 focus:-outline-offset-1 focus:outline-accent-line"
       />
     </label>
   );
@@ -336,7 +337,7 @@ function MinutesSelect({ name, label, value, options }: { name: string; label: s
 function NotificationGroup({ id, title, description, children }: { id: string; title: string; description?: string; children: React.ReactNode }) {
   return (
     <fieldset id={id} className="scroll-mt-24">
-      <legend className="label-caps mb-2 px-1">{title}</legend>
+      <legend className="group-title mb-2 px-1">{title}</legend>
       {description && <p className="-mt-1 mb-2 px-1 text-xs leading-relaxed text-dim">{description}</p>}
       <div className="divide-y divide-line rounded-2xl border border-line bg-surface-2 px-4">{children}</div>
     </fieldset>
@@ -386,7 +387,7 @@ export function NotificationPrefsForm({ prefs, wakeTime }: { prefs: Notification
               name="summaryTime"
               defaultValue={prefs.summaryTime ?? ""}
               aria-label="Horário do resumo do dia"
-              className="num h-10 w-32 shrink-0 rounded-xl border border-line bg-surface px-3 text-center text-base text-fg focus:border-accent focus:outline-none"
+              className="num h-10 w-32 shrink-0 rounded-xl border border-line-strong bg-surface px-3 text-center text-base text-fg focus:border-accent focus:outline-2 focus:-outline-offset-1 focus:outline-accent-line"
             />
           </label>
           <p className="mb-2 text-sm text-muted" id="summary-items-label">

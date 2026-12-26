@@ -11,7 +11,7 @@ import { addDays, diffDays, formatDateBr, isValidDate, startOfWeek, weekdayLong,
 import type { MealSlot } from "@/lib/db/schema";
 import { EVENT_CATEGORIES, labelOf, TASK_CATEGORIES } from "@/lib/labels";
 import { evaluateRecipe, pantryKeySet, safeSubstitutions } from "@/lib/nutrition/engine";
-import { ALLERGEN_LABEL, type Allergen } from "@/lib/nutrition/ingredients";
+import { ALLERGEN_LABEL, DIET_LABEL, type Allergen, type DietaryPattern } from "@/lib/nutrition/ingredients";
 import { getPantry } from "@/lib/data/nutrition";
 import { daySchedule, MEAL_SLOTS, SLOT_LABEL, slotForNow } from "@/lib/nutrition/slots";
 import { sumNutrients } from "@/lib/nutrition/foods";
@@ -23,8 +23,10 @@ import { CATEGORY_LABEL, EXERCISE_LIBRARY, MUSCLE_GROUP_LABEL, type ExerciseCate
 import { bestExerciseMatch, searchExercises } from "@/lib/training/exercise-search";
 import { demoPatternFor } from "@/lib/training/demo-patterns";
 import { findTemplateSet, TEMPLATE_BY_KEY, TEMPLATE_SETS, assignWeekdays } from "@/lib/training/templates";
-import { cleanMemory, MAX_MEMORIES, memoryKey } from "./memory";
+import { cleanMemory, getMemories, MAX_MEMORIES, memoryKey } from "./memory";
+import { lastingText, matchBySubject, replacedMemory } from "./memory-match";
 import { createPendingAction } from "./pending";
+import { exerciseFacts, trainingFacts } from "./training-facts";
 import type { ToolContext, ToolOutcome } from "./types";
 import { safeErrorMessage } from "@/lib/safe-log";
 
@@ -178,6 +180,7 @@ const sugerirRefeicoes = tool({
     data: zDate.optional().describe("Data (AAAA-MM-DD). Padrão: hoje."),
     so_com_o_que_tenho: z.boolean().optional().describe("true para mostrar só receitas que dá para fazer com o que há em casa (falta no máximo 1 item)."),
     tempo_max_min: z.number().int().min(5).max(120).optional().describe("Tempo máximo de preparo em minutos."),
+    pular: z.array(z.string().uuid()).max(40).optional().describe("receita_id já sugeridos, quando a pessoa pedir outras opções."),
   }),
   async run(ctx, input) {
     const date = input.data ?? ctx.today;
@@ -186,7 +189,7 @@ const sugerirRefeicoes = tool({
     const schedule = daySchedule(ctx.profile.mealTimes, gym);
     const slot: MealSlot = input.refeicao ?? (date === ctx.today ? slotForNow(schedule, ctx.now.minutes) : (schedule[0]?.slot ?? "almoco"));
     const [kit, planned] = await Promise.all([getNutritionKit(ctx.userId, ctx.profile, ctx.today), getMealsBetween(ctx.userId, date, date)]);
-    const list = suggestForSlot(kit, slot, { limit: 5, onlyWithPantry: input.so_com_o_que_tenho, maxPrepMinutes: input.tempo_max_min });
+    const list = suggestForSlot(kit, slot, { limit: 5, onlyWithPantry: input.so_com_o_que_tenho, maxPrepMinutes: input.tempo_max_min, excludeIds: input.pular });
     const guidance =
       slot === "pre_treino"
         ? "Pré-treino: algo leve e fácil de digerir 1 a 2 horas antes, com fonte de carboidrato (fruta, pão, aveia) e líquidos."
@@ -343,6 +346,35 @@ const verEvolucao = tool({
   },
 });
 
+const verHistoricoDeTreinos = tool({
+  name: "ver_historico_de_treinos",
+  description:
+    "Treinos concluídos num período (padrão: últimos 84 dias; no máximo 2 anos): total de treinos, séries, repetições, volume e minutos, com o período anterior de mesmo tamanho; séries e última vez de cada grupo muscular; exercícios cuja marca subiu, caiu ou está parada; recordes e datas dos treinos. Use para perguntas como 'quantos treinos fiz este ano?', 'onde mais evoluí?', 'o que estou deixando de treinar?' e antes de sugerir mudanças na ficha.",
+  schema: z.object({
+    inicio: zDate.optional().describe("Primeiro dia (AAAA-MM-DD). Padrão: 84 dias atrás."),
+    fim: zDate.optional().describe("Último dia (AAAA-MM-DD). Padrão: hoje."),
+  }),
+  async run(ctx, input) {
+    const end = input.fim && input.fim < ctx.today ? input.fim : ctx.today;
+    const start = input.inicio ?? addDays(end, -83);
+    if (end < start) return error("A data final precisa ser igual ou posterior à inicial.");
+    const days = Math.min(731, diffDays(start, end) + 1);
+    const from = addDays(end, 1 - days);
+    const facts = await trainingFacts(ctx.userId, ctx.today, { start: from, end }, { start: addDays(from, -days), end: addDays(from, -1) });
+    return json({ ...facts, ...(isMinorOrUnknown(ctx.age) ? { idade: "Menor de 18 anos: não sugira aumentar carga; fale de técnica, descanso e orientação de um profissional." } : {}) });
+  },
+});
+
+const verEvolucaoDoExercicio = tool({
+  name: "ver_evolucao_do_exercicio",
+  description: "Evolução de um exercício que a pessoa já fez: primeira e última marca, maior carga, se está parado e as séries dos últimos treinos. Use para 'evoluí no supino?', 'quanto eu pegava no agachamento?' ou antes de falar da carga de um exercício.",
+  schema: z.object({ exercicio: z.string().trim().min(2).max(80).describe("Nome do exercício, como a pessoa disse.") }),
+  async run(ctx, input) {
+    const facts = await exerciseFacts(ctx.userId, ctx.today, input.exercicio);
+    return json({ ...facts, ...(isMinorOrUnknown(ctx.age) ? { idade: "Menor de 18 anos: não sugira aumentar carga." } : {}) });
+  },
+});
+
 const verRecuperacao = tool({
   name: "ver_recuperacao",
   description: "Prontidão de hoje (check-in e sono), sono das últimas 7 noites, água de hoje em relação à meta e descansos planejados para os próximos dias. Use para perguntas sobre cansaço, sono, recuperação e se vale treinar pesado hoje.",
@@ -367,6 +399,12 @@ const verRecuperacao = tool({
 
 /* -------------------------------- Propostas ------------------------------- */
 
+const REPEAT = {
+  todo_dia: { value: "daily", text: "todo dia" },
+  toda_semana: { value: "weekly", text: "toda semana" },
+  todo_mes: { value: "monthly", text: "todo mês" },
+} as const;
+
 const proporTarefa = tool({
   name: "propor_tarefa",
   description: "Propõe criar uma tarefa. Não cria nada: a pessoa vê um cartão e confirma. Use quando ela pedir para lembrar ou anotar algo, ou ao organizar o dia (uma chamada por tarefa).",
@@ -374,13 +412,14 @@ const proporTarefa = tool({
     titulo: z.string().min(2).max(160),
     data: zDate.optional().describe("Data (AAAA-MM-DD), se houver."),
     hora: zTime.optional().describe("Horário (HH:MM), se houver."),
+    repetir: z.enum(["todo_dia", "toda_semana", "todo_mes"]).optional().describe("Só se a pessoa pedir repetição (exige data)."),
     prioridade: z.number().int().min(1).max(3).optional().describe("1 alta, 2 média (padrão), 3 baixa."),
     categoria: z.enum(TASK_CATEGORIES.map((c) => c.value) as [string, ...string[]]).optional(),
     observacoes: z.string().max(500).optional(),
   }),
   async run(ctx, input) {
     if (input.data && input.data < ctx.today) return error("A data já passou. Confirme a data com a pessoa.");
-    const summary = `Criar tarefa “${input.titulo}”${input.data ? ` para ${br(input.data)}` : ""}${input.data && input.hora ? ` às ${input.hora}` : ""}`;
+    const summary = `Criar tarefa “${input.titulo}”${input.data ? ` para ${br(input.data)}` : ""}${input.data && input.hora ? ` às ${input.hora}` : ""}${input.data && input.repetir ? `, ${REPEAT[input.repetir].text}` : ""}`;
     const action = await createPendingAction(ctx.userId, ctx.conversationId, "tarefa", {
       title: input.titulo,
       dueDate: input.data ?? null,
@@ -388,6 +427,7 @@ const proporTarefa = tool({
       priority: input.prioridade ?? 2,
       category: input.categoria ?? "pessoal",
       notes: input.observacoes ?? null,
+      repeat: input.data && input.repetir ? REPEAT[input.repetir].value : "none",
     }, summary);
     return { content: `Proposta registrada (${summary}). Aguardando confirmação.`, action };
   },
@@ -551,8 +591,10 @@ const explicarExercicio = tool({
     "Explica um exercício com os textos da biblioteca do app: como fazer, cuidados de segurança, benefício, equipamento e alternativas possíveis com os equipamentos da pessoa. Use para 'como faço…?' e 'para que serve…?'. Baseie a explicação nesses textos e não invente variações arriscadas.",
   schema: z.object({ exercicio: z.string().min(2).max(80).describe("Nome do exercício, como a pessoa escreveu.") }),
   async run(ctx, input) {
-    const pool = await getExerciseOptions(ctx.userId);
-    const match = bestExerciseMatch(pool, input.exercicio);
+    const [pool, plans] = await Promise.all([getExerciseOptions(ctx.userId), getPlansWithItems(ctx.userId, true)]);
+    // "Como faço agachamento?": vale o agachamento que está na ficha da pessoa.
+    const mine = new Set(plans.flatMap((p) => p.items.map((i) => i.exerciseId)));
+    const match = bestExerciseMatch(pool, input.exercicio, (e) => mine.has(e.id));
     if (!match) {
       return json({
         encontrado: false,
@@ -783,15 +825,74 @@ const verDiarioAlimentar = tool({
 const proporLembranca = tool({
   name: "propor_lembranca",
   description:
-    "Propõe guardar na memória do assistente uma preferência ou informação duradoura que a pessoa pediu para lembrar (ex.: 'prefiro treinar de manhã', 'trabalho em turnos'). Use só quando ela pedir ou concordar. Não guarde senhas, documentos, dados de outras pessoas nem detalhes de saúde além do que ela pediu. A memória vale só para esta conta e pode ser apagada em Ajustes › Assistente. Nada é guardado até a pessoa confirmar.",
+    "Propõe guardar na memória do assistente uma preferência ou informação duradoura que a pessoa pediu para lembrar (ex.: 'prefiro treinar de manhã', 'trabalho em turnos'). Se contrariar uma lembrança antiga do mesmo assunto, a proposta já é de troca. Use só quando ela pedir ou concordar. Não guarde senhas, documentos, dados de outras pessoas nem detalhes de saúde além do que ela pediu. A memória vale só para esta conta. Nada é guardado até a pessoa confirmar.",
   schema: z.object({ lembranca: z.string().min(3).max(200).describe("Frase curta e objetiva.") }),
   async run(ctx, input) {
-    const content = cleanMemory(input.lembranca);
+    const content = cleanMemory(lastingText(input.lembranca));
     if (content.length < 3) return error("Lembrança vazia.");
     if (ctx.memories.some((m) => memoryKey(m) === memoryKey(content))) return json({ jaGuardada: true });
-    if (ctx.memories.length >= MAX_MEMORIES) return error(`A memória está cheia (${MAX_MEMORIES} lembranças). Peça para a pessoa apagar algumas em Ajustes › Assistente.`);
-    const summary = `Lembrar: “${content}”`;
-    const action = await createPendingAction(ctx.userId, ctx.conversationId, "memoria", { content }, summary);
+    const old = replacedMemory(await getMemories(ctx.userId), input.lembranca);
+    if (!old && ctx.memories.length >= MAX_MEMORIES) return error(`A memória está cheia (${MAX_MEMORIES} lembranças). Peça para a pessoa apagar algumas em Ajustes › Assistente.`);
+    const summary = old ? `Trocar “${old.content}” por “${content}”` : `Lembrar: “${content}”`;
+    const action = await createPendingAction(ctx.userId, ctx.conversationId, "memoria", { content, replaces: old?.id ?? null }, summary);
+    return { content: `Proposta registrada (${summary}). Aguardando confirmação.`, action };
+  },
+});
+
+const proporEsquecer = tool({
+  name: "propor_esquecer_lembranca",
+  description: "Propõe apagar uma lembrança confirmada, quando a pessoa pedir para esquecer. Nada é apagado até ela confirmar.",
+  schema: z.object({
+    lembranca: z.string().min(2).max(200).optional().describe("A lembrança, como está no contexto."),
+    todas: z.boolean().optional().describe("true só se ela pedir para esquecer tudo."),
+  }),
+  async run(ctx, input) {
+    const stored = await getMemories(ctx.userId);
+    if (!stored.length) return error("Não há lembranças guardadas.");
+    if (input.todas) {
+      const summary = stored.length === 1 ? `Esquecer: “${stored[0]!.content}”` : `Esquecer todas as ${stored.length} lembranças`;
+      const action = await createPendingAction(ctx.userId, ctx.conversationId, "esquecer", { ids: stored.map((m) => m.id) }, summary, stored.length > 1 ? stored.map((m) => m.content) : undefined);
+      return { content: `Proposta registrada (${summary}). Aguardando confirmação.`, action };
+    }
+    const wanted = input.lembranca ?? "";
+    const exact = stored.filter((m) => memoryKey(m.content) === memoryKey(wanted));
+    const found = exact.length ? exact : matchBySubject(stored, (m) => m.content, wanted);
+    if (!found.length) return error("Nenhuma lembrança parecida.");
+    if (found.length > 1) return json({ parecidas: found.slice(0, 5).map((m) => m.content), observacao: "Pergunte qual delas esquecer." });
+    const summary = `Esquecer: “${found[0]!.content}”`;
+    const action = await createPendingAction(ctx.userId, ctx.conversationId, "esquecer", { ids: [found[0]!.id] }, summary);
+    return { content: `Proposta registrada (${summary}). Aguardando confirmação.`, action };
+  },
+});
+
+const zFoods = z.array(z.string().trim().min(2).max(60)).max(10).optional();
+
+const proporGostos = tool({
+  name: "propor_gostos",
+  description:
+    "Propõe acrescentar ao perfil alimentar o que a pessoa disse: alimentos de que não gosta, favoritos, uma alergia ou intolerância nova ou o padrão alimentar. As sugestões de refeição passam a respeitar. Nunca remove alergias (isso só em Ajustes). Nada muda até ela confirmar.",
+  schema: z.object({
+    nao_gosta: zFoods,
+    gosta: zFoods,
+    alergias: z.array(z.enum(Object.keys(ALLERGEN_LABEL) as [Allergen, ...Allergen[]])).max(12).optional(),
+    padrao: z.enum(Object.keys(DIET_LABEL) as [DietaryPattern, ...DietaryPattern[]]).optional(),
+  }),
+  async run(ctx, input) {
+    const p = ctx.profile;
+    const known = (items: string[], food: string) => items.some((i) => memoryKey(i) === memoryKey(food));
+    const dislikes = (input.nao_gosta ?? []).filter((f) => !known(p.dislikes, f));
+    const likes = (input.gosta ?? []).filter((f) => !known(p.likes, f));
+    const allergies = (input.alergias ?? []).filter((a) => !p.allergies.includes(a));
+    const diet = input.padrao && input.padrao !== p.dietaryPattern ? input.padrao : null;
+    if (!dislikes.length && !likes.length && !allergies.length && !diet) return json({ jaGuardado: true });
+    const parts = [
+      ...(allergies.length ? [`alergia ou intolerância a ${allergies.map((a) => ALLERGEN_LABEL[a].toLowerCase()).join(", ")}`] : []),
+      ...(diet ? [`padrão ${DIET_LABEL[diet].toLowerCase()}`] : []),
+      ...(dislikes.length ? [`não gosta de ${dislikes.join(", ")}`] : []),
+      ...(likes.length ? [`gosta de ${likes.join(", ")}`] : []),
+    ];
+    const summary = `Atualizar sua alimentação: ${parts.join("; ")}`;
+    const action = await createPendingAction(ctx.userId, ctx.conversationId, "gostos", { likes, dislikes, allergies, diet }, summary);
     return { content: `Proposta registrada (${summary}). Aguardando confirmação.`, action };
   },
 });
@@ -806,6 +907,8 @@ export const ASSISTANT_TOOLS: AnyTool[] = [
   verGeladeira,
   verResumoSemanal,
   verEvolucao,
+  verHistoricoDeTreinos,
+  verEvolucaoDoExercicio,
   verRecuperacao,
   verDiarioAlimentar,
   buscarExercicios,
@@ -820,6 +923,8 @@ export const ASSISTANT_TOOLS: AnyTool[] = [
   proporRotinaTreino,
   proporLembretes,
   proporLembranca,
+  proporEsquecer,
+  proporGostos,
 ];
 
 const BY_NAME = new Map(ASSISTANT_TOOLS.map((t) => [t.name, t]));

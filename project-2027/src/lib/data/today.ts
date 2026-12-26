@@ -1,11 +1,11 @@
 import "server-only";
 import type { AppContext } from "@/lib/context";
 import type { DashboardCardId } from "@/lib/dashboard";
-import { getDayAgenda, getOpenTasks, getRestDaysBetween } from "@/lib/data/agenda";
+import { getDayAgenda, getOpenTasks, hasGoogleConnected } from "@/lib/data/agenda";
 import { getActivityTotals, getGamification } from "@/lib/data/gamification";
 import { getHabitsWithLogs } from "@/lib/data/habits";
 import { getLegacyItems } from "@/lib/data/legacy";
-import { getNutritionKit } from "@/lib/data/nutrition";
+import { getFoodEntriesBetween, getNutritionKit } from "@/lib/data/nutrition";
 import { getHydrationTotal, getReadiness, getSleepFor } from "@/lib/data/recovery";
 import { getWeeklySummary } from "@/lib/data/summary";
 import { getActiveSession, getPlansWithItems, getSessionsBetween } from "@/lib/data/training";
@@ -15,9 +15,8 @@ import { achievements } from "@/lib/gamification/engine";
 const skip = <T>(value: T) => Promise.resolve(value);
 
 /**
- * Dados da tela Hoje, só para os cartões visíveis: esconder um cartão também deixa a tela mais
- * leve. A agenda do dia (base do cabeçalho e de vários cartões) e o aviso de conteúdo antigo
- * sempre entram.
+ * Dados da tela Hoje, só para as partes visíveis: esconder uma parte também deixa a tela mais leve.
+ * A agenda do dia (base da rotina), o treino em andamento e o aviso de conteúdo antigo sempre entram.
  */
 export async function loadToday(ctx: Pick<AppContext, "user" | "profile" | "today" | "sleep">, cards: ReadonlySet<DashboardCardId>) {
   const { user, profile, today, sleep } = ctx;
@@ -27,21 +26,22 @@ export async function loadToday(ctx: Pick<AppContext, "user" | "profile" | "toda
   const historyStart = addDays(weekStart, -35);
   const weekAgo = addDays(today, -7);
 
-  const [day, legacy, openTasks, habitList, water, readinessData, lastNight, activeSession, kit, week, prevWeek, recentSessions, plans, weekRests, game, totalsWeekAgo] = await Promise.all([
+  const [day, legacy, activeSession, openTasks, habitList, water, readinessData, lastNight, kit, foodEntries, week, prevWeek, recentSessions, plans, googleConnected, game, totalsWeekAgo] = await Promise.all([
     getDayAgenda(user.id, profile, today),
     getLegacyItems(user.id, profile),
+    getActiveSession(user.id),
     has("tarefas") ? getOpenTasks(user.id) : skip(null),
-    has("progresso", "habitos", "semana") ? getHabitsWithLogs(user.id, weekStart, weekEnd) : skip(null),
+    has("progresso", "habitos") ? getHabitsWithLogs(user.id, today, today) : skip(null),
     has("progresso", "agua") ? getHydrationTotal(user.id, today) : skip(null),
     has("sono") ? getReadiness(user.id, today, sleep.min) : skip(null),
     has("sono", "acoes") ? getSleepFor(user.id, today) : skip(null),
-    has("treino", "acoes") ? getActiveSession(user.id) : skip(null),
     has("refeicao") ? getNutritionKit(user.id, profile, today) : skip(null),
+    has("progresso", "refeicao") ? getFoodEntriesBetween(user.id, today, today) : skip(null),
     has("semana") ? getWeeklySummary(user.id, profile, today, today, sleep) : skip(null),
     has("semana") ? getWeeklySummary(user.id, profile, weekAgo, weekAgo, sleep) : skip(null),
     has("progresso", "treino", "semana") ? getSessionsBetween(user.id, historyStart, weekEnd) : skip(null),
     has("treino", "acoes") ? getPlansWithItems(user.id, true) : skip(null),
-    has("semana") ? getRestDaysBetween(user.id, weekStart, weekEnd) : skip(null),
+    has("acoes") ? hasGoogleConnected(user.id) : skip(false),
     has("conquistas") ? getGamification(user.id, profile, today, sleep) : skip(null),
     has("conquistas") ? getActivityTotals(user.id, profile.hydrationGoalMl, weekAgo) : skip(null),
   ]);
@@ -53,7 +53,7 @@ export async function loadToday(ctx: Pick<AppContext, "user" | "profile" | "toda
     recentAchievements = game.achievements.filter((a) => a.unlocked && !before.has(a.key));
   }
 
-  return { weekStart, weekEnd, historyStart, day, legacy, openTasks, habitList, water, readinessData, lastNight, activeSession, kit, week, prevWeek, recentSessions, plans, weekRests, game, recentAchievements };
+  return { weekStart, weekEnd, historyStart, day, legacy, activeSession, openTasks, habitList, water, readinessData, lastNight, kit, foodEntries, week, prevWeek, recentSessions, plans, googleConnected, game, recentAchievements };
 }
 
 export type TodayData = Awaited<ReturnType<typeof loadToday>>;

@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { NextRequest } from "next/server";
 import { beforeAll, describe, expect, it } from "vitest";
 import * as ajustes from "@/app/(app)/ajustes/actions";
@@ -231,5 +231,39 @@ Desenvolvimento militar 4x8 30kg obs: barra livre`);
     expect(await saveImportedSheets({ sheets: [{ name: "Treino Z", exercises: [] }] })).toMatchObject({ ok: false });
     expect(await saveImportedSheets({ sheets: [{ name: "", exercises: [{ name: "Supino", scheme: [{ reps: "10", loadKg: null }], restSeconds: 60 }] }] })).toMatchObject({ ok: false });
     expect((await db.select().from(t.workoutPlans).where(eq(t.workoutPlans.userId, B.id))).length).toBe(before);
+  });
+
+  it("exercício sem repetições não some em silêncio: a pessoa é avisada de qual é, e nada é salvo", async () => {
+    actAs(B);
+    const before = (await db.select().from(t.workoutPlans).where(eq(t.workoutPlans.userId, B.id))).length;
+    const good = { name: "Supino reto", scheme: [{ reps: "10", loadKg: 30 }], restSeconds: 60 };
+    const bad = { name: "Crucifixo máquina", scheme: [{ reps: " ", loadKg: 20 }], restSeconds: 60 };
+    expect(await saveImportedSheets({ sheets: [{ name: "Treino Z", exercises: [good, bad] }] })).toEqual({ ok: false, error: "Confira as repetições de “Crucifixo máquina” (ex.: 10, 8-12 ou 30s)." });
+    expect((await db.select().from(t.workoutPlans).where(eq(t.workoutPlans.userId, B.id))).length).toBe(before);
+  });
+
+  it("se algo falha no meio do salvamento, nenhuma ficha fica pela metade", async () => {
+    actAs(B);
+    const count = async () => [
+      (await db.select({ id: t.workoutPlans.id }).from(t.workoutPlans).where(eq(t.workoutPlans.userId, B.id))).length,
+      (await db.select({ id: t.exercises.id }).from(t.exercises).where(eq(t.exercises.userId, B.id))).length,
+    ];
+    const before = await count();
+    const exercise = (name: string, restSeconds = 60) => ({ name, scheme: [{ reps: "10", loadKg: 30 }], restSeconds });
+    const sheets = [
+      { name: "Treino Y", exercises: [exercise("Exercício só desta ficha")] },
+      { name: "Treino Z", exercises: [exercise("Outro exercício só daqui", 599)] },
+    ];
+    // O banco passa a recusar um item da segunda ficha, depois de as fichas e os exercícios já terem sido gravados.
+    await db.execute(sql`create function falha_de_teste() returns trigger language plpgsql as $$ begin if new.rest_seconds = 599 then raise exception 'falha de teste'; end if; return new; end $$`);
+    await db.execute(sql`create trigger falha_de_teste before insert on workout_plan_exercises for each row execute function falha_de_teste()`);
+    try {
+      await expect(saveImportedSheets({ sheets })).rejects.toThrow(/Failed query/);
+      expect(await count()).toEqual(before);
+    } finally {
+      await db.execute(sql`drop function falha_de_teste() cascade`);
+    }
+    expect(await redirectOf(saveImportedSheets({ sheets }))).toBe("/treino/fichas?importadas=2");
+    expect(await count()).toEqual([before[0]! + 2, before[1]! + 2]);
   });
 });

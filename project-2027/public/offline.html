@@ -3,23 +3,36 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#ffffff">
 <title>Sem conexão · PROJECT 2027</title>
 <style>
-  :root { color-scheme: dark; }
+  @font-face { font-family: "P27 Times"; font-weight: 400; font-display: swap; src: local("Times New Roman"), local("TimesNewRomanPSMT"), url("/fonts/tinos-5.3.1-400.woff2") format("woff2"); }
+  @font-face { font-family: "P27 Times"; font-weight: 700; font-display: swap; src: local("Times New Roman Bold"), local("TimesNewRomanPS-BoldMT"), url("/fonts/tinos-5.3.1-700.woff2") format("woff2"); }
+  :root { color-scheme: light; --u: calc(min(100vw, 27rem) / 941); }
   * { box-sizing: border-box; }
-  body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: radial-gradient(700px 380px at 35% -220px, rgba(16,185,129,.12), transparent 70%), radial-gradient(700px 380px at 70% -240px, rgba(34,211,238,.10), transparent 70%), #000; color: #f4f5f7; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding: 24px; }
-  main { max-width: 380px; text-align: center; }
-  svg { width: 72px; height: 72px; }
-  h1 { font-size: 30px; line-height: 1.05; letter-spacing: -.01em; text-transform: uppercase; margin: 22px 0 10px; font-weight: 800; }
-  p { color: #a1a6b0; margin: 0 0 22px; font-size: 15px; }
-  button { appearance: none; border: 0; border-radius: 16px; background: linear-gradient(135deg, #0c9a78, #0a9099); color: #fff; font: inherit; font-weight: 600; padding: 13px 22px; cursor: pointer; }
-  small { display: block; color: #6b7079; margin-top: 18px; font-size: 12px; }
+  body { margin: 0; min-height: 100dvh; display: flex; flex-direction: column; background: #fff; color: #020245; font: 18px/1.5 "P27 Times", "Times New Roman", Times, serif; }
+  header { display: flex; align-items: flex-start; padding: calc(22 * var(--u) + env(safe-area-inset-top)) calc(22 * var(--u)) 0 calc(32 * var(--u)); }
+  .marca { width: calc(90 * var(--u)); height: calc(90 * var(--u)); flex-shrink: 0; }
+  .risco { height: calc(52 * var(--u)); margin: calc(14 * var(--u)) 0 0 calc(23 * var(--u)); border-left: 1px solid #aed4fd; }
+  .nome { margin: calc(17 * var(--u)) 0 0 calc(25 * var(--u)); font-size: calc(43 * var(--u)); font-weight: 700; line-height: 1; white-space: nowrap; }
+  .nome span { color: #049903; }
+  .ecg { width: calc(408 * var(--u)); height: calc(54 * var(--u)); margin: calc(9 * var(--u)) 0 0 auto; }
+  main { flex: 1; display: grid; place-content: center; justify-items: center; max-width: 380px; margin: 0 auto; padding: 24px; text-align: center; }
+  h1 { font-size: 32px; line-height: 1.1; margin: 0 0 10px; font-weight: 700; }
+  p { margin: 0 0 22px; }
+  button { appearance: none; border: 0; border-radius: 12px; background: #029d0d; color: #fff; font: inherit; font-size: 20px; font-weight: 700; min-height: 48px; padding: 0 24px; cursor: pointer; }
+  button:focus-visible { outline: 2px solid #0260fd; outline-offset: 2px; }
+  small { display: block; color: #353c78; margin-top: 18px; font-size: 15px; }
 </style>
 </head>
 <body>
+<header>
+  <svg class="marca" viewBox="0 0 64 64" fill="none" aria-hidden="true"><path d="M4.83 31.04H18.34L24.85 18.73L31.58 42.44L39.08 25.03L41.62 31.04H59.31" stroke="#04b003" stroke-width="2.91" stroke-linejoin="round"/><path d="M32 9.68C29.38 6.71 25.28 5.15 21.03 5.15C11.13 5.15 3.59 13.07 3.59 22.98C3.59 36.56 16.01 46.75 32 58C47.99 46.75 60.41 36.56 60.41 22.98C60.41 13.07 52.87 5.15 42.97 5.15C38.72 5.15 34.62 6.71 32 9.68Z" stroke="#0202fd" stroke-width="3.2"/></svg>
+  <span class="risco"></span>
+  <span class="nome">PROJECT <span>2027</span></span>
+  <svg class="ecg" viewBox="0 0 408 54" fill="none" stroke-width="3.2" aria-hidden="true"><path d="M0 26.05H56.7L66.2 4.65L79.3 37.2L86 26.05H188.1L197.6 4.65L210.7 37.2L217.4 26.05H315.5L325 4.65L338.1 37.2L344.8 26.05H408" stroke="#0202fd"/><path d="M0 34H59.9L66.1 19.9L78.2 51.3L87.3 34H191.3L197.5 19.9L209.6 51.3L218.7 34H318.7L324.9 19.9L337 51.3L346.1 34H408" stroke="#049903"/></svg>
+</header>
 <main>
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="off-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0d1a1c"/><stop offset="1" stop-color="#040809"/></linearGradient><radialGradient id="off-ga" cx="0.28" cy="0.78" r="0.6"><stop offset="0" stop-color="#10b981" stop-opacity="0.22"/><stop offset="1" stop-color="#10b981" stop-opacity="0"/></radialGradient><radialGradient id="off-gb" cx="0.8" cy="0.18" r="0.55"><stop offset="0" stop-color="#22d3ee" stop-opacity="0.18"/><stop offset="1" stop-color="#22d3ee" stop-opacity="0"/></radialGradient></defs><rect width="64" height="64" rx="16" fill="url(#off-bg)"/><rect width="64" height="64" rx="16" fill="url(#off-ga)"/><rect width="64" height="64" rx="16" fill="url(#off-gb)"/><rect x="0.5" y="0.5" width="63" height="63" rx="15.5" fill="none" stroke="rgba(255,255,255,0.09)"/><defs><linearGradient id="off-em" x1="0.2" y1="1" x2="0.5" y2="0"><stop offset="0" stop-color="#059d6b"/><stop offset="1" stop-color="#2bd49b"/></linearGradient><linearGradient id="off-tq" x1="0.5" y1="1" x2="0.9" y2="0"><stop offset="0" stop-color="#11b3a3"/><stop offset="1" stop-color="#45e3f7"/></linearGradient><filter id="off-glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.4"/></filter></defs><path d="M30.5 49 C 18.5 41, 11 33.5, 11 25 C 11 18.8, 15.5 14.5, 21 14.5 C 25.5 14.5, 29 17.5, 30.5 22" fill="none" stroke="url(#off-em)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" filter="url(#off-glow)" opacity="0.45"/><path d="M30.5 49 C 39 43.5, 45 37.5, 48.3 30.5 L 53.5 15.5" fill="none" stroke="url(#off-tq)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" filter="url(#off-glow)" opacity="0.5"/><path d="M30.5 49 C 18.5 41, 11 33.5, 11 25 C 11 18.8, 15.5 14.5, 21 14.5 C 25.5 14.5, 29 17.5, 30.5 22" fill="none" stroke="url(#off-em)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M30.5 22 C 32 17.5, 35.5 14.5, 40 14.5 C 42.1 14.5, 43.9 15.1, 45.4 16.2" fill="none" stroke="url(#off-tq)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M30.5 49 C 39 43.5, 45 37.5, 48.3 30.5 L 53.5 15.5" fill="none" stroke="url(#off-tq)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>
   <h1>Sem conexão</h1>
   <p>Não foi possível abrir esta tela agora. Assim que a internet voltar, tudo continua de onde parou.</p>
   <button type="button" onclick="location.reload()">Tentar novamente</button>

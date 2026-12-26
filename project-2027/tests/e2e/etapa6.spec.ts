@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { E2E } from "./env";
-import { expect, serverAction, snap, test } from "./fixtures";
+import { expect, serverAction, SETTINGS_PATHS, snap, test } from "./fixtures";
 
 /** Envia uma mensagem e espera a resposta do assistente terminar. */
 async function ask(page: Page, text: string, timeout = 30_000) {
@@ -35,27 +35,27 @@ async function a11yProblems(page: Page) {
 test.describe("Etapa 6: aparência", () => {
   test("tema claro vale em todas as telas, fica salvo e o automático segue o aparelho", async ({ page }) => {
     await chooseTheme(page, "Claro");
-    for (const path of ["/hoje", "/treino", "/nutricao/agua", "/evolucao/conquistas", "/assistente"]) {
+    for (const path of ["/hoje", "/treino", "/nutricao/agua", "/evolucao/conquistas", "/evolucao/ranking", "/assistente"]) {
       await page.goto(path);
       await expect(page.locator("html")).toHaveAttribute("data-theme", "claro");
-      expect(await bodyBackground(page)).toBe("rgb(244, 246, 248)");
+      expect(await bodyBackground(page)).toBe("rgb(255, 255, 255)");
       await snap(page, `tema-claro${path.replace(/\//g, "-")}`);
     }
     // A cor da barra do navegador acompanha o tema.
-    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#f4f6f8");
+    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#ffffff");
 
     await chooseTheme(page, "Automático");
     await page.emulateMedia({ colorScheme: "dark" });
     await page.goto("/hoje");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "auto");
-    expect(await bodyBackground(page)).toBe("rgb(0, 0, 0)");
+    expect(await bodyBackground(page)).toBe("rgb(4, 5, 31)");
     await page.emulateMedia({ colorScheme: "light" });
-    expect(await bodyBackground(page)).toBe("rgb(244, 246, 248)");
+    expect(await bodyBackground(page)).toBe("rgb(255, 255, 255)");
 
     await chooseTheme(page, "Escuro");
     await page.goto("/hoje");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "escuro");
-    expect(await bodyBackground(page)).toBe("rgb(0, 0, 0)");
+    expect(await bodyBackground(page)).toBe("rgb(4, 5, 31)");
   });
 
   test("acessibilidade: telas do app sem problemas sérios, nos temas escuro e claro", async ({ page }) => {
@@ -84,6 +84,7 @@ test.describe("Etapa 6: aparência", () => {
       "/nutricao/compras",
       "/evolucao",
       "/evolucao/conquistas",
+      "/evolucao/ranking",
       "/evolucao/metas",
       "/evolucao/recordes",
       "/evolucao/diario",
@@ -92,7 +93,7 @@ test.describe("Etapa 6: aparência", () => {
       "/recuperacao/sono",
       "/recuperacao/mobilidade",
       "/assistente",
-      "/ajustes",
+      ...SETTINGS_PATHS,
       "/ajustes/lembretes",
     ];
     // Telas de detalhe: a primeira receita, ficha e rotina de mobilidade, e o treino ao vivo.
@@ -120,7 +121,7 @@ test.describe("Etapa 6: aparência", () => {
         for (const p of await a11yProblems(page)) problems.push(`[${theme}] ${path}: ${p}`);
       }
     }
-    await chooseTheme(page, "Escuro");
+    await chooseTheme(page, "Claro");
     // Descarta o treino aberto só para a verificação.
     await page.goto(pages[pages.length - 1]!);
     await page.getByRole("button", { name: "Descartar treino" }).click();
@@ -162,26 +163,27 @@ test.describe("Etapa 6: gráfico sem conexão", () => {
   // Sem o service worker, todo download passa pela interceptação abaixo (ele buscaria o arquivo por conta própria).
   test.use({ serviceWorkers: "block" });
 
-  test("gráfico que não conseguiu baixar (conexão caiu) não derruba a tela e volta sozinho", async ({ page }) => {
-    // A simulação depende de interceptar os arquivos servidos pelo próprio servidor de testes; na CDN de
-    // produção ela não é confiável. Em produção vale o teste de água sem internet, logo abaixo.
+  test("o gráfico já vem pronto na página: aparece sem baixar nenhum script e continua legível quando a conexão cai", async ({ page, context }) => {
+    // Interceptar os arquivos do próprio servidor só é confiável no servidor local de testes (na produção há a CDN).
     test.skip(E2E.remote, "Simulação só no servidor local de testes.");
-    // Simula a conexão caindo bem na hora de baixar a biblioteca de gráficos (carregada sob demanda).
-    let block = true;
-    await page.route("**/_next/static/chunks/*.js", async (route) => {
-      const response = await route.fetch();
-      const body = await response.text();
-      // A biblioteca de gráficos é o pacote com as classes "recharts-" (os nomes do código somem na minificação).
-      if (block && body.includes("recharts-wrapper")) return route.abort("internetdisconnected");
-      return route.fulfill({ response, body });
-    });
+    const chart = page.getByRole("img", { name: "Água por dia, em litros" });
+    // Conexão que cai logo depois de a página chegar: nenhum script é baixado e o gráfico está lá, com os dias.
+    await page.route("**/_next/static/chunks/*.js", (route) => route.abort("internetdisconnected"));
     await page.goto("/nutricao/agua");
-    await expect(page.getByText("O gráfico aparece quando a internet voltar.").first()).toBeVisible();
+    await expect(chart).toBeVisible();
+    expect((await chart.boundingBox())!.height).toBeGreaterThan(100);
+
+    // Com a página completa, a queda da conexão não muda nada: os valores continuam ao alcance do toque e do teclado.
+    await page.unroute("**/_next/static/chunks/*.js");
+    await page.goto("/nutricao/agua");
+    await page.waitForLoadState("networkidle");
+    await context.setOffline(true);
+    await chart.focus();
+    await page.keyboard.press("End");
+    await expect(page.getByText(/^\d+(,\d+)? L$/).last()).toBeVisible();
+    await page.keyboard.press("Escape");
     await expect(page.getByText("Não foi possível carregar")).toHaveCount(0);
-    // A tela continua funcionando (registrar água) e o gráfico volta quando a conexão volta.
-    block = false;
-    await page.evaluate(() => window.dispatchEvent(new Event("online")));
-    await expect(page.getByText("O gráfico aparece quando a internet voltar.")).toHaveCount(0);
+    await context.setOffline(false);
   });
 });
 
@@ -239,13 +241,13 @@ test.describe("Etapa 6: treino sem internet", () => {
     await expect(page.getByText("Sem conexão. As ações serão reenviadas quando a internet voltar.")).toBeVisible();
     await row.getByRole("button", { name: /como feita/ }).click();
     await expect(row.getByRole("button", { name: /Desmarcar série/ })).toHaveAttribute("aria-pressed", "true");
-    await page.waitForTimeout(1500);
+    await expect(page.getByRole("status").filter({ hasText: "Salvo no aparelho" })).toBeVisible();
 
-    // Ao reconectar, o Next reenvia a ação pendente; depois de recarregar, a série continua feita.
-    const sent = page.waitForResponse((r) => r.request().method() === "POST" && Boolean(r.request().headers()["next-action"]) && r.status() === 200, { timeout: 30_000 });
+    // Ao reconectar, o que ficou guardado no aparelho é enviado sozinho; depois de recarregar, a série continua feita.
+    const sent = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/api/treino/series") && r.status() === 200, { timeout: 30_000 });
     await context.setOffline(false);
     await sent;
-    await page.waitForTimeout(500);
+    await expect(page.getByRole("status").filter({ hasText: /^Salvo$/ })).toBeVisible();
     await page.reload();
     await expect(page.locator('button[aria-pressed="true"][aria-label^="Desmarcar"]').first()).toBeVisible();
 

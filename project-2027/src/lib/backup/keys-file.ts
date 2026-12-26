@@ -8,6 +8,7 @@
  */
 import { createCipheriv, createDecipheriv, createHash, pbkdf2, randomBytes } from "node:crypto";
 import { promisify } from "node:util";
+import { KEY_FILE_BLOCK } from "./file-kind";
 
 const derive = promisify(pbkdf2);
 
@@ -75,7 +76,7 @@ const B64 = /^[A-Za-z0-9_-]+$/;
 
 /** Lê o arquivo .html (ou só o bloco JSON dele). null = não é uma cópia válida. */
 export function parseKeyFile(text: string): KeyFile | null {
-  const block = /<script type="application\/json" id="dados">([\s\S]*?)<\/script>/.exec(text)?.[1] ?? text;
+  const block = KEY_FILE_BLOCK.exec(text)?.[1] ?? text;
   let data: Partial<Record<keyof KeyFile, unknown>>;
   try {
     data = JSON.parse(block) as typeof data;
@@ -147,7 +148,7 @@ const OPENER = `(function () {
   });
 })();`;
 
-const STYLE = `:root{color-scheme:light dark}*{box-sizing:border-box}body{margin:0;font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f4f6f8;color:#14181c}main{max-width:640px;margin:0 auto;padding:32px 20px}h1{font-size:24px;margin:0 0 4px}h2{font-size:14px;margin:0 0 6px;font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all}p{margin:0 0 14px}.leve{color:#5a6570;font-size:14px}label{display:block;font-size:14px;font-weight:600;margin-bottom:6px}input,textarea{width:100%;font:inherit;padding:12px;border:1px solid #c9d1d8;border-radius:12px;background:#fff;color:inherit}textarea{font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical}button{font:inherit;font-weight:700;margin-top:10px;padding:11px 18px;border:0;border-radius:12px;background:#08808a;color:#fff}section{margin-top:18px;padding:16px;border:1px solid #dbe1e6;border-radius:16px;background:#fff}form{margin:20px 0}@media(prefers-color-scheme:dark){body{background:#0b0c0e;color:#f4f5f7}.leve{color:#9aa4ae}input,textarea,section{background:#15181b;border-color:#2b3137}}`;
+const STYLE = `:root{color-scheme:light dark}*{box-sizing:border-box}body{margin:0;font:18px/1.5 "Times New Roman",Times,Tinos,serif;background:#fff;color:#020245}main{max-width:640px;margin:0 auto;padding:32px 20px}h1{font-size:28px;line-height:1.15;margin:0 0 4px}h2{font-size:14px;margin:0 0 6px;font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all}p{margin:0 0 14px}.leve{color:#353c78;font-size:16px}label{display:block;font-size:16px;font-weight:600;margin-bottom:6px}input,textarea{width:100%;font:inherit;padding:12px;border:1px solid #6faefc;border-radius:12px;background:#fff;color:inherit}textarea{font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical}button{font:inherit;font-weight:700;margin-top:10px;padding:11px 18px;border:0;border-radius:12px;background:#028507;color:#fff}section{margin-top:18px;padding:16px;border:1px solid #93c5fd;border-radius:16px;background:#f4f9fe}form{margin:20px 0}@media(prefers-color-scheme:dark){body{background:#04051f;color:#f3f6ff}.leve{color:#a9b4dc}input,textarea,section{background:#090c30;border-color:#2b45a0}}`;
 
 const when = (iso: string) => new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(iso));
 
@@ -170,6 +171,7 @@ export function keyFilePage(file: KeyFile): string {
 <h1>Cópia cifrada das chaves</h1>
 <p class="leve">PROJECT 2027 · criada em ${when(file.criadoEm)} (horário de Brasília)</p>
 <p>Só abre com a senha escolhida na criação. Funciona sem internet e não envia nada para lugar nenhum. Guarde a senha em outro lugar: sem ela, este arquivo não serve para nada.</p>
+<p class="leve">Abrir aqui é para uma emergência e não avisa o painel. Para registrar que esta cópia está boa, use Administração › Cópias › Conferir o arquivo das chaves.</p>
 <form id="abrir">
 <label for="senha">Senha da cópia</label>
 <input id="senha" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" required>

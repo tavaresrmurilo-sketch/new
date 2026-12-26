@@ -1,4 +1,4 @@
-import { BarSeries } from "@/components/charts/lazy";
+import { BarSeries } from "@/components/charts/bar-series";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -38,7 +38,7 @@ export function AiCard({ status, daily }: { status: AiAdminStatus; daily: Array<
               <Badge tone={setup.accountValid ? "ok" : "danger"}>{setup.accountValid ? "Conta definida" : setup.accountSet ? "Conta inválida" : "Sem conta"}</Badge>
               <Badge tone={setup.modelValid ? "ok" : "danger"}>{setup.modelValid ? "Modelo gratuito" : "Modelo recusado"}</Badge>
             </dd>
-            <p className="mt-1 text-[11px] text-dim">Os valores ficam só no servidor e nunca são exibidos.</p>
+            <p className="mt-1 text-xs text-dim">Os valores ficam só no servidor e nunca são exibidos.</p>
           </div>
           <div>
             <dt className="text-xs text-dim">Liberação para o público</dt>
@@ -61,8 +61,8 @@ export function AiCard({ status, daily }: { status: AiAdminStatus; daily: Array<
             </span>
             <span className="num font-semibold text-fg">{Math.round(share * 100)}%</span>
           </div>
-          <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-label="Consumo da IA hoje" aria-valuemin={0} aria-valuemax={limits.global} aria-valuenow={today.neurons}>
-            <div className={share >= 0.9 ? "h-full rounded-full bg-danger" : share >= 0.7 ? "h-full rounded-full bg-warn" : "h-full rounded-full bg-accent"} style={{ width: `${share * 100}%` }} />
+          <div className="bar-track mt-1.5" role="progressbar" aria-label="Consumo da IA hoje" aria-valuemin={0} aria-valuemax={limits.global} aria-valuenow={today.neurons}>
+            <div className={share >= 0.9 ? "h-full rounded-full bg-danger" : share >= 0.7 ? "h-full rounded-full bg-warn" : "bar-fill"} style={{ width: `${share * 100}%` }} />
           </div>
           <ul className="mt-2 grid grid-cols-1 gap-x-6 gap-y-1 text-xs text-muted sm:grid-cols-2">
             <li>
@@ -80,13 +80,13 @@ export function AiCard({ status, daily }: { status: AiAdminStatus; daily: Array<
                     .join(" · ")}
             </li>
           </ul>
-          <p className="mt-2 text-[11px] text-dim">
+          <p className="mt-2 text-xs text-dim">
             Neurônios calculados com os tokens informados pela Cloudflare e a tabela oficial de preços. A cota gratuita é da conta inteira da Cloudflare: confira também o painel Workers AI dela.
           </p>
         </div>
 
         <div className="mt-5">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-dim">Neurônios por dia (14 dias)</p>
+          <p className="mb-2 text-xs font-semibold text-dim">Neurônios por dia (14 dias)</p>
           <BarSeries data={daily.map((d) => ({ label: formatDayMonth(d.date), value: d.value }))} height={130} tableCaption="Neurônios da IA externa por dia" />
         </div>
 
@@ -101,12 +101,12 @@ export function AiCard({ status, daily }: { status: AiAdminStatus; daily: Array<
             Teste completo com dados fictícios
           </ActionButton>
         </div>
-        <p className="mt-2 text-[11px] text-dim">
+        <p className="mt-2 text-xs text-dim">
           O teste completo usa uma pessoa fictícia e imagens geradas para o teste (nenhum dado real) e gasta cerca de 300 a 700 neurônios; pode rodar 3 vezes por dia.
         </p>
 
         <div className="mt-5">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-dim">Últimos diagnósticos</p>
+          <p className="mb-2 text-xs font-semibold text-dim">Últimos diagnósticos</p>
           {status.recent.length === 0 ? (
             <p className="text-sm text-muted">Nenhum diagnóstico ainda.</p>
           ) : (

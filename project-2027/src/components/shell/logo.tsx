@@ -1,42 +1,39 @@
+import { MARK_HEART, MARK_PULSE, MARK_STROKE, MARK_STROKE_SMALL, pulseStroke, type MarkTone } from "@/lib/brand";
 import { cn } from "@/lib/cn";
-import { BRAND, MARK_LEFT, MARK_LOBE, MARK_RISE } from "@/lib/brand";
 
 /**
- * Marca do PROJECT 2027: coração em duas fitas (esmeralda e turquesa) cujo traço direito sobe —
- * saúde, movimento e evolução. Mesmo desenho do ícone do app (src/lib/brand.ts).
+ * Marca do PROJECT 2027: coração azul em contorno com o pulso verde. Em `tone="ouro"` é o símbolo dos
+ * pontos. Mesmo desenho do ícone do app (src/lib/brand.ts). `small` engrossa o traço, para usos com menos
+ * de 24 pixels.
  */
-export function LogoMark({ className, id = "logo" }: { className?: string; id?: string }) {
+export function LogoMark({ className, tone = "cor", small = false }: { className?: string; tone?: MarkTone; small?: boolean }) {
+  const stroke = small ? MARK_STROKE_SMALL : MARK_STROKE;
   return (
-    <svg viewBox="0 0 64 64" className={cn("size-9", className)} aria-hidden>
-      <defs>
-        <linearGradient id={`${id}-bg`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor={BRAND.bgFrom} />
-          <stop offset="1" stopColor={BRAND.bgTo} />
-        </linearGradient>
-        <linearGradient id={`${id}-em`} x1="0.2" y1="1" x2="0.5" y2="0">
-          <stop offset="0" stopColor={BRAND.emeraldDeep} />
-          <stop offset="1" stopColor={BRAND.emeraldLight} />
-        </linearGradient>
-        <linearGradient id={`${id}-tq`} x1="0.5" y1="1" x2="0.9" y2="0">
-          <stop offset="0" stopColor={BRAND.teal} />
-          <stop offset="1" stopColor={BRAND.turquoise} />
-        </linearGradient>
-      </defs>
-      <rect width="64" height="64" rx="16" fill={`url(#${id}-bg)`} />
-      <rect x="0.5" y="0.5" width="63" height="63" rx="15.5" fill="none" stroke="rgb(255 255 255 / 0.10)" />
-      <g fill="none" strokeWidth="7.5" strokeLinecap="round" strokeLinejoin="round">
-        <path d={MARK_LEFT} stroke={`url(#${id}-em)`} />
-        <path d={MARK_LOBE} stroke={`url(#${id}-tq)`} />
-        <path d={MARK_RISE} stroke={`url(#${id}-tq)`} />
-      </g>
+    <svg viewBox="0 0 64 64" className={cn("size-9 shrink-0", className)} fill="none" aria-hidden data-mark={tone}>
+      <path d={MARK_PULSE} strokeWidth={pulseStroke(stroke)} strokeLinejoin="round" stroke={tone === "cor" ? "var(--mark-pulse)" : "var(--mark-gold)"} />
+      <path d={MARK_HEART} strokeWidth={stroke} stroke={tone === "cor" ? "var(--mark-heart)" : "var(--mark-gold)"} />
     </svg>
   );
 }
 
 export function Wordmark({ className }: { className?: string }) {
   return (
-    <span className={cn("num text-[19px] font-extrabold uppercase leading-none tracking-[0.04em] text-fg", className)}>
+    <span className={cn("num whitespace-nowrap text-[18px] font-bold uppercase leading-none text-fg", className)}>
       Project <span className="text-brand">2027</span>
+    </span>
+  );
+}
+
+/**
+ * A marca completa, como no alto da referência: o coração, uma divisória fina e o nome. Mede-se na unidade
+ * da tela (`--u`); para outro tamanho, troque essa unidade em volta: `className="[--u:0.42px]"`.
+ */
+export function BrandLockup({ className }: { className?: string }) {
+  return (
+    <span className={cn("flex items-start", className)}>
+      <LogoMark className="u-size-90" />
+      <span className="u-ml-23 u-mt-14 u-h-52 shrink-0 border-l border-line" aria-hidden />
+      <Wordmark className="u-ml-25 u-mt-17 u-text-43" />
     </span>
   );
 }

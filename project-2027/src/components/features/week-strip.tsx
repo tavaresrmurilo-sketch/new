@@ -1,5 +1,6 @@
-import { BedDouble, Check, Dumbbell } from "lucide-react";
-import Link from "next/link";
+import { BedDouble, Check } from "lucide-react";
+import Link from "@/components/ui/link";
+import { DumbbellIcon } from "@/components/ui/symbols";
 import { cn } from "@/lib/cn";
 import { weekdayOf, weekdayShort } from "@/lib/dates";
 
@@ -14,6 +15,7 @@ export type WeekDayInfo = {
 
 /** Calendário da semana: treino previsto/feito, descanso e hábitos de cada dia. */
 export function WeekStrip({ days, today }: { days: WeekDayInfo[]; today: string }) {
+  const showHabits = days.some((d) => d.habits !== null);
   return (
     <div>
       <ol className="grid grid-cols-7 gap-1.5">
@@ -38,32 +40,34 @@ export function WeekStrip({ days, today }: { days: WeekDayInfo[]; today: string 
                 href={`/agenda?d=${d.date}`}
                 aria-current={isToday ? "date" : undefined}
                 className={cn(
-                  "flex flex-col items-center gap-1.5 rounded-2xl border px-1 py-2.5 transition-colors",
-                  isToday ? "border-accent-line bg-accent-soft" : "border-line bg-surface-2/60 hover:border-line-strong",
+                  "flex flex-col items-center gap-1.5 rounded-xl border px-1 py-2.5 transition-colors max-[374px]:px-0",
+                  isToday ? "border-accent-line bg-accent-soft" : "border-line bg-surface hover:border-line-strong",
                 )}
               >
-                <span className={cn("text-[10px] font-semibold uppercase tracking-wider", isToday ? "text-accent-bright" : "text-dim")}>
+                <span className={cn("text-xs font-semibold", isToday ? "text-accent-bright" : "text-dim")}>
                   {isToday ? "Hoje" : weekdayShort(weekdayOf(d.date))}
                 </span>
                 <span className={cn("num text-lg font-bold leading-none", future ? "text-muted" : "text-fg")}>{Number(d.date.slice(8, 10))}</span>
                 <span className="flex h-6 items-center justify-center" aria-hidden>
                   {d.workoutDone ? (
-                    <span className="flex size-6 items-center justify-center rounded-full bg-ok text-white">
+                    <span className="flex size-6 items-center justify-center rounded-full bg-ok text-bg">
                       <Check className="size-3.5" strokeWidth={3} />
                     </span>
                   ) : d.rest ? (
                     <BedDouble className="size-4 text-dim" />
                   ) : d.gymPlanned ? (
                     <span className={cn("flex size-6 items-center justify-center rounded-full border", missed ? "border-line text-dim" : "border-accent-line text-accent-bright")}>
-                      <Dumbbell className="size-3" />
+                      <DumbbellIcon className="size-3" />
                     </span>
                   ) : (
                     <span className="size-1.5 rounded-full bg-surface-4" />
                   )}
                 </span>
-                <span className="h-1 w-7 overflow-hidden rounded-full bg-surface-4" aria-hidden>
-                  {d.habits !== null && d.habits > 0 && <span className="block h-full rounded-full bg-accent" style={{ width: `${Math.round(d.habits * 100)}%` }} />}
-                </span>
+                {showHabits && (
+                  <span className="h-1 w-7 overflow-hidden rounded-full bg-surface-4" aria-hidden>
+                    {d.habits !== null && d.habits > 0 && <span className="bar-fill block" style={{ width: `${Math.round(d.habits * 100)}%` }} />}
+                  </span>
+                )}
                 {/* O nome do link é o próprio texto visível ("Seg 7"), completado para leitores de tela. */}
                 <span className="sr-only">{`: ${status}${habitsText}`}</span>
               </Link>
@@ -71,9 +75,9 @@ export function WeekStrip({ days, today }: { days: WeekDayInfo[]; today: string 
           );
         })}
       </ol>
-      <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-dim">
+      <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-dim">
         <span className="inline-flex items-center gap-1">
-          <Dumbbell className="size-3 text-accent-bright" /> treino previsto
+          <DumbbellIcon className="size-3 text-accent" /> treino previsto
         </span>
         <span className="inline-flex items-center gap-1">
           <Check className="size-3 text-ok" /> feito
@@ -81,9 +85,11 @@ export function WeekStrip({ days, today }: { days: WeekDayInfo[]; today: string 
         <span className="inline-flex items-center gap-1">
           <BedDouble className="size-3" /> descanso
         </span>
-        <span className="inline-flex items-center gap-1">
-          <span className="h-1 w-3 rounded-full bg-accent" /> hábitos
-        </span>
+        {showHabits && (
+          <span className="inline-flex items-center gap-1">
+            <span className="h-1 w-3 rounded-full bg-accent" /> hábitos
+          </span>
+        )}
       </p>
     </div>
   );

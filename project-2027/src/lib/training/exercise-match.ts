@@ -116,18 +116,23 @@ export function matchExercise(name: string, candidates: MatchCandidate[], min = 
 
 /** Grupo muscular provável de um exercício novo, pelo nome (para filtros e substituições). */
 export function guessMuscleGroup(name: string): { muscleGroup: string; category: string } {
-  const t = normalizeExerciseName(name).join(" ");
+  // Os sinônimos ajudam ("voador" é peck deck), mas trocam palavras que dizem o grupo ("crossover").
+  const plain = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const t = `${normalizeExerciseName(name).join(" ")} | ${plain}`;
   const has = (re: RegExp) => re.test(t);
-  if (has(/esteira|bike|bicicleta|eliptic|corrida|caminhada|escada|transport|ergometr|spinning|pular corda/)) return { muscleGroup: "cardio", category: "aerobico" };
+  if (has(/esteira|bike|bicicleta|eliptic|corrida|caminhada|escada|transport|ergometr|spinning|pular corda|polichinelo|treadmill|running/)) return { muscleGroup: "cardio", category: "aerobico" };
   if (has(/alongamento/)) return { muscleGroup: "mobilidade", category: "alongamento" };
   if (has(/mobilidade|liberacao|rolo/)) return { muscleGroup: "mobilidade", category: "mobilidade" };
-  if (has(/abdominal|prancha|crunch|obliquo|infra|canivete|dead bug|roda|russian|perdigueiro/)) return { muscleGroup: "core", category: "core" };
-  if (has(/gluteo|pelvica|abdutora|coice|ponte|kickback|quatro apoio/)) return { muscleGroup: "gluteos", category: "forca" };
-  if (has(/agachamento|leg|extensora|flexora|hack|afundo|passada|avanco|panturrilha|terra romeno|adutora|bulgaro|sissy|cadeira/)) return { muscleGroup: "pernas", category: "forca" };
-  if (has(/supino|crucifixo|peck|peitoral|flexao/)) return { muscleGroup: "peito", category: "forca" };
-  if (has(/remada|puxada|barra fixa|pullover|serrote|levantamento terra|lombar|hiperextensao/)) return { muscleGroup: "costas", category: "forca" };
+  if (has(/abdominal|prancha|crunch|obliquo|infra|canivete|dead bug|roda|russian|perdigueiro|plank|sit ?up/)) return { muscleGroup: "core", category: "core" };
+  // "Tríceps coice" é de braço; "coice" sozinho, de glúteo.
+  if (has(/tricep|bicep/) && !has(/femoral/)) return { muscleGroup: "bracos", category: "forca" };
+  if (has(/gluteo|pelvica|abdutora|abducao|coice|ponte|kickback|quatro apoio|hip thrust/)) return { muscleGroup: "gluteos", category: "forca" };
+  if (has(/agachamento|\bleg|extensora|flexora|hack|afundo|passada|avanco|panturrilha|terra romeno|adutora|aducao|bulgaro|sissy|cadeira|squat|lunge|calf/)) return { muscleGroup: "pernas", category: "forca" };
+  if (has(/crucifixo inver|shoulder press|overhead press|lateral raise/)) return { muscleGroup: "ombros", category: "forca" };
+  if (has(/supino|crucifixo|peck|peitoral|flexao|crossover|cross over|bench press|chest press|push ?up/)) return { muscleGroup: "peito", category: "forca" };
+  if (has(/remada|puxada|barra fixa|pullover|serrote|levantamento terra|lombar|hiperextensao|deadlift|pull ?up|chin ?up|\brow\b/)) return { muscleGroup: "costas", category: "forca" };
   if (has(/desenvolvimento|elevacao lateral|elevacao frontal|arnold|face pull|encolhimento|crucifixo invertido|manguito/)) return { muscleGroup: "ombros", category: "forca" };
-  if (has(/rosca|triceps|biceps|martelo|scott|testa|frances|antebraco/)) return { muscleGroup: "bracos", category: "forca" };
+  if (has(/rosca|martelo|scott|testa|frances|antebraco|\bmerg|paralela|\bcurl\b|\bdips?\b/)) return { muscleGroup: "bracos", category: "forca" };
   return { muscleGroup: "corpo_todo", category: "forca" };
 }
 

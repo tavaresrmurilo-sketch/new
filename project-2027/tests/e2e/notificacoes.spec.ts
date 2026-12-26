@@ -9,13 +9,19 @@ test.describe("Central de notificações", () => {
     const res = await page.request.post("/api/test/notificacoes", { headers: { authorization: `Bearer ${E2E.outboxSecret}` }, data: { email: E2E.person.email } });
     expect(res.status()).toBe(200);
 
-    // Sino da tela Hoje com o número de não lidas.
+    // Na tela Hoje, "Mais" avisa que há não lidas e, aberto, mostra quantas.
     await page.goto("/hoje");
-    const bell = page.getByRole("link", { name: /^Notificações: \d+ não lidas?$/ });
-    await expect(bell).toBeVisible();
-    await bell.click();
+    const nav = page.getByRole("navigation", { name: "Principal" });
+    await nav.getByRole("button", { name: /^Mais \(\d+ notificaç(ão não lida|ões não lidas)\)$/ }).click();
+    await page.getByRole("dialog", { name: "Mais" }).getByRole("link", { name: /^Notificações \d+ não lidas$/ }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Notificações" })).toBeVisible();
     await snap(page, "central-notificacoes");
+
+    // Não lidas em filtros fora da vista não podem fazer a página inteira rolar para o lado.
+    const size = page.viewportSize()!;
+    await page.setViewportSize({ width: 320, height: size.height });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    await page.setViewportSize(size);
 
     // Controle de duplicidade: o aviso de água mais novo fica não lido; o anterior, substituído, fica lido.
     const water = page.locator("li[data-notification]", { hasText: "Hora de beber água" });
@@ -46,14 +52,15 @@ test.describe("Central de notificações", () => {
     await page.goto("/notificacoes");
     await expect(training).toHaveAttribute("data-notification", "lida");
 
-    // Marcar todas como lidas: o contador some do sino.
+    // Marcar todas como lidas: o aviso some do "Mais".
     const markAll = page.getByRole("button", { name: "Marcar todas como lidas" });
     if (await markAll.isVisible()) {
       await serverAction(page, () => markAll.click());
       await expect(page.locator("[data-sonner-toast]").getByText(/marcadas? como lidas?/)).toBeVisible();
     }
     await page.goto("/hoje");
-    await expect(page.getByRole("link", { name: "Notificações", exact: true })).toBeVisible();
+    await nav.getByRole("button", { name: "Mais", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "Mais" }).getByRole("link", { name: "Notificações", exact: true })).toBeVisible();
 
     // Outra conta não abre o aviso: o link de um id qualquer só volta para a central.
     await page.goto("/notificacoes/abrir/00000000-0000-4000-8000-000000000000");

@@ -32,6 +32,17 @@ test.describe("App instalável (PWA)", () => {
     }
   });
 
+  test("abertura: o conteúdo aparece assim que chega, sem a espera do React entre revelações", async ({ page }) => {
+    // Se esta comparação falhar depois de atualizar o Next, rever SHOW_CONTENT_AT_ONCE em src/app/layout.tsx.
+    const html = await (await page.request.get("/treino")).text();
+    expect(html).toContain('"number"!==typeof $RT?requestAnimationFrame(');
+    // O ajuste roda no cabeçalho, antes de qualquer parte da página, e sob a política de segurança (nonce).
+    expect(html).toMatch(/<script nonce="[^"]+">Object\.defineProperty\(window,"\$RT".*<\/head>/s);
+    await page.goto("/treino");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    expect(await page.evaluate(() => ["$RT" in window, typeof (window as unknown as { $RT?: number }).$RT])).toEqual([true, "undefined"]);
+  });
+
   test("favicon e ícones da página", async ({ request }) => {
     const ico = await request.get("/favicon.ico");
     expect(ico.status()).toBe(200);
@@ -73,6 +84,7 @@ test.describe("App instalável (PWA)", () => {
       await expect(push.getByText("Notificações não configuradas no servidor")).toBeVisible();
     }
 
+    await page.goto("/ajustes#integracoes");
     const google = page.locator("#integracoes");
     if (E2E.expect.google) {
       await expect(google.getByRole("link", { name: "Conectar Google Agenda" })).toBeVisible();

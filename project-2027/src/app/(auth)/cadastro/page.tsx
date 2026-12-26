@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import Link from "next/link";
 import { redirect } from "next/navigation";
+import Link from "@/components/ui/link";
 import { issueFormToken } from "@/lib/auth/form-token";
 import { googleLoginAvailable } from "@/lib/auth/google-login";
 import { emailAvailable } from "@/lib/email/send";
@@ -25,12 +25,12 @@ export default async function RegisterPage({ searchParams }: PageProps<"/cadastr
   return (
     <div>
       {deleted && <p className="mb-6 rounded-2xl border border-line bg-surface px-4 py-3 text-sm text-muted">Conta excluída. Todos os dados foram apagados.</p>}
-      <h1 className="num text-[40px] font-bold uppercase leading-none tracking-tight">Criar conta</h1>
+      <h1 className="title text-[34px] leading-[1.08]">Criar conta</h1>
       <p className="mt-3 text-base leading-relaxed text-muted">
         {state === "closed"
           ? "Novos cadastros estão temporariamente fechados. Tente novamente mais tarde."
           : emailAvailable()
-            ? "Grátis e em menos de um minuto: só o seu e-mail e a data de nascimento. O resto você ajusta depois."
+            ? "Grátis, em três passos rápidos: e-mail, código e data de nascimento. O resto você ajusta depois."
             : "Grátis. Alimentação, treinos, hidratação, sono e hábitos organizados no seu ritmo."}
       </p>
       {state !== "closed" && (
@@ -50,7 +50,7 @@ export default async function RegisterPage({ searchParams }: PageProps<"/cadastr
       )}
       <p className="mt-8 text-center text-sm text-muted">
         Já tem conta?{" "}
-        <Link href="/entrar" className="font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
+        <Link href="/entrar" className="font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
           Entrar
         </Link>
       </p>

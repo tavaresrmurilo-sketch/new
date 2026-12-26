@@ -125,7 +125,7 @@ function SwapSection({ item, target, swap, replace }: { item: PlanItemData; targ
   };
   return (
     <div className="border-t border-line pt-4">
-      <p className="label-caps mb-1">Trocar exercício</p>
+      <p className="group-title mb-1">Trocar exercício</p>
       <p className="mb-3 text-xs leading-relaxed text-muted">Séries, repetições e descanso continuam; a carga-alvo é limpa porque muda com o exercício.</p>
       <SubstituteList target={target} options={swap.options} equipment={swap.equipment} equipmentInformed={swap.equipmentInformed} onPick={pick} limit={4} />
       {other ? (
@@ -144,7 +144,7 @@ function SwapSection({ item, target, swap, replace }: { item: PlanItemData; targ
           </SubmitButton>
         </ActionForm>
       ) : (
-        <button type="button" onClick={() => setOther(true)} className="mt-3 text-[13px] font-semibold text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
+        <button type="button" onClick={() => setOther(true)} className="mt-3 text-[13px] font-bold text-go underline-offset-4 hover:underline">
           Escolher outro exercício da lista
         </button>
       )}
@@ -226,9 +226,9 @@ export function PlanItemRow({
   /** Sugestões para corrigir o nome do exercício. */
   options?: ExerciseOption[];
 }) {
-  const details = [describeScheme(item.scheme), item.restSeconds > 0 ? `${item.restSeconds} s de descanso` : "sem descanso"].filter(Boolean);
+  const details = [describeScheme(item.scheme), item.restSeconds > 0 ? `${item.restSeconds}\u00a0s de descanso` : "sem descanso"].filter(Boolean);
   return (
-    <div className="flex items-start gap-3 rounded-card border border-line bg-surface p-4">
+    <div className="flex items-start gap-3 rounded-card border border-card-line bg-surface p-4">
       <span className="num flex size-8 shrink-0 items-center justify-center rounded-xl bg-surface-3 text-sm font-bold text-muted">{index + 1}</span>
       <div className="min-w-0 flex-1">
         <p className="text-[15px] font-semibold leading-snug text-fg">{item.exerciseName}</p>

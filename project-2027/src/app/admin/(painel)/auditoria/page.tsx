@@ -1,7 +1,7 @@
 import { count, desc } from "drizzle-orm";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Card } from "@/components/ui/card";
+import Link from "@/components/ui/link";
 import { PageHeader } from "@/components/ui/page-header";
 import { db } from "@/lib/db";
 import { adminAuditLog } from "@/lib/db/schema";
@@ -31,7 +31,7 @@ export default async function AdminAuditPage({ searchParams }: PageProps<"/admin
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] text-sm">
             <caption className="sr-only">Registro de ações administrativas</caption>
-            <thead className="border-b border-line text-left text-[11px] uppercase tracking-wider text-dim">
+            <thead className="border-b border-line text-left text-xs text-dim">
               <tr>
                 <th className="px-4 py-3 font-semibold">Quando</th>
                 <th className="px-4 py-3 font-semibold">Administrador</th>
@@ -48,7 +48,7 @@ export default async function AdminAuditPage({ searchParams }: PageProps<"/admin
                   <td className="px-4 py-2.5 text-fg">{r.action.replaceAll("_", " ")}</td>
                   <td className="px-4 py-2.5">
                     {r.targetUserId ? (
-                      <Link href={`/admin/usuarios/${r.targetUserId}`} className="font-mono text-xs text-accent-bright underline decoration-accent-bright/40 underline-offset-2 hover:decoration-accent-bright">
+                      <Link href={`/admin/usuarios/${r.targetUserId}`} className="font-mono text-xs text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
                         {r.targetUserId.slice(0, 8)}
                       </Link>
                     ) : (

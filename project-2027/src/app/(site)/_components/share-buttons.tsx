@@ -47,12 +47,12 @@ export function ShareButtons({ baseUrl, className }: { baseUrl: string; classNam
     }
   }
 
-  const pill = "inline-flex h-11 items-center gap-2 rounded-full border border-line bg-surface px-4 text-sm font-semibold text-fg transition-colors hover:border-line-strong hover:bg-surface-2";
+  const pill = "inline-flex h-11 items-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-fg transition-colors hover:border-line-strong hover:bg-surface-2";
   return (
     <div className={cn("flex flex-wrap items-center gap-2", className)}>
       {canShare && (
         <button type="button" onClick={nativeShare} className={pill}>
-          <Share2 className="size-4 text-accent-bright" aria-hidden />
+          <Share2 className="size-4 text-go" aria-hidden />
           Compartilhar
         </button>
       )}
@@ -62,7 +62,7 @@ export function ShareButtons({ baseUrl, className }: { baseUrl: string; classNam
         </a>
       ))}
       <button type="button" onClick={copy} className={pill} aria-live="polite">
-        {copied ? <Check className="size-4 text-ok" aria-hidden /> : <Link2 className="size-4 text-accent-bright" aria-hidden />}
+        {copied ? <Check className="size-4 text-ok" aria-hidden /> : <Link2 className="size-4 text-accent" aria-hidden />}
         {copied ? "Link copiado" : "Copiar link"}
       </button>
     </div>
