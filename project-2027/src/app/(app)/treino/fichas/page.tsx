@@ -1,12 +1,13 @@
 import { AlertTriangle, ChevronDown, ClipboardList, FileUp, Plus, Sparkles, UserRound } from "lucide-react";
 import type { Metadata } from "next";
+import { SectionTop } from "@/components/shell/section-top";
 import { Badge } from "@/components/ui/badge";
 import { LinkButton } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { ActionButton, ConfirmButton } from "@/components/ui/confirm-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import Link from "@/components/ui/link";
-import { PageHeader, SectionTitle } from "@/components/ui/page-header";
+import { SectionTitle } from "@/components/ui/page-header";
 import { SheetButton } from "@/components/ui/sheet";
 import { cn } from "@/lib/cn";
 import { getContext } from "@/lib/context";
@@ -18,7 +19,6 @@ import { TEMPLATE_BY_KEY, TEMPLATE_SETS, templateSetFor, type TemplateSet } from
 import { importSuggestedPlans } from "../actions";
 import { PlanForm } from "../_components/plan-form";
 import { planColor } from "../_components/plan-color";
-import { TreinoNav } from "../_components/treino-nav";
 
 export const metadata: Metadata = { title: "Fichas de treino" };
 
@@ -166,10 +166,8 @@ export default async function PlansPage({ searchParams }: PageProps<"/treino/fic
 
   return (
     <div>
-      <PageHeader
-        eyebrow="Treino"
-        title="Fichas"
-        subtitle="Cadastre exatamente o treino que você recebeu da academia ou do personal: fichas A, B, C... com séries, repetições, cargas e descanso."
+      <SectionTop
+        path="/treino/fichas"
         actions={
           <>
             <LinkButton href="/treino/importar" variant="secondary" size="md" aria-label="Importar ficha">
@@ -181,7 +179,6 @@ export default async function PlansPage({ searchParams }: PageProps<"/treino/fic
           </>
         }
       />
-      <TreinoNav />
 
       {imported > 0 && (
         <p role="status" className="mb-4 rounded-card border border-accent-line bg-accent-soft px-4 py-4 text-sm text-fg">

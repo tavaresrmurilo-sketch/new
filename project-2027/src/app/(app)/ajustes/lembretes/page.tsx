@@ -1,12 +1,11 @@
 import { BellOff, BellRing, Check, Clock, MoonStar, SkipForward, Undo2 } from "lucide-react";
 import type { Metadata } from "next";
-import { BackLink } from "@/components/ui/back-link";
+import { SectionTop } from "@/components/shell/section-top";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody } from "@/components/ui/card";
 import { ActionButton } from "@/components/ui/confirm-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import Link from "@/components/ui/link";
-import { PageHeader } from "@/components/ui/page-header";
 import { SheetButton } from "@/components/ui/sheet";
 import { cn } from "@/lib/cn";
 import { getContext } from "@/lib/context";
@@ -34,8 +33,7 @@ export default async function TodayRemindersPage() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <BackLink href="/ajustes#notificacoes">Ajustes</BackLink>
-      <PageHeader eyebrow="Notificações" title="Lembretes de hoje" subtitle="Ajuste só o dia de hoje: adie ou pule um lembrete. Os horários de sempre ficam em Ajustes › Notificações." />
+      <SectionTop path="/ajustes/lembretes" />
 
       {devices === 0 && (
         <div className="mb-4 flex items-start gap-3 rounded-card border border-warn-line bg-warn-soft p-4">

@@ -1,18 +1,17 @@
 import { CalendarCheck2, Check, Flame, Gift, Heart, Leaf, Moon, NotebookPen, Scale, Swords, Trophy } from "lucide-react";
 import type { Metadata } from "next";
+import { SectionTop } from "@/components/shell/section-top";
 import { Meter } from "@/components/charts/stat-tile";
 import { ConsistencyCalendar } from "@/components/gamification/consistency-calendar";
 import { MissionsCard } from "@/components/gamification/missions-card";
 import { ShareButton } from "@/components/gamification/share-button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import Link from "@/components/ui/link";
-import { PageHeader } from "@/components/ui/page-header";
 import { DropIcon, DumbbellIcon } from "@/components/ui/symbols";
 import { cn } from "@/lib/cn";
 import { getContext } from "@/lib/context";
 import { getGamification } from "@/lib/data/gamification";
 import { shareText, type Achievement } from "@/lib/gamification/engine";
-import { EvoNav } from "../_components/evo-nav";
 
 export const metadata: Metadata = { title: "Conquistas" };
 
@@ -38,13 +37,10 @@ export default async function AchievementsPage() {
 
   return (
     <div>
-      <PageHeader
-        eyebrow="Evolução"
-        title="Conquistas"
-        subtitle="Níveis, missões e medalhas que valorizam a constância — inclusive os dias de descanso. Nada aqui premia peso, dieta ou treinar todos os dias."
+      <SectionTop
+        path="/evolucao/conquistas"
         actions={<ShareButton text={shareText(g.level, g.streak, unlocked.length)} />}
       />
-      <EvoNav />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <MissionsCard level={g.level} streak={g.streak} missions={g.missions} className="lg:col-span-5" showLink={false} />

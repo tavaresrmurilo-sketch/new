@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState, useSyncExternalStore } from "react";
 import { queuedOfflineMl, subscribeWaterQueue } from "@/lib/client/water-queue";
+import { decimalText } from "@/lib/number";
 
 /**
  * Copo que enche conforme a água do dia, com uma onda suave na superfície. A altura anima ao
@@ -46,7 +47,7 @@ export function WaterGlass({ ratio, label, size = 160 }: { ratio: number; label:
   );
 }
 
-const liters = (ml: number) => (ml / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+const liters = (ml: number) => decimalText(ml / 1000, 2);
 
 /** Copo da tela de hidratação: inclui a água registrada sem internet que ainda vai sincronizar. */
 export function LiveWaterGlass({ total, goal, size }: { total: number; goal: number; size?: number }) {

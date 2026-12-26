@@ -1,5 +1,6 @@
 import { Bell, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
+import { SectionTop } from "@/components/shell/section-top";
 import { BarSeries, type BarDatum } from "@/components/charts/bar-series";
 import { StatTile } from "@/components/charts/stat-tile";
 import { LiveWaterGlass } from "@/components/features/water-glass";
@@ -7,20 +8,19 @@ import { WaterTracker } from "@/components/features/water-tracker";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import Link from "@/components/ui/link";
-import { PageHeader } from "@/components/ui/page-header";
 import { DropIcon } from "@/components/ui/symbols";
 import { getContext } from "@/lib/context";
 import { getHydrationByDay, getHydrationLogs } from "@/lib/data/recovery";
 import { addDays, formatDateShort, weekdayOf, weekdayShort } from "@/lib/dates";
 import { goalStreak, waterGoalRange } from "@/lib/hydration";
+import { decimalText } from "@/lib/number";
 import { deleteWater } from "../../recuperacao/actions";
 import { WaterCustomForm } from "../../recuperacao/_components/recovery-forms";
-import { NutriNav } from "../_components/nutri-nav";
 import { WaterSettingsForm } from "../_components/water-settings-form";
 
 export const metadata: Metadata = { title: "Hidratação" };
 
-const liters = (ml: number) => (ml / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+const liters = (ml: number) => decimalText(ml / 1000, 2);
 
 export default async function WaterPage() {
   const { user, profile, today, tz, age } = await getContext();
@@ -39,8 +39,7 @@ export default async function WaterPage() {
 
   return (
     <div>
-      <PageHeader eyebrow="Nutrição" title="Hidratação" subtitle="Registre em um toque ou por voz, acompanhe a semana e ajuste a meta e os seus recipientes." />
-      <NutriNav />
+      <SectionTop path="/nutricao/agua" />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <Card className="lg:col-span-7">

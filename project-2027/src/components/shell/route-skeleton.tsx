@@ -1,11 +1,12 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { HomeTitle } from "@/app/(app)/hoje/_components/home-title";
+import { TreinoNav } from "@/app/(app)/treino/_components/treino-nav";
 import { SkeletonCard, SkeletonHeader, SkeletonPage } from "@/components/ui/skeletons";
 import { cn } from "@/lib/cn";
-import { isSection, SectionTabs, SectionTop, type SectionPath } from "./section-top";
+import { foodDiarySubtitle, hasFixedTop, isSection, SectionTop, sleepSubtitle, type SectionPath, type TopPath } from "./section-top";
 
 const times = (count: number) => Array.from({ length: count }, (_, i) => i);
 const box = "rounded-card border border-card-line bg-surface p-4";
@@ -280,7 +281,7 @@ function ListSkeleton({ first = "h-12" }: { first?: string }) {
   );
 }
 
-/** Demais telas, com o título ainda por chegar. */
+/** O corpo das telas de dentro. */
 function AnySkeleton() {
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -307,15 +308,57 @@ const BODIES: Record<SectionPath, { Body: ComponentType; frame?: string }> = {
   "/ajustes": { Body: () => <ListSkeleton first="h-17" />, frame: "max-w-3xl" },
 };
 
-/** Textos do alto que dependem dos dados da pessoa: chegam com a tela. */
-const LATE_SUBTITLE = <span className="skeleton mt-1 inline-block h-4 w-72 max-w-full" />;
+/** Largura das telas de dentro que não ocupam a página inteira. */
+const INNER_FRAMES: Partial<Record<TopPath, string>> = {
+  "/nutricao/compras": "mx-auto max-w-3xl",
+  "/treino/importar": "mx-auto max-w-3xl",
+  "/ajuda/contato": "mx-auto max-w-2xl",
+  "/ajuda/solicitacoes": "mx-auto max-w-2xl",
+  "/ajustes/lembretes": "mx-auto max-w-2xl",
+};
+
+const Late = ({ className }: { className: string }) => <span className={cn("skeleton inline-block h-4 max-w-full align-middle", className)} />;
+
+/** O texto da tela, com o pedaço que depende da pessoa ainda por chegar. */
+function partial(text: (piece: string) => string, className: string) {
+  const [before, after] = text("|").split("|");
+  return (
+    <>
+      {before}
+      <Late className={className} />
+      {after}
+    </>
+  );
+}
+
+/** O que o alto da tela tem e depende dos dados, com o tamanho dos botões: o lugar fica marcado até chegar. */
+const LATE: Partial<Record<TopPath, { subtitle?: ReactNode; actions?: string[] }>> = {
+  "/notificacoes": { subtitle: <Late className="w-72" /> },
+  "/convites": { subtitle: <Late className="w-72" /> },
+  "/agenda": { actions: ["h-11 w-25"] },
+  "/agenda/tarefas": { subtitle: <Late className="w-24" />, actions: ["h-11 w-25"] },
+  "/evolucao/conquistas": { actions: ["h-9 w-36"] },
+  "/evolucao/metas": { actions: ["h-11 w-25"] },
+  "/evolucao/recordes": { actions: ["h-11 w-25"] },
+  "/nutricao/diario": { subtitle: partial(foodDiarySubtitle, "w-44") },
+  "/nutricao/receitas": { actions: ["h-11 w-25"] },
+  "/recuperacao/sono": { subtitle: partial(sleepSubtitle, "w-10"), actions: ["h-11 w-33"] },
+  "/treino/exercicios": { actions: ["h-11 w-25"] },
+  "/treino/fichas": { actions: ["h-11 w-34", "h-11 w-25"] },
+  "/ajuda/solicitacoes": { actions: ["h-9 w-21"] },
+};
+
+/** Telas de um item (receita, artigo, rotina guiada): começam com "‹ Voltar", e o título é o do item. */
+export function itemFrame(path: string): string | null {
+  if (/^\/(ajuda|recuperacao\/mobilidade)\/.|\/cozinhar$/.test(path)) return "mx-auto max-w-2xl";
+  return /^\/nutricao\/receitas\/./.test(path) ? "mx-auto max-w-3xl" : null;
+}
 
 /** A estrutura de uma tela do app, para mostrar na hora enquanto os dados não chegam. Sem `path`, a da tela atual. */
 export function RouteSkeleton({ path }: { path?: string }) {
   const pathname = usePathname();
   const target = path ?? pathname;
-  const [, first = "", ...rest] = target.split("/");
-  const section = `/${first}`;
+  const section = `/${target.split("/")[1]}`;
   if (section === "/hoje" || section === "/assistente") {
     const Body = section === "/hoje" ? HomeSkeleton : AssistantSkeleton;
     return (
@@ -324,28 +367,31 @@ export function RouteSkeleton({ path }: { path?: string }) {
       </SkeletonPage>
     );
   }
-  if (isSection(section) && rest.length === 0) {
-    const { Body, frame } = BODIES[section];
+  if (hasFixedTop(target)) {
+    const { Body, frame } = isSection(target) ? BODIES[target] : { Body: AnySkeleton, frame: INNER_FRAMES[target] };
+    const late = LATE[target];
     return (
       <div className={frame}>
-        <SectionTop
-          path={section}
-          subtitle={section === "/notificacoes" || section === "/convites" ? LATE_SUBTITLE : undefined}
-          actions={section === "/agenda" ? <span className="skeleton h-11 w-25" /> : undefined}
-        />
+        <SectionTop path={target} subtitle={late?.subtitle} actions={late?.actions?.map((size) => <span key={size} className={cn("skeleton", size)} />)} />
         <SkeletonPage>
           <Body />
         </SkeletonPage>
       </div>
     );
   }
+  const frame = itemFrame(target);
   return (
-    <>
+    <div className={frame ?? undefined}>
+      {frame && (
+        <div className="mb-2 flex h-11 items-center">
+          <div className="skeleton h-4 w-24" />
+        </div>
+      )}
       <SkeletonHeader />
-      {isSection(section) && rest.length === 1 && <SectionTabs path={section} />}
+      {target.startsWith("/treino/fichas/") && <TreinoNav />}
       <SkeletonPage>
         <AnySkeleton />
       </SkeletonPage>
-    </>
+    </div>
   );
 }

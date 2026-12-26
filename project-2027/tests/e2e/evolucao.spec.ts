@@ -33,6 +33,28 @@ test.describe("Evolução individual", () => {
     await expect(page.locator('input[id^="gp-"]').first()).toHaveValue("6");
   });
 
+  test("painel num aparelho lento: o cursor fica no campo em que a pessoa já tocou", async ({ page }) => {
+    // Um temporizador dá o foco inicial ao painel. Num aparelho ocupado, ele chega tarde.
+    await page.addInitScript(() => {
+      const original = window.setTimeout;
+      window.setTimeout = ((run: TimerHandler, ms?: number, ...args: unknown[]) => original(run, ms === 60 ? 400 : ms, ...args)) as typeof window.setTimeout;
+    });
+    await page.goto("/evolucao/metas");
+    const open = page.getByRole("button", { name: "Nova", exact: true });
+    const sheet = page.getByRole("dialog");
+    await open.click();
+    const target = sheet.locator("#gf-target-new");
+    await target.focus();
+    await page.waitForTimeout(700);
+    await expect(target).toBeFocused();
+
+    // Sem tocar em nada, o primeiro campo recebe o cursor.
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+    await open.click();
+    await expect(sheet.locator("#gf-title-new")).toBeFocused();
+  });
+
   test("diário: registro do dia com humor e energia", async ({ page }) => {
     await page.goto("/evolucao/diario");
     await page.locator("#jf-content-new").fill("Treino leve, comi bem e dormi cedo. Amanhã: alongar antes de dormir.");

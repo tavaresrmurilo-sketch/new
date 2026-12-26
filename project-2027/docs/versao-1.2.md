@@ -35,37 +35,50 @@ estilo com letras brancas. No Android, a troca do ícone é automática e pode l
 
 | Etapa | Onde | O que faz |
 |---|---|---|
-| Porta de entrada | `src/middleware.ts` | Roda na borda da rede, sem ligar o servidor nem o banco: leva o endereço do site para Hoje, manda quem não entrou para Entrar e define a política de segurança da página. Só vê se há um cookie; quem confere a sessão é cada tela |
+| Porta de entrada | `src/middleware.ts` | Função pequena e separada (63 KB; eram 463 KB), no ambiente leve do Next (edge), que não carrega o servidor nem o banco: leva o endereço do site para Hoje, manda quem não entrou para Entrar e define a política de segurança da página. Só vê se há um cookie; quem confere a sessão é cada tela |
 | Estrutura de abertura | `scripts/gerar-abertura.tsx`, `src/lib/client/opening.ts`, `public/sw.js` | O build monta uma página estática por tela do menu, com os componentes do próprio app e sem nenhum dado da pessoa. Com a conta conectada, o aparelho guarda a de Hoje e a da tela atual. Ao abrir o app, o service worker a entrega na hora e pede a página de verdade ao mesmo tempo; quando ela chega, toma o lugar. Sair da conta apaga o que estava guardado |
 | Imagem de lançamento | `src/lib/splash.ts`, `npm run splash` | Uma imagem por tamanho de tela de iPhone, clara e escura |
 | Moldura antes dos dados | `src/app/(app)/layout.tsx`, `src/lib/auth/session.ts` | A marca e o menu saem do servidor sem esperar o banco. Sessão, conta e perfil vêm numa consulta só, e `src/instrumentation.ts` acorda o banco assim que o servidor liga |
 | Telas mais usadas | `src/components/shell/smart-preload.tsx`, `src/lib/client/most-used.ts` | Com a tela atual pronta, busca as três que a pessoa mais abre, uma de cada vez. Nada disso acontece com a economia de dados ligada, em conexão muito lenta ou sem internet. Um registro descarta o que estava pronto; sem registro, vale por três minutos. A contagem de uso fica só no aparelho |
-| Próxima tela | `src/components/shell/screen-swap.tsx`, `route-skeleton.tsx`, `section-top.tsx` | Depois de 200 ms de espera, mostra a estrutura da próxima tela. O título e as abas são os mesmos componentes da tela de verdade, então nada muda de lugar quando ela chega |
+| Próxima tela | `src/components/shell/screen-swap.tsx`, `route-skeleton.tsx`, `section-top.tsx` | Depois de 200 ms de espera, mostra a estrutura da próxima tela. O título e as abas são os mesmos componentes da tela de verdade, então ficam no lugar quando ela chega. Numa ficha, receita ou artigo, o título chega com os dados |
 
 Medidas de antes e depois, na mesma bancada (Chromium com tela de celular, um ano de histórico, servidor local com
-os tempos de início a frio vistos na hospedagem; mediana de 5 aberturas). O início da porta de entrada na borda é uma
-estimativa, 60 ms; se ele custasse o mesmo que antes, os dados chegariam 0,4 a 0,5 s depois do que está na tabela:
+os tempos de início a frio vistos na hospedagem; mediana de 5 aberturas). Com o servidor parado há uma faixa: o menor
+valor supõe que a nova porta de entrada liga em 60 ms, e o maior, que ela demora o mesmo que a anterior (490 ms). O
+tempo real só aparece nos registros da hospedagem, com o app em uso:
 
 | Situação | Primeira imagem | Dados na tela |
 |---|---|---|
-| Servidor parado, 4G | 3,0 s → 0,16 s | 3,2 s → 1,8 s |
-| Servidor parado, 4G ruim | 3,4 s → 0,15 s | 3,5 s → 2,0 s |
-| Servidor ativo, 4G | 0,42 s → 0,16 s | 0,56 s → 0,50 s |
-| Servidor ativo, 3G | 1,3 s → 0,14 s | 1,5 s → 1,5 s |
-| Troca de aba já preparada, 4G | 0,05–0,09 s → 0,02–0,04 s | 0,37–0,40 s → 0,09–0,13 s |
-| Troca de aba já preparada, 3G | 0,07–0,11 s → 0,02–0,03 s | 0,8–1,1 s → 0,09–0,11 s |
+| Servidor parado, 4G | 2,9 s → 0,12 a 0,13 s | 3,0 s → 1,5 a 1,9 s |
+| Servidor parado, 4G ruim | 3,1 s → 0,10 a 0,14 s | 3,3 s → 1,9 a 2,4 s |
+| Servidor ativo, 4G | 0,39 s → 0,12 s | 0,52 s → 0,43 s |
+| Servidor ativo, 3G | 1,3 s → 0,12 s | 1,5 s → 1,5 s |
+| Troca de aba já preparada, 4G | 0,05 a 0,08 s → 0,02 a 0,03 s | 0,36 a 0,39 s → 0,07 a 0,10 s |
+| Troca de aba já preparada, 3G | 0,05 a 0,09 s → 0,02 a 0,03 s | 0,8 a 1,1 s → 0,08 a 0,10 s |
 
 Na primeira abertura depois de instalar ou atualizar, a estrutura ainda não está guardada: com o servidor parado, a
-primeira imagem leva 1,5 s (eram 3,0 s).
+primeira imagem leva de 1,4 a 1,8 s (eram 2,8 s).
+
+O tempo de montar as telas no servidor também caiu (mesmo banco, um ano de histórico): Hoje, 68 → 42 ms; Nutrição,
+47 → 24 ms; Receitas, 36 → 23 ms; as outras, iguais ou um pouco menores. O ganho veio de não repetir contas: os
+alérgenos de cada ingrediente (`src/lib/nutrition/engine.ts`), os formatadores de fuso (`src/lib/dates.ts`) e os de
+número (`src/lib/number.ts`).
 
 Para quem for mexer:
 
 - Os links do app usam `@/components/ui/link`; o ESLint recusa o `next/link` direto. O padrão do Next buscava de
   novo todas as telas à vista a cada registro.
 - `loading.tsx` não é usado: com ele, o React segura a tela nova por pelo menos 300 ms.
-- O build avisa que o nome `middleware.ts` é antigo. É esperado: o nome novo, `proxy.ts`, não roda na borda.
+- O build avisa que o nome `middleware.ts` é antigo. É esperado: o nome novo, `proxy.ts`, só roda no Node.js, com a
+  função maior. Se uma versão futura do Next deixar de aceitar o nome antigo, basta renomear o arquivo e a função.
 - O service worker nunca guarda páginas nem respostas com dados. A resposta que espera a estrutura fica na memória
   por até 20 segundos.
+- O título de cada tela fica em `section-top.tsx`, e a tela o mostra com `<SectionTop path="…" />`. Assim a estrutura
+  de espera já traz o título certo; `tests/unit/estrutura-das-telas.test.ts` confere todas.
+- **Voltar no ponto da leitura.** Quem devolve a rolagem é o navegador, e ele guarda a posição só quando o endereço
+  muda. Se a estrutura da próxima tela aparece antes disso, o app anota o ponto no histórico (`noteReadingPoint`) e o
+  devolve no "voltar". Quando os dados da tela anterior foram descartados por um registro, a estrutura fica presa ao
+  alto da janela num espaço comprido (`WaitingScreen`), para a posição caber.
 - Uma tela nova no menu ganha a estrutura de abertura sozinha; o desenho dela fica em `BODIES`
   (`route-skeleton.tsx`). Os testes estão em `tests/unit/abertura.test.ts`, `service-worker.test.ts`,
   `middleware.test.ts` e `tests/e2e/abertura.spec.ts`.

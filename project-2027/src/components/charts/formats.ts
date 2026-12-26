@@ -1,4 +1,5 @@
 import { formatDateShort, formatDayMonth } from "@/lib/dates";
+import { decimalText } from "@/lib/number";
 
 /**
  * Formatos serializáveis: páginas do servidor não podem passar funções para componentes
@@ -7,7 +8,7 @@ import { formatDateShort, formatDayMonth } from "@/lib/dates";
 export type ValueFormat = "int" | "decimal" | "compact" | "kg" | "kgCompact" | "hours" | "score" | "percent";
 export type LabelFormat = "raw" | "dateShort" | "dayMonth";
 
-const nf1 = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+const nf1 = (v: number) => decimalText(v, 1);
 
 export function formatValue(v: number, format: ValueFormat = "int"): string {
   switch (format) {

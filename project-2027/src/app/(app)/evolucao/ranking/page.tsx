@@ -1,6 +1,7 @@
 import { CalendarCheck2, Check, EyeOff, ListChecks, LogOut, Lock, RefreshCw, ShieldCheck, Trophy } from "lucide-react";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { SectionTop } from "@/components/shell/section-top";
 import { BarSeries } from "@/components/charts/bar-series";
 import { Meter } from "@/components/charts/stat-tile";
 import { LogoMark } from "@/components/shell/logo";
@@ -9,7 +10,6 @@ import { LinkButton } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ActionButton, ConfirmButton } from "@/components/ui/confirm-button";
 import Link from "@/components/ui/link";
-import { PageHeader } from "@/components/ui/page-header";
 import { SegmentNav } from "@/components/ui/segment-nav";
 import { cn } from "@/lib/cn";
 import { getContext } from "@/lib/context";
@@ -18,7 +18,6 @@ import { addDays, formatDayMonth } from "@/lib/dates";
 import { isEnabled } from "@/lib/flags";
 import { COUNTED_DAYS, DAY_MAX, isRankingPeriod, RANKING_TOP, type RankingPeriod } from "@/lib/points/engine";
 import { isMinorOrUnknown } from "@/lib/profile-options";
-import { EvoNav } from "../_components/evo-nav";
 import { changeNickname, enterRanking, exitRanking } from "./actions";
 
 export const metadata: Metadata = { title: "Pontos e ranking" };
@@ -44,8 +43,7 @@ export default async function RankingPage({ searchParams }: PageProps<"/evolucao
 
   return (
     <div>
-      <PageHeader eyebrow="Evolução" title="Pontos e ranking" subtitle="Pontos por organização e constância, contados pelos seus registros. Descansar vale o mesmo que treinar, e o dia tem um teto." />
-      <EvoNav />
+      <SectionTop path="/evolucao/ranking" />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
         <Summary mine={mine} />

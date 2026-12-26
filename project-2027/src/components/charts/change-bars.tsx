@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
+import { decimalText } from "@/lib/number";
 import { CHART } from "./tokens";
 
 export type ChangeBar = { key: string; name: ReactNode; percent: number; detail: string };
 
-const signed = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
+const signed = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${decimalText(Math.abs(v), 1)}%`;
 
 /** Quanto cada item mudou (%), para cima ou para baixo de zero. A escala nunca é menor que 10%: mudança pequena parece pequena. */
 export function ChangeBars({ items }: { items: ChangeBar[] }) {

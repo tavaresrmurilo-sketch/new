@@ -1,7 +1,6 @@
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import type { Metadata } from "next";
-import { BackLink } from "@/components/ui/back-link";
-import { PageHeader } from "@/components/ui/page-header";
+import { SectionTop } from "@/components/shell/section-top";
 import { assistantMode } from "@/lib/ai/mode";
 import { getContext } from "@/lib/context";
 import { db } from "@/lib/db";
@@ -40,12 +39,7 @@ export default async function ImportSheetPage() {
   ]);
   return (
     <div className="mx-auto max-w-3xl">
-      <BackLink href="/treino/fichas">Fichas</BackLink>
-      <PageHeader
-        eyebrow="Fichas"
-        title="Importar ficha"
-        subtitle="Traga o treino que você recebeu da academia ou do personal. Você confere e corrige tudo antes de salvar; nada é trocado ou gerado automaticamente."
-      />
+      <SectionTop path="/treino/importar" />
       <SheetImporter userId={user.id} library={library} saved={saved} ai={{ available: mode.mode === "ia", reason: mode.mode === "ia" ? null : (AI_REASON[mode.reason] ?? null) }} />
     </div>
   );

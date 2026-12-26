@@ -16,20 +16,31 @@ export function useTabScroller(active: string | undefined) {
     const row = el?.firstElementChild;
     if (!el || !row) return;
     const update = () => setEdges({ left: el.scrollLeft > 2, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 2 });
-    let placed = 0;
-    const showCurrent = () => {
+    const size = () => `${el.clientWidth} ${el.scrollWidth}`;
+    let measured = "";
+    /** Mostra a aba atual. Se ela já aparece inteira com a fileira em `start`, é ali que a fileira fica. */
+    const showCurrent = (start: number) => {
       const current = el.querySelector<HTMLElement>('[aria-current="page"]');
       if (current) {
         const box = el.getBoundingClientRect();
         const tab = current.getBoundingClientRect();
-        if (tab.left < box.left || tab.right > box.right) el.scrollLeft += tab.left - box.left - (box.width - tab.width) / 2;
+        const left = tab.left - box.left + el.scrollLeft;
+        const whole = left >= start && left + tab.width <= start + box.width;
+        el.scrollLeft = whole ? start : left - (box.width - tab.width) / 2;
       }
-      placed = el.scrollLeft;
+      measured = size();
     };
-    showCurrent();
-    // A largura muda quando a tela gira ou quando a fonte chega depois. Quem já rolou a fileira fica onde está.
+    showCurrent(el.scrollLeft);
+    // A largura muda quando a tela gira ou quando a fonte chega depois: a posição é refeita do começo. Quem já rolou a
+    // fileira fica onde está. Vale o gesto, e não a posição: quando a fileira encolhe, o navegador a rola sozinho.
+    let moved = false;
+    const byHand = () => {
+      moved = true;
+    };
+    const gestures = ["touchmove", "wheel", "focusin"] as const;
+    for (const gesture of gestures) el.addEventListener(gesture, byHand, { passive: true });
     const resized = new ResizeObserver(() => {
-      if (el.scrollLeft === placed) showCurrent();
+      if (!moved && size() !== measured) showCurrent(0);
       update();
     });
     resized.observe(el);
@@ -38,6 +49,7 @@ export function useTabScroller(active: string | undefined) {
     return () => {
       resized.disconnect();
       el.removeEventListener("scroll", update);
+      for (const gesture of gestures) el.removeEventListener(gesture, byHand);
     };
   }, [active]);
 

@@ -104,6 +104,8 @@ export function Sheet({
     };
     document.addEventListener("keydown", onKey);
     const t = setTimeout(() => {
+      // Num aparelho lento, a pessoa já pode ter tocado num campo: o cursor continua onde ela pôs.
+      if (panelRef.current?.contains(document.activeElement)) return;
       const target = panelRef.current?.querySelector<HTMLElement>("[data-autofocus], input:not([type=hidden]), textarea, select");
       (target ?? panelRef.current)?.focus({ preventScroll: true });
     }, 60);

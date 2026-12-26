@@ -1,5 +1,6 @@
 import { Pencil, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
+import { SectionTop } from "@/components/shell/section-top";
 import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -7,14 +8,12 @@ import { chipClasses } from "@/components/ui/chip";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import Link from "@/components/ui/link";
-import { PageHeader } from "@/components/ui/page-header";
 import { SheetButton } from "@/components/ui/sheet";
 import { BookIcon } from "@/components/ui/symbols";
 import { getContext } from "@/lib/context";
 import { getJournal } from "@/lib/data/sports";
 import { capitalize, formatDateLong, formatMonthYear } from "@/lib/dates";
 import { deleteJournal } from "../actions";
-import { EvoNav } from "../_components/evo-nav";
 import { JournalForm } from "../_components/forms";
 
 export const metadata: Metadata = { title: "Diário de treino" };
@@ -41,8 +40,7 @@ export default async function JournalPage({ searchParams }: PageProps<"/evolucao
 
   return (
     <div>
-      <PageHeader eyebrow="Evolução" title="Diário" subtitle="Escrever sobre o seu dia ajuda a enxergar padrões, celebrar conquistas e ajustar a rotina." />
-      <EvoNav />
+      <SectionTop path="/evolucao/diario" />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <Card className="lg:col-span-5">

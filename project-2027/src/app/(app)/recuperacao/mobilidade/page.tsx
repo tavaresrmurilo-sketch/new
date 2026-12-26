@@ -1,16 +1,16 @@
 import { ChevronRight, Clock, StretchHorizontal, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
+import { SectionTop } from "@/components/shell/section-top";
 import { StatTile } from "@/components/charts/stat-tile";
 import { Card } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import Link from "@/components/ui/link";
-import { PageHeader, SectionTitle } from "@/components/ui/page-header";
+import { SectionTitle } from "@/components/ui/page-header";
 import { getContext } from "@/lib/context";
 import { getMobilityLogs } from "@/lib/data/recovery";
 import { addDays, formatDateShort, relativeDayLabel, startOfWeek } from "@/lib/dates";
 import { findRoutine, MOBILITY_ROUTINES, routineDurationMin } from "@/lib/recovery/mobility";
 import { deleteMobilityLog } from "../actions";
-import { RecNav } from "../_components/rec-nav";
 
 export const metadata: Metadata = { title: "Mobilidade" };
 
@@ -25,12 +25,7 @@ export default async function MobilityPage() {
 
   return (
     <div>
-      <PageHeader
-        eyebrow="Recuperação"
-        title="Mobilidade"
-        subtitle="Rotinas guiadas com cronômetro para preparar o corpo antes do treino e ajudar na recuperação. Movimentos suaves: se doer, pare."
-      />
-      <RecNav />
+      <SectionTop path="/recuperacao/mobilidade" />
 
       <div className="grid grid-cols-3 gap-3">
         <StatTile label="Nesta semana" value={thisWeek.reduce((s, l) => s + l.durationMin, 0)} unit="min" hint={`${thisWeek.length} ${thisWeek.length === 1 ? "rotina" : "rotinas"}`} />

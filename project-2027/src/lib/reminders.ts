@@ -1,6 +1,7 @@
 import type { MealSlot, NotificationPrefs, SummaryItem } from "@/lib/db/schema";
 import { minutesToTime, timeToMinutes, zonedNow } from "@/lib/dates";
 import { DEFAULT_SUMMARY_ITEMS } from "@/lib/notification-categories";
+import { decimalText } from "@/lib/number";
 import { plural } from "@/lib/plural";
 import { workoutNoun } from "@/lib/profile-options";
 
@@ -123,7 +124,7 @@ export function summaryMinutes(prefs: Pick<NotificationPrefs, "summaryTime">, wa
   return prefs.summaryTime ? Math.max(wake, timeToMinutes(prefs.summaryTime)) : wake + 5;
 }
 
-const liters = (ml: number) => (ml / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+const liters = (ml: number) => decimalText(ml / 1000, 2);
 
 function habitList(names: string[]): string {
   const shown = names.slice(0, 3);

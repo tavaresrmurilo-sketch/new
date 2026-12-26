@@ -1,11 +1,11 @@
 import { Plus, Search, ShieldCheck, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import type { Metadata } from "next";
+import { SectionTop } from "@/components/shell/section-top";
 import { buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { chipClasses } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
 import Link from "@/components/ui/link";
-import { PageHeader } from "@/components/ui/page-header";
 import { SheetButton } from "@/components/ui/sheet";
 import { assistantMode } from "@/lib/ai/mode";
 import { getContext } from "@/lib/context";
@@ -22,7 +22,6 @@ import {
   type RecipeFilters,
 } from "@/lib/nutrition/recipe-filters";
 import { MEAL_SLOTS, SLOT_LABEL } from "@/lib/nutrition/slots";
-import { NutriNav } from "../_components/nutri-nav";
 import { RecipeCard } from "../_components/recipe-card";
 import { AiRecipeForm } from "../_components/ai-recipe-form";
 import { RecipeFiltersForm } from "../_components/recipe-filters-form";
@@ -85,10 +84,8 @@ export default async function RecipesPage({ searchParams }: PageProps<"/nutricao
 
   return (
     <div>
-      <PageHeader
-        eyebrow="Nutrição"
-        title="Receitas"
-        subtitle="Práticas, variadas e pensadas para quem treina. A barra mostra quantos ingredientes você já tem."
+      <SectionTop
+        path="/nutricao/receitas"
         actions={
           <>
             {aiAvailable && (
@@ -102,7 +99,6 @@ export default async function RecipesPage({ searchParams }: PageProps<"/nutricao
           </>
         }
       />
-      <NutriNav />
 
       <form action="/nutricao/receitas" method="get" className="relative mb-3" role="search">
         {recipeFiltersEntries(base, { q: undefined }).map(([k, v]) => (

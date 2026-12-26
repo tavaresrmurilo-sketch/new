@@ -1,16 +1,15 @@
 import { Plus } from "lucide-react";
 import type { Metadata } from "next";
+import { SectionTop } from "@/components/shell/section-top";
 import { HabitTracker } from "@/components/features/habit-tracker";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PageHeader } from "@/components/ui/page-header";
 import { SheetButton } from "@/components/ui/sheet";
 import { getContext } from "@/lib/context";
 import { getHabitsWithLogs } from "@/lib/data/habits";
 import { addDays, eachDay, startOfWeek } from "@/lib/dates";
 import { LegacyReview } from "@/app/(app)/_legacy/legacy-review";
 import { getLegacyItems } from "@/lib/data/legacy";
-import { AgendaNav } from "../_components/agenda-nav";
 import { HabitForm } from "../_components/habit-form";
 import { HabitManager } from "../_components/habit-manager";
 import { RoutineForm } from "../_components/routine-form";
@@ -24,8 +23,7 @@ export default async function RoutinePage() {
   const weekDays = eachDay(weekStart, addDays(weekStart, 6));
   return (
     <div>
-      <PageHeader eyebrow="Organização" title="Rotina e hábitos" subtitle="Horários que organizam o seu dia e os hábitos que sustentam a sua saúde." />
-      <AgendaNav />
+      <SectionTop path="/agenda/rotina" />
       <LegacyReview items={legacy} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>

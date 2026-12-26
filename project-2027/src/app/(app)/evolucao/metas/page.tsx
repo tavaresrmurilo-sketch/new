@@ -1,23 +1,24 @@
 import { Check, Pause, Pencil, Play, Plus, Target, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
+import { SectionTop } from "@/components/shell/section-top";
 import { Meter } from "@/components/charts/stat-tile";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { ActionButton, ConfirmButton } from "@/components/ui/confirm-button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PageHeader, SectionTitle } from "@/components/ui/page-header";
+import { SectionTitle } from "@/components/ui/page-header";
 import { SheetButton } from "@/components/ui/sheet";
 import { getContext } from "@/lib/context";
 import { getGoals } from "@/lib/data/sports";
 import { diffDays, formatDateBr } from "@/lib/dates";
 import { GOAL_CATEGORIES, labelOf } from "@/lib/labels";
+import { decimalText } from "@/lib/number";
 import { deleteGoal, setGoalStatus } from "../actions";
-import { EvoNav } from "../_components/evo-nav";
 import { GoalForm, GoalProgressForm } from "../_components/forms";
 
 export const metadata: Metadata = { title: "Metas" };
 
-const fmt = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+const fmt = (v: number) => decimalText(v, 2);
 
 export default async function GoalsPage() {
   const { user, today } = await getContext();
@@ -28,17 +29,14 @@ export default async function GoalsPage() {
 
   return (
     <div>
-      <PageHeader
-        eyebrow="Evolução"
-        title="Metas"
-        subtitle="Metas claras, com prazo e medida, transformam intenção em hábito. Comece pequeno e ajuste quando precisar."
+      <SectionTop
+        path="/evolucao/metas"
         actions={
           <SheetButton title="Nova meta" label="Nova" icon={<Plus className="size-4" />}>
             <GoalForm />
           </SheetButton>
         }
       />
-      <EvoNav />
 
       <div className="mb-6 grid grid-cols-3 gap-3">
         <div className="rounded-2xl border border-line bg-surface p-4">

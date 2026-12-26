@@ -108,6 +108,7 @@ test.describe("Ataques simulados (ambiente de testes)", () => {
     await sheet.locator("#task-title").fill(title);
     await sheet.locator("#task-date").fill(todayInTestZone());
     await sheet.getByRole("button", { name: "Adicionar tarefa" }).click();
+    await expect(sheet).toBeHidden(); // o app confirmou
     await page.reload();
     await expect(page.getByRole("checkbox", { name: `Concluir: ${title}` })).toBeVisible();
     expect((await page.request.get("/api/health")).ok()).toBe(true);

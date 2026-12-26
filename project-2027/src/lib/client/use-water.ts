@@ -3,10 +3,11 @@
 import { useOptimistic, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { toast } from "sonner";
 import { undoLastWater } from "@/app/(app)/recuperacao/actions";
+import { decimalText } from "@/lib/number";
 import { haptic } from "./timer";
 import { queuedOfflineMl, registerWater, subscribeWaterQueue } from "./water-queue";
 
-export const liters = (ml: number) => (ml / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+export const liters = (ml: number) => decimalText(ml / 1000, 2);
 
 /**
  * Água do dia: total na hora (com o que espera a conexão), registro em um toque e desfazer. Com `undoToast`,

@@ -11,8 +11,7 @@ import { OfflineSync } from "@/components/shell/offline-sync";
 import { OpeningMemory } from "@/components/shell/opening-memory";
 import { PushSync } from "@/components/shell/push-sync";
 import { ResumeRefresh } from "@/components/shell/resume-refresh";
-import { RouteSkeleton } from "@/components/shell/route-skeleton";
-import { ScreenSwap } from "@/components/shell/screen-swap";
+import { ScreenSwap, WaitingScreen } from "@/components/shell/screen-swap";
 import { Sidebar } from "@/components/shell/sidebar";
 import { SmartPreload } from "@/components/shell/smart-preload";
 import { UsageTracker } from "@/components/shell/usage-tracker";
@@ -114,7 +113,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           </>
         }
       >
-        <Suspense fallback={<RouteSkeleton />}>
+        <Suspense fallback={<WaitingScreen />}>
           <SignedIn>
             <ScreenSwap>{children}</ScreenSwap>
           </SignedIn>

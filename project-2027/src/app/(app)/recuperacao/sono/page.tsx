@@ -1,5 +1,6 @@
 import { Moon, Plus, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
+import { SectionTop, sleepSubtitle } from "@/components/shell/section-top";
 import { BarSeries } from "@/components/charts/bar-series";
 import { StatTile } from "@/components/charts/stat-tile";
 import { SleepForm } from "@/components/features/sleep-form";
@@ -7,13 +8,12 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PageHeader, SectionTitle } from "@/components/ui/page-header";
+import { SectionTitle } from "@/components/ui/page-header";
 import { SheetButton } from "@/components/ui/sheet";
 import { getContext } from "@/lib/context";
 import { getSleepLogs } from "@/lib/data/recovery";
 import { addDays, eachDay, formatDateShort, formatDuration, minutesToTime, timeToMinutes, weekdayLong, weekdayOf, weekdayShort } from "@/lib/dates";
 import { deleteSleep } from "../actions";
-import { RecNav } from "../_components/rec-nav";
 
 export const metadata: Metadata = { title: "Sono" };
 
@@ -58,17 +58,15 @@ export default async function SleepPage() {
 
   return (
     <div>
-      <PageHeader
-        eyebrow="Recuperação"
-        title="Sono"
-        subtitle={`A referência para a sua idade é de ${sleep.min} a ${sleep.max} horas por noite. Dormir bem melhora a disposição, o humor, a concentração e a recuperação dos treinos.`}
+      <SectionTop
+        path="/recuperacao/sono"
+        subtitle={sleepSubtitle(`${sleep.min} a ${sleep.max}`)}
         actions={
           <SheetButton title="Como foi sua noite?" label="Registrar" icon={<Plus className="size-4" />}>
             <SleepForm date={today} maxDate={today} defaults={byDate.get(today) ? { bedtime: byDate.get(today)?.bedtime, wakeTime: byDate.get(today)?.wakeTime, quality: byDate.get(today)?.quality, notes: byDate.get(today)?.notes } : { bedtime: profile.sleepTime, wakeTime: profile.wakeTime }} />
           </SheetButton>
         }
       />
-      <RecNav />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatTile

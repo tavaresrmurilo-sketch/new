@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { SectionTop } from "@/components/shell/section-top";
 import { BarSeries } from "@/components/charts/bar-series";
 import { LineSeries } from "@/components/charts/line-series";
 import { StatTile } from "@/components/charts/stat-tile";
@@ -9,7 +10,6 @@ import { FrequencyCard, LoadsCard, loadsWithin, PerformanceCard, RepsCard, Volum
 import { LinkButton } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PageHeader } from "@/components/ui/page-header";
 import { SegmentNav } from "@/components/ui/segment-nav";
 import { DumbbellIcon } from "@/components/ui/symbols";
 import { getContext } from "@/lib/context";
@@ -18,14 +18,14 @@ import { getDoneSessions, getLoggedExercises, getStrengthBests } from "@/lib/dat
 import { addDays, diffDays, formatDateBr, formatDateShort, startOfWeek } from "@/lib/dates";
 import { isMinorOrUnknown } from "@/lib/profile-options";
 import { bucketIndex, byWeekday, changesWithin, performanceIndex, RANGES, rangeOf, trainingByBucket, trendsOf, type Bucket, type BucketSize, type ExerciseDay, type ExerciseTrend } from "@/lib/training/evolution";
+import { decimalText } from "@/lib/number";
 import { MUSCLE_GROUP_LABEL } from "@/lib/training/exercise-library";
 import { formatRecord, parseStoredRecords, RECORD_LABEL } from "@/lib/training/records";
-import { TreinoNav } from "../_components/treino-nav";
 
 export const metadata: Metadata = { title: "Evolução de força" };
 
 const PATH = "/treino/evolucao";
-const kg = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+const kg = (v: number) => decimalText(v, 1);
 const sum = (rows: ExerciseDay[]) => Math.round(rows.reduce((a, r) => a + r.volumeKg, 0));
 
 export default async function StrengthProgressPage({ searchParams }: PageProps<"/treino/evolucao">) {
@@ -60,8 +60,7 @@ export default async function StrengthProgressPage({ searchParams }: PageProps<"
 
   return (
     <div>
-      <PageHeader eyebrow="Treino" title="Evolução de força" subtitle="Carga, volume e frequência a partir dos seus registros. Progrida aos poucos e com supervisão." />
-      <TreinoNav />
+      <SectionTop path="/treino/evolucao" />
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatTile label="Treinos nesta semana" value={sessionsNow.length} unit={`/ ${profile.gymDays.length}`} delta={{ value: sessionsNow.length - sessionsThen.length, label: vs }} />

@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight, PartyPopper, Trash2, Trophy } from "lucide-react";
 import type { Metadata } from "next";
+import { SectionTop } from "@/components/shell/section-top";
 import { StatTile } from "@/components/charts/stat-tile";
 import { AskAssistant } from "@/components/features/ask-assistant";
 import { buttonClasses } from "@/components/ui/button";
@@ -7,7 +8,6 @@ import { Card } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import Link from "@/components/ui/link";
-import { PageHeader } from "@/components/ui/page-header";
 import { getContext } from "@/lib/context";
 import { getHistory, getPlansWithItems, getRecentSessions, getSessionDetail } from "@/lib/data/training";
 import { addMonths, capitalize, endOfMonth, formatDateShort, formatMonthYear, startOfMonth, weekdayShort, weekdayOf } from "@/lib/dates";
@@ -17,7 +17,6 @@ import { formatRecord, parseStoredRecords, RECORD_LABEL } from "@/lib/training/r
 import { isUuid } from "@/lib/validation";
 import { deleteSession } from "../actions";
 import { planColor } from "../_components/plan-color";
-import { TreinoNav } from "../_components/treino-nav";
 
 export const metadata: Metadata = { title: "Histórico de treinos" };
 
@@ -64,8 +63,7 @@ export default async function HistoryPage({ searchParams }: PageProps<"/treino/h
 
   return (
     <div>
-      <PageHeader eyebrow="Treino" title="Histórico" subtitle="Todos os treinos que você registrou, mês a mês." />
-      <TreinoNav />
+      <SectionTop path="/treino/historico" />
 
       {justDone && justDone.status === "concluida" && (
         <div className="mb-5 overflow-hidden rounded-card border border-accent-line tint-brand p-4">

@@ -13,19 +13,33 @@ export type ZonedNow = {
   hour: number;
 };
 
+/** Montar o formatador custa bem mais que usar, e cada tela converte dezenas de horários: um por fuso basta. */
+const formatterByZone = new Map<string, Intl.DateTimeFormat>();
+/** Na prática são poucos fusos. O teto existe porque o nome vem da conta e pode ser escrito de muitos jeitos. */
+const MAX_ZONES = 50;
+
+function formatterFor(tz: string): Intl.DateTimeFormat {
+  let fmt = formatterByZone.get(tz);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat("en-US", {
+      timeZone: tz,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+    if (formatterByZone.size >= MAX_ZONES) formatterByZone.clear();
+    formatterByZone.set(tz, fmt);
+  }
+  return fmt;
+}
+
 function partsInTz(date: Date, tz: string) {
-  const fmt = new Intl.DateTimeFormat("en-US", {
-    timeZone: tz,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  });
   const map: Record<string, string> = {};
-  for (const p of fmt.formatToParts(date)) map[p.type] = p.value;
+  for (const p of formatterFor(tz).formatToParts(date)) map[p.type] = p.value;
   return {
     year: Number(map.year),
     month: Number(map.month),

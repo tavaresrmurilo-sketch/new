@@ -178,6 +178,121 @@ test.describe("Troca de telas", () => {
     await expect(page).toHaveURL(/\/treino$/);
   });
 
+  test("conexão lenta: voltar e avançar mantêm o ponto da leitura", async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(navigator, "connection", { value: { saveData: true, effectiveType: "4g" } }));
+    const position = () => page.evaluate(() => Math.round(window.scrollY));
+    const scroll = (top: number) => page.evaluate((y) => window.scrollTo({ top: y, behavior: "instant" }), top);
+    await page.route("**/treino?_rsc=*", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      await route.continue();
+    });
+    await page.goto("/nutricao", { waitUntil: "networkidle" });
+    await scroll(700);
+    await tab(page, "Treino").click();
+    await expect(page.getByRole("status", { name: "Carregando" })).toBeVisible();
+    expect(await position(), "a estrutura aparece do começo").toBe(0);
+    await expect(page).toHaveURL(/\/treino$/);
+    await expect.poll(position).toBe(0);
+    await scroll(90);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/nutricao$/);
+    await expect.poll(position).toBe(700);
+    await page.goForward();
+    await expect(page).toHaveURL(/\/treino$/);
+    await expect.poll(position).toBe(90);
+
+    // Ao sair de outro ponto, sem demora, vale o ponto novo.
+    await page.goBack();
+    await expect.poll(position).toBe(700);
+    await scroll(120);
+    await tab(page, "Agenda").click();
+    await expect(page).toHaveURL(/\/agenda$/);
+    await expect.poll(position).toBe(0);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/nutricao$/);
+    await expect.poll(position).toBe(120);
+
+    // Desistir no meio, com o "voltar", não perde o ponto de nenhuma das telas.
+    await page.route("**/hoje?_rsc=*", () => new Promise(() => undefined));
+    await tab(page, "Agenda").click();
+    await expect(page).toHaveURL(/\/agenda$/);
+    await expect.poll(position).toBe(0);
+    await scroll(60);
+    await tab(page, "Hoje").click();
+    await expect(page.getByRole("status", { name: "Carregando" })).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/nutricao$/);
+    await expect(page.getByRole("status", { name: "Carregando" })).toHaveCount(0);
+    await expect.poll(position).toBe(120);
+    await page.goForward();
+    await expect(page).toHaveURL(/\/agenda$/);
+    await expect.poll(position).toBe(60);
+  });
+
+  test("voltar para uma tela que um registro mudou: a estrutura na hora e o valor novo no mesmo ponto", async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(navigator, "connection", { value: { saveData: true, effectiveType: "4g" } }));
+    const position = () => page.evaluate(() => Math.round(window.scrollY));
+    const bar = page.getByRole("progressbar", { name: /^Água de hoje:/ });
+    const read = async () => Number((await bar.getAttribute("aria-label"))!.match(/([\d,]+) de [\d,]+ litros$/)![1]!.replace(",", "."));
+    await page.goto("/hoje", { waitUntil: "networkidle" });
+    const before = await read();
+    await page.evaluate(() => window.scrollTo({ top: 400, behavior: "instant" }));
+    await tab(page, "Nutrição").click();
+    await expect(page).toHaveURL(/\/nutricao$/);
+    await page.getByRole("navigation", { name: "Seções", exact: true }).getByRole("link", { name: "Água" }).click();
+    await expect(page).toHaveURL(/\/nutricao\/agua$/);
+    const add = page.getByRole("button", { name: /^Registrar \d+ ml .+$/ }).first();
+    const ml = Number((await add.innerText()).match(/(\d+) ml/)![1]);
+    await serverAction(page, () => add.click());
+
+    await page.route("**/hoje?_rsc=*", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      await route.continue();
+    });
+    await page.evaluate(() => window.history.go(-2));
+    await expect(page.getByRole("status", { name: "Carregando" })).toBeInViewport();
+    await expect(page.getByRole("status", { name: "Carregando" })).toHaveCount(0);
+    await expect(page).toHaveURL(/\/hoje$/);
+    expect(await position()).toBe(400);
+    await expect.poll(read).toBeCloseTo(before + ml / 1000, 2);
+  });
+
+  test("as abas da seção voltam ao lugar quando a largura muda, e ficam onde a pessoa deixou", async ({ page }) => {
+    const row = page.getByRole("navigation", { name: "Seções", exact: true });
+    const at = () => row.evaluate((el) => Math.round(el.scrollLeft));
+    const resize = (width: number) => page.setViewportSize({ width, height: 844 });
+    await resize(390);
+    await page.goto("/treino", { waitUntil: "networkidle" });
+    await resize(40);
+    await expect.poll(at).toBeGreaterThan(5);
+    await resize(390);
+    await expect.poll(at, "a primeira aba aparece inteira de novo").toBe(0);
+
+    await page.goto("/treino/evolucao", { waitUntil: "networkidle" });
+    await resize(40);
+    await expect.poll(at).toBeGreaterThan(200);
+    await resize(390);
+    await expect(row.getByRole("link", { name: "Evolução" })).toBeInViewport({ ratio: 1 });
+    // A fonte some por um instante e volta: o navegador encurta a rolagem sozinho.
+    await row.evaluate(async (el) => {
+      const list = el.firstElementChild as HTMLElement;
+      list.style.width = "380px";
+      await new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
+      list.style.width = "300px";
+      void el.scrollLeft;
+      list.style.width = "";
+    });
+    await expect(row.getByRole("link", { name: "Evolução" })).toBeInViewport({ ratio: 1 });
+
+    await page.goto("/treino/fichas", { waitUntil: "networkidle" });
+    await row.hover();
+    await page.mouse.wheel(9, 0);
+    await expect.poll(at).toBe(9);
+    await resize(380);
+    await page.waitForTimeout(200);
+    expect(await at(), "rolagem feita pela pessoa").toBe(9);
+  });
+
   test("aparelho lento: rolar a tela antes de o app acordar não é desfeito", async ({ page }) => {
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });

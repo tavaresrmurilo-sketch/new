@@ -1,11 +1,11 @@
 import { History } from "lucide-react";
 import type { Metadata } from "next";
+import { SectionTop } from "@/components/shell/section-top";
 import { StatTile } from "@/components/charts/stat-tile";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import Link from "@/components/ui/link";
-import { PageHeader } from "@/components/ui/page-header";
 import { SegmentNav } from "@/components/ui/segment-nav";
 import { cn } from "@/lib/cn";
 import { getContext } from "@/lib/context";
@@ -13,7 +13,6 @@ import { getMealsBetween } from "@/lib/data/nutrition";
 import { addDays, capitalize, formatDateLong, relativeDayLabel } from "@/lib/dates";
 import type { MealSlot } from "@/lib/db/schema";
 import { MEAL_SLOTS, SLOT_LABEL } from "@/lib/nutrition/slots";
-import { NutriNav } from "../_components/nutri-nav";
 
 export const metadata: Metadata = { title: "Histórico de refeições" };
 
@@ -45,8 +44,7 @@ export default async function MealHistoryPage({ searchParams }: PageProps<"/nutr
 
   return (
     <div>
-      <PageHeader eyebrow="Alimentação" title="Histórico de refeições" subtitle="O que você planejou e comeu nos últimos dias. Só aparece o que você registrou." />
-      <NutriNav />
+      <SectionTop path="/nutricao/historico" />
 
       <SegmentNav label="Período" className="mb-4" items={PERIODS.map((p) => ({ href: `/nutricao/historico?dias=${p}`, label: `${p} dias`, active: p === days }))} />
 

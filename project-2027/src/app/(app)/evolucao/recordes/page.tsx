@@ -1,24 +1,25 @@
 import { Plus, Trash2, TrendingUp } from "lucide-react";
 import type { Metadata } from "next";
+import { SectionTop } from "@/components/shell/section-top";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import Link from "@/components/ui/link";
-import { PageHeader, SectionTitle } from "@/components/ui/page-header";
+import { SectionTitle } from "@/components/ui/page-header";
 import { SheetButton } from "@/components/ui/sheet";
 import { getContext } from "@/lib/context";
 import { getPersonalRecords } from "@/lib/data/sports";
 import { getStrengthBests } from "@/lib/data/training";
 import { formatDateBr, formatDateShort } from "@/lib/dates";
 import { labelOf, PR_CATEGORIES } from "@/lib/labels";
+import { decimalText } from "@/lib/number";
 import { deleteRecord } from "../actions";
-import { EvoNav } from "../_components/evo-nav";
 import { RecordForm } from "../_components/forms";
 
 export const metadata: Metadata = { title: "Recordes" };
 
-const fmt = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+const fmt = (v: number) => decimalText(v, 2);
 
 export default async function RecordsPage() {
   const { user, today } = await getContext();
@@ -38,17 +39,14 @@ export default async function RecordsPage() {
 
   return (
     <div>
-      <PageHeader
-        eyebrow="Evolução"
-        title="Recordes"
-        subtitle="Suas melhores marcas: as que você registra (corrida, prancha, flexibilidade, cargas) e as calculadas dos seus treinos."
+      <SectionTop
+        path="/evolucao/recordes"
         actions={
           <SheetButton title="Nova marca" label="Nova" icon={<Plus className="size-4" />}>
             <RecordForm today={today} />
           </SheetButton>
         }
       />
-      <EvoNav />
 
       <SectionTitle className="mt-0">Força · calculado dos seus treinos</SectionTitle>
       <Card>

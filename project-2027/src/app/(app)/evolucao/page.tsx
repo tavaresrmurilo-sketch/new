@@ -16,10 +16,11 @@ import { getGoals, getJournal, getPersonalRecords } from "@/lib/data/sports";
 import { prepDayInfo } from "@/lib/data/summary";
 import { getStrengthBests } from "@/lib/data/training";
 import { diffDays, formatDateBr, formatDuration } from "@/lib/dates";
+import { decimalText } from "@/lib/number";
 
 export const metadata: Metadata = { title: "Evolução" };
 
-const fmt = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+const fmt = (v: number) => decimalText(v, 2);
 
 function SeeAll({ href, children = "Ver tudo" }: { href: string; children?: ReactNode }) {
   return (

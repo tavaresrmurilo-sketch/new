@@ -1,5 +1,6 @@
 import { ArrowRight, ChevronLeft, ChevronRight, Download, Lightbulb, Trophy } from "lucide-react";
 import type { Metadata } from "next";
+import { SectionTop } from "@/components/shell/section-top";
 import { BarSeries } from "@/components/charts/bar-series";
 import { StatTile, type Delta } from "@/components/charts/stat-tile";
 import { FrequencyCard, LoadsCard, loadsAgainst, loadsWithin, PerformanceCard, RepsCard } from "@/components/features/training-charts";
@@ -9,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import Link from "@/components/ui/link";
-import { PageHeader, SectionTitle } from "@/components/ui/page-header";
+import { SectionTitle } from "@/components/ui/page-header";
 import { SegmentNav } from "@/components/ui/segment-nav";
 import { trackFeature } from "@/lib/activity";
 import { cn } from "@/lib/cn";
@@ -21,7 +22,6 @@ import { isMinorOrUnknown } from "@/lib/profile-options";
 import { PERIOD, periodFrom, reportHighlights, type PeriodKind } from "@/lib/reports";
 import { formatKg } from "@/lib/training/progress";
 import { formatRecord } from "@/lib/training/records";
-import { EvoNav } from "../_components/evo-nav";
 
 export const metadata: Metadata = { title: "Relatórios" };
 
@@ -52,8 +52,7 @@ export default async function ReportPage({ searchParams }: PageProps<"/evolucao/
 
   return (
     <div>
-      <PageHeader eyebrow="Evolução" title={words.title} subtitle="Um resumo honesto do período, feito só com o que você registrou." />
-      <EvoNav />
+      <SectionTop path="/evolucao/relatorio" title={words.title} />
 
       <SegmentNav
         label="Período do relatório"

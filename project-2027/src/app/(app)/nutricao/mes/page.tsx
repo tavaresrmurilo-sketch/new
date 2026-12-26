@@ -1,10 +1,10 @@
 import { CalendarRange, ChevronLeft, ChevronRight, ShoppingBasket } from "lucide-react";
 import type { Metadata } from "next";
+import { SectionTop } from "@/components/shell/section-top";
 import { buttonClasses } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { ActionButton } from "@/components/ui/confirm-button";
 import Link from "@/components/ui/link";
-import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/lib/cn";
 import { getContext } from "@/lib/context";
 import { getMealsBetween } from "@/lib/data/nutrition";
@@ -12,7 +12,6 @@ import { addMonths, endOfMonth, formatMonthYear, isValidDate, monthGrid, parseDa
 import { SLOT_LABEL } from "@/lib/nutrition/slots";
 import type { MealSlot } from "@/lib/db/schema";
 import { generateShoppingFromPlan, planMonth } from "../actions";
-import { NutriNav } from "../_components/nutri-nav";
 
 export const metadata: Metadata = { title: "Planejamento do mês" };
 
@@ -36,8 +35,7 @@ export default async function MonthPlanPage({ searchParams }: PageProps<"/nutric
 
   return (
     <div>
-      <PageHeader eyebrow="Alimentação" title="Planejamento do mês" subtitle="Veja o mês inteiro e preencha os horários vazios com receitas variadas, sempre respeitando alergias e preferências." />
-      <NutriNav />
+      <SectionTop path="/nutricao/mes" />
 
       <div className="mb-4 flex items-center justify-between gap-3">
         <Link href={`/nutricao/mes?mes=${addMonths(monthStart, -1).slice(0, 7)}`} className={buttonClasses("secondary", "icon")} aria-label="Mês anterior">

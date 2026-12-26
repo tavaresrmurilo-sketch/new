@@ -3,6 +3,7 @@
  * calcula cargas, repetições, frequência e desempenho. Só com o que a pessoa registrou.
  */
 import { addDays, addMonths, diffDays, eachDay, endOfMonth, formatDateShort, formatDayMonth, formatMonthYear, startOfMonth, startOfWeek, weekdayLong, weekdayOf, weekdayShort } from "@/lib/dates";
+import { decimalText } from "@/lib/number";
 import { formatKg } from "./progress";
 
 /** Um exercício num treino concluído, já somado pelo banco. */
@@ -169,7 +170,7 @@ const percent = (from: number, to: number) => Math.round((to / from - 1) * 1000)
 const UNIT: Record<Change["kind"], (v: number) => string> = {
   forca: (v) => formatKg(v),
   repeticoes: (v) => String(v),
-  tempo: (v) => (v >= 120 ? `${(v / 60).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} min` : `${v} s`),
+  tempo: (v) => (v >= 120 ? `${decimalText(v / 60, 1)} min` : `${v} s`),
 };
 const WHAT: Record<Change["kind"], string> = { forca: "Força estimada", repeticoes: "Repetições numa série", tempo: "Tempo numa série" };
 

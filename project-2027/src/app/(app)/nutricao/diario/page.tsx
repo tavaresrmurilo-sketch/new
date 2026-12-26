@@ -1,10 +1,10 @@
 import { NotebookPen } from "lucide-react";
 import type { Metadata } from "next";
+import { foodDiarySubtitle, SectionTop } from "@/components/shell/section-top";
 import { Card } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import Link from "@/components/ui/link";
-import { PageHeader } from "@/components/ui/page-header";
 import { getContext } from "@/lib/context";
 import { getFoodEntriesBetween } from "@/lib/data/nutrition";
 import { addDays, capitalize, formatDateLong, relativeDayLabel } from "@/lib/dates";
@@ -13,7 +13,6 @@ import { OFF_CITATION, sumNutrients, TACO_CITATION } from "@/lib/nutrition/foods
 import { MEAL_SLOTS, SLOT_LABEL } from "@/lib/nutrition/slots";
 import { isMinorOrUnknown } from "@/lib/profile-options";
 import { deleteFoodEntry } from "../diary-actions";
-import { NutriNav } from "../_components/nutri-nav";
 
 export const metadata: Metadata = { title: "Diário alimentar" };
 
@@ -29,12 +28,7 @@ export default async function DiaryPage() {
 
   return (
     <div>
-      <PageHeader
-        eyebrow="Nutrição"
-        title="Diário alimentar"
-        subtitle={minor ? "O que você comeu nos últimos 14 dias, refeição por refeição." : "O que você comeu nos últimos 14 dias, com valores aproximados por dia."}
-      />
-      <NutriNav />
+      <SectionTop path="/nutricao/diario" subtitle={foodDiarySubtitle(minor ? "refeição por refeição" : "com valores aproximados por dia")} />
       {days.length === 0 ? (
         <Card>
           <EmptyState

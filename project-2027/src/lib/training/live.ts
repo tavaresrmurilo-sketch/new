@@ -2,6 +2,7 @@
  * Regras da tela do treino ao vivo: qual é a série da vez, que séries acompanham a carga digitada,
  * os botões de ajuste, o texto do que foi feito e a comparação com a última vez. Funções puras.
  */
+import { decimalText } from "@/lib/number";
 import { formatSeconds } from "@/lib/training/completion";
 
 /** O que foi registrado numa série. */
@@ -13,7 +14,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** "57,5 kg" (com até duas casas: há anilhas de 1,25 kg). */
 export function kgText(kg: number): string {
-  return `${kg.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} kg`;
+  return `${decimalText(kg, 2)} kg`;
 }
 
 /**

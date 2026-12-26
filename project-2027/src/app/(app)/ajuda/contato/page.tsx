@@ -1,8 +1,7 @@
 import { ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
-import { BackLink } from "@/components/ui/back-link";
+import { SectionTop } from "@/components/shell/section-top";
 import { Card, CardBody } from "@/components/ui/card";
-import { PageHeader } from "@/components/ui/page-header";
 import { isSupportArea, isSupportKind, SUPPORT_LIMITS } from "@/lib/support-options";
 import { TicketForm } from "../_components/forms";
 
@@ -15,8 +14,7 @@ export default async function ContactPage({ searchParams }: PageProps<"/ajuda/co
   const area = one(sp.area);
   return (
     <div className="mx-auto max-w-2xl">
-      <BackLink href="/ajuda">Central de ajuda</BackLink>
-      <PageHeader eyebrow="Suporte" title="Falar com a equipe" subtitle="Dúvidas, problemas, sugestões ou elogios. Você acompanha a resposta em Ajuda › Minhas solicitações." />
+      <SectionTop path="/ajuda/contato" />
       <Card>
         <CardBody className="pt-4">
           <TicketForm defaultKind={isSupportKind(kind) ? kind : "duvida"} defaultSubject={one(sp.assunto).slice(0, SUPPORT_LIMITS.subjectMax)} defaultArea={isSupportArea(area) ? area : ""} />

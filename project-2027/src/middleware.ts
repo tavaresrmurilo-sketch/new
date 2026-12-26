@@ -3,8 +3,8 @@ import { NextResponse, type NextRequest } from "next/server";
 /*
  * Por que `middleware.ts` e não `proxy.ts`: o Next 16 renomeou o arquivo, mas o novo nome só roda no Node.js, que
  * na hospedagem é uma função à parte e leva ~0,5 s para ligar quando o app ficou parado, em toda abertura "fria".
- * Este só confere se há um cookie e monta cabeçalhos: roda no ambiente leve (edge), que liga na hora. É o caminho
- * indicado pela documentação do Next para quem precisa do edge; o aviso de "deprecated" no build é esperado.
+ * Este só confere se há um cookie e monta cabeçalhos: roda no ambiente leve (edge), numa função sete vezes menor. É o
+ * caminho indicado pela documentação do Next para quem precisa do edge; o aviso de "deprecated" no build é esperado.
  */
 
 const SESSION_COOKIE = "p27_session";

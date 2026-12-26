@@ -1,12 +1,11 @@
 import { ChevronRight, MessageSquarePlus } from "lucide-react";
 import type { Metadata } from "next";
-import { BackLink } from "@/components/ui/back-link";
+import { SectionTop } from "@/components/shell/section-top";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody } from "@/components/ui/card";
 import { LinkButton } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import Link from "@/components/ui/link";
-import { PageHeader } from "@/components/ui/page-header";
 import { getContext } from "@/lib/context";
 import { listTickets } from "@/lib/support";
 import { SUPPORT_KINDS, SUPPORT_STATUS } from "@/lib/support-options";
@@ -19,11 +18,8 @@ export default async function TicketsPage() {
   const fmt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: tz });
   return (
     <div className="mx-auto max-w-2xl">
-      <BackLink href="/ajuda">Central de ajuda</BackLink>
-      <PageHeader
-        eyebrow="Suporte"
-        title="Minhas solicitações"
-        subtitle="Acompanhe as respostas da equipe."
+      <SectionTop
+        path="/ajuda/solicitacoes"
         actions={
           <LinkButton href="/ajuda/contato" size="sm">
             <MessageSquarePlus className="size-4" /> Nova
