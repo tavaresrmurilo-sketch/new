@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
+import Link from "@/components/ui/link";
 import { internalPath } from "@/lib/internal-path";
 
 /**

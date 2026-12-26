@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { trackFeature } from "@/lib/activity";
 import { done, fail, revalidateApp, type ActionResult } from "@/lib/actions";
-import { assistantMode } from "@/lib/ai/engine";
+import { assistantMode } from "@/lib/ai/mode";
 import { aiErrorMessage } from "@/lib/ai/errors";
 import { readSheetImage } from "@/lib/ai/workout-sheet";
 import { countAction } from "@/lib/action-quota";

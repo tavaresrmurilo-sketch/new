@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
+import Link from "@/components/ui/link";
 import { useTabScroller } from "@/components/ui/use-tab-scroller";
 import { cn } from "@/lib/cn";
 

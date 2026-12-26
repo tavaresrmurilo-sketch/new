@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { BirthDateField } from "@/components/features/birth-date-field";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Checkbox, Field, Input } from "@/components/ui/field";
+import Link from "@/components/ui/link";
 import { ADULT_AGE, ageOn, MIN_AGE } from "@/lib/profile-options";
 import { completeQuickSetup } from "./actions";
 

@@ -1,11 +1,11 @@
 import { BellOff, BellRing, Check, Clock, MoonStar, SkipForward, Undo2 } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { BackLink } from "@/components/ui/back-link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody } from "@/components/ui/card";
 import { ActionButton } from "@/components/ui/confirm-button";
 import { EmptyState } from "@/components/ui/empty-state";
+import Link from "@/components/ui/link";
 import { PageHeader } from "@/components/ui/page-header";
 import { SheetButton } from "@/components/ui/sheet";
 import { cn } from "@/lib/cn";

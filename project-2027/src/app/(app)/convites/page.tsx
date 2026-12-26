@@ -1,9 +1,9 @@
 import { Gift, Lock, ShieldCheck, Trophy, UserCheck } from "lucide-react";
 import type { Metadata } from "next";
 import { StatTile } from "@/components/charts/stat-tile";
+import { SectionTop } from "@/components/shell/section-top";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/lib/cn";
 import { getContext } from "@/lib/context";
 import { isMinorOrUnknown } from "@/lib/profile-options";
@@ -20,7 +20,7 @@ export default async function InvitesPage() {
   if (isMinorOrUnknown(age)) {
     return (
       <div className="mx-auto max-w-3xl space-y-5">
-        <PageHeader eyebrow="Convites" title="Convidar amigos" />
+        <SectionTop path="/convites" />
         <Card>
           <EmptyState
             icon={<ShieldCheck />}
@@ -38,7 +38,7 @@ export default async function InvitesPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
-      <PageHeader eyebrow="Convites" title="Convidar amigos" subtitle="Saúde fica mais fácil em boa companhia. Convide quem você quiser: o app é grátis para todo mundo." />
+      <SectionTop path="/convites" subtitle="Saúde fica mais fácil em boa companhia. Convide quem você quiser: o app é grátis para todo mundo." />
 
       <Card>
         <CardBody className="space-y-5 pt-4">

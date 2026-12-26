@@ -1,10 +1,10 @@
 import { History } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { StatTile } from "@/components/charts/stat-tile";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import Link from "@/components/ui/link";
 import { PageHeader } from "@/components/ui/page-header";
 import { SegmentNav } from "@/components/ui/segment-nav";
 import { cn } from "@/lib/cn";

@@ -1,6 +1,6 @@
 import { Check } from "lucide-react";
-import Link from "next/link";
 import { Meter } from "@/components/charts/stat-tile";
+import Link from "@/components/ui/link";
 import { ProgressRing } from "@/components/ui/progress-ring";
 import { cn } from "@/lib/cn";
 import type { DailyProgress } from "@/lib/daily-progress";

@@ -1,11 +1,11 @@
 "use client";
 
 import { Eye, EyeOff } from "lucide-react";
-import Link from "next/link";
 import { useState } from "react";
 import { BirthDateField } from "@/components/features/birth-date-field";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Checkbox, Field, Input } from "@/components/ui/field";
+import Link from "@/components/ui/link";
 import { ADULT_AGE } from "@/lib/profile-options";
 import { acceptFamilyInviteAction, createGuardianAccountAction } from "./actions";
 

@@ -1,5 +1,5 @@
 import { Sparkles } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { isEnabled } from "@/lib/flags";
 
 /** Perguntas prontas: abrem o assistente, que responde com os dados da própria pessoa. */

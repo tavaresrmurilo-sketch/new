@@ -78,6 +78,15 @@ test.describe("iPhone 13 Pro Max", () => {
     const png = await icon.body();
     expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([180, 180]);
 
+    // Imagem de lançamento: a que o iPhone mostra entre o toque no ícone e a primeira tela, no tamanho deste aparelho.
+    const launch = await page.evaluate(() => ({
+      app: document.querySelector('meta[name="apple-mobile-web-app-capable"]')?.getAttribute("content"),
+      images: [...document.querySelectorAll<HTMLLinkElement>('link[rel="apple-touch-startup-image"]')].filter((l) => matchMedia(l.media).matches).map((l) => l.getAttribute("href")!),
+    }));
+    expect(launch.app).toBe("yes");
+    expect(launch.images).toEqual(["/icons/splash/1284x2778-claro.png"]);
+    expect((await page.request.get(launch.images[0]!)).headers()["content-type"]).toContain("image/png");
+
     // Manifesto: abre como app (sem a barra do Safari), começando no painel do dia.
     const manifest = await (await page.request.get(head.manifest)).json();
     expect(manifest).toMatchObject({ display: "standalone", start_url: "/hoje", scope: "/", name: "PROJECT 2027" });

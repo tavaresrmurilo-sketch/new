@@ -1,18 +1,17 @@
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { AgendaTimeline } from "@/components/features/agenda-timeline";
 import { TaskCheckbox } from "@/components/features/task-item";
+import { SectionTop } from "@/components/shell/section-top";
 import { Card, CardBody } from "@/components/ui/card";
 import { CHIP_ON } from "@/components/ui/chip";
-import { PageHeader } from "@/components/ui/page-header";
+import Link from "@/components/ui/link";
 import { SheetButton } from "@/components/ui/sheet";
 import { cn } from "@/lib/cn";
 import { getContext } from "@/lib/context";
 import { getAgendaRange, getEventsBetween, hasGoogleConnected } from "@/lib/data/agenda";
 import { addMonths, capitalize, formatDateLong, formatMonthYear, isValidDate, monthGrid, parseDate, startOfMonth } from "@/lib/dates";
 import { categoryColor } from "@/lib/labels";
-import { AgendaNav } from "./_components/agenda-nav";
 import { EventForm, type EventDefaults } from "./_components/event-form";
 
 export const metadata: Metadata = { title: "Agenda" };
@@ -61,17 +60,14 @@ export default async function AgendaPage({ searchParams }: PageProps<"/agenda">)
 
   return (
     <div>
-      <PageHeader
-        eyebrow="Organização"
-        title="Agenda"
-        subtitle="Compromissos, treinos, refeições e tarefas em um só calendário."
+      <SectionTop
+        path="/agenda"
         actions={
           <SheetButton title="Novo compromisso" label="Novo" icon={<Plus className="size-4" />} size="md">
             <EventForm defaults={{ date: selected, category: "pessoal" }} googleConnected={googleConnected} />
           </SheetButton>
         }
       />
-      <AgendaNav />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <Card>

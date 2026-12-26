@@ -1,5 +1,5 @@
 import "server-only";
-import { assistantMode } from "@/lib/ai/engine";
+import { assistantMode } from "@/lib/ai/mode";
 import type { Profile } from "@/lib/db/schema";
 import { isEnabled } from "@/lib/flags";
 

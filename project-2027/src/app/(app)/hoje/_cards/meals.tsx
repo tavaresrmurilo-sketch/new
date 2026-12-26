@@ -1,7 +1,7 @@
-import Link from "next/link";
 import type { ComponentProps } from "react";
 import { LinkButton } from "@/components/ui/button";
 import { ActionButton } from "@/components/ui/confirm-button";
+import Link from "@/components/ui/link";
 import { SheetButton } from "@/components/ui/sheet";
 import { AppleIcon, ArrowIcon } from "@/components/ui/symbols";
 import type { suggestForSlot } from "@/lib/data/nutrition";

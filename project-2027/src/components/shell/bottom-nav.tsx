@@ -1,15 +1,18 @@
 "use client";
 
 import { LogOut } from "lucide-react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { cn } from "@/lib/cn";
 import { IconTile } from "@/components/ui/card";
+import Link from "@/components/ui/link";
+import { Sheet } from "@/components/ui/sheet";
 import { NavMoreIcon } from "@/components/ui/symbols";
 import { LogoutForm } from "./logout-form";
-import { Sheet } from "@/components/ui/sheet";
 import { BOTTOM_ITEMS, isActive, NAV_ITEMS, unreadLabel } from "./nav-items";
+import { useDestination } from "./navigation";
+import { usePreloadOnTouch } from "./smart-preload";
+import { Unread } from "./unread";
 
 const EXTRA_LINKS = [
   { href: "/treino/importar", label: "Importar ficha (PDF ou foto)" },
@@ -27,14 +30,20 @@ const EXTRA_LINKS = [
 const item = "u-pt-12 relative flex h-full flex-col items-center transition-transform duration-150 active:scale-95 motion-reduce:active:scale-100";
 const itemLabel = "u-text-34 -mt-0.5 leading-tight";
 
-export function BottomNav({ logout, unread = 0 }: { logout: () => Promise<void>; unread?: number }) {
+export function BottomNav({ logout, unread }: { logout: () => Promise<void>; unread: Promise<number> }) {
   const pathname = usePathname();
+  const destination = useDestination();
+  const preload = usePreloadOnTouch();
+  // O destaque vai para a aba tocada já no toque, antes de a tela chegar.
+  const shown = destination ?? pathname;
   // Guarda em qual página o painel foi aberto: ao navegar, ele fecha sem precisar de efeito.
   const [openedAt, setOpenedAt] = useState<string | null>(null);
   const moreOpen = openedAt === pathname;
+  // Ao tocar num item, o painel fecha já, sem esperar a tela nova.
+  const closeMore = () => setOpenedAt(null);
   const primary = NAV_ITEMS.filter((i) => BOTTOM_ITEMS.includes(i.href));
   const others = NAV_ITEMS.filter((i) => !BOTTOM_ITEMS.includes(i.href));
-  const moreActive = others.some((i) => isActive(pathname, i.href));
+  const moreActive = others.some((i) => isActive(shown, i.href));
 
   return (
     <>
@@ -45,12 +54,13 @@ export function BottomNav({ logout, unread = 0 }: { logout: () => Promise<void>;
         {/* Altura da referência; nos celulares estreitos, nunca menor do que o dedo precisa. */}
         <ul className="mx-auto grid h-(--nav-h) max-w-lg grid-cols-5">
           {primary.map(({ href, label, icon: Icon }) => {
-            const active = isActive(pathname, href);
+            const active = isActive(shown, href);
             return (
               <li key={href}>
                 <Link
                   href={href}
-                  aria-current={active ? "page" : undefined}
+                  onPointerDown={() => preload(href)}
+                  aria-current={isActive(pathname, href) ? "page" : undefined}
                   className={cn(item, active ? "text-accent-bright" : "text-nav")}
                 >
                   <Icon className="u-size-64" />
@@ -68,22 +78,24 @@ export function BottomNav({ logout, unread = 0 }: { logout: () => Promise<void>;
             >
               <span className="relative">
                 <NavMoreIcon className="u-size-64" />
-                {unread > 0 && <span className="absolute right-0 top-[calc(3*var(--u))] size-2 rounded-full bg-go-fill" aria-hidden />}
+                <Unread unread={unread}>{() => <span className="absolute right-0 top-[calc(3*var(--u))] size-2 rounded-full bg-go-fill" aria-hidden />}</Unread>
               </span>
               <span className={cn(itemLabel, moreActive ? "font-bold" : "text-fg")}>
                 Mais
-                {unread > 0 && <span className="sr-only"> ({unread === 1 ? "1 notificação não lida" : `${unread} notificações não lidas`})</span>}
+                <Unread unread={unread}>{(n) => <span className="sr-only"> ({n === 1 ? "1 notificação não lida" : `${n} notificações não lidas`})</span>}</Unread>
               </span>
             </button>
           </li>
         </ul>
       </nav>
-      <Sheet open={moreOpen} onClose={() => setOpenedAt(null)} title="Mais">
+      <Sheet open={moreOpen} onClose={closeMore} title="Mais">
         <div className="grid grid-cols-2 gap-2.5">
           {others.map(({ href, label, icon: Icon }) => (
             <Link
               key={href}
               href={href}
+              onPointerDown={() => preload(href)}
+              onClick={closeMore}
               className={cn(
                 "relative flex min-w-0 items-center gap-2.5 rounded-card border p-2.5 transition-colors",
                 isActive(pathname, href) ? "border-accent-line bg-accent-soft" : "border-card-line bg-surface hover:bg-surface-2",
@@ -93,11 +105,15 @@ export function BottomNav({ logout, unread = 0 }: { logout: () => Promise<void>;
                 <Icon />
               </IconTile>
               <span className="num min-w-0 text-[17px] font-bold leading-tight text-fg">{label}</span>
-              {href === "/notificacoes" && unread > 0 && (
-                <span className="num absolute -right-1.5 -top-2 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-go-solid px-1.5 text-sm font-bold text-white">
-                  {unreadLabel(unread)}
-                  <span className="sr-only"> não lidas</span>
-                </span>
+              {href === "/notificacoes" && (
+                <Unread unread={unread}>
+                  {(n) => (
+                    <span className="num absolute -right-1.5 -top-2 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-go-solid px-1.5 text-sm font-bold text-white">
+                      {unreadLabel(n)}
+                      <span className="sr-only"> não lidas</span>
+                    </span>
+                  )}
+                </Unread>
               )}
             </Link>
           ))}
@@ -106,7 +122,7 @@ export function BottomNav({ logout, unread = 0 }: { logout: () => Promise<void>;
         <ul className="divide-y divide-line rounded-card border border-card-line bg-surface">
           {EXTRA_LINKS.map((l) => (
             <li key={l.href}>
-              <Link href={l.href} className="num flex h-12 items-center px-4 text-[17px] text-fg">
+              <Link href={l.href} onClick={closeMore} className="num flex h-12 items-center px-4 text-[17px] text-fg">
                 {l.label}
               </Link>
             </li>

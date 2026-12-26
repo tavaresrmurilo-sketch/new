@@ -1,11 +1,11 @@
 import { AlertTriangle, Clock, Lightbulb, ShieldAlert, ShoppingBasket, Users, Wallet } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BackLink } from "@/components/ui/back-link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ActionButton, ConfirmButton } from "@/components/ui/confirm-button";
+import Link from "@/components/ui/link";
 import { SheetButton } from "@/components/ui/sheet";
 import { getContext } from "@/lib/context";
 import { getRestDaysBetween, isGymDay } from "@/lib/data/agenda";

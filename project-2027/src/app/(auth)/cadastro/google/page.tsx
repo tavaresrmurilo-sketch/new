@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import Link from "next/link";
 import { redirect } from "next/navigation";
+import Link from "@/components/ui/link";
 import { GOOGLE_SIGNUP_COOKIE, openPendingSignup } from "@/lib/auth/google-login";
 import { registrationState } from "@/lib/auth/registration";
 import { getSession } from "@/lib/auth/session";

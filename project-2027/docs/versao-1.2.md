@@ -19,13 +19,56 @@ app: domínio, contas, históricos, funcionalidades, integrações e proteções
 - **Pontos.** Até 100 por dia, por organização e constância. As regras estão em
   [`pontuacao-e-ranking.md`](pontuacao-e-ranking.md).
 - **Ranking.** Opcional, só para maiores de 18 anos e com apelido sorteado.
-- **Abertura.** O conteúdo aparece assim que chega do servidor. O React esperava até 300 ms entre o alto da
-  página e o resto (`SHOW_CONTENT_AT_ONCE`, em `src/app/layout.tsx`). E toda tela nova começa no topo, com a
-  marca inteira à vista; voltar mantém o ponto da leitura.
+- **Abertura.** Da segunda vez em diante, a estrutura da tela (marca, título, menu e o lugar dos cartões) aparece
+  no toque do ícone, na aparência escolhida, e os dados entram assim que chegam. No iPhone, uma imagem de lançamento
+  com o fundo e o coração do app ocupa o instante anterior.
+- **Troca de abas.** As telas que a pessoa mais abre ficam prontas antes do toque. Nas outras, a aba acende na hora
+  e, se a resposta demorar, aparece a estrutura da próxima tela, já com o título dela. Toda tela nova começa no
+  topo, com a marca inteira à vista; voltar mantém o ponto da leitura. Nos Ajustes, a tela não volta mais sozinha ao
+  topo quando o app termina de carregar.
 
-No iPhone de quem já instalou o app, o ícone e a barra de status só mudam quando ele é adicionado de novo à Tela
-de Início; até lá, o alto da tela fica azul-escuro atrás da hora, porque o iOS guarda o estilo com letras brancas.
-No Android, a troca do ícone é automática e pode levar alguns dias.
+No iPhone de quem já instalou o app, o ícone, a barra de status e a imagem de lançamento só mudam quando ele é
+adicionado de novo à Tela de Início; até lá, o alto da tela fica azul-escuro atrás da hora, porque o iOS guarda o
+estilo com letras brancas. No Android, a troca do ícone é automática e pode levar alguns dias.
+
+## Abertura e troca de telas: como funciona
+
+| Etapa | Onde | O que faz |
+|---|---|---|
+| Porta de entrada | `src/middleware.ts` | Roda na borda da rede, sem ligar o servidor nem o banco: leva o endereço do site para Hoje, manda quem não entrou para Entrar e define a política de segurança da página. Só vê se há um cookie; quem confere a sessão é cada tela |
+| Estrutura de abertura | `scripts/gerar-abertura.tsx`, `src/lib/client/opening.ts`, `public/sw.js` | O build monta uma página estática por tela do menu, com os componentes do próprio app e sem nenhum dado da pessoa. Com a conta conectada, o aparelho guarda a de Hoje e a da tela atual. Ao abrir o app, o service worker a entrega na hora e pede a página de verdade ao mesmo tempo; quando ela chega, toma o lugar. Sair da conta apaga o que estava guardado |
+| Imagem de lançamento | `src/lib/splash.ts`, `npm run splash` | Uma imagem por tamanho de tela de iPhone, clara e escura |
+| Moldura antes dos dados | `src/app/(app)/layout.tsx`, `src/lib/auth/session.ts` | A marca e o menu saem do servidor sem esperar o banco. Sessão, conta e perfil vêm numa consulta só, e `src/instrumentation.ts` acorda o banco assim que o servidor liga |
+| Telas mais usadas | `src/components/shell/smart-preload.tsx`, `src/lib/client/most-used.ts` | Com a tela atual pronta, busca as três que a pessoa mais abre, uma de cada vez. Nada disso acontece com a economia de dados ligada, em conexão muito lenta ou sem internet. Um registro descarta o que estava pronto; sem registro, vale por três minutos. A contagem de uso fica só no aparelho |
+| Próxima tela | `src/components/shell/screen-swap.tsx`, `route-skeleton.tsx`, `section-top.tsx` | Depois de 200 ms de espera, mostra a estrutura da próxima tela. O título e as abas são os mesmos componentes da tela de verdade, então nada muda de lugar quando ela chega |
+
+Medidas de antes e depois, na mesma bancada (Chromium com tela de celular, um ano de histórico, servidor local com
+os tempos de início a frio vistos na hospedagem; mediana de 5 aberturas). O início da porta de entrada na borda é uma
+estimativa, 60 ms; se ele custasse o mesmo que antes, os dados chegariam 0,4 a 0,5 s depois do que está na tabela:
+
+| Situação | Primeira imagem | Dados na tela |
+|---|---|---|
+| Servidor parado, 4G | 3,0 s → 0,16 s | 3,2 s → 1,8 s |
+| Servidor parado, 4G ruim | 3,4 s → 0,15 s | 3,5 s → 2,0 s |
+| Servidor ativo, 4G | 0,42 s → 0,16 s | 0,56 s → 0,50 s |
+| Servidor ativo, 3G | 1,3 s → 0,14 s | 1,5 s → 1,5 s |
+| Troca de aba já preparada, 4G | 0,05–0,09 s → 0,02–0,04 s | 0,37–0,40 s → 0,09–0,13 s |
+| Troca de aba já preparada, 3G | 0,07–0,11 s → 0,02–0,03 s | 0,8–1,1 s → 0,09–0,11 s |
+
+Na primeira abertura depois de instalar ou atualizar, a estrutura ainda não está guardada: com o servidor parado, a
+primeira imagem leva 1,5 s (eram 3,0 s).
+
+Para quem for mexer:
+
+- Os links do app usam `@/components/ui/link`; o ESLint recusa o `next/link` direto. O padrão do Next buscava de
+  novo todas as telas à vista a cada registro.
+- `loading.tsx` não é usado: com ele, o React segura a tela nova por pelo menos 300 ms.
+- O build avisa que o nome `middleware.ts` é antigo. É esperado: o nome novo, `proxy.ts`, não roda na borda.
+- O service worker nunca guarda páginas nem respostas com dados. A resposta que espera a estrutura fica na memória
+  por até 20 segundos.
+- Uma tela nova no menu ganha a estrutura de abertura sozinha; o desenho dela fica em `BODIES`
+  (`route-skeleton.tsx`). Os testes estão em `tests/unit/abertura.test.ts`, `service-worker.test.ts`,
+  `middleware.test.ts` e `tests/e2e/abertura.spec.ts`.
 
 ## Banco de dados
 
@@ -37,8 +80,8 @@ tabela existente muda e não há variável nova.
 1. Conferir a prévia.
 2. Criar um ponto de restauração no Neon (branch a partir da principal, com vencimento).
 3. Fazer o merge do PR na `main`. A Vercel aplica a migração `0030`, compila e publica.
-4. Conferir `/api/health`, a versão em Ajustes › Sobre, Hoje, Pontos, Treino, Alimentação, Assistente, Ajustes, uma
-   conta de adolescente (sem ranking) e um e-mail real.
+4. Conferir `/api/health`, a versão em Ajustes › Sobre, a abertura pelo ícone (duas vezes seguidas), Hoje, Pontos,
+   Treino, Alimentação, Assistente, Ajustes, uma conta de adolescente (sem ranking) e um e-mail real.
 5. Avisar as pessoas da mudança na política de privacidade e nos termos (Administração › Comunicados).
 
 ## Reversão

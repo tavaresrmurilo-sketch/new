@@ -1,9 +1,9 @@
 import { CalendarRange, ChevronLeft, ChevronRight, ShoppingBasket } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { buttonClasses } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { ActionButton } from "@/components/ui/confirm-button";
+import Link from "@/components/ui/link";
 import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/lib/cn";
 import { getContext } from "@/lib/context";

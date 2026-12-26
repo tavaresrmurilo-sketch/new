@@ -1,6 +1,6 @@
 import "server-only";
 import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
-import { sendNotification, setVapidDetails, type WebPushError } from "web-push";
+import type { WebPushError } from "web-push";
 import { db } from "@/lib/db";
 import { pushSubscriptions } from "@/lib/db/schema";
 import { vapidConfig } from "@/lib/env";
@@ -20,15 +20,13 @@ export function vapidPublicKey(): string | null {
   return vapidConfig()?.publicKey ?? null;
 }
 
-let configuredKey: string | null = null;
-function configure(): boolean {
+/** A biblioteca de envio só é carregada quando há o que enviar: quase toda tela passa por este arquivo e não envia nada. */
+async function pushService() {
   const cfg = vapidConfig();
-  if (!cfg) return false;
-  if (configuredKey !== cfg.publicKey) {
-    setVapidDetails(cfg.subject, cfg.publicKey, cfg.privateKey);
-    configuredKey = cfg.publicKey;
-  }
-  return true;
+  if (!cfg) return null;
+  const { sendNotification, setVapidDetails } = await import("./web-push");
+  setVapidDetails(cfg.subject, cfg.publicKey, cfg.privateKey);
+  return { sendNotification };
 }
 
 export type SubscriptionInput = { endpoint: string; keys: { p256dh: string; auth: string } };
@@ -69,15 +67,17 @@ export async function countSubscriptions(userId: string): Promise<number> {
  * removidas na hora; outras falhas só depois de muitas tentativas seguidas sem sucesso.
  */
 export async function sendPush(userId: string, payload: PushPayload): Promise<{ sent: number; failed: number }> {
-  if (!configure()) return { sent: 0, failed: 0 };
+  if (!pushAvailable()) return { sent: 0, failed: 0 };
   const subs = await db.select().from(pushSubscriptions).where(eq(pushSubscriptions.userId, userId));
+  const service = subs.length > 0 ? await pushService() : null;
+  if (!service) return { sent: 0, failed: 0 };
   let sent = 0;
   let failed = 0;
   const body = JSON.stringify({ title: payload.title.slice(0, 120), body: payload.body.slice(0, 300), url: payload.url ?? "/hoje", tag: payload.tag, snooze: Boolean(payload.snooze) });
   await Promise.all(
     subs.map(async (s) => {
       try {
-        await sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body, { TTL: 3600, urgency: "normal" });
+        await service.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body, { TTL: 3600, urgency: "normal" });
         sent += 1;
         await db.update(pushSubscriptions).set({ failureCount: 0, lastSuccessAt: new Date() }).where(eq(pushSubscriptions.id, s.id));
       } catch (err) {

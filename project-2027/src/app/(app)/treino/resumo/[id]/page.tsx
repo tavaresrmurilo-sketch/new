@@ -1,12 +1,12 @@
 import { Clock3, Flame, Layers3, Trophy } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ShareButton } from "@/components/gamification/share-button";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { LinkButton } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/field";
+import Link from "@/components/ui/link";
 import { SheetButton } from "@/components/ui/sheet";
 import { CalendarIcon, DumbbellIcon } from "@/components/ui/symbols";
 import { getContext } from "@/lib/context";

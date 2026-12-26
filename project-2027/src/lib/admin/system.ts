@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { apiUsage, cronRuns, emailLog, errorLog, pushSubscriptions } from "@/lib/db/schema";
 import { aiConfig, aiDailyNeuronLimit, aiUserDailyNeuronLimit, databaseStorageBytes, emailConfig, emailDailyLimit, emailFromVariable, googleConfig, vapidConfig } from "@/lib/env";
 import { isEnabled } from "@/lib/flags";
-import { PROVIDER_LABEL } from "@/lib/ai/engine";
+import { PROVIDER_LABEL } from "@/lib/ai/mode";
 import { quotaToday } from "@/lib/ai/quota";
 import { googleUsage } from "@/lib/google-status";
 import { safeErrorMessage } from "@/lib/safe-log";

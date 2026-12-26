@@ -61,7 +61,14 @@ export function SettingsSections({ groups, intro, children }: { groups: Settings
   useEffect(() => {
     const previous = before.current;
     before.current = open;
-    if (open === null || open === previous || !onPhone()) return;
+    if (open === null || open === previous) return;
+    if (previous === null) {
+      // O app acabou de acordar. O navegador já levou a tela até a seção, e a pessoa pode ter começado a rolar:
+      // não mexe. Só falta ir quando a seção chegou depois da carga, porque aí o navegador já desistiu dela.
+      if (open && window.scrollY === 0) document.getElementById(targetId())?.scrollIntoView({ block: "start", behavior: "instant" });
+      return;
+    }
+    if (!onPhone()) return;
     if (open === "") {
       if (previous) window.scrollTo({ top: indexScroll.current, behavior: "instant" });
       return;
@@ -72,7 +79,6 @@ export function SettingsSections({ groups, intro, children }: { groups: Settings
     else document.getElementById(id)?.scrollIntoView({ block: "start", behavior: "instant" });
     // Quem usa leitor de tela ou teclado segue para o título da seção que abriu.
     // No quadro seguinte: ao seguir um link #seção, o navegador ainda devolve o foco para a página.
-    if (previous === null) return;
     const frame = requestAnimationFrame(() => document.querySelector<HTMLElement>(`#${CSS.escape(open)} h2`)?.focus({ preventScroll: true }));
     return () => cancelAnimationFrame(frame);
   }, [open]);
@@ -162,7 +168,7 @@ export function SettingsSections({ groups, intro, children }: { groups: Settings
 export function Section({ id, title, description, children }: { id: string; title: string; description?: string; children: ReactNode }) {
   const open = useContext(OpenSection);
   return (
-    <section id={id} data-secao className={cn("scroll-mt-80 lg:scroll-mt-24", open === null ? "max-lg:hidden max-lg:target:block max-lg:has-[:target]:block" : open !== id && "max-lg:hidden")}>
+    <section id={id} data-secao className={cn("scroll-mt-[100vh] lg:scroll-mt-24", open === null ? "max-lg:hidden max-lg:target:block max-lg:has-[:target]:block" : open !== id && "max-lg:hidden")}>
       <Card className="p-4 sm:p-6">
         <h2 tabIndex={-1} className="text-lg font-semibold text-fg outline-none">
           {title}

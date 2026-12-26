@@ -1,7 +1,7 @@
 import { CheckCircle2, Circle, Flame, Trophy } from "lucide-react";
-import Link from "next/link";
 import { Meter } from "@/components/charts/stat-tile";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import Link from "@/components/ui/link";
 import type { Level, Mission } from "@/lib/gamification/engine";
 
 /** Nível, sequência e as missões de hoje (no painel Hoje e em Conquistas). */

@@ -1,14 +1,14 @@
 import { BellOff, CheckCheck, Clock, Mail, MailOpen, Settings2 } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import { CATEGORY_ICON } from "@/components/features/notification-icon";
+import { SectionTop } from "@/components/shell/section-top";
 import { Card, CardBody } from "@/components/ui/card";
 import { chipClasses } from "@/components/ui/chip";
 import { ActionButton } from "@/components/ui/confirm-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LinkButton } from "@/components/ui/button";
-import { PageHeader } from "@/components/ui/page-header";
+import Link from "@/components/ui/link";
 import { cn } from "@/lib/cn";
 import { getContext } from "@/lib/context";
 import { capitalize, diffDays, formatDateLong, zonedNow } from "@/lib/dates";
@@ -116,9 +116,8 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/no
 
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeader
-        eyebrow="Central"
-        title="Notificações"
+      <SectionTop
+        path="/notificacoes"
         subtitle={unread > 0 ? `${unread === 1 ? "1 não lida" : `${unread} não lidas`}. Toque num aviso para abrir a tela dele.` : "Tudo lido. Toque num aviso para abrir a tela dele."}
         actions={
           <>

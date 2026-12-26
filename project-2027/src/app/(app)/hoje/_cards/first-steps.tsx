@@ -1,7 +1,7 @@
 import { ChevronRight, X } from "lucide-react";
-import Link from "next/link";
 import { LinkButton } from "@/components/ui/button";
 import { ActionButton } from "@/components/ui/confirm-button";
+import Link from "@/components/ui/link";
 import type { FirstStep } from "@/lib/support";
 import { hideFirstSteps } from "../actions";
 

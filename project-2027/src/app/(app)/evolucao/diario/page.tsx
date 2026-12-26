@@ -1,12 +1,12 @@
 import { Pencil, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { chipClasses } from "@/components/ui/chip";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { EmptyState } from "@/components/ui/empty-state";
+import Link from "@/components/ui/link";
 import { PageHeader } from "@/components/ui/page-header";
 import { SheetButton } from "@/components/ui/sheet";
 import { BookIcon } from "@/components/ui/symbols";

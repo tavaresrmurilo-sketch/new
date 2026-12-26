@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { logoutAction } from "@/app/(auth)/actions";
+import { logoutAction } from "@/app/(auth)/logout-action";
 import { PanelTop, panelAction } from "@/components/shell/panel-top";
+import Link from "@/components/ui/link";
 import { requireUser } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: { template: "%s · Painel da família", default: "Painel da família" }, robots: { index: false, follow: false } };

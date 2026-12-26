@@ -1,16 +1,16 @@
 import { AlertTriangle, BedDouble, Bell, HeartPulse, Moon, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { BarSeries } from "@/components/charts/bar-series";
 import { LineSeries } from "@/components/charts/line-series";
 import { CheckinForm } from "@/components/features/checkin-form";
 import { ReadinessBreakdown, ReadinessRing } from "@/components/features/readiness-view";
 import { SleepForm } from "@/components/features/sleep-form";
 import { WaterTracker } from "@/components/features/water-tracker";
+import { SectionTop } from "@/components/shell/section-top";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/ui/confirm-button";
-import { PageHeader } from "@/components/ui/page-header";
+import Link from "@/components/ui/link";
 import { SheetButton } from "@/components/ui/sheet";
 import { DropIcon, DumbbellIcon } from "@/components/ui/symbols";
 import { getContext } from "@/lib/context";
@@ -18,7 +18,6 @@ import { getRestDaysBetween } from "@/lib/data/agenda";
 import { getCheckin, getHydrationByDay, getHydrationLogs, getReadiness, getReadinessSeries, getSleepFor } from "@/lib/data/recovery";
 import { addDays, eachDay, formatDateShort, formatDuration, relativeDayLabel, weekdayOf, weekdayShort } from "@/lib/dates";
 import { deleteWater, removeRestDay } from "./actions";
-import { RecNav } from "./_components/rec-nav";
 import { RestDayForm, WaterCustomForm } from "./_components/recovery-forms";
 
 export const metadata: Metadata = { title: "Recuperação" };
@@ -60,8 +59,7 @@ export default async function RecoveryPage() {
 
   return (
     <div>
-      <PageHeader eyebrow="Recuperação" title="Sono e recuperação" subtitle="Treino bom depende de descanso bom. Registre como você está e acompanhe sono, água e dias de descanso." />
-      <RecNav />
+      <SectionTop path="/recuperacao" />
 
       {painToday && (
         <div className="mb-4 flex gap-3 rounded-card border border-danger-line bg-danger-soft p-4">

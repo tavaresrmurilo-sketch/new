@@ -1,6 +1,6 @@
 import { ChevronLeft } from "lucide-react";
-import Link from "next/link";
 import type { ReactNode } from "react";
+import Link from "@/components/ui/link";
 import { cn } from "@/lib/cn";
 
 /** Aparência dos links de voltar: seta e letra verdes, como os outros links do app. */

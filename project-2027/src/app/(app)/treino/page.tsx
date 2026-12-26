@@ -1,12 +1,12 @@
 import { CheckCircle2, ChevronRight, ClipboardList, FileUp, Footprints, Moon, Sparkles, Timer } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { StartWorkoutButton } from "@/components/features/start-workout";
+import { SectionTop } from "@/components/shell/section-top";
 import { Badge } from "@/components/ui/badge";
 import { LinkButton } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PageHeader } from "@/components/ui/page-header";
+import Link from "@/components/ui/link";
 import { cn } from "@/lib/cn";
 import { getContext } from "@/lib/context";
 import { getAgendaRange } from "@/lib/data/agenda";
@@ -17,7 +17,6 @@ import { plural } from "@/lib/plural";
 import { describeScheme, schemeOf } from "@/lib/training/set-scheme";
 import { isTimedExercise, isTimedSet } from "@/lib/training/completion";
 import { setsText } from "@/lib/training/live";
-import { TreinoNav } from "./_components/treino-nav";
 import { planColor } from "./_components/plan-color";
 import { TodayChecklist, type ChecklistRow } from "./_components/today-checklist";
 
@@ -110,8 +109,7 @@ export default async function TrainingPage() {
 
   return (
     <div>
-      <PageHeader eyebrow="Movimento" title="Treino" subtitle="Força, condicionamento e mobilidade no seu ritmo — na academia, em casa ou ao ar livre." />
-      <TreinoNav />
+      <SectionTop path="/treino" />
 
       {active && (
         <div className="mb-4">

@@ -1,12 +1,12 @@
 import { ChevronLeft, ChevronRight, PartyPopper, Trash2, Trophy } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { StatTile } from "@/components/charts/stat-tile";
 import { AskAssistant } from "@/components/features/ask-assistant";
 import { buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { EmptyState } from "@/components/ui/empty-state";
+import Link from "@/components/ui/link";
 import { PageHeader } from "@/components/ui/page-header";
 import { getContext } from "@/lib/context";
 import { getHistory, getPlansWithItems, getRecentSessions, getSessionDetail } from "@/lib/data/training";

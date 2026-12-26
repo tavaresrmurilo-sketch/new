@@ -3,6 +3,7 @@ import { and, desc, eq, gt, isNotNull, isNull, ne, not, or, type SQL } from "dri
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
+import { afterResponse } from "@/lib/after-response";
 import { hashToken, randomToken } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { profiles, pushSubscriptions, sessions, users, type Profile } from "@/lib/db/schema";
@@ -97,8 +98,11 @@ export async function renewSessionToken(sessionId: string): Promise<void> {
   await setSessionCookie(token);
 }
 
-/** Sessão atual (uma consulta por requisição graças ao cache do React). */
-export const getSession = cache(async (): Promise<Session | null> => {
+/**
+ * Sessão e perfil de quem está neste aparelho, numa consulta só (uma por requisição, graças ao cache do React).
+ * É a primeira coisa que toda tela espera: cada ida a mais ao banco aqui atrasa o app inteiro.
+ */
+const loadAccount = cache(async (): Promise<{ session: Session; profile: Profile | null } | null> => {
   const jar = await cookies();
   const token = jar.get(SESSION_COOKIE)?.value;
   if (!token || token.length > 200) return null;
@@ -120,20 +124,24 @@ export const getSession = cache(async (): Promise<Session | null> => {
       guardianConfirmedAt: users.guardianConfirmedAt,
       kind: users.kind,
       deletionScheduledFor: users.deletionScheduledFor,
+      profile: profiles,
     })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
+    .leftJoin(profiles, eq(profiles.userId, users.id))
     .where(and(eq(sessions.tokenHash, tokenHash), liveSession(), isNull(users.suspendedAt)))
     .limit(1);
   if (!row) return null;
-  // Expiração deslizante e "visto por último" (usado em "ativos agora"): no máximo a cada 5 minutos.
+  // Expiração deslizante e "visto por último" (usado em "ativos agora"): no máximo a cada 5 minutos, sem fazer a pessoa esperar.
   if (Date.now() - row.lastSeenAt.getTime() > 5 * 60_000) {
-    await db
-      .update(sessions)
-      .set({ lastSeenAt: new Date(), expiresAt: new Date(Date.now() + SESSION_DAYS * DAY_MS) })
-      .where(eq(sessions.id, row.sessionId));
+    afterResponse("sessao:uso", () =>
+      db
+        .update(sessions)
+        .set({ lastSeenAt: new Date(), expiresAt: new Date(Date.now() + SESSION_DAYS * DAY_MS) })
+        .where(eq(sessions.id, row.sessionId)),
+    );
   }
-  return {
+  const session: Session = {
     sessionId: row.sessionId,
     signedInAt: row.signedInAt,
     user: {
@@ -149,7 +157,13 @@ export const getSession = cache(async (): Promise<Session | null> => {
       deletionScheduledFor: row.deletionScheduledFor,
     },
   };
+  return { session, profile: row.profile };
 });
+
+/** Sessão atual. */
+export async function getSession(): Promise<Session | null> {
+  return (await loadAccount())?.session ?? null;
+}
 
 export async function requireUser(): Promise<SessionUser> {
   const session = await getSession();
@@ -157,7 +171,10 @@ export async function requireUser(): Promise<SessionUser> {
   return session.user;
 }
 
+/** Perfil de saúde da pessoa. O de quem está neste aparelho já veio junto com a sessão. */
 export const getProfile = cache(async (userId: string): Promise<Profile | null> => {
+  const account = await loadAccount();
+  if (account?.session.user.id === userId) return account.profile;
   const [row] = await db.select().from(profiles).where(eq(profiles.userId, userId)).limit(1);
   return row ?? null;
 });
@@ -172,10 +189,12 @@ export function needsOnboarding(user: SessionUser, profile: Profile | null): boo
  * se a conta é anterior ao cadastro público e ainda não tem data de nascimento e aceites.
  */
 export async function requireProfile(): Promise<{ user: SessionUser; profile: Profile }> {
-  const user = await requireUser();
+  const account = await loadAccount();
+  if (!account) redirect("/entrar");
+  const { user } = account.session;
   // Conta de responsável (só para o painel da família): não tem perfil de saúde.
   if (user.kind === "responsavel") redirect("/familia");
-  const profile = await getProfile(user.id);
+  const { profile } = account;
   if (!profile || needsOnboarding(user, profile)) redirect("/onboarding");
   return { user, profile };
 }

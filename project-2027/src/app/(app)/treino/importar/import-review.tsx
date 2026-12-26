@@ -1,10 +1,10 @@
 "use client";
 
 import { AlertTriangle, ChevronRight, FileStack, Loader2, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
-import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { buttonClasses } from "@/components/ui/button";
 import { chipClasses } from "@/components/ui/chip";
+import Link from "@/components/ui/link";
 import { cn } from "@/lib/cn";
 import { WEEKDAY_OPTIONS } from "@/lib/labels";
 import { plural } from "@/lib/plural";

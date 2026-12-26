@@ -1,5 +1,5 @@
 import { Clock } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { COST_LABEL, COST_SHORT, recipeCostTier } from "@/lib/nutrition/cost";
 import { TAG_LABEL, type RecipeEvaluation } from "@/lib/nutrition/engine";
 import { cn } from "@/lib/cn";

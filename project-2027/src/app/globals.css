@@ -681,9 +681,11 @@
 .ecg-line {
   stroke-dasharray: 1;
   animation: ecg-draw 1.5s cubic-bezier(0.4, 0, 0.2, 1) both;
+  /* Negativo quando o desenho já tinha começado na estrutura de abertura: aqui ele continua (app/layout.tsx). */
+  animation-delay: var(--ecg-shift, 0s);
 }
 .ecg-line + .ecg-line {
-  animation-delay: 0.25s;
+  animation-delay: calc(var(--ecg-shift, 0s) + 0.25s);
 }
 @media (prefers-reduced-motion: reduce) {
   .ecg-line {
@@ -693,7 +695,8 @@
 }
 
 /*
- * Entrada de cada tela ao navegar (o template remonta a cada rota). Começa já visível (40%): com
+ * Entrada de cada tela ao trocar de tela (o template remonta a cada rota; na abertura do app não há animação:
+ * o conteúdo entra no lugar da estrutura, sem piscar). Começa já visível (40%): com
  * opacidade 0, o navegador só considera o conteúdo pintado quando a animação avança, o que atrasava
  * a medição de "maior conteúdo visível" (LCP) em até 0,3 s nos celulares mais lentos.
  */
@@ -711,11 +714,11 @@
  * `backwards`, nunca `both`: uma animação de `transform` que continua valendo depois do fim prende ao
  * bloco (e não à tela) tudo o que é `position: fixed` dentro dele, como o cronômetro do descanso.
  */
-.page-enter {
+:root[data-navegou] .page-enter {
   animation: page-enter 0.35s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 @media (prefers-reduced-motion: reduce) {
-  .page-enter {
+  :root[data-navegou] .page-enter {
     animation: none;
   }
 }

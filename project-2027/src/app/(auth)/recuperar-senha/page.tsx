@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { emailAvailable } from "@/lib/email/send";
 import { privacyContact } from "@/lib/env";
 import { ResetRequestForm } from "../auth-forms";

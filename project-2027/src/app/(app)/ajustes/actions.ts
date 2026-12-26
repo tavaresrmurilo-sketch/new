@@ -14,7 +14,7 @@ import { afterResponse } from "@/lib/after-response";
 import { checkAdmin, isAdmin } from "@/lib/admin/auth";
 import { hashPassword, passwordProblem } from "@/lib/auth/password";
 import { clientIp, takeSlot } from "@/lib/auth/rate-limit";
-import { publicUrl, sendFailureMessage, sendGuardianRequest, sendPasswordChangedNotice, sendVerification } from "@/lib/auth/account-email";
+import { publicUrl, sendFailureMessage, sendGuardianRequest, sendPasswordChangedNotice } from "@/lib/auth/account-email";
 import { confirmIdentity } from "@/lib/auth/identity";
 import { confirmationKey, discardCode, issueCode, sendProblem } from "@/lib/auth/login-code";
 import { destroyAllSessions, destroyOtherSessions, destroySession, endSession, getSession } from "@/lib/auth/session";
@@ -22,9 +22,7 @@ import { isDisposableEmail } from "@/lib/auth/disposable-domains";
 import { emailAvailable, sendEmail } from "@/lib/email/send";
 import { confirmationCodeEmail } from "@/lib/email/templates";
 import { isEnabled } from "@/lib/flags";
-import { pingAnthropic } from "@/lib/ai/anthropic";
-import { assistantMode } from "@/lib/ai/engine";
-import { pingOpenAi } from "@/lib/ai/openai";
+import { assistantMode } from "@/lib/ai/mode";
 import { PENDING_DELETION } from "@/lib/family/rules";
 import { familyGate, hasRequestedDeletion, inviteGuardian } from "@/lib/family/service";
 import { parseBody } from "@/lib/auth/signup";
@@ -247,18 +245,6 @@ export async function unlinkGoogleLogin(): Promise<ActionResult> {
 
 /* ----------------------------- E-mail e responsável ---------------------------- */
 
-export async function resendVerificationEmail(): Promise<ActionResult> {
-  const session = await getSession();
-  if (!session) redirect("/entrar");
-  if (!emailAvailable()) return fail("O envio de e-mails não está disponível no momento.");
-  if (session.user.emailVerified) return done("Seu e-mail já está confirmado.");
-  const result = await sendVerification({ id: session.user.id, email: session.user.email, name: session.user.name });
-  if (!result.ok) {
-    return fail(result.reason === "rate_limited" ? "Você já pediu vários links. Aguarde uma hora e tente de novo." : sendFailureMessage(result));
-  }
-  return done("Link enviado. Confira seu e-mail (e a caixa de spam).");
-}
-
 const guardianEmailSchema = z.object({ guardianEmail: z.string().trim().max(200).optional() });
 
 /** Reenvia (ou corrige o destino de) o pedido de autorização ao responsável. */
@@ -370,7 +356,7 @@ export async function testAiConnection(): Promise<ActionResult> {
   if (!config) return fail("Nenhuma chave de IA configurada no servidor.");
   if ((await assistantMode(profile, age)).mode !== "ia") return fail("A IA não está ativa para esta conta.");
   if (!(await takeSlot(`aitest:${user.id}`, 5, 10))) return fail("Muitos testes seguidos. Aguarde alguns minutos.");
-  const result = config.provider === "anthropic" ? await pingAnthropic(config) : await pingOpenAi(config, user.id);
+  const result = config.provider === "anthropic" ? await (await import("@/lib/ai/anthropic")).pingAnthropic(config) : await (await import("@/lib/ai/openai")).pingOpenAi(config, user.id);
   if (!result.ok) return fail(`Falha na conexão: ${result.error}`);
   return done(`Conexão funcionando (${config.model}).`);
 }

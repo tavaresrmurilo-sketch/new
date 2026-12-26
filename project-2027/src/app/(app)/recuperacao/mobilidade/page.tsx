@@ -1,9 +1,9 @@
 import { ChevronRight, Clock, StretchHorizontal, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { StatTile } from "@/components/charts/stat-tile";
 import { Card } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/ui/confirm-button";
+import Link from "@/components/ui/link";
 import { PageHeader, SectionTitle } from "@/components/ui/page-header";
 import { getContext } from "@/lib/context";
 import { getMobilityLogs } from "@/lib/data/recovery";

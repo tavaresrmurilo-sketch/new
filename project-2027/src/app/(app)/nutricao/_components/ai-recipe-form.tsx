@@ -1,10 +1,10 @@
 "use client";
 
 import { ArrowRight, Sparkles } from "lucide-react";
-import Link from "next/link";
 import { useState } from "react";
 import { ActionForm, SubmitButton, type FormResult } from "@/components/ui/action-form";
 import { Field, Input, Select, Toggle } from "@/components/ui/field";
+import Link from "@/components/ui/link";
 import { MEAL_SLOTS, SLOT_LABEL } from "@/lib/nutrition/slots";
 import { generateAiRecipes } from "../actions";
 

@@ -1,12 +1,12 @@
 import { Bell, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { BarSeries, type BarDatum } from "@/components/charts/bar-series";
 import { StatTile } from "@/components/charts/stat-tile";
 import { LiveWaterGlass } from "@/components/features/water-glass";
 import { WaterTracker } from "@/components/features/water-tracker";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/ui/confirm-button";
+import Link from "@/components/ui/link";
 import { PageHeader } from "@/components/ui/page-header";
 import { DropIcon } from "@/components/ui/symbols";
 import { getContext } from "@/lib/context";

@@ -1,9 +1,9 @@
 import { Check, ChevronRight, LifeBuoy, MessageSquarePlus, Search } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { SectionTop } from "@/components/shell/section-top";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { buttonClasses, LinkButton } from "@/components/ui/button";
-import { PageHeader } from "@/components/ui/page-header";
+import Link from "@/components/ui/link";
 import { cn } from "@/lib/cn";
 import { getContext } from "@/lib/context";
 import { HELP_ARTICLES, HELP_CATEGORIES, HELP_FAQ, searchHelp, type HelpCategory } from "@/lib/help/content";
@@ -52,7 +52,7 @@ export default async function HelpPage({ searchParams }: PageProps<"/ajuda">) {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <PageHeader eyebrow="Ajuda" title="Central de ajuda" subtitle="Passo a passo de cada função, perguntas frequentes e contato com a equipe." />
+      <SectionTop path="/ajuda" />
 
       <form action="/ajuda" role="search" className="mb-5 flex gap-2">
         <label htmlFor="help-q" className="sr-only">

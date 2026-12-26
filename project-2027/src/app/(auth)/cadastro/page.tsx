@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import Link from "next/link";
 import { redirect } from "next/navigation";
+import Link from "@/components/ui/link";
 import { issueFormToken } from "@/lib/auth/form-token";
 import { googleLoginAvailable } from "@/lib/auth/google-login";
 import { emailAvailable } from "@/lib/email/send";

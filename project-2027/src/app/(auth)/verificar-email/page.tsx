@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { eq } from "drizzle-orm";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { confirmationNeedsLogin } from "@/lib/auth/email-proof";
 import { peekEmailToken } from "@/lib/auth/email-tokens";
 import { db } from "@/lib/db";

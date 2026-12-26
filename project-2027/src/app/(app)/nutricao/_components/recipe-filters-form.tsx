@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { buttonClasses } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
+import Link from "@/components/ui/link";
 import { useSheet } from "@/components/ui/sheet";
 import { FLAG_LABEL, PREFERENCE_FLAGS, TIME_OPTIONS, type RecipeFilters } from "@/lib/nutrition/recipe-filters";
 

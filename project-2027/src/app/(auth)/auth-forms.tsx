@@ -1,13 +1,13 @@
 "use client";
 
 import { Eye, EyeOff } from "lucide-react";
-import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { buttonClasses } from "@/components/ui/button";
 import { BirthDateField } from "@/components/features/birth-date-field";
 import { GuardianEmailField } from "@/components/features/email-doubt";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Checkbox, Field, Input } from "@/components/ui/field";
+import Link from "@/components/ui/link";
 import { ADULT_AGE, ageOn, MIN_AGE } from "@/lib/profile-options";
 import {
   confirmEmailAction,

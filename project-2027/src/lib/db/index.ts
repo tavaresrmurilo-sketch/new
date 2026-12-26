@@ -1,10 +1,6 @@
 import "server-only";
-import { attachDatabasePool } from "@vercel/functions";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
-import { databaseUrl } from "@/lib/env";
-import { safeErrorMessage } from "@/lib/safe-log";
-import { poolOptions } from "./pool";
+import { takePool } from "./connection";
 import * as schema from "./schema";
 
 export type Db = NodePgDatabase<typeof schema>;
@@ -16,12 +12,7 @@ export type Db = NodePgDatabase<typeof schema>;
  * no pool e o banco da Neon pode dormir (escala a zero) entre os acessos.
  */
 function createDb(): Db {
-  const pool = new Pool(poolOptions(databaseUrl()));
-  // Conexão ociosa derrubada pelo servidor (ex.: Neon suspenso): o pool descarta o cliente.
-  // Sem este ouvinte, o evento "error" derrubaria o processo.
-  pool.on("error", (err) => console.error("[db] conexão ociosa encerrada:", safeErrorMessage(err)));
-  if (process.env.VERCEL) attachDatabasePool(pool);
-  return drizzle({ client: pool, schema });
+  return drizzle({ client: takePool(), schema });
 }
 
 const globalForDb = globalThis as unknown as { __p27db?: Db };

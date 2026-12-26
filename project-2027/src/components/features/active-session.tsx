@@ -1,5 +1,5 @@
 import { AlarmClockOff, ArrowRight } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { DumbbellIcon } from "@/components/ui/symbols";
 import { cn } from "@/lib/cn";
 import type { WorkoutSession } from "@/lib/db/schema";

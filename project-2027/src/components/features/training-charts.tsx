@@ -1,10 +1,10 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { BarSeries } from "@/components/charts/bar-series";
 import { ChangeBars } from "@/components/charts/change-bars";
 import { LineSeries } from "@/components/charts/line-series";
 import { Spark } from "@/components/charts/spark";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import Link from "@/components/ui/link";
 import { formatDateShort } from "@/lib/dates";
 import { changeDetail, EACH, favoriteDays, weeksWith, type BucketSize, type Change, type ExerciseTrend, type TrainingBucket } from "@/lib/training/evolution";
 import { formatKg } from "@/lib/training/progress";

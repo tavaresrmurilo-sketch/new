@@ -1,11 +1,11 @@
 import { ChevronRight, MessageSquarePlus } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { BackLink } from "@/components/ui/back-link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody } from "@/components/ui/card";
 import { LinkButton } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import Link from "@/components/ui/link";
 import { PageHeader } from "@/components/ui/page-header";
 import { getContext } from "@/lib/context";
 import { listTickets } from "@/lib/support";

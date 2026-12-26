@@ -1,5 +1,5 @@
 import { BedDouble, Check } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { DumbbellIcon } from "@/components/ui/symbols";
 import { cn } from "@/lib/cn";
 import { weekdayOf, weekdayShort } from "@/lib/dates";

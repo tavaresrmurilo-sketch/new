@@ -1,6 +1,5 @@
 import { ArrowRight, ChevronLeft, ChevronRight, Download, Lightbulb, Trophy } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { BarSeries } from "@/components/charts/bar-series";
 import { StatTile, type Delta } from "@/components/charts/stat-tile";
 import { FrequencyCard, LoadsCard, loadsAgainst, loadsWithin, PerformanceCard, RepsCard } from "@/components/features/training-charts";
@@ -9,6 +8,7 @@ import { ShareButton } from "@/components/gamification/share-button";
 import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import Link from "@/components/ui/link";
 import { PageHeader, SectionTitle } from "@/components/ui/page-header";
 import { SegmentNav } from "@/components/ui/segment-nav";
 import { trackFeature } from "@/lib/activity";

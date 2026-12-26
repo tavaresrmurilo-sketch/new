@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { DoubleEcg } from "./ecg";
 import { BrandLockup } from "./logo";
 

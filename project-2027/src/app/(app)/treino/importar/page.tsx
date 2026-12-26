@@ -2,7 +2,7 @@ import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import type { Metadata } from "next";
 import { BackLink } from "@/components/ui/back-link";
 import { PageHeader } from "@/components/ui/page-header";
-import { assistantMode } from "@/lib/ai/engine";
+import { assistantMode } from "@/lib/ai/mode";
 import { getContext } from "@/lib/context";
 import { db } from "@/lib/db";
 import { exercises, workoutPlanExercises, workoutPlans } from "@/lib/db/schema";

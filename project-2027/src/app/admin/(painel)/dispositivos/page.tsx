@@ -1,10 +1,10 @@
 import { Fingerprint } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import Link from "@/components/ui/link";
 import { PageHeader } from "@/components/ui/page-header";
 import { recentSecurityEvents, SECURITY_EVENTS, type SecurityEvent } from "@/lib/admin/audit";
 import { requireAdmin } from "@/lib/admin/auth";

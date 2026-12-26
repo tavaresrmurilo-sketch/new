@@ -1,10 +1,10 @@
 "use client";
 
 import { CheckCheck } from "lucide-react";
-import Link from "next/link";
 import { startTransition, useOptimistic } from "react";
 import { toast } from "sonner";
 import { buttonClasses } from "@/components/ui/button";
+import Link from "@/components/ui/link";
 import { cn } from "@/lib/cn";
 import { setExerciseDone } from "../actions";
 

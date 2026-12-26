@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
+import Link from "@/components/ui/link";
 import { googleLoginAvailable } from "@/lib/auth/google-login";
 import { registrationState } from "@/lib/auth/registration";
 import { issueFormToken } from "@/lib/auth/form-token";

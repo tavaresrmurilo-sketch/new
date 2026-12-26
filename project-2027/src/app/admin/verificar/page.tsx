@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
+import Link from "@/components/ui/link";
 import { requireAdmin } from "@/lib/admin/auth";
 import { MFA_RECENT_MINUTES, MFA_SESSION_HOURS, recoveryCodesLeft, serverTokenConfigured } from "@/lib/admin/mfa";
 import { safeAdminPath } from "@/lib/admin/paths";

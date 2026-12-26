@@ -392,7 +392,7 @@ npm run db:migrate             # cria as tabelas e carrega exercícios e receita
 npm run dev                    # http://localhost:3000
 ```
 
-O service worker (modo offline e notificações) só roda na versão de produção: `npm run build && npm start`.
+O service worker (abertura imediata, modo offline e notificações) só roda na versão de produção: `npm run build && npm start`.
 
 | Comando | O que faz |
 |---|---|
@@ -404,12 +404,14 @@ O service worker (modo offline e notificações) só roda na versão de produç�
 | `npm run test:e2e:remoto` | Os mesmos testes contra o app publicado, com uma conta de teste que é excluída no final (veja abaixo) |
 | `npm run check` | lint + tipos + unitários + build |
 | `npm run db:generate` | Gera uma migration depois de mudar `src/lib/db/schema.ts` |
+| `npm run abertura` | Refaz a estrutura que aparece na hora em que o app é aberto (`public/abertura/`). O build já faz isso; ela não vai para o Git |
+| `npm run splash` | Refaz as imagens de lançamento do iPhone (`public/icons/splash/`), depois de mudar a marca ou incluir um tamanho de tela em `src/lib/splash.ts` |
 | `npm run chaves:abrir -- arquivo.html` | Abre a cópia cifrada das chaves pelo terminal (pede a senha) |
 | `npm run banco:restaurar -- arquivo.p27` | Restaura a cópia do banco em um PostgreSQL novo e vazio, com conferência ([guia](docs/recuperacao-de-desastre.md)) |
 
 **Testes de integração:** rodam as ações do servidor de verdade (com cookies e IP simulados) contra o banco de `INTEGRATION_DATABASE_URL` (padrão `postgresql://p27:p27@localhost:5432/project2027_integration_test`), que também é **apagado e recriado** a cada execução (o nome precisa terminar em `_test`). Uma conta tenta ler, alterar e apagar os dados de outra em todas as telas, usando os ids certos, e nada pode mudar; o envio de notificações usa um serviço de push simulado.
 
-**Testes ponta a ponta:** precisam de um PostgreSQL local e do navegador do Playwright (`npx playwright install chromium` na primeira vez). Usam o banco de `E2E_DATABASE_URL` (padrão `postgresql://p27:p27@localhost:5432/project2027_test`), que é **apagado e recriado** a cada execução; por segurança, o nome precisa terminar em `_test`. Eles percorrem a página pública, cadastro e configuração inicial, painel, agenda, treino, alimentação (planejamento da semana, receitas e alergias, lista de compras), recuperação, evolução, assistente com confirmação, memória e ditado por voz, tema claro/automático, uso sem internet (água e séries do treino), link do profissional, segurança das rotas, cron, PWA, exportação e exclusão da conta (sempre no final). Uma varredura de acessibilidade (axe, WCAG 2.1 A/AA) passa por todas as telas do app e pelas páginas públicas, nos temas escuro e claro, e reprova qualquer problema sério ou crítico. Qualquer erro de JavaScript na página reprova o teste.
+**Testes ponta a ponta:** precisam de um PostgreSQL local e do navegador do Playwright (`npx playwright install chromium` na primeira vez). Usam o banco de `E2E_DATABASE_URL` (padrão `postgresql://p27:p27@localhost:5432/project2027_test`), que é **apagado e recriado** a cada execução; por segurança, o nome precisa terminar em `_test`. Eles percorrem a página pública, cadastro e configuração inicial, abertura do app e troca de abas, painel, agenda, treino, alimentação (planejamento da semana, receitas e alergias, lista de compras), recuperação, evolução, assistente com confirmação, memória e ditado por voz, tema claro/automático, uso sem internet (água e séries do treino), link do profissional, segurança das rotas, cron, PWA, exportação e exclusão da conta (sempre no final). Uma varredura de acessibilidade (axe, WCAG 2.1 A/AA) passa por todas as telas do app e pelas páginas públicas, nos temas escuro e claro, e reprova qualquer problema sério ou crítico. Qualquer erro de JavaScript na página reprova o teste.
 
 O perfil **iPhone 13 Pro Max** usa a tela, o toque e o navegador do iPhone emulados no Chromium, com as áreas seguras reais do aparelho (entalhe e barra de início). Ele confere o que o Safari lê para instalar o app (ícone 180 × 180, manifesto, abertura em tela cheia), que nenhuma tela role para o lado, que o conteúdo não fique sob a barra de status nem o menu sob a barra de início, que os campos tenham fonte de 16 px ou mais (abaixo disso o Safari dá zoom ao tocar) e as orientações de notificação no Safari e no app instalado. A instalação de verdade só dá para fazer no próprio aparelho.
 
@@ -437,8 +439,9 @@ project-2027/
 ├── src/lib/                 regras do app (datas, idade, refeições, nutrição, treinos,
 │                            prontidão, lembretes), banco (Drizzle), IA, autenticação e segurança
 ├── drizzle/                 migrations SQL
-├── public/sw.js             service worker: tela offline e notificações
-├── scripts/                 migrate, vapid, ícones
+├── src/middleware.ts        porta de entrada: conta conectada, desvios e política de segurança de cada página
+├── public/sw.js             service worker: abertura imediata, tela offline e notificações
+├── scripts/                 migrate, vapid, ícones, estrutura de abertura e imagens de lançamento
 └── tests/                   unit/ (Vitest), integration/ (Vitest + PostgreSQL) e e2e/ (Playwright)
 ```
 

@@ -1,7 +1,7 @@
 import { count, desc } from "drizzle-orm";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Card } from "@/components/ui/card";
+import Link from "@/components/ui/link";
 import { PageHeader } from "@/components/ui/page-header";
 import { db } from "@/lib/db";
 import { adminAuditLog } from "@/lib/db/schema";

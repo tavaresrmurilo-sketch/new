@@ -2,12 +2,13 @@
 
 import { AnimatePresence, m } from "framer-motion";
 import { Check, ChevronLeft, ChevronRight, Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
+import { announceNavigation } from "@/components/shell/navigation";
 import { BACK_LINK } from "@/components/ui/back-link";
 import { Button, buttonClasses } from "@/components/ui/button";
+import Link from "@/components/ui/link";
 import { ProgressRing } from "@/components/ui/progress-ring";
 import { cn } from "@/lib/cn";
 import { formatClock, playBeep, useNow, usePreference, useWakeLock } from "@/lib/client/timer";
@@ -132,6 +133,7 @@ export function MobilityPlayer({ routine }: { routine: MobilityRoutine }) {
           return;
         }
         toast.success(result.message ?? "Rotina registrada.");
+        announceNavigation("/recuperacao/mobilidade");
         router.push("/recuperacao/mobilidade");
       } catch {
         toast.error("Sem conexão: não foi possível registrar. Tente novamente.");

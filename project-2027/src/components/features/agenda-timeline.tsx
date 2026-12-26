@@ -1,9 +1,9 @@
 "use client";
 
 import { BedDouble, CheckSquare, Moon, Sunrise } from "lucide-react";
-import Link from "next/link";
 import { useState } from "react";
 import { EventForm, type EventDefaults } from "@/app/(app)/agenda/_components/event-form";
+import Link from "@/components/ui/link";
 import { Sheet } from "@/components/ui/sheet";
 import { AppleIcon, CalendarIcon, DumbbellIcon } from "@/components/ui/symbols";
 import { cn } from "@/lib/cn";

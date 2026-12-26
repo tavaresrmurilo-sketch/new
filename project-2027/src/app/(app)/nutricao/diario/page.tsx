@@ -1,9 +1,9 @@
 import { NotebookPen } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { EmptyState } from "@/components/ui/empty-state";
+import Link from "@/components/ui/link";
 import { PageHeader } from "@/components/ui/page-header";
 import { getContext } from "@/lib/context";
 import { getFoodEntriesBetween } from "@/lib/data/nutrition";

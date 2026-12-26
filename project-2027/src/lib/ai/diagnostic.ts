@@ -9,7 +9,7 @@ import { isEnabled } from "@/lib/flags";
 import { DEFAULT_MEAL_TIMES } from "@/lib/nutrition/slots";
 import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
 import { DIAGNOSTIC_FOOD_IMAGE, DIAGNOSTIC_SHEET_IMAGE } from "./diagnostic-images";
-import { assistantMode } from "./engine";
+import { assistantMode } from "./mode";
 import { identifyFoodsInPhoto } from "./food-photo";
 import { generateRecipeDrafts } from "./nutrition";
 import { requestChat, runOpenAiTurn } from "./openai";

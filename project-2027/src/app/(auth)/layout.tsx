@@ -1,6 +1,7 @@
 import { OriginTracker } from "@/components/features/origin-tracker";
 import { BrandRow } from "@/components/shell/brand-row";
 import { LogoMark } from "@/components/shell/logo";
+import { OpeningForget } from "@/components/shell/opening-memory";
 
 const PILLARS = [
   { title: "Alimentação", text: "Plano da semana, receitas saudáveis, lista de compras e hidratação." },
@@ -13,6 +14,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
   return (
     <div className="bg-bg min-h-dvh lg:grid lg:grid-cols-[1.1fr_1fr]">
       <OriginTracker />
+      <OpeningForget />
       <section className="hidden border-r border-line lg:flex lg:flex-col lg:justify-between lg:p-12">
         <BrandRow className="[--u:0.54px]" />
         <div>

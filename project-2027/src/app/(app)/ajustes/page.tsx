@@ -1,13 +1,12 @@
 import { BellRing, Brain, CalendarClock, ChevronRight, Clock, Download, EyeOff, Flag, HeartHandshake, Info, LifeBuoy, Link2, LogOut, MonitorSmartphone, Palette, ShieldCheck, Sparkles, Target, Trash2, TriangleAlert, UserRound } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
-import { cookies } from "next/headers";
-import { logoutAction } from "@/app/(auth)/actions";
+import { logoutAction } from "@/app/(auth)/logout-action";
 import { LogoutForm } from "@/components/shell/logout-form";
+import { SectionTop } from "@/components/shell/section-top";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClasses, LinkButton } from "@/components/ui/button";
 import { ActionButton, ConfirmButton } from "@/components/ui/confirm-button";
-import { PageHeader } from "@/components/ui/page-header";
+import Link from "@/components/ui/link";
 import { AppleIcon, CalendarIcon } from "@/components/ui/symbols";
 import { needsEmailCode, RECENT_LOGIN_MINUTES } from "@/lib/auth/identity";
 import { getSession, liveSession } from "@/lib/auth/session";
@@ -18,8 +17,8 @@ import { and, desc, eq } from "drizzle-orm";
 import { bodyOf } from "@/lib/health-numbers";
 import { countSubscriptions, vapidPublicKey } from "@/lib/push";
 import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
-import { parseTheme, THEME_COOKIE } from "@/lib/theme";
-import { assistantMode, PROVIDER_LABEL } from "@/lib/ai/engine";
+import { currentTheme } from "@/lib/theme-cookie";
+import { assistantMode, PROVIDER_LABEL } from "@/lib/ai/mode";
 import { quotaResetLabel, quotaToday } from "@/lib/ai/quota";
 import { aiConfig, aiPaidTier, appVersion, cronSecret, RELEASE } from "@/lib/env";
 import { isEnabled } from "@/lib/flags";
@@ -27,7 +26,8 @@ import { planMatrix, planStatus, TRIAL_DAYS } from "@/lib/monetization";
 import { ENTITLEMENT_LABEL, PREMIUM_PRICE_LABEL } from "@/lib/plans";
 import { clearAssistantHistory, clearAssistantMemories, deleteAssistantMemory } from "../assistente/actions";
 import { getMemories, MAX_MEMORIES } from "@/lib/ai/memory";
-import { disconnectGoogleAction, inviteGuardianToPanel, logoutEverywhere, resendVerificationEmail, revokeOtherSessions, revokeSession, revokeShareLink, startPremiumTrial, testAiConnection, unlinkGoogleLogin } from "./actions";
+import { disconnectGoogleAction, inviteGuardianToPanel, logoutEverywhere, revokeOtherSessions, revokeSession, revokeShareLink, startPremiumTrial, testAiConnection, unlinkGoogleLogin } from "./actions";
+import { resendVerificationEmail } from "./email-actions";
 import { Section, SettingsSections, type SettingsGroup } from "./_components/settings-sections";
 import { ShareLinkCreator } from "./_components/share-link-creator";
 import { PushControl } from "./_components/push-control";
@@ -218,7 +218,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
         groups={groups}
         intro={
           <>
-            <PageHeader eyebrow="Configurações" title="Ajustes" subtitle="Seu perfil, objetivos, rotina, preferências e segurança da conta." />
+            <SectionTop path="/ajustes" />
             <Link
               href="/personalizar"
               className="mb-5 flex items-center gap-3 rounded-2xl border border-accent-line bg-accent-soft/40 px-4 py-3 text-sm transition-colors hover:border-accent"
@@ -391,7 +391,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
         )}
 
         <Section id="aparencia" title="Aparência" description="Tema claro (padrão), escuro ou automático, conforme o aparelho.">
-          <ThemeForm current={parseTheme((await cookies()).get(THEME_COOKIE)?.value)} />
+          <ThemeForm current={await currentTheme()} />
         </Section>
 
         <Section id="objetivos" title="Objetivos e atividade física" description="Personalizam o painel, as sugestões de refeição, os planos de treino e o assistente.">

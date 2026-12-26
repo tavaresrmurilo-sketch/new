@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { encryptionMode } from "@/lib/data-crypto";
 import { privacyContact, privacyController } from "@/lib/env";
 import { LegalPage, LegalSection } from "../_components/legal";

@@ -13,21 +13,31 @@ export function useTabScroller(active: string | undefined) {
 
   useEffect(() => {
     const el = ref.current;
-    if (!el) return;
+    const row = el?.firstElementChild;
+    if (!el || !row) return;
     const update = () => setEdges({ left: el.scrollLeft > 2, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 2 });
-    const current = el.querySelector<HTMLElement>('[aria-current="page"]');
-    if (current) {
-      const box = el.getBoundingClientRect();
-      const tab = current.getBoundingClientRect();
-      if (tab.left < box.left || tab.right > box.right) el.scrollLeft += tab.left - box.left - (box.width - tab.width) / 2;
-    }
-    const frame = requestAnimationFrame(update);
+    let placed = 0;
+    const showCurrent = () => {
+      const current = el.querySelector<HTMLElement>('[aria-current="page"]');
+      if (current) {
+        const box = el.getBoundingClientRect();
+        const tab = current.getBoundingClientRect();
+        if (tab.left < box.left || tab.right > box.right) el.scrollLeft += tab.left - box.left - (box.width - tab.width) / 2;
+      }
+      placed = el.scrollLeft;
+    };
+    showCurrent();
+    // A largura muda quando a tela gira ou quando a fonte chega depois. Quem já rolou a fileira fica onde está.
+    const resized = new ResizeObserver(() => {
+      if (el.scrollLeft === placed) showCurrent();
+      update();
+    });
+    resized.observe(el);
+    resized.observe(row);
     el.addEventListener("scroll", update, { passive: true });
-    window.addEventListener("resize", update);
     return () => {
-      cancelAnimationFrame(frame);
+      resized.disconnect();
       el.removeEventListener("scroll", update);
-      window.removeEventListener("resize", update);
     };
   }, [active]);
 

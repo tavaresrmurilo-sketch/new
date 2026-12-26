@@ -1,9 +1,9 @@
 import { CalendarPlus, HeartPulse, ListPlus, MessageCircle, Moon } from "lucide-react";
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { CheckinForm } from "@/components/features/checkin-form";
 import { SleepForm } from "@/components/features/sleep-form";
 import { StartWorkoutButton } from "@/components/features/start-workout";
+import Link from "@/components/ui/link";
 import { SheetButton } from "@/components/ui/sheet";
 import { AppleIcon, DumbbellIcon } from "@/components/ui/symbols";
 import type { MealSlot } from "@/lib/db/schema";

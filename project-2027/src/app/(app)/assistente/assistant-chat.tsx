@@ -22,12 +22,12 @@ import {
   TrendingUp,
   X,
 } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { toast } from "sonner";
 import { buttonClasses } from "@/components/ui/button";
 import { Markdown } from "@/components/assistant/markdown";
+import Link from "@/components/ui/link";
 import { Spinner } from "@/components/ui/spinner";
 import { AppleIcon, CalendarIcon, DumbbellIcon, type AppIcon } from "@/components/ui/symbols";
 import type { Suggestion, SuggestionIcon } from "@/lib/ai/labels";

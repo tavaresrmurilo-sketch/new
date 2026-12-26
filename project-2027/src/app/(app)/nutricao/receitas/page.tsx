@@ -1,13 +1,13 @@
 import { Plus, Search, ShieldCheck, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { chipClasses } from "@/components/ui/chip";
 import { EmptyState } from "@/components/ui/empty-state";
+import Link from "@/components/ui/link";
 import { PageHeader } from "@/components/ui/page-header";
 import { SheetButton } from "@/components/ui/sheet";
-import { assistantMode } from "@/lib/ai/engine";
+import { assistantMode } from "@/lib/ai/mode";
 import { getContext } from "@/lib/context";
 import { evaluateForUser, getFavoriteIds, getNutritionKit } from "@/lib/data/nutrition";
 import { ALLERGEN_LABEL, type Allergen } from "@/lib/nutrition/ingredients";

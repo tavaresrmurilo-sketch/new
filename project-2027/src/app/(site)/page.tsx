@@ -18,12 +18,12 @@ import {
   UserRound,
 } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { OriginTracker } from "@/components/features/origin-tracker";
 import { DoubleEcg } from "@/components/shell/ecg";
 import { LogoMark } from "@/components/shell/logo";
 import { LinkButton } from "@/components/ui/button";
+import Link from "@/components/ui/link";
 import { DropIcon } from "@/components/ui/symbols";
 import { getSession } from "@/lib/auth/session";
 import { appUrl } from "@/lib/env";

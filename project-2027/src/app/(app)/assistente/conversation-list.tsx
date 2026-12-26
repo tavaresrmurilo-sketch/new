@@ -1,7 +1,7 @@
 "use client";
 
 import { MessageSquare, Plus, Trash2 } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useSheet } from "@/components/ui/sheet";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { cn } from "@/lib/cn";

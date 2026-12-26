@@ -1,6 +1,5 @@
 import { CalendarCheck2, Check, EyeOff, ListChecks, LogOut, Lock, RefreshCw, ShieldCheck, Trophy } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { BarSeries } from "@/components/charts/bar-series";
 import { Meter } from "@/components/charts/stat-tile";
@@ -9,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { LinkButton } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ActionButton, ConfirmButton } from "@/components/ui/confirm-button";
+import Link from "@/components/ui/link";
 import { PageHeader } from "@/components/ui/page-header";
 import { SegmentNav } from "@/components/ui/segment-nav";
 import { cn } from "@/lib/cn";

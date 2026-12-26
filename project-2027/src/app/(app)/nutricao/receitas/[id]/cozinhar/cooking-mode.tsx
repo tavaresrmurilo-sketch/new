@@ -1,10 +1,10 @@
 "use client";
 
 import { Check, ChefHat, ChevronLeft, ChevronRight, ListChecks, Pause, Play, Plus, Timer, X } from "lucide-react";
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { buttonClasses } from "@/components/ui/button";
+import Link from "@/components/ui/link";
 import { cn } from "@/lib/cn";
 import { haptic, playBeep, useServerNow, useStoredString, useWakeLock } from "@/lib/client/timer";
 import { formatClock, scaleQuantity, stepTimers } from "@/lib/nutrition/portions";

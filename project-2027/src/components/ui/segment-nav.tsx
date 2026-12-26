@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { cn } from "@/lib/cn";
 
 /** Escolha entre poucas opções que mudam o endereço (ex.: o período de um relatório). No celular ocupa a largura toda. */

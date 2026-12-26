@@ -1,11 +1,11 @@
 import { CalendarCheck2, Check, Flame, Gift, Heart, Leaf, Moon, NotebookPen, Scale, Swords, Trophy } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Meter } from "@/components/charts/stat-tile";
 import { ConsistencyCalendar } from "@/components/gamification/consistency-calendar";
 import { MissionsCard } from "@/components/gamification/missions-card";
 import { ShareButton } from "@/components/gamification/share-button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import Link from "@/components/ui/link";
 import { PageHeader } from "@/components/ui/page-header";
 import { DropIcon, DumbbellIcon } from "@/components/ui/symbols";
 import { cn } from "@/lib/cn";

@@ -2,8 +2,8 @@
 
 import { m } from "framer-motion";
 import { MessageCircle } from "lucide-react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
+import Link from "@/components/ui/link";
 
 export function AssistantFab() {
   const pathname = usePathname();

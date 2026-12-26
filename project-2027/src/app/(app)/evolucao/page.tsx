@@ -1,13 +1,14 @@
 import { ArrowRight, CalendarCheck, Flag, Flame, Target, Trophy } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { BarSeries } from "@/components/charts/bar-series";
 import { LineSeries } from "@/components/charts/line-series";
 import { Meter, StatTile } from "@/components/charts/stat-tile";
+import { SectionTop } from "@/components/shell/section-top";
 import { buttonClasses } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { PageHeader, SectionTitle } from "@/components/ui/page-header";
+import Link from "@/components/ui/link";
+import { SectionTitle } from "@/components/ui/page-header";
 import { BookIcon, DumbbellIcon } from "@/components/ui/symbols";
 import { getContext } from "@/lib/context";
 import { getProgressOverview } from "@/lib/data/progress";
@@ -15,7 +16,6 @@ import { getGoals, getJournal, getPersonalRecords } from "@/lib/data/sports";
 import { prepDayInfo } from "@/lib/data/summary";
 import { getStrengthBests } from "@/lib/data/training";
 import { diffDays, formatDateBr, formatDuration } from "@/lib/dates";
-import { EvoNav } from "./_components/evo-nav";
 
 export const metadata: Metadata = { title: "Evolução" };
 
@@ -74,8 +74,7 @@ export default async function EvolutionOverviewPage() {
 
   return (
     <div>
-      <PageHeader eyebrow="Evolução" title="Sua evolução" subtitle="Constância, metas e recordes, sempre em relação a você." />
-      <EvoNav />
+      <SectionTop path="/evolucao" />
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <Card className="flex flex-col p-4">

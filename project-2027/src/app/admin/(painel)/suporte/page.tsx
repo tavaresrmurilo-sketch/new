@@ -1,9 +1,9 @@
 import { Star } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { chipClasses } from "@/components/ui/chip";
+import Link from "@/components/ui/link";
 import { PageHeader } from "@/components/ui/page-header";
 import { adminListTickets, ratingSummary, supportOverview } from "@/lib/support";
 import { isSupportKind, isSupportStatus, SUPPORT_KINDS, SUPPORT_STATUS, type SupportKind, type SupportStatus } from "@/lib/support-options";

@@ -1,9 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { cookies, headers } from "next/headers";
+import { headers } from "next/headers";
 import { preload } from "react-dom";
 import { Toaster } from "sonner";
 import { appUrl } from "@/lib/env";
-import { parseTheme, THEME_COLOR, THEME_COOKIE, type ThemeChoice } from "@/lib/theme";
+import { splashLinks } from "@/lib/splash";
+import { THEME_COLOR } from "@/lib/theme";
+import { currentTheme } from "@/lib/theme-cookie";
 import { MotionProvider } from "@/components/motion-provider";
 import { OfflineBanner } from "@/components/shell/offline-banner";
 import { StartAtTop } from "@/components/shell/start-at-top";
@@ -26,10 +28,6 @@ const metadata: Metadata = {
     apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
   },
 };
-
-async function currentTheme(): Promise<ThemeChoice> {
-  return parseTheme((await cookies()).get(THEME_COOKIE)?.value);
-}
 
 /** No iPhone, a barra do relógio acompanha a aparência: texto escuro sobre branco ou claro sobre o azul-noite. */
 export async function generateMetadata(): Promise<Metadata> {
@@ -63,18 +61,31 @@ export async function generateViewport(): Promise<Viewport> {
  * horário da última revelação: sem esse valor, cada parte aparece no quadro seguinte. Se um React novo deixar de
  * usar `$RT`, esta linha não faz nada, e o teste "abertura" avisa.
  */
-const SHOW_CONTENT_AT_ONCE = `Object.defineProperty(window,"$RT",{configurable:true,get:function(){},set:function(){}})`;
+const SHOW_CONTENT_AT_ONCE = `Object.defineProperty(window,"$RT",{configurable:true,get:function(){},set:function(){}});`;
+
+/** O app abriu pela estrutura guardada no aparelho (scripts/gerar-abertura.tsx): o eletrocardiograma continua de onde estava. */
+const CONTINUE_ECG = `try{var a=sessionStorage.getItem("p27-abertura");if(a){sessionStorage.removeItem("p27-abertura");document.documentElement.style.setProperty("--ecg-shift",Math.max(parseInt(a,10)-Date.now(),-1750)+"ms")}}catch(e){}`;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [theme, request] = await Promise.all([currentTheme(), headers()]);
+  const agent = request.get("user-agent") ?? "";
   // O Android não tem a Times New Roman: busca logo a equivalente, para o texto não trocar de letra na tela.
-  if (/Android/i.test(request.get("user-agent") ?? "")) {
+  if (/Android/i.test(agent)) {
     for (const weight of [400, 700]) preload(`/fonts/tinos-5.3.1-${weight}.woff2`, { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
   }
   return (
-    <html lang="pt-BR" data-theme={theme}>
+    <html lang="pt-BR" data-theme={theme} suppressHydrationWarning>
       <head>
-        <script nonce={request.get("x-nonce") ?? undefined} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: SHOW_CONTENT_AT_ONCE }} />
+        <script nonce={request.get("x-nonce") ?? undefined} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: SHOW_CONTENT_AT_ONCE + CONTINUE_ECG }} />
+        {/iPhone|iPod/.test(agent) && (
+          <>
+            {/* O Next só gera a marcação sem "apple-"; sem esta, há iPhones que ignoram as imagens de abertura. */}
+            <meta name="apple-mobile-web-app-capable" content="yes" />
+            {splashLinks(theme).map((link) => (
+              <link key={link.href} rel="apple-touch-startup-image" {...link} />
+            ))}
+          </>
+        )}
       </head>
       <body>
         <div className="status-band" aria-hidden />

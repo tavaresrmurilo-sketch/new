@@ -1,9 +1,9 @@
 import { and, count, desc, eq, ilike, or, sql } from "drizzle-orm";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import Link from "@/components/ui/link";
 import { PageHeader } from "@/components/ui/page-header";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";

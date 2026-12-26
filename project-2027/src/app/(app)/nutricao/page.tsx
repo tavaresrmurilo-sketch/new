@@ -1,12 +1,12 @@
 import { CalendarRange, Check, ChevronLeft, ChevronRight, Clock, NotebookPen, Plus, ShoppingBasket, Sparkles, Undo2, X } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { SectionTop } from "@/components/shell/section-top";
 import { Badge } from "@/components/ui/badge";
 import { buttonClasses, LinkButton } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, IconTile } from "@/components/ui/card";
 import { CHIP_ON } from "@/components/ui/chip";
 import { ActionButton, ConfirmButton } from "@/components/ui/confirm-button";
-import { PageHeader } from "@/components/ui/page-header";
+import Link from "@/components/ui/link";
 import { SheetButton } from "@/components/ui/sheet";
 import { WaterTracker } from "@/components/features/water-tracker";
 import { DropIcon, DumbbellIcon } from "@/components/ui/symbols";
@@ -27,7 +27,6 @@ import { deleteFoodEntry } from "./diary-actions";
 import { DiarySummary } from "./_components/diary-summary";
 import { FoodLogger } from "./_components/food-logger";
 import { MealSwap } from "./_components/meal-swap";
-import { NutriNav } from "./_components/nutri-nav";
 import { PlanMealForm } from "./_components/plan-meal-form";
 import { RecipeCard } from "./_components/recipe-card";
 
@@ -106,8 +105,7 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
 
   return (
     <div>
-      <PageHeader eyebrow="Nutrição" title="Alimentação" subtitle="Comida de verdade, suficiente e variada: planeje a semana, registre o que comeu e mantenha a hidratação em dia." />
-      <NutriNav />
+      <SectionTop path="/nutricao" />
 
       <div className="mb-4 flex items-center gap-2 max-[374px]:-mx-2 max-[374px]:gap-0.5">
         {prevDay >= minDate ? (

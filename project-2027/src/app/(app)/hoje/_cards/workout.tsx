@@ -1,7 +1,7 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { StartWorkoutButton } from "@/components/features/start-workout";
 import { LinkButton } from "@/components/ui/button";
+import Link from "@/components/ui/link";
 import type { AppContext } from "@/lib/context";
 import { planForWeekday } from "@/lib/data/agenda";
 import type { TodayData } from "@/lib/data/today";

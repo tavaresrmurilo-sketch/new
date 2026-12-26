@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { enableExternalAi, toggleFlag } from "@/app/admin/actions";
 import { POST as assistantPost } from "@/app/api/assistant/route";
 import { GET as diagnosticGet, POST as diagnosticPost } from "@/app/api/test/ia/route";
-import { assistantMode } from "@/lib/ai/engine";
+import { assistantMode } from "@/lib/ai/mode";
 import { addMemory } from "@/lib/ai/memory";
 import { UsageMeter, quotaToday } from "@/lib/ai/quota";
 import { utcDay } from "@/lib/activity";

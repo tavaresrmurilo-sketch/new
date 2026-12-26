@@ -1,7 +1,7 @@
 import { MailWarning, ShieldAlert, TriangleAlert } from "lucide-react";
-import Link from "next/link";
-import { resendVerificationEmail } from "@/app/(app)/ajustes/actions";
+import { resendVerificationEmail } from "@/app/(app)/ajustes/email-actions";
 import { ActionButton } from "@/components/ui/confirm-button";
+import Link from "@/components/ui/link";
 import type { SessionUser } from "@/lib/auth/session";
 import { emailAvailable } from "@/lib/email/send";
 

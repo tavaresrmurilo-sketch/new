@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { buttonClasses } from "@/components/ui/button";
+import Link from "@/components/ui/link";
 import { requireAdmin } from "@/lib/admin/auth";
 import { MFA_SESSION_HOURS, recoveryCodesLeft } from "@/lib/admin/mfa";
 import { RegenerateRecoveryCodesForm } from "../_components/mfa-forms";

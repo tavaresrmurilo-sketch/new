@@ -1,10 +1,10 @@
 import { ArrowRight, Lightbulb, MessageSquarePlus } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BackLink } from "@/components/ui/back-link";
 import { Card, CardBody } from "@/components/ui/card";
 import { LinkButton } from "@/components/ui/button";
+import Link from "@/components/ui/link";
 import { PageHeader } from "@/components/ui/page-header";
 import { trackFeature } from "@/lib/activity";
 import { getContext } from "@/lib/context";

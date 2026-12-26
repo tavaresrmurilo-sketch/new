@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import Link from "next/link";
 import { redirect } from "next/navigation";
+import Link from "@/components/ui/link";
 import { registrationState } from "@/lib/auth/registration";
 import { getSession } from "@/lib/auth/session";
 import { EMAIL_SIGNUP_COOKIE, openEmailSignup } from "@/lib/auth/signup";

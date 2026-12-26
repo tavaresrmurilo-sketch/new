@@ -1,7 +1,6 @@
 "use client";
 
 import { ChevronLeft, Mail, Plus, ShieldCheck } from "lucide-react";
-import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { toast } from "sonner";
 import { BirthDateField } from "@/components/features/birth-date-field";
@@ -9,6 +8,7 @@ import { EmailDoubt, GuardianEmailField, type Doubt } from "@/components/feature
 import { ActionForm, SubmitButton, type FormResult } from "@/components/ui/action-form";
 import { BACK_LINK } from "@/components/ui/back-link";
 import { Checkbox, Field, Input } from "@/components/ui/field";
+import Link from "@/components/ui/link";
 import { suggestEmail } from "@/lib/email-typo";
 import { ADULT_AGE, ageOn, MIN_AGE } from "@/lib/profile-options";
 import { completeSignupAction, requestCodeAction, verifyCodeAction, type CodeRequested } from "./acesso-actions";

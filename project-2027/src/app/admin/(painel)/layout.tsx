@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { PanelTop, panelAction } from "@/components/shell/panel-top";
+import Link from "@/components/ui/link";
 import { requireAdmin } from "@/lib/admin/auth";
 import { AdminNav } from "../_components/admin-nav";
 

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
+import Link from "@/components/ui/link";
 import { adminCount } from "@/lib/admin/auth";
 import { serverTokenConfigured } from "@/lib/admin/mfa";
 import { getSession } from "@/lib/auth/session";

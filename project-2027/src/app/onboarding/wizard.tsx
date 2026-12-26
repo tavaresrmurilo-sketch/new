@@ -1,7 +1,6 @@
 "use client";
 
 import { ArrowLeft, ArrowRight, Check, ChevronRight } from "lucide-react";
-import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition, type ChangeEvent, type KeyboardEvent } from "react";
 import { toast } from "sonner";
 import { BirthDateField } from "@/components/features/birth-date-field";
@@ -10,6 +9,7 @@ import { GoalPicker } from "@/components/features/goal-picker";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Button } from "@/components/ui/button";
 import { Checkbox, ChipGroup, Field, Input, Segmented, Textarea, Toggle } from "@/components/ui/field";
+import Link from "@/components/ui/link";
 import { cn } from "@/lib/cn";
 import { waterGoalRange } from "@/lib/hydration";
 import { COMMON_DISLIKES, COMMON_LIKES } from "@/lib/nutrition/food-options";

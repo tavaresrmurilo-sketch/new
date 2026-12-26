@@ -1,6 +1,6 @@
 import { Clock, Shuffle } from "lucide-react";
-import Link from "next/link";
 import { ActionButton } from "@/components/ui/confirm-button";
+import Link from "@/components/ui/link";
 import { SheetButton } from "@/components/ui/sheet";
 import { COST_LABEL, recipeCostTier } from "@/lib/nutrition/cost";
 import type { RecipeEvaluation } from "@/lib/nutrition/engine";

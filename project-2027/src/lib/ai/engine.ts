@@ -4,12 +4,11 @@ import { and, asc, desc, eq } from "drizzle-orm";
 import { takeSlot } from "@/lib/auth/rate-limit";
 import { openRows } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
-import { aiConversations, aiMessages, type AssistantActionView, type Profile } from "@/lib/db/schema";
-import { aiConfig, type AiProviderName } from "@/lib/env";
-import { isEnabled } from "@/lib/flags";
-import { ADULT_AGE } from "@/lib/profile-options";
-import { AiTurnError, runAnthropicTurn } from "./anthropic";
+import { aiConversations, aiMessages, type AssistantActionView } from "@/lib/db/schema";
+import { aiConfig } from "@/lib/env";
+import { AiTurnError } from "./errors";
 import { answer, answerHere, type LocalReply } from "./local";
+import { assistantMode } from "./mode";
 import { CLOUDFLARE_LIMITS, runOpenAiTurn } from "./openai";
 import { trimHistory } from "./openai-stream";
 import { getActionStatuses } from "./pending";
@@ -25,35 +24,6 @@ export const MESSAGES_PER_HOUR = 60;
 /** Mensagens da conversa relidas para entender o contexto e quantas delas vão para a IA externa. */
 const HISTORY_ROWS = 40;
 const PROVIDER_HISTORY = 20;
-
-export type AssistantMode =
-  | { mode: "ia"; provider: AiProviderName; model: string }
-  | { mode: "basico"; reason: "sem_chave" | "nao_liberada" | "desativado" | "idade" | "sem_consentimento" };
-
-/** Nome do provedor para as telas e para o aviso de privacidade. */
-export const PROVIDER_LABEL: Record<AiProviderName, string> = {
-  anthropic: "Anthropic (Claude)",
-  openai: "compatível com OpenAI",
-  cloudflare: "Cloudflare Workers AI",
-};
-
-/**
- * Como o assistente vai responder para esta pessoa (sem expor a chave). A IA externa só é usada
- * quando a administração a libera para o público (chave "ia_externa" do painel, desligada por
- * padrão), por maiores de 18 anos que consentiram com o envio dos dados para aquele provedor
- * (regras do provedor e LGPD). Nos demais casos, o modo básico responde dentro do app, sem
- * enviar nada para fora.
- */
-export async function assistantMode(profile: Pick<Profile, "aiEnabled" | "aiConsentAt" | "aiConsentProvider">, age: number | null): Promise<AssistantMode> {
-  const config = aiConfig();
-  if (!config) return { mode: "basico", reason: "sem_chave" };
-  if (age === null || age < ADULT_AGE) return { mode: "basico", reason: "idade" };
-  if (!(await isEnabled("ia_externa"))) return { mode: "basico", reason: "nao_liberada" };
-  if (!profile.aiEnabled) return { mode: "basico", reason: "desativado" };
-  // O consentimento vale para o provedor informado na hora: trocar de provedor pede um novo.
-  if (!profile.aiConsentAt || profile.aiConsentProvider !== config.provider) return { mode: "basico", reason: "sem_consentimento" };
-  return { mode: "ia", provider: config.provider, model: config.model };
-}
 
 const STATUS_NOTE: Record<AssistantActionView["status"], string> = {
   pendente: "aguardando confirmação",
@@ -211,7 +181,7 @@ export async function runAssistantTurn(ctx: ToolContext, history: ChatTurn[], me
   const aiCtx = { ...ctx, earlier: earlierTopics(history.slice(0, history.length - sent.length)) };
   try {
     await recordApiUsage("ia", "requisicoes");
-    const result = config.provider === "anthropic" ? await runAnthropicTurn(config, aiCtx, sent, message, out) : await runOpenAiTurn(config, aiCtx, sent, message, out);
+    const result = config.provider === "anthropic" ? await (await import("./anthropic")).runAnthropicTurn(config, aiCtx, sent, message, out) : await runOpenAiTurn(config, aiCtx, sent, message, out);
     if (!result.text.trim() && result.actions.length === 0) out.onText("Não consegui montar uma resposta agora. Pode reformular a pergunta?");
     if (result.notice) out.onText(`\n\n_${result.notice}_`);
     return { text: streamed, actions: streamedActions, engine: config.provider, notice: result.notice };

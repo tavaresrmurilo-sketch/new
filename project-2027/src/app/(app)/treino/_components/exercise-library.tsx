@@ -1,12 +1,12 @@
 "use client";
 
 import { ChevronRight, PlayCircle, Search } from "lucide-react";
-import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ExerciseInfo } from "@/components/features/exercise-info";
 import { Badge } from "@/components/ui/badge";
 import { chipClasses } from "@/components/ui/chip";
 import { ConfirmButton } from "@/components/ui/confirm-button";
+import Link from "@/components/ui/link";
 import { Sheet } from "@/components/ui/sheet";
 import { canDoWith, type EquipmentTag } from "@/lib/training/equipment";
 import { CATEGORY_LABEL, MUSCLE_GROUP_LABEL } from "@/lib/training/exercise-library";

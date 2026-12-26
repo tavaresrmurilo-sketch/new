@@ -1,10 +1,10 @@
 import { Check, Lock, Minus } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { StatTile } from "@/components/charts/stat-tile";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ActionButton } from "@/components/ui/confirm-button";
+import Link from "@/components/ui/link";
 import { PageHeader } from "@/components/ui/page-header";
 import { planCounts } from "@/lib/admin/metrics";
 import { isEnabled } from "@/lib/flags";

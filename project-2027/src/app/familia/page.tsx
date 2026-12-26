@@ -1,6 +1,5 @@
 import { ChevronRight, Download, HeartHandshake, TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { logoutEverywhere } from "@/app/(app)/ajustes/actions";
 import { DeleteAccountForm, PasswordForm } from "@/app/(app)/ajustes/_components/security-forms";
 import { Badge } from "@/components/ui/badge";
@@ -8,6 +7,7 @@ import { Button, buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ActionButton } from "@/components/ui/confirm-button";
 import { EmptyState } from "@/components/ui/empty-state";
+import Link from "@/components/ui/link";
 import { PageHeader, SectionTitle } from "@/components/ui/page-header";
 import { needsEmailCode } from "@/lib/auth/identity";
 import { getSession, requireUser } from "@/lib/auth/session";

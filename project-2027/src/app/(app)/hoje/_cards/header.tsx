@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { Suspense } from "react";
 import { LogoMark } from "@/components/shell/logo";
+import Link from "@/components/ui/link";
 import { ArrowIcon } from "@/components/ui/symbols";
 import { cn } from "@/lib/cn";
 import type { AppContext } from "@/lib/context";

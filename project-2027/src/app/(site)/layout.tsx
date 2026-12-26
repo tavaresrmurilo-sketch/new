@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { LinkButton } from "@/components/ui/button";
 import { BrandLockup, LogoMark } from "@/components/shell/logo";
+import Link from "@/components/ui/link";
 
 export const metadata: Metadata = { robots: { index: true, follow: true } };
 

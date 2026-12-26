@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import QRCode from "qrcode";
+import Link from "@/components/ui/link";
 import { requireAdmin } from "@/lib/admin/auth";
 import { startTotpSetup, TOTP_PENDING_MINUTES } from "@/lib/admin/mfa";
 import { formatSecret, otpauthUri } from "@/lib/auth/totp";

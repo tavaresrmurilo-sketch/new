@@ -1,9 +1,9 @@
 "use client";
 
 import { Check, ChefHat, Minus, Plus } from "lucide-react";
-import Link from "next/link";
 import { useState } from "react";
 import { buttonClasses } from "@/components/ui/button";
+import Link from "@/components/ui/link";
 import { cn } from "@/lib/cn";
 import { scaleQuantity } from "@/lib/nutrition/portions";
 
