@@ -8,7 +8,7 @@ import Link from "@/components/ui/link";
 import { PageHeader } from "@/components/ui/page-header";
 import { planCounts } from "@/lib/admin/metrics";
 import { isEnabled } from "@/lib/flags";
-import { isLockedFree, listCoupons, monetizationMetrics, planMatrix, TRIAL_DAYS } from "@/lib/monetization";
+import { isLockedFree, listCoupons, monetizationMetrics, planMatrix, premiumRedemptionsEnabled, TRIAL_DAYS } from "@/lib/monetization";
 import { ENTITLEMENT_LABEL, PLANS, PREMIUM_ENFORCED, type Entitlement, type PlanKey } from "@/lib/plans";
 import { adminSetEntitlement, adminToggleCoupon } from "../../actions";
 import { CouponForm } from "../../_components/forms";
@@ -22,7 +22,7 @@ const SOURCE_LABEL: Record<string, string> = { equipe: "Benefício da equipe", t
 export default async function AdminPlansPage() {
   // A checagem fica na própria página (o layout pode não rodar de novo numa navegação).
   await requireAdmin();
-  const [counts, matrix, coupons, metrics, peopleSeePlans] = await Promise.all([planCounts(), planMatrix(), listCoupons(), monetizationMetrics(), isEnabled("monetizacao")]);
+  const [counts, matrix, coupons, metrics, peopleSeePlans, redemptionEnabled] = await Promise.all([planCounts(), planMatrix(), listCoupons(), monetizationMetrics(), isEnabled("monetizacao"), premiumRedemptionsEnabled()]);
   const keys = Object.keys(PLANS) as PlanKey[];
   const entitlements = Object.keys(ENTITLEMENT_LABEL) as Entitlement[];
   const fmt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "America/Sao_Paulo" });
@@ -38,11 +38,14 @@ export default async function AdminPlansPage() {
           Bloqueio por plano: <strong className="text-fg">{PREMIUM_ENFORCED ? "ativo" : "desligado"}</strong>. Hoje todas as pessoas têm acesso a tudo, e as funções gratuitas de hoje nunca saem do Free.
         </li>
         <li>
-          Plano, teste gratuito ({TRIAL_DAYS} dias) e cupons para as pessoas: <strong className="text-fg">{peopleSeePlans ? "visíveis" : "escondidos"}</strong>. Ligue ou desligue em{" "}
+          Vitrine de planos para as pessoas: <strong className="text-fg">{peopleSeePlans ? "visíveis" : "escondidos"}</strong>. Ligue ou desligue em{" "}
           <Link href="/admin/sistema" className="font-semibold text-go hover:underline">
             Sistema › Funcionalidades
           </Link>{" "}
           (“Planos para as pessoas”).
+        </li>
+        <li>
+          Teste gratuito ({TRIAL_DAYS} dias) e resgate de cupons: <strong className="text-fg">{redemptionEnabled ? "ativos" : "desligados"}</strong>. Controle independente em Sistema › Funcionalidades (“Ativação de testes e cupons”).
         </li>
       </ul>
 

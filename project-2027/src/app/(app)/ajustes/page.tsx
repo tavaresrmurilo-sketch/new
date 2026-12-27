@@ -22,7 +22,7 @@ import { assistantMode, PROVIDER_LABEL } from "@/lib/ai/mode";
 import { quotaResetLabel, quotaToday } from "@/lib/ai/quota";
 import { aiConfig, aiPaidTier, appVersion, cronSecret, RELEASE } from "@/lib/env";
 import { isEnabled } from "@/lib/flags";
-import { planMatrix, planStatus, TRIAL_DAYS } from "@/lib/monetization";
+import { planMatrix, planStatus, premiumRedemptionsEnabled, TRIAL_DAYS } from "@/lib/monetization";
 import { ENTITLEMENT_LABEL, PREMIUM_PRICE_LABEL } from "@/lib/plans";
 import { clearAssistantHistory, clearAssistantMemories, deleteAssistantMemory } from "../assistente/actions";
 import { getMemories, MAX_MEMORIES } from "@/lib/ai/memory";
@@ -167,9 +167,9 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
     .where(and(eq(sessions.userId, user.id), liveSession()))
     .orderBy(desc(sessions.lastSeenAt));
   const when = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: profile.timezone });
-  // Plano para as pessoas: só com a funcionalidade "monetizacao" ligada no painel (padrão: escondido).
+  // Vitrine por padrão; teste e cupom dependem de uma autorização independente.
   const planInfo = (await isEnabled("monetizacao"))
-    ? await Promise.all([planStatus(user.id), planMatrix()]).then(([status, matrix]) => ({ status, premiumOnly: [...matrix.premium].filter((e) => !matrix.free.has(e)) }))
+    ? await Promise.all([planStatus(user.id), planMatrix(), premiumRedemptionsEnabled()]).then(([status, matrix, activations]) => ({ status, free: [...matrix.free], premiumOnly: [...matrix.premium].filter((e) => !matrix.free.has(e)), activations }))
     : null;
   const [deviceCount, [lastReminder], google, links, [account], linkedLogins, memories] = await Promise.all([
     countSubscriptions(user.id),
@@ -201,7 +201,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
     { label: "App", items: APP },
     {
       label: "Conta",
-      items: planInfo ? [ACCOUNT[0]!, { id: "plano", label: "Seu plano", text: "O que está incluído hoje, sem cobrança", icon: <Sparkles /> }, ...ACCOUNT.slice(1)] : ACCOUNT,
+      items: planInfo ? [ACCOUNT[0]!, { id: "plano", label: "Seu plano", text: "Free e Premium, sem cobrança", icon: <Sparkles /> }, ...ACCOUNT.slice(1)] : ACCOUNT,
     },
   ];
   const publicKey = vapidPublicKey();
@@ -732,16 +732,40 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
         </Section>
 
         {planInfo && (
-          <Section id="plano" title="Seu plano" description={`Sem cobrança. O Premium está previsto por ${PREMIUM_PRICE_LABEL} e ainda não é vendido. Tudo o que é gratuito hoje continua gratuito.`}>
+          <Section id="plano" title="Seu plano" description="Conheça os planos. O Premium ainda não está à venda e todas as funcionalidades atuais continuam disponíveis gratuitamente.">
             <p className="text-sm text-fg">
               Plano atual: <strong>{planInfo.status.plan === "premium" ? "Premium" : "Free"}</strong>
               {planInfo.status.plan === "premium" && planInfo.status.premiumUntil ? ` até ${planInfo.status.premiumUntil.toLocaleDateString("pt-BR", { timeZone: profile.timezone })}` : ""}
               {planInfo.status.plan === "premium" && !planInfo.status.premiumUntil ? " (sem prazo)" : ""}
             </p>
-            <p className="mt-1 text-xs leading-relaxed text-dim">
-              O Premium reúne recursos avançados: {[...planInfo.premiumOnly].map((e) => ENTITLEMENT_LABEL[e].toLowerCase()).join(", ") || "em preparação"}. Enquanto não houver cobrança, ninguém perde acesso a nada.
-            </p>
-            {family && !family.controls.allowPurchases ? (
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <article aria-label="Plano Free" className="min-w-0 rounded-2xl border border-line bg-surface-2 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-lg font-semibold text-fg">Free</h3>
+                  <Badge tone="ok">Disponível</Badge>
+                </div>
+                <p className="mt-2 text-2xl font-bold text-fg">Grátis</p>
+                <p className="mt-1 text-xs text-muted">Sem cobrança. Tudo que já está disponível continua liberado.</p>
+                <ul className="mt-4 space-y-2 text-sm text-fg">
+                  {planInfo.free.map((e) => <li key={e} className="flex items-start gap-2"><span aria-hidden className="font-bold text-ok">✓</span><span>{ENTITLEMENT_LABEL[e]}</span></li>)}
+                </ul>
+              </article>
+              <article aria-label="Plano Premium" className="min-w-0 rounded-2xl border border-line bg-surface p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="flex items-center gap-2 text-lg font-semibold text-fg"><Sparkles className="size-5 text-gold" aria-hidden /> Premium</h3>
+                  <Badge tone="gold">Em breve</Badge>
+                </div>
+                <p className="mt-2 text-2xl font-bold text-fg">{PREMIUM_PRICE_LABEL}</p>
+                <p className="mt-1 text-xs text-muted">Preço previsto. Benefícios planejados, sujeitos a ajustes.</p>
+                <ul className="mt-4 space-y-2 text-sm text-fg">
+                  <li>Tudo do Free</li>
+                  {planInfo.premiumOnly.map((e) => <li key={e} className="flex items-start gap-2"><span aria-hidden className="font-bold text-gold">✓</span><span>{ENTITLEMENT_LABEL[e]}</span></li>)}
+                </ul>
+                {!planInfo.activations && <p className="mt-4 rounded-xl bg-surface-2 px-3 py-2 text-center text-sm font-semibold text-muted">Disponível em breve</p>}
+              </article>
+            </div>
+            {!planInfo.activations && <p className="mt-3 text-xs leading-relaxed text-muted" role="status">Somente apresentação. Assinaturas, testes gratuitos e cupons estão indisponíveis. Nenhuma cobrança será feita.</p>}
+            {planInfo.activations && (family && !family.controls.allowPurchases ? (
               <p className="mt-4 rounded-2xl border border-line bg-surface-2 px-4 py-3 text-sm leading-relaxed text-muted">
                 O teste do Premium e os cupons precisam da autorização do seu responsável, no painel da família.
               </p>
@@ -754,7 +778,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
                 )}
                 <CouponRedeemForm />
               </div>
-            )}
+            ))}
           </Section>
         )}
 

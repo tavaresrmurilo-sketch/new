@@ -21,7 +21,12 @@ export const FLAGS = {
   ranking: { label: "Ranking", description: "Ranking de pontos entre quem escolheu participar (maiores de 18 anos, só com apelido sorteado). Desligado, cada pessoa continua vendo os próprios pontos.", default: true },
   monetizacao: {
     label: "Planos para as pessoas",
-    description: "Mostra o plano em Ajustes, o teste gratuito do Premium e o resgate de cupons. Sem cobrança: nada do Free é bloqueado.",
+    description: "Mostra a vitrine de planos em Ajustes. Sem cobrança: nada do Free é bloqueado.",
+    default: true,
+  },
+  premium_resgates: {
+    label: "Ativação de testes e cupons",
+    description: "Autoriza testes gratuitos e resgates de cupons apenas quando a vitrine estiver ligada. Mantenha desligado enquanto o Premium estiver em apresentação.",
     default: false,
   },
 } as const;

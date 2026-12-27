@@ -31,21 +31,32 @@ afterAll(async () => {
   // Banco compartilhado: sem administradores extras, sem a funcionalidade ligada, sem incidentes abertos.
   await db.update(users).set({ role: "user" }).where(eq(users.id, admin.id));
   await db.delete(featureFlags).where(eq(featureFlags.key, "monetizacao"));
+  await db.delete(featureFlags).where(eq(featureFlags.key, "premium_resgates"));
   await db.delete(incidents);
   await db.delete(planEntitlements);
 });
 
 describe("monetização sem cobrança", () => {
-  it("escondida por padrão: sem a funcionalidade ligada, teste e cupom não existem para as pessoas", async () => {
+  it("vitrine ligada não autoriza resgates: rejeita teste e cupom válido sem alterar conta", async () => {
+    actAs(admin);
+    expect(await toggleFlag("monetizacao", true)).toMatchObject({ ok: true });
+    expect(await toggleFlag("premium_resgates", false)).toMatchObject({ ok: true });
+    expect(await adminCreateCoupon(form({ code: "VITRINE", description: "Somente vitrine", premiumDays: "7" }))).toMatchObject({ ok: true });
+    const before = await db.$count(subscriptionEvents, eq(subscriptionEvents.userId, ana.id));
     actAs(ana);
     expect(await startPremiumTrial()).toMatchObject({ ok: false });
-    expect(await redeemCouponAction(form({ code: "QUALQUER" }))).toMatchObject({ ok: false });
+    expect(await redeemCouponAction(form({ code: "VITRINE" }))).toMatchObject({ ok: false });
     expect((await userRow(ana)).plan).toBe("free");
+    expect(await db.$count(subscriptionEvents, eq(subscriptionEvents.userId, ana.id))).toBe(before);
+    expect((await planStatus(ana.id)).trialUsed).toBe(false);
+    const [coupon] = await db.select().from(coupons).where(eq(coupons.code, "VITRINE"));
+    expect(coupon?.redemptions).toBe(0);
   });
 
   it("cupom: validade, limite de usos e um uso por conta; teste gratuito uma vez", async () => {
     actAs(admin);
     expect(await toggleFlag("monetizacao", true)).toMatchObject({ ok: true });
+    expect(await toggleFlag("premium_resgates", true)).toMatchObject({ ok: true });
     expect(await adminCreateCoupon(form({ code: "lancamento30", description: "Lançamento", premiumDays: "30", maxRedemptions: "1" }))).toMatchObject({ ok: true });
     expect(await adminCreateCoupon(form({ code: "LANCAMENTO30", description: "Repetido", premiumDays: "10" }))).toMatchObject({ ok: false });
 

@@ -75,6 +75,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await db.delete(featureFlags).where(eq(featureFlags.key, "monetizacao"));
+  await db.delete(featureFlags).where(eq(featureFlags.key, "premium_resgates"));
   for (const [k, v] of Object.entries(previous)) {
     if (v === undefined) delete process.env[k];
     else process.env[k] = v;
@@ -302,6 +303,7 @@ describe("permissões: padrão protetivo para menores, liberadas só pelo respon
     expect(res.headers.get("location")).toBe("http://localhost:3000/ajustes?google=responsavel#integracoes");
 
     await setFlag("monetizacao", true, adult.id);
+    await setFlag("premium_resgates", true, adult.id);
     actAs(teen);
     expect(await startPremiumTrial()).toMatchObject({ ok: false, error: expect.stringMatching(/autorização do seu responsável/) });
     expect(await redeemCouponAction(form({ code: "QUALQUER1" }))).toMatchObject({ ok: false, error: expect.stringMatching(/autorização do seu responsável/) });

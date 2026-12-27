@@ -97,20 +97,25 @@ test.describe("Painel administrativo", () => {
     await page.getByRole("button", { name: "Criar cupom" }).click();
     await expect(page.locator("[data-sonner-toast]").getByText("Cupom criado (sem cobrança).")).toBeVisible();
     await expect(page.locator("code", { hasText: "E2ETESTE" })).toBeVisible();
-    // Escondido por padrão para as pessoas; a equipe liga em Sistema › Funcionalidades.
-    await page.goto("/ajustes");
-    await expect(page.locator("#plano")).toHaveCount(0);
-    await page.goto("/admin/sistema");
-    const plansRow = page.locator("li", { hasText: "Planos para as pessoas" });
-    await plansRow.getByRole("button", { name: "Ligar" }).click();
-    await expect(plansRow.getByText("Ligado", { exact: true })).toBeVisible();
+    // Vitrine visível por padrão, sem permitir teste ou resgate.
     await page.goto("/ajustes#plano");
     const plan = page.locator("#plano");
     await expect(plan.getByText(/Plano atual:/)).toBeVisible();
+    await expect(plan.getByText("Disponível em breve", { exact: true })).toBeVisible();
+    await expect(plan.locator("#cupom")).toHaveCount(0);
+    await expect(plan.getByRole("button", { name: /Testar o Premium/ })).toHaveCount(0);
+    // Apenas durante o ensaio da funcionalidade antiga, habilita resgates separadamente.
+    await page.goto("/admin/sistema");
+    const redemptionRow = page.locator("li", { hasText: "Ativação de testes e cupons" });
+    await redemptionRow.getByRole("button", { name: "Ligar" }).click();
+    await expect(redemptionRow.getByText("Ligado", { exact: true })).toBeVisible();
+    await page.goto("/ajustes#plano");
     await plan.locator("#cupom").fill("e2eteste");
     await plan.getByRole("button", { name: "Aplicar" }).click();
     await expect(page.locator("[data-sonner-toast]").getByText(/Cupom aplicado: Premium até/)).toBeVisible();
     await page.goto("/admin/sistema");
+    await redemptionRow.getByRole("button", { name: "Desligar" }).click();
+    await expect(redemptionRow.getByText("Desligado", { exact: true })).toBeVisible();
     await page.locator("li", { hasText: "Planos para as pessoas" }).getByRole("button", { name: "Desligar" }).click();
     await expect(page.locator("li", { hasText: "Planos para as pessoas" }).getByText("Desligado", { exact: true })).toBeVisible();
 
