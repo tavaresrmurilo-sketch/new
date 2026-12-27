@@ -55,13 +55,14 @@ export function showSuccess(message: string) {
   toast.success(message);
 }
 
-/** Ao abrir a página: a confirmação interrompida pela recarga. A que já foi vista nesta mesma página não se repete. */
+/** Ao abrir a página: a confirmação que a troca de versão interrompeu. Quem recarrega por conta própria já a viu. */
 export function resumeSuccess() {
   try {
     const saved = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as { message?: unknown; at?: number; page?: number } | null;
     if (!saved || saved.page === performance.timeOrigin) return;
     sessionStorage.removeItem(KEY);
-    if (typeof saved.message === "string" && Date.now() - (saved.at ?? 0) < FRESH_MS) toast.success(saved.message);
+    const [opening] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+    if (typeof saved.message === "string" && opening?.type !== "reload" && Date.now() - (saved.at ?? 0) < FRESH_MS) toast.success(saved.message);
   } catch {
     /* sem armazenamento ou conteúdo inválido: nada a mostrar */
   }

@@ -101,7 +101,7 @@ describe("tela aberta desde a versão anterior", () => {
 describe("confirmação que sobrevive à recarga", () => {
   const store = new Map<string, string>();
   /** Outra página: o relógio de abertura do navegador é outro. */
-  const openPage = (timeOrigin: number) => vi.stubGlobal("performance", { timeOrigin, now: () => 0 });
+  const openPage = (timeOrigin: number, type = "navigate") => vi.stubGlobal("performance", { timeOrigin, now: () => 0, getEntriesByType: () => [{ type }] });
   beforeEach(() => {
     vi.useFakeTimers();
     store.clear();
@@ -123,6 +123,16 @@ describe("confirmação que sobrevive à recarga", () => {
     resumeSuccess();
     resumeSuccess();
     expect(shown.mock.calls).toEqual([["Perfil atualizado."]]);
+  });
+
+  it("quem recarrega a página por conta própria já viu a confirmação: ela não se repete", () => {
+    const shown = vi.spyOn(toast, "success").mockReturnValue(1);
+    keepSuccess("Perfil atualizado.");
+    openPage(2000, "reload");
+    resumeSuccess();
+    openPage(3000);
+    resumeSuccess();
+    expect(shown).not.toHaveBeenCalled();
   });
 
   it("some sozinha em dez segundos: uma visita mais tarde não mostra confirmação antiga", () => {

@@ -3,7 +3,6 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 import { toast } from "sonner";
-import { resumeSuccess } from "@/lib/client/notices";
 
 const MESSAGES: Record<string, Record<string, string>> = {
   email: { confirmado: "E-mail confirmado. Obrigado!" },
@@ -16,12 +15,11 @@ const MESSAGES: Record<string, Record<string, string>> = {
   },
 };
 
-/** Mostra uma vez as confirmações que chegam pela URL (ex.: ?email=confirmado), limpando o endereço, e a que uma recarga interrompeu. */
+/** Mostra uma vez as confirmações que chegam pela URL (ex.: ?email=confirmado) e limpa o endereço. */
 export function FlashMessages() {
   const params = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
-  useEffect(resumeSuccess, []);
   useEffect(() => {
     let shown = false;
     for (const [key, values] of Object.entries(MESSAGES)) {

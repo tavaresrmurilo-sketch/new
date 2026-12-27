@@ -46,7 +46,18 @@ test.describe("App atualizado com a tela aberta", () => {
     await expect(page.getByText("1 item na lista.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Marcar Canela em pau como comprado" })).toBeVisible();
     await page.unrouteAll({ behavior: "wait" });
-    await serverAction(page, () => page.getByRole("button", { name: "Remover Canela em pau" }).click());
+
+    // Sem troca de versão, a confirmação já apareceu: quem recarrega a página logo em seguida não a vê de novo.
+    const confirmation = page.locator("[data-sonner-toast]", { hasText: "na lista." });
+    await expect(confirmation).toHaveCount(0);
+    await page.locator("input[name=items]").fill("folha de louro");
+    await page.getByRole("button", { name: "Adicionar", exact: true }).click();
+    await expect(confirmation).toBeVisible();
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByRole("button", { name: "Marcar Folha de louro como comprado" })).toBeVisible();
+    await expect(confirmation).toHaveCount(0);
+    for (const item of ["Canela em pau", "Folha de louro"]) await serverAction(page, () => page.getByRole("button", { name: `Remover ${item}` }).click());
   });
 
   test("se a ação não existe mais: explica, mantém o que foi digitado e oferece recarregar", async ({ page }) => {
