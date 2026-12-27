@@ -1,6 +1,7 @@
 "use client";
 
 import { addWater } from "@/app/(app)/recuperacao/actions";
+import { isOutdated } from "./notices";
 
 /**
  * Registros de água guardados no aparelho até o servidor confirmar. Se a pessoa registra sem
@@ -19,6 +20,7 @@ const EVENT = "p27-agua-fila";
 export type WaterResult = { ok: true; message?: string; queued?: boolean } | { ok: false; error: string };
 
 const QUEUED_MESSAGE = "Sem conexão: registro guardado no aparelho. Ele será enviado quando a internet voltar.";
+const OUTDATED_MESSAGE = "O app foi atualizado: registro guardado no aparelho. Ele será enviado quando você recarregar a página ou abrir o app de novo.";
 
 function read(): PendingWater[] {
   try {
@@ -83,10 +85,10 @@ export async function registerWater(ml: number): Promise<WaterResult> {
     // Respondeu (com sucesso ou recusa): não reenviar.
     write(read().filter((p) => p.id !== entry.id));
     return result.ok ? { ok: true, message: result.message } : { ok: false, error: result.error };
-  } catch {
-    // A conexão caiu no meio do envio: continua na fila para reenviar.
+  } catch (error) {
+    // A conexão caiu no meio do envio, ou a tela é da versão anterior: continua na fila para reenviar.
     write(read().map((p) => (p.id === entry.id ? { ...p, offline: true } : p)));
-    return { ok: true, queued: true, message: QUEUED_MESSAGE };
+    return { ok: true, queued: true, message: isOutdated(error) ? OUTDATED_MESSAGE : QUEUED_MESSAGE };
   }
 }
 

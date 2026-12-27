@@ -11,6 +11,7 @@ import { Button, buttonClasses } from "@/components/ui/button";
 import Link from "@/components/ui/link";
 import { ProgressRing } from "@/components/ui/progress-ring";
 import { cn } from "@/lib/cn";
+import { showFailure } from "@/lib/client/notices";
 import { formatClock, playBeep, useNow, usePreference, useWakeLock } from "@/lib/client/timer";
 import { routineDurationMin, type MobilityRoutine } from "@/lib/recovery/mobility";
 import { logMobility } from "../../actions";
@@ -135,8 +136,8 @@ export function MobilityPlayer({ routine }: { routine: MobilityRoutine }) {
         toast.success(result.message ?? "Rotina registrada.");
         announceNavigation("/recuperacao/mobilidade");
         router.push("/recuperacao/mobilidade");
-      } catch {
-        toast.error("Sem conexão: não foi possível registrar. Tente novamente.");
+      } catch (error) {
+        showFailure(error, "Sem conexão: não foi possível registrar. Tente novamente.");
       }
     });
   }

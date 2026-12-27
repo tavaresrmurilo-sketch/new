@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { buttonClasses } from "@/components/ui/button";
 import Link from "@/components/ui/link";
 import { cn } from "@/lib/cn";
+import { showFailure } from "@/lib/client/notices";
 import { haptic, playBeep, useServerNow, useStoredString, useWakeLock } from "@/lib/client/timer";
 import { formatClock, scaleQuantity, stepTimers } from "@/lib/nutrition/portions";
 import { cookedRecipe } from "../../../actions";
@@ -89,10 +90,15 @@ export function CookingMode({
 
   async function registerMeal() {
     setSaving(true);
-    const result = await cookedRecipe(recipeId);
-    setSaving(false);
-    if (result.ok) toast.success(result.message ?? "Refeição registrada.");
-    else toast.error(result.error);
+    try {
+      const result = await cookedRecipe(recipeId);
+      if (result.ok) toast.success(result.message ?? "Refeição registrada.");
+      else toast.error(result.error);
+    } catch (error) {
+      showFailure(error, "Não foi possível registrar. Verifique a conexão e tente novamente.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   if (finished) {

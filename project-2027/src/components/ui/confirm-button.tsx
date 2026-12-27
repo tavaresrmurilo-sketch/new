@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
+import { showFailure, showSuccess } from "@/lib/client/notices";
 import { buttonClasses, type ButtonSize, type ButtonVariant } from "./button";
 import { useSheet } from "./sheet";
 import { Spinner } from "./spinner";
@@ -16,11 +17,11 @@ async function runAction(action: () => Promise<Result>): Promise<boolean> {
       toast.error(result.error);
       return false;
     }
-    if (result && result.ok && result.message) toast.success(result.message);
+    if (result && result.ok && result.message) showSuccess(result.message);
     return true;
   } catch (error) {
     if (error && typeof error === "object" && "digest" in error) throw error;
-    toast.error("Não foi possível concluir. Verifique a conexão e tente novamente.");
+    showFailure(error, "Não foi possível concluir. Verifique a conexão e tente novamente.");
     return false;
   }
 }

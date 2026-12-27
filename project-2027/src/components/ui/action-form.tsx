@@ -3,6 +3,7 @@
 import { createContext, startTransition, useActionState, useContext, useEffect, useRef, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { toast } from "sonner";
+import { isOutdated, keepSuccess, OUTDATED_SENTENCE, reloadApp, showFailure } from "@/lib/client/notices";
 import { cn } from "@/lib/cn";
 import { buttonClasses, type ButtonSize, type ButtonVariant } from "./button";
 import { useSheet } from "./sheet";
@@ -12,7 +13,7 @@ export type FormResult = { ok: true; message?: string; data?: unknown } | { ok: 
 
 const PendingContext = createContext(false);
 /** Último erro do envio (null durante uma nova tentativa). `n` muda a cada tentativa. */
-const ErrorContext = createContext<{ n: number; error: string } | null>(null);
+const ErrorContext = createContext<{ n: number; error: string; outdated: boolean } | null>(null);
 
 /** Erro do envio, dentro do formulário e até a próxima tentativa. Usado com inlineErrors="aqui". */
 export function FormError() {
@@ -20,7 +21,12 @@ export function FormError() {
   if (!problem) return null;
   return (
     <p key={problem.n} className="rounded-2xl border border-danger-line bg-danger-soft px-4 py-3 text-sm leading-relaxed text-fg" role="alert">
-      {problem.error}
+      {problem.outdated ? OUTDATED_SENTENCE : problem.error}
+      {problem.outdated && (
+        <button type="button" onClick={reloadApp} className="ml-1 font-semibold underline underline-offset-4">
+          Recarregar
+        </button>
+      )}
     </p>
   );
 }
@@ -60,15 +66,16 @@ export function ActionForm({
 }) {
   const sheet = useSheet();
   const formRef = useRef<HTMLFormElement>(null);
-  const [state, dispatch, pending] = useActionState<{ n: number; result: FormResult | null }, FormData>(
+  const [state, dispatch, pending] = useActionState<{ n: number; result: FormResult | null; cause?: unknown }, FormData>(
     async (prev, formData) => {
       try {
-        const result = (await action(formData)) ?? { ok: true };
+        const result: FormResult = (await action(formData)) ?? { ok: true };
+        if (result.ok && result.message) keepSuccess(result.message);
         return { n: prev.n + 1, result };
       } catch (error) {
         // Redirecionamentos do Next.js são lançados como erro e devem seguir adiante.
         if (error && typeof error === "object" && "digest" in error) throw error;
-        return { n: prev.n + 1, result: { ok: false, error: "Não foi possível concluir. Tente novamente." } };
+        return { n: prev.n + 1, result: { ok: false, error: "Não foi possível concluir. Tente novamente." }, cause: error };
       }
     },
     { n: 0, result: null },
@@ -88,11 +95,11 @@ export function ActionForm({
       onSuccessRef.current?.(result);
       if (!keepOpen) sheet?.close();
     } else if (!inlineErrors) {
-      toast.error(result.error);
+      showFailure(state.cause, result.error);
     }
   }, [state, resetOnSuccess, keepOpen, sheet, inlineErrors]);
 
-  const problem = inlineErrors && !pending && state.result?.ok === false ? { n: state.n, error: state.result.error } : null;
+  const problem = inlineErrors && !pending && state.result?.ok === false ? { n: state.n, error: state.result.error, outdated: isOutdated(state.cause) } : null;
 
   return (
     <PendingContext.Provider value={pending}>

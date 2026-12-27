@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { startSession } from "@/app/(app)/treino/actions";
 import { buttonClasses, type ButtonSize, type ButtonVariant } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { showFailure } from "@/lib/client/notices";
 
 export function StartWorkoutButton({
   planId,
@@ -35,7 +36,7 @@ export function StartWorkoutButton({
             if (result && !result.ok) toast.error(result.error);
           } catch (error) {
             if (error && typeof error === "object" && "digest" in error) throw error;
-            toast.error("Não foi possível iniciar o treino.");
+            showFailure(error, "Não foi possível iniciar o treino.");
           }
         })
       }

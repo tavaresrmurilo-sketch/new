@@ -4,6 +4,7 @@ import { Check, MessageCircle, Share2, X } from "lucide-react";
 import { startTransition, useOptimistic } from "react";
 import { toast } from "sonner";
 import { buttonClasses } from "@/components/ui/button";
+import { showFailure } from "@/lib/client/notices";
 import { cn } from "@/lib/cn";
 import { PANTRY_CATEGORY_LABEL, type PantryCategory } from "@/lib/nutrition/ingredients";
 import { deleteShoppingItem, toggleShoppingItem, trackShoppingShare } from "../actions";
@@ -27,8 +28,8 @@ export function ShoppingList({ items }: { items: ShoppingItemView[] }) {
       try {
         const result = await toggleShoppingItem(item.id, !item.checked);
         if (!result.ok) toast.error(result.error);
-      } catch {
-        toast.error("Sem conexão. Tente novamente.");
+      } catch (error) {
+        showFailure(error, "Sem conexão. Tente novamente.");
       }
     });
   }
@@ -39,8 +40,8 @@ export function ShoppingList({ items }: { items: ShoppingItemView[] }) {
       try {
         const result = await deleteShoppingItem(item.id);
         if (!result.ok) toast.error(result.error);
-      } catch {
-        toast.error("Sem conexão. Tente novamente.");
+      } catch (error) {
+        showFailure(error, "Sem conexão. Tente novamente.");
       }
     });
   }

@@ -8,6 +8,7 @@ import { Field, Input } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import type { CopyStep, CopyStepId } from "@/lib/admin/copy-steps";
 import { copyFileKind } from "@/lib/backup/file-kind";
+import { isOutdated, OUTDATED_SENTENCE } from "@/lib/client/notices";
 import { cn } from "@/lib/cn";
 import { copyText } from "@/lib/copy-text";
 import { checkDatabaseCopyAction, checkKeyCopyAction, createKeyCopyAction, databaseCopyArrivedAction, type CopyResult } from "../copias-actions";
@@ -540,7 +541,7 @@ export function CopiesFlow({
         router.refresh();
         return result;
       } catch (error) {
-        return { ok: false, error: isRedirect(error) ? "A sua sessão terminou. Entre de novo para continuar." : OFFLINE };
+        return { ok: false, error: isRedirect(error) ? "A sua sessão terminou. Entre de novo para continuar." : isOutdated(error) ? OUTDATED_SENTENCE : OFFLINE };
       }
     },
     [ask, router],

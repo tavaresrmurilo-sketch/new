@@ -3,6 +3,7 @@
 import { Camera, CameraOff, ScanLine } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { buttonClasses } from "@/components/ui/button";
+import { isOutdated, OUTDATED_SENTENCE } from "@/lib/client/notices";
 import { cn } from "@/lib/cn";
 
 type Detector = { detect: (source: HTMLVideoElement) => Promise<Array<{ rawValue: string }>> };
@@ -80,11 +81,13 @@ export function BarcodeScanner({ onDetected }: { onDetected: (code: string) => v
       setState("idle");
       const name = err instanceof DOMException ? err.name : "";
       setError(
-        name === "NotAllowedError"
-          ? "Sem permissão para usar a câmera. Libere o acesso nas configurações do navegador ou digite o código."
-          : name === "NotFoundError"
-            ? "Nenhuma câmera encontrada neste aparelho. Digite o código abaixo."
-            : "Não foi possível abrir a câmera. Digite o código abaixo.",
+        isOutdated(err)
+          ? OUTDATED_SENTENCE
+          : name === "NotAllowedError"
+            ? "Sem permissão para usar a câmera. Libere o acesso nas configurações do navegador ou digite o código."
+            : name === "NotFoundError"
+              ? "Nenhuma câmera encontrada neste aparelho. Digite o código abaixo."
+              : "Não foi possível abrir a câmera. Digite o código abaixo.",
       );
     }
   }

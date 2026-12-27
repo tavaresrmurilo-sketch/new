@@ -4,6 +4,7 @@ import { Heart } from "lucide-react";
 import { startTransition, useOptimistic } from "react";
 import { toast } from "sonner";
 import { buttonClasses } from "@/components/ui/button";
+import { showFailure } from "@/lib/client/notices";
 import { cn } from "@/lib/cn";
 import { toggleFavorite } from "../actions";
 
@@ -21,8 +22,8 @@ export function FavoriteButton({ recipeId, favorite, withLabel = false }: { reci
           try {
             const result = await toggleFavorite(recipeId, !fav);
             if (!result.ok) toast.error(result.error);
-          } catch {
-            toast.error("Sem conexão. Tente novamente.");
+          } catch (error) {
+            showFailure(error, "Sem conexão. Tente novamente.");
           }
         });
       }}

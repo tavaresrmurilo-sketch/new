@@ -9,6 +9,7 @@ import { Field, Input } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import type { ActionResult } from "@/lib/actions";
 import { ceremonyError, PASSKEY_LABEL_MAX, suggestedLabel } from "@/lib/admin/passkey-labels";
+import { isOutdated, OUTDATED_SENTENCE } from "@/lib/client/notices";
 import { passkeyLoginAction, passkeyLoginOptionsAction, passkeyRegisterAction, passkeyRegisterOptionsAction, revokePasskeyAction } from "../mfa-actions";
 import { GoToPanel, RecoveryCodes } from "./mfa-forms";
 
@@ -23,7 +24,7 @@ const OFFLINE = "Não foi possível falar com o servidor. Confira a conexão e t
 /** Sessão encerrada ou verificação vencida: o roteador já está levando à tela certa, então não é um erro para mostrar. */
 const isRedirect = (error: unknown) => typeof error === "object" && error !== null && "digest" in error;
 /** Mensagem para a pessoa, ou null quando a página já está trocando. */
-const failureText = (error: unknown, purpose: "cadastro" | "verificacao") => (isRedirect(error) ? null : ceremonyError(error instanceof Error ? error.name : undefined, purpose));
+const failureText = (error: unknown, purpose: "cadastro" | "verificacao") => (isRedirect(error) ? null : isOutdated(error) ? OUTDATED_SENTENCE : ceremonyError(error instanceof Error ? error.name : undefined, purpose));
 
 /**
  * Deixa o desafio pronto antes do toque: o Safari só abre o Face ID se a chamada acontecer logo
@@ -34,7 +35,7 @@ function usePreparedOptions<T>(load: () => Promise<ActionResult<{ options: T }>>
   const prepare = useCallback(() => {
     prepared.current = load()
       .then((r) => (r.ok ? { options: r.data?.options, at: Date.now() } : { error: r.error, at: Date.now() }))
-      .catch((e: unknown) => ({ error: isRedirect(e) ? null : OFFLINE, at: 0 }));
+      .catch((e: unknown) => ({ error: isRedirect(e) ? null : isOutdated(e) ? OUTDATED_SENTENCE : OFFLINE, at: 0 }));
     return prepared.current;
   }, [load]);
   const take = useCallback(async () => {

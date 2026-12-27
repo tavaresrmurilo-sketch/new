@@ -9,6 +9,7 @@ import { buttonClasses } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
 import { useSheet } from "@/components/ui/sheet";
 import { shrinkImage } from "@/lib/client/images";
+import { showFailure } from "@/lib/client/notices";
 import { cn } from "@/lib/cn";
 import type { MealSlot } from "@/lib/db/schema";
 import { formatNutrient, NUTRIENT_INFO, OFF_CITATION, POF_CITATION, scaleNutrients, TACO_CITATION, type NutrientKey, type Nutrients } from "@/lib/nutrition/foods";
@@ -333,8 +334,8 @@ function PhotoTab({ date, slot, blocked, minor }: { date: string; slot: MealSlot
         }
         setItems(result.data?.items ?? []);
         setNote(result.data?.note ?? "");
-      } catch {
-        toast.error("Não foi possível ler a foto. Tente outra imagem.");
+      } catch (error) {
+        showFailure(error, "Não foi possível ler a foto. Tente outra imagem.");
       }
     });
   }
