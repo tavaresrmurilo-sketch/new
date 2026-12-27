@@ -226,8 +226,8 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
               <p className="eyebrow text-gold">{PRICING.premium.name}</p>
               <span className="rounded-xl bg-gold-soft px-2.5 py-0.5 text-xs font-semibold text-gold">{PRICING.premium.status}</span>
             </div>
-            <p className="mt-3 flex items-baseline gap-2">
-              <span className="num text-5xl font-bold text-fg">{PRICING.premium.price}</span>
+            <p className="mt-3 flex flex-wrap items-baseline gap-x-2">
+              <span className="num whitespace-nowrap text-5xl font-bold text-fg">{PRICING.premium.price}</span>
               <span className="text-sm text-muted">{PRICING.premium.period}</span>
             </p>
             <ul className="mt-5 flex-1 space-y-2.5 text-sm text-muted">

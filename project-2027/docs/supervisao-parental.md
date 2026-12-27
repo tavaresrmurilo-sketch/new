@@ -31,7 +31,7 @@ integral com nenhuma lei.
 
 | Função | Detalhe |
 |---|---|
-| Permissões | Compartilhar com profissionais, Google Agenda e testes/cupons. Começam desligadas para menores (padrão protetivo). Desligar vale na hora: links de profissionais revogados e Google desconectado. |
+| Permissões | Compartilhar com profissionais, Google Agenda e testes/cupons (hoje travados para todos: o Premium é só uma vitrine). Começam desligadas para menores (padrão protetivo). Desligar vale na hora: links de profissionais revogados e Google desconectado. |
 | Revogar | Cada link de profissional ou todos; desconectar o Google Agenda. |
 | Tempo de uso | Total de minutos por dia nos últimos 7 dias e um aviso diário opcional (15 min a 10 h). O aviso não bloqueia o app. |
 | Exclusão | Pedido com a palavra EXCLUIR e a senha do responsável; acontece 7 dias depois (tarefa diária). O adolescente é avisado (com notificação no celular) e pode baixar os dados; o responsável pode cancelar. Quem pediu não deixa de acompanhar nem exclui a própria conta antes de cancelar. Se a administração suspender ou excluir a conta de quem pediu, o pedido é cancelado e o adolescente é avisado. |

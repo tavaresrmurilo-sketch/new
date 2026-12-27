@@ -264,11 +264,12 @@ O que o painel mostra (só números agregados e dados de cadastro, nunca dados d
 - **Suporte:** fila de solicitações (quem aguarda a equipe primeiro), resposta, status, mediana do tempo da 1ª resposta e avaliações voluntárias (sem nomes e sem contas de teste).
 - **Planos e benefícios** (estrutura de monetização **sem cobrança**):
   - Free e Premium com a **matriz de recursos editável**; as funções gratuitas de hoje ficam travadas no Free (cadeado) e nada é bloqueado enquanto `PREMIUM_ENFORCED = false` (`src/lib/plans.ts`);
-  - **cupons** de dias de Premium (código, descrição, dias, limite de usos e validade; encerrar e reativar), resgate uma vez por conta e com limite de tentativas;
-  - **teste gratuito** do Premium (7 dias, uma vez por conta) e **benefícios da equipe** (Premium por N dias ou sem prazo, na página de cada conta, com histórico do plano);
+  - **vitrine** em Ajustes › Seu plano: os cartões Free e Premium (preço previsto e "Em breve"), só para apresentar. Mostrar ou esconder: Administração › Planos ou Sistema › Funcionalidades ("Vitrine de planos"; padrão: visível);
+  - assinatura e pagamento não existem; **teste gratuito e resgate de cupons estão travados no código** (`premium_resgates` em `src/lib/flags.ts`): o servidor recusa os dois e o painel não consegue liberá-los. Destravar exige publicar outra versão;
+  - **cupons** de dias de Premium (código, descrição, dias, limite de usos e validade; encerrar e reativar) podem ficar prontos; as regras de resgate (uma vez por conta, com limite de tentativas) e do **teste gratuito** (7 dias, uma vez por conta) continuam no código, para quando a ativação for liberada;
+  - **benefícios da equipe** (Premium por N dias ou sem prazo, na página de cada conta, com histórico do plano);
   - prazos vencidos voltam sozinhos para o Free na tarefa diária, sem perder nada;
-  - **métricas de conversão** (Premium por origem, testes, cupons, vencimentos; só contas reais);
-  - para as pessoas, o plano, o teste e o cupom só aparecem com a funcionalidade **"Planos para as pessoas"** ligada (padrão: desligada).
+  - **métricas de conversão** (Premium por origem, testes, cupons, vencimentos; só contas reais).
 - **Cópias:** cópia cifrada das chaves do servidor (com senha própria, abre sem internet) e do banco, para guardar fora da infraestrutura. São quatro etapas (criar e conferir cada uma), com o que já está pronto, o que falta e o motivo da última recusa sempre na tela; se a confirmação de identidade vencer no meio, ela é pedida ali mesmo, sem perder o que foi preenchido. Um aviso aparece quando falta uma cópia ou a última tem mais de 7 dias. Como usar numa emergência: [`docs/recuperacao-de-desastre.md`](docs/recuperacao-de-desastre.md).
 - **Versões:** cada deploy na Vercel registra o commit publicado (`app_releases`, gravado pelo `scripts/migrate.ts` no build); o painel mostra a versão no ar, o histórico e um campo para as **novidades** em linguagem simples, que aparecem na central de ajuda.
 - **Sistema:**

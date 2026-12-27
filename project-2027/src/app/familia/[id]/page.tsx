@@ -115,7 +115,7 @@ export default async function TeenPanelPage({ params }: { params: Promise<{ id: 
               name="allowPurchases"
               defaultChecked={controls.allowPurchases}
               label="Planos, testes e cupons"
-              description="Permite ativar o teste do Premium ou resgatar cupons. Hoje o app não cobra nada; se um dia cobrar, a compra continuará precisando desta autorização."
+              description="Hoje o Premium é só uma apresentação: não há teste, cupom nem cobrança. Quando houver, qualquer um deles vai precisar desta autorização."
             />
           </div>
           <Field

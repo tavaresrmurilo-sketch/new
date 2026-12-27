@@ -22,14 +22,15 @@ import { assistantMode, PROVIDER_LABEL } from "@/lib/ai/mode";
 import { quotaResetLabel, quotaToday } from "@/lib/ai/quota";
 import { aiConfig, aiPaidTier, appVersion, cronSecret, RELEASE } from "@/lib/env";
 import { isEnabled } from "@/lib/flags";
-import { planMatrix, planStatus, TRIAL_DAYS } from "@/lib/monetization";
-import { ENTITLEMENT_LABEL, PREMIUM_PRICE_LABEL } from "@/lib/plans";
+import { planMatrix, planStatus, premiumRedemptionsEnabled, TRIAL_DAYS } from "@/lib/monetization";
+import { showcaseBenefits } from "@/lib/plans";
 import { clearAssistantHistory, clearAssistantMemories, deleteAssistantMemory } from "../assistente/actions";
 import { getMemories, MAX_MEMORIES } from "@/lib/ai/memory";
 import { disconnectGoogleAction, inviteGuardianToPanel, logoutEverywhere, revokeOtherSessions, revokeSession, revokeShareLink, startPremiumTrial, testAiConnection, unlinkGoogleLogin } from "./actions";
 import { resendVerificationEmail } from "./email-actions";
 import { Section, SettingsSections, type SettingsGroup } from "./_components/settings-sections";
 import { ShareLinkCreator } from "./_components/share-link-creator";
+import { PlanShowcase } from "./_components/plan-showcase";
 import { PushControl } from "./_components/push-control";
 import {
   AssistantForm,
@@ -47,7 +48,7 @@ import {
 import { DeleteAccountForm, PasswordForm } from "./_components/security-forms";
 import { googleLoginAvailable } from "@/lib/auth/google-login";
 import { emailAvailable } from "@/lib/email/send";
-import { ADULT_AGE } from "@/lib/profile-options";
+import { ADULT_AGE, isMinorOrUnknown } from "@/lib/profile-options";
 import { getGoogleAccount, googleAvailable } from "@/lib/google";
 import { listActiveShareLinks, MAX_ACTIVE_LINKS } from "@/lib/share-links";
 import { formatMinutes, maskGuardianEmail, MAX_GUARDIANS } from "@/lib/family/rules";
@@ -167,11 +168,9 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
     .where(and(eq(sessions.userId, user.id), liveSession()))
     .orderBy(desc(sessions.lastSeenAt));
   const when = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: profile.timezone });
-  // Plano para as pessoas: só com a funcionalidade "monetizacao" ligada no painel (padrão: escondido).
-  const planInfo = (await isEnabled("monetizacao"))
-    ? await Promise.all([planStatus(user.id), planMatrix()]).then(([status, matrix]) => ({ status, premiumOnly: [...matrix.premium].filter((e) => !matrix.free.has(e)) }))
-    : null;
-  const [deviceCount, [lastReminder], google, links, [account], linkedLogins, memories] = await Promise.all([
+  // Vitrine dos planos (o painel mostra ou esconde). O teste e os cupons estão travados nesta versão: ver flags.ts.
+  const [showPlans, canRedeem] = await Promise.all([isEnabled("monetizacao"), premiumRedemptionsEnabled()]);
+  const [deviceCount, [lastReminder], google, links, [account], linkedLogins, memories, matrix, trial] = await Promise.all([
     countSubscriptions(user.id),
     db
       .select({ sentAt: notificationLog.sentAt })
@@ -181,11 +180,18 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
       .limit(1),
     getGoogleAccount(user.id),
     listActiveShareLinks(user.id),
-    db.select({ guardianEmail: users.guardianEmail, guardianConfirmedAt: users.guardianConfirmedAt, emailVerifiedAt: users.emailVerifiedAt }).from(users).where(eq(users.id, user.id)).limit(1),
+    db
+      .select({ guardianEmail: users.guardianEmail, guardianConfirmedAt: users.guardianConfirmedAt, emailVerifiedAt: users.emailVerifiedAt, plan: users.plan, premiumUntil: users.premiumUntil })
+      .from(users)
+      .where(eq(users.id, user.id))
+      .limit(1),
     db.select({ provider: oauthAccounts.provider, email: oauthAccounts.email, createdAt: oauthAccounts.createdAt }).from(oauthAccounts).where(eq(oauthAccounts.userId, user.id)),
     getMemories(user.id),
+    showPlans ? planMatrix() : null,
+    canRedeem ? planStatus(user.id) : null,
   ]);
   const mailOn = emailAvailable();
+  const premium = account?.plan === "premium";
   const googleLink = linkedLogins.find((l) => l.provider === "google");
   const minor = age !== null && age < ADULT_AGE;
   const dateOnly = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: profile.timezone });
@@ -201,7 +207,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
     { label: "App", items: APP },
     {
       label: "Conta",
-      items: planInfo ? [ACCOUNT[0]!, { id: "plano", label: "Seu plano", text: "O que está incluído hoje, sem cobrança", icon: <Sparkles /> }, ...ACCOUNT.slice(1)] : ACCOUNT,
+      items: showPlans ? [ACCOUNT[0]!, { id: "plano", label: "Seu plano", text: "Free hoje, Premium em breve", icon: <Sparkles /> }, ...ACCOUNT.slice(1)] : ACCOUNT,
     },
   ];
   const publicKey = vapidPublicKey();
@@ -324,7 +330,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
                   [
                     ["Compartilhar fichas com profissionais", family.controls.allowProfessionals],
                     ["Conectar o Google Agenda", family.controls.allowGoogleCalendar],
-                    ["Teste do Premium e cupons", family.controls.allowPurchases],
+                    ["Planos, testes e cupons, quando existirem", family.controls.allowPurchases],
                   ] as const
                 ).map(([label, on]) => (
                   <li key={label} className="flex items-center justify-between gap-3">
@@ -731,30 +737,28 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
           </div>
         </Section>
 
-        {planInfo && (
-          <Section id="plano" title="Seu plano" description={`Sem cobrança. O Premium está previsto por ${PREMIUM_PRICE_LABEL} e ainda não é vendido. Tudo o que é gratuito hoje continua gratuito.`}>
-            <p className="text-sm text-fg">
-              Plano atual: <strong>{planInfo.status.plan === "premium" ? "Premium" : "Free"}</strong>
-              {planInfo.status.plan === "premium" && planInfo.status.premiumUntil ? ` até ${planInfo.status.premiumUntil.toLocaleDateString("pt-BR", { timeZone: profile.timezone })}` : ""}
-              {planInfo.status.plan === "premium" && !planInfo.status.premiumUntil ? " (sem prazo)" : ""}
+        {matrix && (
+          <Section id="plano" title="Seu plano" description="Tudo o que o app tem hoje é gratuito e continua gratuito. O Premium está previsto e ainda não está à venda.">
+            <p className="mb-4 text-sm text-fg">
+              Plano atual: <strong>{premium ? "Premium" : "Free"}</strong>
+              {premium && (account?.premiumUntil ? ` até ${dateOnly.format(account.premiumUntil)}, sem cobrança` : " sem prazo e sem cobrança")}
             </p>
-            <p className="mt-1 text-xs leading-relaxed text-dim">
-              O Premium reúne recursos avançados: {[...planInfo.premiumOnly].map((e) => ENTITLEMENT_LABEL[e].toLowerCase()).join(", ") || "em preparação"}. Enquanto não houver cobrança, ninguém perde acesso a nada.
-            </p>
-            {family && !family.controls.allowPurchases ? (
-              <p className="mt-4 rounded-2xl border border-line bg-surface-2 px-4 py-3 text-sm leading-relaxed text-muted">
-                O teste do Premium e os cupons precisam da autorização do seu responsável, no painel da família.
-              </p>
-            ) : (
-              <div className="mt-4 space-y-3">
-                {planInfo.status.plan === "free" && !planInfo.status.trialUsed && (
-                  <ActionButton action={startPremiumTrial} variant="secondary" size="sm">
-                    Testar o Premium por {TRIAL_DAYS} dias (sem cobrança)
-                  </ActionButton>
-                )}
-                <CouponRedeemForm />
-              </div>
-            )}
+            <PlanShowcase benefits={showcaseBenefits(matrix)} minor={isMinorOrUnknown(age)} />
+            {trial &&
+              (family && !family.controls.allowPurchases ? (
+                <p className="mt-4 rounded-2xl border border-line bg-surface-2 px-4 py-3 text-sm leading-relaxed text-muted">
+                  O teste do Premium e os cupons precisam da autorização do seu responsável, no painel da família.
+                </p>
+              ) : (
+                <div className="mt-4 space-y-3">
+                  {trial.plan === "free" && !trial.trialUsed && (
+                    <ActionButton action={startPremiumTrial} variant="secondary" size="sm">
+                      Testar o Premium por {TRIAL_DAYS} dias (sem cobrança)
+                    </ActionButton>
+                  )}
+                  <CouponRedeemForm />
+                </div>
+              ))}
           </Section>
         )}
 

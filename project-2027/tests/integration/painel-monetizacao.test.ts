@@ -5,9 +5,10 @@ import { adminCreateCoupon, adminSetEntitlement, adminToggleCoupon, grantPremium
 import { checkIncidents } from "@/lib/admin/incidents";
 import { markRunningRelease, publicNews } from "@/lib/admin/releases";
 import { db } from "@/lib/db";
-import { appReleases, coupons, errorLog, featureFlags, incidents, notifications, planEntitlements, subscriptionEvents, users } from "@/lib/db/schema";
-import { expirePremium, monetizationMetrics, planMatrix, planStatus, redeemCoupon, startTrial } from "@/lib/monetization";
-import { actAs, burst, createUser, form, type TestUser, makeAdmin } from "./helpers";
+import { appReleases, couponRedemptions, coupons, errorLog, featureFlags, incidents, notifications, planEntitlements, subscriptionEvents, users } from "@/lib/db/schema";
+import { allFlags, isEnabled, resetFlagCache, setFlag } from "@/lib/flags";
+import { expirePremium, monetizationMetrics, planMatrix, planStatus, premiumRedemptionsEnabled, redeemCoupon, startTrial } from "@/lib/monetization";
+import { actAs, burst, createUser, form, type TestUser, makeAdmin, unlockFlag } from "./helpers";
 
 vi.mock("web-push", () => ({ setVapidDetails: () => {}, sendNotification: async () => ({ statusCode: 201 }) }));
 
@@ -31,21 +32,69 @@ afterAll(async () => {
   // Banco compartilhado: sem administradores extras, sem a funcionalidade ligada, sem incidentes abertos.
   await db.update(users).set({ role: "user" }).where(eq(users.id, admin.id));
   await db.delete(featureFlags).where(eq(featureFlags.key, "monetizacao"));
+  await db.delete(featureFlags).where(eq(featureFlags.key, "premium_resgates"));
   await db.delete(incidents);
   await db.delete(planEntitlements);
 });
 
-describe("monetização sem cobrança", () => {
-  it("escondida por padrão: sem a funcionalidade ligada, teste e cupom não existem para as pessoas", async () => {
+describe("vitrine: o Premium é só apresentado", () => {
+  const refused = async () => {
     actAs(ana);
-    expect(await startPremiumTrial()).toMatchObject({ ok: false });
-    expect(await redeemCouponAction(form({ code: "QUALQUER" }))).toMatchObject({ ok: false });
-    expect((await userRow(ana)).plan).toBe("free");
+    expect(await startPremiumTrial()).toEqual({ ok: false, error: "O teste gratuito ainda não está disponível." });
+    expect(await redeemCouponAction(form({ code: "VITRINE" }))).toEqual({ ok: false, error: "Cupons ainda não estão disponíveis." });
+    // Nada muda na conta, no histórico do plano nem no cupom.
+    expect(await userRow(ana)).toMatchObject({ plan: "free", premiumUntil: null, planSource: null });
+    expect(await db.$count(subscriptionEvents, eq(subscriptionEvents.userId, ana.id))).toBe(0);
+    expect(await db.$count(couponRedemptions, eq(couponRedemptions.userId, ana.id))).toBe(0);
+    expect((await db.select().from(coupons).where(eq(coupons.code, "VITRINE")))[0]).toMatchObject({ redemptions: 0, active: true });
+  };
+
+  it("visível ou escondida, ninguém inicia teste nem resgata cupom, nem com um cupom válido", async () => {
+    actAs(admin);
+    expect(await adminCreateCoupon(form({ code: "VITRINE", description: "Somente vitrine", premiumDays: "7" }))).toMatchObject({ ok: true });
+    expect(await isEnabled("monetizacao")).toBe(true); // visível por padrão
+    await refused();
+    actAs(admin);
+    expect(await toggleFlag("monetizacao", false)).toMatchObject({ ok: true });
+    expect(await isEnabled("monetizacao")).toBe(false);
+    await refused();
+    actAs(admin);
+    expect(await toggleFlag("monetizacao", true)).toMatchObject({ ok: true });
+    expect(await isEnabled("monetizacao")).toBe(true);
   });
+
+  it("o painel não consegue liberar a ativação, e um valor guardado no banco é ignorado", async () => {
+    actAs(admin);
+    for (const value of [true, false]) expect(await toggleFlag("premium_resgates", value)).toMatchObject({ ok: false, error: expect.stringMatching(/travada nesta versão/) });
+    expect(await db.$count(featureFlags, eq(featureFlags.key, "premium_resgates"))).toBe(0);
+
+    await setFlag("premium_resgates", true, admin.id);
+    resetFlagCache();
+    expect((await db.select().from(featureFlags).where(eq(featureFlags.key, "premium_resgates")))[0]).toMatchObject({ enabled: true });
+    expect(await isEnabled("premium_resgates")).toBe(false);
+    expect(await premiumRedemptionsEnabled()).toBe(false);
+    expect((await allFlags()).filter((f) => f.locked)).toEqual([expect.objectContaining({ key: "premium_resgates", enabled: false })]);
+    await refused();
+  });
+
+  it("a visibilidade é da equipe: uma pessoa comum não muda", async () => {
+    actAs(ana);
+    await expect(toggleFlag("monetizacao", false)).rejects.toThrow();
+    expect(await isEnabled("monetizacao")).toBe(true);
+  });
+});
+
+describe("monetização sem cobrança: regras guardadas para quando a ativação for liberada", () => {
+  let lockAgain = () => {};
+  beforeAll(() => {
+    lockAgain = unlockFlag("premium_resgates");
+  });
+  afterAll(() => lockAgain());
 
   it("cupom: validade, limite de usos e um uso por conta; teste gratuito uma vez", async () => {
     actAs(admin);
     expect(await toggleFlag("monetizacao", true)).toMatchObject({ ok: true });
+    expect(await toggleFlag("premium_resgates", true)).toMatchObject({ ok: true });
     expect(await adminCreateCoupon(form({ code: "lancamento30", description: "Lançamento", premiumDays: "30", maxRedemptions: "1" }))).toMatchObject({ ok: true });
     expect(await adminCreateCoupon(form({ code: "LANCAMENTO30", description: "Repetido", premiumDays: "10" }))).toMatchObject({ ok: false });
 

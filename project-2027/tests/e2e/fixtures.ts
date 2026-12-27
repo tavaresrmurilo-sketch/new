@@ -18,7 +18,7 @@ async function streamed(page: Page): Promise<void> {
 /** No celular, os Ajustes mostram um índice e uma seção por vez: as verificações de tela passam por todas. */
 export const SETTINGS_PATHS = [
   "/ajustes",
-  ...["perfil", "aparencia", "objetivos", "rotina", "alimentacao", "marco", "notificacoes", "integracoes", "profissional", "assistente", "seguranca", "dados", "sobre"].map((id) => `/ajustes#${id}`),
+  ...["perfil", "aparencia", "objetivos", "rotina", "alimentacao", "marco", "notificacoes", "integracoes", "profissional", "assistente", "seguranca", "plano", "dados", "sobre"].map((id) => `/ajustes#${id}`),
 ];
 
 export const test = base.extend<{ failOnPageError: void }>({

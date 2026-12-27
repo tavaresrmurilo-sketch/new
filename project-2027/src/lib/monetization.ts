@@ -11,7 +11,8 @@ import { PLANS, type Entitlement, type PlanKey } from "@/lib/plans";
  * Estrutura de monetização SEM cobrança: planos com prazo (teste gratuito, cupom, benefício da
  * equipe), cupons de dias de Premium, o que cada plano inclui e as métricas de conversão. Nenhum
  * meio de pagamento é usado e nenhuma função do Free é bloqueada (ver PREMIUM_ENFORCED em plans.ts).
- * O que aparece para as pessoas (teste e cupom) só existe com a funcionalidade "monetizacao" ligada.
+ * Hoje o Premium é só uma vitrine: o teste gratuito e os cupons estão travados em `flags.ts` (premium_resgates)
+ * e o servidor recusa os dois, com a vitrine visível ou não.
  */
 
 const DAY_MS = 86_400_000;
@@ -44,9 +45,15 @@ export async function revokePremium(userId: string, actorId: string | null, now 
   await db.insert(subscriptionEvents).values({ userId, event: "premium_removido", plan: "free", actorId, createdAt: now });
 }
 
-/** Teste gratuito do Premium: uma vez por conta, só com a funcionalidade "monetizacao" ligada. */
+/** A vitrine visível não autoriza mudança de plano. Teste e cupom exigem também a opção própria, travada nesta versão. */
+export async function premiumRedemptionsEnabled(): Promise<boolean> {
+  const [visible, activations] = await Promise.all([isEnabled("monetizacao"), isEnabled("premium_resgates")]);
+  return visible && activations;
+}
+
+/** Teste gratuito do Premium: uma vez por conta, só com a ativação liberada. */
 export async function startTrial(userId: string, now = new Date()): Promise<Result<{ until: Date }>> {
-  if (!(await isEnabled("monetizacao"))) return fail("O teste gratuito ainda não está disponível.");
+  if (!(await premiumRedemptionsEnabled())) return fail("O teste gratuito ainda não está disponível.");
   // Menores: compras e benefícios pagos só com a autorização do responsável.
   const allowed = await familyGate(userId, "compras");
   if (!allowed.ok) return fail(allowed.error);
@@ -60,7 +67,7 @@ export async function startTrial(userId: string, now = new Date()): Promise<Resu
 
 /** Resgate de cupom (dias de Premium): validade, limite de usos e um uso por conta. */
 export async function redeemCoupon(userId: string, rawCode: unknown, now = new Date()): Promise<Result<{ until: Date | null; days: number }>> {
-  if (!(await isEnabled("monetizacao"))) return fail("Cupons ainda não estão disponíveis.");
+  if (!(await premiumRedemptionsEnabled())) return fail("Cupons ainda não estão disponíveis.");
   const allowed = await familyGate(userId, "compras");
   if (!allowed.ok) return fail(allowed.error);
   const code = normalizeCouponCode(rawCode);

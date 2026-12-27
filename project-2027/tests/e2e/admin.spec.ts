@@ -88,31 +88,44 @@ test.describe("Painel administrativo", () => {
     await page.goto("/admin/versoes");
     await expect(page.getByText(/Versão no ar agora:/)).toBeVisible();
 
-    // Planos e benefícios: cupom criado pela equipe e resgatado pela pessoa (sem cobrança).
+    // Planos e benefícios: a equipe deixa um cupom pronto, mas ninguém resgata (o Premium é só apresentado).
     await page.goto("/admin/planos");
     await expect(page.getByText("Cobrança:", { exact: false })).toBeVisible();
+    await expect(page.getByText(/Nesta versão o servidor recusa todos/)).toBeVisible();
     await page.fill("#cp-code", "E2ETESTE");
     await page.fill("#cp-desc", "Cupom do teste ponta a ponta");
     await page.fill("#cp-days", "7");
     await page.getByRole("button", { name: "Criar cupom" }).click();
     await expect(page.locator("[data-sonner-toast]").getByText("Cupom criado (sem cobrança).")).toBeVisible();
     await expect(page.locator("code", { hasText: "E2ETESTE" })).toBeVisible();
-    // Escondido por padrão para as pessoas; a equipe liga em Sistema › Funcionalidades.
-    await page.goto("/ajustes");
-    await expect(page.locator("#plano")).toHaveCount(0);
-    await page.goto("/admin/sistema");
-    const plansRow = page.locator("li", { hasText: "Planos para as pessoas" });
-    await plansRow.getByRole("button", { name: "Ligar" }).click();
-    await expect(plansRow.getByText("Ligado", { exact: true })).toBeVisible();
-    await page.goto("/ajustes#plano");
+    // Vitrine visível por padrão: o painel mostra como ela fica, e as pessoas a veem em Ajustes.
+    await expect(page.getByText("Visível", { exact: true })).toBeVisible();
+    await page.getByText("Ver como as pessoas veem", { exact: true }).click();
+    await expect(page.getByRole("article", { name: "Premium", exact: true }).getByText("Em breve", { exact: true })).toBeVisible();
     const plan = page.locator("#plano");
-    await expect(plan.getByText(/Plano atual:/)).toBeVisible();
-    await plan.locator("#cupom").fill("e2eteste");
-    await plan.getByRole("button", { name: "Aplicar" }).click();
-    await expect(page.locator("[data-sonner-toast]").getByText(/Cupom aplicado: Premium até/)).toBeVisible();
+    await page.goto("/ajustes#plano");
+    await expect(plan.getByText("Plano atual: Free", { exact: true })).toBeVisible();
+    await expect(plan.getByRole("article")).toHaveCount(2);
+    await expect(plan.locator("a, button, input, form")).toHaveCount(0);
+    // Esconder: some de Ajustes (a seção e o atalho).
+    await page.goto("/admin/planos");
+    await page.getByRole("button", { name: "Esconder a vitrine" }).click();
+    await expect(page.getByText("Escondida", { exact: true })).toBeVisible();
+    await page.goto("/ajustes#plano");
+    await expect(page.locator("#seguranca")).toBeAttached();
+    await expect(plan).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /Seu plano/ })).toHaveCount(0);
+    // A mesma opção aparece em Sistema › Funcionalidades; a ativação de testes e cupons está travada, sem botão.
     await page.goto("/admin/sistema");
-    await page.locator("li", { hasText: "Planos para as pessoas" }).getByRole("button", { name: "Desligar" }).click();
-    await expect(page.locator("li", { hasText: "Planos para as pessoas" }).getByText("Desligado", { exact: true })).toBeVisible();
+    const showcaseRow = page.locator("li", { hasText: "Vitrine de planos" });
+    await expect(showcaseRow.getByText("Desligado", { exact: true })).toBeVisible();
+    const activationRow = page.locator("li", { hasText: "Ativação de testes e cupons" });
+    await expect(activationRow.getByText("Travado", { exact: true })).toBeVisible();
+    await expect(activationRow.getByRole("button")).toHaveCount(0);
+    await showcaseRow.getByRole("button", { name: "Ligar" }).click();
+    await expect(showcaseRow.getByText("Ligado", { exact: true })).toBeVisible();
+    await page.goto("/ajustes#plano");
+    await expect(plan.getByRole("article")).toHaveCount(2);
 
     // Feature flag: desligar e religar as receitas com IA.
     await page.goto("/admin/sistema");
@@ -138,8 +151,7 @@ test.describe("Painel administrativo", () => {
     await page.getByRole("link", { name: E2E.person.name }).click();
     await expect(page.getByText("Informações da conta", { exact: true })).toBeVisible();
     await expect(page.getByText(/não mostra treinos, refeições, sono/)).toBeVisible();
-    // A conta já está Premium pelo cupom acima: volta ao Free, vira Premium sem prazo e volta de novo.
-    await page.getByRole("button", { name: "Mudar para Free" }).click();
+    // Benefício da equipe: vira Premium sem prazo e volta ao Free.
     await page.getByRole("button", { name: "Mudar para Premium" }).click();
     await expect(page.getByText(/Plano: Premium sem prazo/)).toBeVisible();
     await page.getByRole("button", { name: "Mudar para Free" }).click();

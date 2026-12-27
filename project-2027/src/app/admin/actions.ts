@@ -17,7 +17,7 @@ import { db } from "@/lib/db";
 import { announcements, profiles, pushSubscriptions, users } from "@/lib/db/schema";
 import { emailAvailable } from "@/lib/email/send";
 import { dropDeletionRequestsBy } from "@/lib/family/service";
-import { FLAGS, setFlag, type FlagKey } from "@/lib/flags";
+import { FLAGS, isLockedFlag, setFlag, type FlagKey } from "@/lib/flags";
 import { disconnectGoogle } from "@/lib/google";
 import { runAiDiagnostic, type DiagnosticKind } from "@/lib/ai/diagnostic";
 import { setReleaseNotes } from "@/lib/admin/releases";
@@ -285,6 +285,7 @@ export async function endAnnouncement(id: string): Promise<ActionResult> {
 export async function toggleFlag(key: string, enabled: boolean): Promise<ActionResult> {
   const admin = await requireAdmin();
   if (!(key in FLAGS)) return fail("Funcionalidade desconhecida.");
+  if (isLockedFlag(key as FlagKey)) return fail(`“${FLAGS[key as FlagKey].label}” está travada nesta versão do app.`);
   // Liberar a IA externa exige confirmar os requisitos no cartão "IA externa" (desligar pode aqui).
   if (key === "ia_externa" && enabled) return fail("Para liberar a IA externa, use o cartão “IA externa” e confirme os requisitos.");
   await setFlag(key as FlagKey, Boolean(enabled), admin.id);

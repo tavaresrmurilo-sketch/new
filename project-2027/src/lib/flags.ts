@@ -20,13 +20,23 @@ export const FLAGS = {
   foto_alimentos: { label: "Alimentos por foto", description: "Estimar alimentos de uma foto com o provedor de IA (quando configurado).", default: true },
   ranking: { label: "Ranking", description: "Ranking de pontos entre quem escolheu participar (maiores de 18 anos, só com apelido sorteado). Desligado, cada pessoa continua vendo os próprios pontos.", default: true },
   monetizacao: {
-    label: "Planos para as pessoas",
-    description: "Mostra o plano em Ajustes, o teste gratuito do Premium e o resgate de cupons. Sem cobrança: nada do Free é bloqueado.",
+    label: "Vitrine de planos",
+    description: "Mostra os cartões Free e Premium em Ajustes › Seu plano. Só apresenta os planos: nada é cobrado e nada do que é gratuito fica bloqueado.",
+    default: true,
+  },
+  premium_resgates: {
+    label: "Ativação de testes e cupons",
+    description: "Nesta versão o Premium é só apresentação: ninguém inicia teste gratuito nem resgata cupom, e esta opção não pode ser ligada pelo painel.",
     default: false,
+    // Travada: vale sempre o padrão acima, mesmo que o banco diga outra coisa. Destravar exige publicar outra versão.
+    locked: true,
   },
 } as const;
 
 export type FlagKey = keyof typeof FLAGS;
+
+/** Opção fixa no código desta versão: nem o painel nem um valor guardado no banco a mudam. */
+export const isLockedFlag = (key: FlagKey): boolean => "locked" in FLAGS[key];
 
 let cache: { at: number; values: Map<string, boolean> } | null = null;
 const TTL_MS = 30_000;
@@ -44,6 +54,7 @@ async function load(): Promise<Map<string, boolean>> {
 
 /** Valor atual da flag (cache de 30 s por instância). */
 export async function isEnabled(key: FlagKey): Promise<boolean> {
+  if (isLockedFlag(key)) return FLAGS[key].default;
   const values = await load();
   if (key === "cadastro" && values.get(STORAGE_BRAKE)) return false;
   return values.get(key) ?? FLAGS[key].default;
@@ -65,15 +76,13 @@ export async function setStorageBrake(enabled: boolean): Promise<void> {
   if ((await storageBrake()) !== enabled) await save(STORAGE_BRAKE, enabled, null);
 }
 
-export async function allFlags(): Promise<Array<{ key: FlagKey; label: string; description: string; enabled: boolean; isDefault: boolean }>> {
+export async function allFlags(): Promise<Array<{ key: FlagKey; label: string; description: string; enabled: boolean; isDefault: boolean; locked: boolean }>> {
   const values = await load();
-  return (Object.keys(FLAGS) as FlagKey[]).map((key) => ({
-    key,
-    label: FLAGS[key].label,
-    description: FLAGS[key].description,
-    enabled: values.get(key) ?? FLAGS[key].default,
-    isDefault: !values.has(key),
-  }));
+  return (Object.keys(FLAGS) as FlagKey[]).map((key) => {
+    const locked = isLockedFlag(key);
+    const saved = locked ? undefined : values.get(key);
+    return { key, label: FLAGS[key].label, description: FLAGS[key].description, enabled: saved ?? FLAGS[key].default, isDefault: saved === undefined, locked };
+  });
 }
 
 async function save(key: string, enabled: boolean, updatedBy: string | null): Promise<void> {

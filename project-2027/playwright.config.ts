@@ -49,14 +49,14 @@ export default defineConfig({
       // Safari do iPhone emulado no Chromium (tela, user agent e toque do iPhone 13 Pro Max).
       name: "iphone",
       dependencies: ["setup"],
-      testMatch: /(iphone|abertura|auditoria|landing)\.spec\.ts/,
+      testMatch: /(iphone|abertura|auditoria|landing|planos)\.spec\.ts/,
       use: { ...iphone, ...personSession },
     },
     {
       // Computador: telas do app e página inicial num navegador de mesa (Chrome, 1440×900).
       name: "desktop",
       dependencies: ["setup"],
-      testMatch: /(auditoria|landing)\.spec\.ts/,
+      testMatch: /(auditoria|landing|planos)\.spec\.ts/,
       use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 }, ...personSession },
     },
     { name: "cleanup", testMatch: /conta\.teardown\.ts/, use: { ...devices["Pixel 7"], ...personSession } },

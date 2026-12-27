@@ -7,6 +7,7 @@ import { firstDay } from "@/lib/data/reports";
 import { getPeriodSummary } from "@/lib/data/summary";
 import { getExerciseOptions, getHistory, getLastPerformance, getLoggedExercises, getPlansWithItems, getRecentSessions, getStrengthBests, type HistorySession } from "@/lib/data/training";
 import type { AssistantActionView, MealSlot } from "@/lib/db/schema";
+import { isEnabled } from "@/lib/flags";
 import { bodyOf } from "@/lib/health-numbers";
 import { helpArticle } from "@/lib/help/content";
 import { evaluateRecipe } from "@/lib/nutrition/engine";
@@ -990,10 +991,13 @@ const SCREEN: Record<ScreenKey, string> = {
   lembretes: "Os lembretes ficam em [Ajustes › Lembretes](/ajustes/lembretes): escolha quais quer e em que horários.",
   ajustes: "Seu perfil, a aparência e a conta ficam em [Ajustes](/ajustes).",
   aparencia: "Em [Ajustes › Aparência](/ajustes#aparencia) você escolhe o tema claro, o escuro ou o automático, que acompanha o aparelho.",
-  plano: `O app é gratuito hoje e não faz nenhuma cobrança. O Premium está previsto por ${PREMIUM_PRICE_LABEL}, ainda não é vendido, e o que é gratuito hoje continua gratuito. Veja em [Ajustes › Seu plano](/ajustes#plano).`,
+  plano: `O app é gratuito hoje e não faz nenhuma cobrança. O Premium está previsto por ${PREMIUM_PRICE_LABEL}, ainda não é vendido, e o que é gratuito hoje continua gratuito.`,
 };
-/** Onde fica uma tela do app. */
-export const screenInfo = (screen: ScreenKey): string => SCREEN[screen];
+/** Onde fica uma tela do app. O caminho até os planos só entra com a vitrine visível: o painel pode escondê-la. */
+export async function screenInfo(screen: ScreenKey): Promise<string> {
+  const showcase = screen === "plano" && (await isEnabled("monetizacao"));
+  return showcase ? `${SCREEN.plano} Veja em [Ajustes › Seu plano](/ajustes#plano).` : SCREEN[screen];
+}
 
 /** Passo a passo da Central de ajuda, ou o que dá para perguntar. */
 export function help(slug: string | null, contact: boolean): string {

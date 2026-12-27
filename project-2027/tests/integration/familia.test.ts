@@ -39,7 +39,7 @@ import {
 import { setFlag } from "@/lib/flags";
 import { attachReferral, findReferrer, getOrCreateReferralCode } from "@/lib/referrals";
 import { dailyCleanup } from "@/lib/reminders-runner";
-import { actAs, birthDateForAge, createUser, expectRedirect, form, freshIp, makeAdmin, onboardingForm, signOut, signupByCode, today, uniqueEmail, type TestUser } from "./helpers";
+import { actAs, birthDateForAge, createUser, expectRedirect, form, freshIp, makeAdmin, onboardingForm, signOut, signupByCode, today, uniqueEmail, unlockFlag, type TestUser } from "./helpers";
 import { request } from "./request";
 
 /**
@@ -74,7 +74,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await db.delete(featureFlags).where(eq(featureFlags.key, "monetizacao"));
+  await db.delete(featureFlags).where(eq(featureFlags.key, "premium_resgates"));
   for (const [k, v] of Object.entries(previous)) {
     if (v === undefined) delete process.env[k];
     else process.env[k] = v;
@@ -301,10 +301,17 @@ describe("permissões: padrão protetivo para menores, liberadas só pelo respon
     const res = await googleConnect(new Request("http://localhost:3000/api/google/connect", { headers: { cookie: `${SESSION_COOKIE}=${teen.token}` } }));
     expect(res.headers.get("location")).toBe("http://localhost:3000/ajustes?google=responsavel#integracoes");
 
-    await setFlag("monetizacao", true, adult.id);
+    // Hoje a ativação está travada para todos. A autorização do responsável continua valendo por baixo da trava.
     actAs(teen);
-    expect(await startPremiumTrial()).toMatchObject({ ok: false, error: expect.stringMatching(/autorização do seu responsável/) });
-    expect(await redeemCouponAction(form({ code: "QUALQUER1" }))).toMatchObject({ ok: false, error: expect.stringMatching(/autorização do seu responsável/) });
+    expect(await startPremiumTrial()).toEqual({ ok: false, error: "O teste gratuito ainda não está disponível." });
+    const lockAgain = unlockFlag("premium_resgates");
+    try {
+      await setFlag("premium_resgates", true, adult.id);
+      expect(await startPremiumTrial()).toMatchObject({ ok: false, error: expect.stringMatching(/autorização do seu responsável/) });
+      expect(await redeemCouponAction(form({ code: "QUALQUER1" }))).toMatchObject({ ok: false, error: expect.stringMatching(/autorização do seu responsável/) });
+    } finally {
+      lockAgain();
+    }
 
     expect(await newShareLink(adult)).toMatchObject({ ok: true });
     actAs(adult);
@@ -321,7 +328,15 @@ describe("permissões: padrão protetivo para menores, liberadas só pelo respon
     expect(await newShareLink(teen)).toMatchObject({ ok: true });
     expect((await familyGate(teen.id, "google_agenda")).ok).toBe(true);
     actAs(teen);
-    expect(await startPremiumTrial()).toMatchObject({ ok: true });
+    // Com a autorização do responsável, a trava desta versão continua valendo.
+    expect(await startPremiumTrial()).toEqual({ ok: false, error: "O teste gratuito ainda não está disponível." });
+    const lockAgain = unlockFlag("premium_resgates");
+    try {
+      await setFlag("premium_resgates", true, adult.id);
+      expect(await startPremiumTrial()).toMatchObject({ ok: true });
+    } finally {
+      lockAgain();
+    }
     await db.insert(googleAccounts).values({ userId: teen.id, email: "agenda@example.com", refreshTokenEnc: encrypt("token-de-renovacao") });
 
     actAs(guardian);
