@@ -480,7 +480,7 @@ export async function answer(ctx: ToolContext, ask: Ask, thread: Thread): Promis
     case "ajuda":
       return say(help(ask.slug, ask.contact));
     case "tela":
-      return say(screenInfo(ask.screen));
+      return say(await screenInfo(ask.screen));
     case "agua":
       return say(await water(ctx));
     case "sono":

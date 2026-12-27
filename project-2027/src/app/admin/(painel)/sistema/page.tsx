@@ -252,13 +252,15 @@ export default async function AdminSystemPage() {
                 <li key={f.key} className="flex items-center gap-3 py-2.5">
                   <div className="min-w-0 flex-1">
                     <p className="flex items-center gap-2 text-sm font-semibold text-fg">
-                      {f.label} {f.enabled ? <Badge tone="ok">Ligado</Badge> : <Badge tone="danger">Desligado</Badge>}
+                      {f.label} {f.locked ? <Badge>Travado</Badge> : f.enabled ? <Badge tone="ok">Ligado</Badge> : <Badge tone="danger">Desligado</Badge>}
                     </p>
                     <p className="text-xs text-muted">{f.description}</p>
                   </div>
-                  <ActionButton action={toggleFlag.bind(null, f.key, !f.enabled)} variant="secondary" size="sm">
-                    {f.enabled ? "Desligar" : "Ligar"}
-                  </ActionButton>
+                  {!f.locked && (
+                    <ActionButton action={toggleFlag.bind(null, f.key, !f.enabled)} variant="secondary" size="sm">
+                      {f.enabled ? "Desligar" : "Ligar"}
+                    </ActionButton>
+                  )}
                 </li>
               ))}
             </ul>

@@ -84,12 +84,14 @@ export const PRICING = {
   premium: {
     name: "Premium",
     price: "R$ 19,90",
-    period: "por mês",
+    period: "por mês (previsto)",
     status: "Em breve · ainda sem cobrança",
     points: [
       "Tudo do Free",
-      "Assistente com inteligência artificial, dentro de um limite diário de uso (só para maiores de 18 anos, depois de liberado)",
-      "Personalização e relatórios avançados",
+      "Personalização avançada",
+      "IA avançada no assistente, com limite diário de uso e só para maiores de 18 anos",
+      "Relatórios completos",
+      "Automações inteligentes",
       "Integrações avançadas",
     ],
     note: "O Premium ainda não está à venda. Quando estiver, avisaremos antes, e nada do que é gratuito hoje deixa de ser.",

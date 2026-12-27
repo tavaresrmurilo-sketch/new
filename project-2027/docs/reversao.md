@@ -5,7 +5,7 @@ Como desfazer uma publicação do PROJECT 2027 com segurança, sem perder dados.
 ## Por que a reversão é segura
 
 - **Migrações só acrescentam** (tabelas e colunas novas, nunca apagam nem renomeiam). A versão anterior do código continua funcionando com o banco atualizado.
-- **Funcionalidades com chave** podem ser desligadas sem publicar nada, em Administração › Sistema › Funcionalidades: cadastro, IA externa, link do profissional, Google Agenda, comunicados, monetização e outras.
+- **Funcionalidades com chave** podem ser desligadas sem publicar nada, em Administração › Sistema › Funcionalidades: cadastro, IA externa, link do profissional, Google Agenda, comunicados, vitrine de planos e outras.
 - Os dados ficam no Neon e não dependem da versão publicada.
 
 ## 1. Desligar só a parte com problema (mais rápido)

@@ -14,6 +14,7 @@ import { encrypt } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { emailLog, mfaFactors, notifications, sessions, users } from "@/lib/db/schema";
 import { emailAvailable } from "@/lib/email/send";
+import { FLAGS, type FlagKey } from "@/lib/flags";
 import { request } from "./request";
 
 export const TZ = "America/Sao_Paulo";
@@ -245,6 +246,16 @@ export async function makeAdmin(user: TestUser): Promise<void> {
   await db.update(users).set({ role: "admin" }).where(eq(users.id, user.id));
   await db.insert(mfaFactors).values({ userId: user.id, secretEnc: encrypt(newTotpSecret()), confirmedAt: new Date() }).onConflictDoNothing();
   await db.update(sessions).set({ mfaVerifiedAt: new Date() }).where(eq(sessions.userId, user.id));
+}
+
+/** Abre, só dentro do teste, uma opção travada no código (ver `locked` em lib/flags). Devolve a função que trava de novo. */
+export function unlockFlag(key: FlagKey): () => void {
+  const flag = FLAGS[key] as { locked?: boolean };
+  const before = flag.locked;
+  delete flag.locked;
+  return () => {
+    if (before !== undefined) flag.locked = before;
+  };
 }
 
 /** Dispara tudo ao mesmo tempo, com as conexões já abertas (senão os pedidos passam em fila por uma só). */

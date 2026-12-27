@@ -84,6 +84,10 @@ test.describe("Painel da família", () => {
       await shot(teen, "1-adolescente-familia-sem-responsavel", family);
       await teen.goto("/ajustes#profissional");
       await expect(teen.getByText(/Criar links para profissionais precisa da autorização/)).toBeVisible();
+      await teen.goto("/ajustes#plano");
+      const plans = teen.locator("#plano");
+      await expect(plans.getByText("Para menores de 18 anos, contratar o Premium vai depender da autorização do responsável.", { exact: true })).toBeVisible();
+      await expect(plans.locator("a, button, input, form")).toHaveCount(0);
       await teen.goto("/convites");
       await expect(teen.getByText("Indisponível para menores de 18 anos")).toBeVisible();
 
