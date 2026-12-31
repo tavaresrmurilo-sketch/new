@@ -1,11 +1,12 @@
 import type { MetadataRoute } from "next";
+import { APP_NAME } from "@/lib/brand";
 
 /** Manifesto do app instalável (Android, iPhone e computador). Servido em /manifest.webmanifest. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/hoje",
-    name: "PROJECT 2027",
-    short_name: "Project 2027",
+    name: APP_NAME,
+    short_name: APP_NAME,
     description: "Saúde, alimentação, treinos e hábitos saudáveis em um só lugar: planeje refeições, treine no seu nível, receba lembretes e acompanhe sua evolução.",
     lang: "pt-BR",
     dir: "ltr",

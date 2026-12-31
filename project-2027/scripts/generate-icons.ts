@@ -1,7 +1,7 @@
 /**
  * Gera os ícones do app (PWA, Apple e favicon) a partir da marca em SVG.
  * Uso: npm run icons  → grava em public/icons/ e public/favicon.ico
- * A marca (coração azul com o pulso verde) está em src/lib/brand.ts.
+ * A marca (coração azul com o pulso verde em "N") está em src/lib/brand.ts.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";

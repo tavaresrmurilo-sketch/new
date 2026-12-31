@@ -26,6 +26,7 @@ import { assistantMode } from "@/lib/ai/mode";
 import { PENDING_DELETION } from "@/lib/family/rules";
 import { familyGate, hasRequestedDeletion, inviteGuardian } from "@/lib/family/service";
 import { parseBody } from "@/lib/auth/signup";
+import { APP_NAME } from "@/lib/brand";
 import { getActionContext } from "@/lib/context";
 import { sealFor } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
@@ -417,7 +418,7 @@ export async function sendTestNotification(): Promise<ActionResult> {
   // Também entra na central de notificações (o teste anterior ainda não lido é substituído).
   const result = await notify(
     user.id,
-    { category: "sistema", title: "PROJECT 2027", body: "Tudo certo: as notificações estão chegando neste aparelho.", url: "/ajustes#notificacoes", tag: "teste", dedupeKey: `teste:${Date.now()}` },
+    { category: "sistema", title: APP_NAME, body: "Tudo certo: as notificações estão chegando neste aparelho.", url: "/ajustes#notificacoes", tag: "teste", dedupeKey: `teste:${Date.now()}` },
     { push: true },
   );
   if (result.sent === 0) {

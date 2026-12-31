@@ -9,6 +9,7 @@ import { ActionForm, SubmitButton, type FormResult } from "@/components/ui/actio
 import { BACK_LINK } from "@/components/ui/back-link";
 import { Checkbox, Field, Input } from "@/components/ui/field";
 import Link from "@/components/ui/link";
+import { APP_NAME } from "@/lib/brand";
 import { suggestEmail } from "@/lib/email-typo";
 import { ADULT_AGE, ageOn, MIN_AGE } from "@/lib/profile-options";
 import { completeSignupAction, requestCodeAction, verifyCodeAction, type CodeRequested } from "./acesso-actions";
@@ -223,7 +224,7 @@ export function CompleteSignupForm({
         Conta de <strong className="break-all text-fg">{email}</strong>
       </p>
 
-      <BirthDateField hint="Para adaptar as recomendações à sua idade." minAge={MIN_AGE} tooYoung={`O PROJECT 2027 é para pessoas a partir de ${MIN_AGE} anos.`} onChange={setBirthDate} />
+      <BirthDateField hint="Para adaptar as recomendações à sua idade." minAge={MIN_AGE} tooYoung={`O ${APP_NAME} é para pessoas a partir de ${MIN_AGE} anos.`} onChange={setBirthDate} />
 
       {showBody ? (
         <div>

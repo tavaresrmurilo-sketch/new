@@ -1,14 +1,14 @@
 # Registro das operações de tratamento de dados pessoais (LGPD art. 37)
 
 **Minuta para revisão do controlador e da assessoria jurídica.** Este documento não é parecer jurídico.
-Ele foi montado a partir do que o código do PROJECT 2027 faz em 25/12/2026. Os pontos
+Ele foi montado a partir do que o código do NEXVITA faz em 25/12/2026. Os pontos
 marcados com **[revisar]** dependem de decisão do controlador.
 
 | Campo | Valor |
 |---|---|
 | Controlador | Conforme a seção 11 da Política de Privacidade (variável `PRIVACY_CONTROLLER`) |
 | Encarregado | Conforme a seção 11 da Política de Privacidade (variável `PRIVACY_CONTACT`) |
-| Produto | PROJECT 2027 (https://project-2027-app.vercel.app), app web/PWA de saúde, alimentação, atividade física e hábitos |
+| Produto | NEXVITA (https://project-2027-app.vercel.app), app web/PWA de saúde, alimentação, atividade física e hábitos |
 | Público | Pessoas a partir de 13 anos; de 13 a 17 anos, com autorização do responsável |
 | Revisão | A cada mudança relevante do app e, no mínimo, uma vez por ano |
 

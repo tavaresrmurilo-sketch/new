@@ -2,7 +2,7 @@ import type { ComponentProps, ComponentType, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 /**
- * Ícones próprios do PROJECT 2027: em contorno, com pontas retas e cantos arredondados, na cor do texto.
+ * Ícones próprios do NEXVITA: em contorno, com pontas retas e cantos arredondados, na cor do texto.
  * Os desenhos usam a unidade da tela (`--u`, ver globals.css): no quadro original, cada um mede `box`.
  * Os outros ícones do app são da biblioteca lucide, no mesmo estilo.
  */

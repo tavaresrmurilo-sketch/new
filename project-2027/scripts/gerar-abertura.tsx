@@ -19,6 +19,7 @@ import { AppFrame } from "../src/components/shell/frame";
 import { NAV_ITEMS } from "../src/components/shell/nav-items";
 import { RouteSkeleton } from "../src/components/shell/route-skeleton";
 import { Sidebar } from "../src/components/shell/sidebar";
+import { APP_NAME } from "../src/lib/brand";
 import { themeTags } from "../src/lib/client/opening";
 
 const root = path.join(import.meta.dirname, "..");
@@ -87,7 +88,7 @@ function page(pathname: string, css: string): string {
     "base-uri 'none'",
     "form-action 'none'",
   ].join("; ");
-  return `<!doctype html><html lang="pt-BR" data-theme="claro"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">${themeTags("claro")}<meta name="robots" content="noindex"><title>PROJECT 2027</title><style>${css}</style></head><body data-abertura>${body(pathname)}<script>${SCRIPT}</script></body></html>`;
+  return `<!doctype html><html lang="pt-BR" data-theme="claro"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">${themeTags("claro")}<meta name="robots" content="noindex"><title>${APP_NAME}</title><style>${css}</style></head><body data-abertura>${body(pathname)}<script>${SCRIPT}</script></body></html>`;
 }
 
 /** A página de cada tela do menu, pelo endereço dela. */

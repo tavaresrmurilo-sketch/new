@@ -28,7 +28,7 @@ async function main() {
   const file = process.argv[2];
   if (!file) throw new Error("Informe o arquivo: npm run chaves:abrir -- caminho/da/copia.html");
   const parsed = parseKeyFile(readFileSync(file, "utf8"));
-  if (!parsed) throw new Error("Este arquivo não é uma cópia das chaves do PROJECT 2027.");
+  if (!parsed) throw new Error("Este arquivo não é uma cópia das chaves do NEXVITA.");
   const values = await openKeys(parsed, process.env.SENHA_DA_COPIA ?? (await askHidden("Senha da cópia: ")));
   if (!values) throw new Error("Senha incorreta ou arquivo alterado.");
   console.error(`# Cópia criada em ${parsed.criadoEm}. Não cole estes valores em conversas, e-mails nem no GitHub.`);

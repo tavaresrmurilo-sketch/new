@@ -1,5 +1,6 @@
 import "server-only";
 import { PAID_ONLY_MODELS } from "@/lib/ai/quota-math";
+import { APP_NAME, FORMER_NAME } from "@/lib/brand";
 
 /**
  * Leitura centralizada das variáveis de ambiente do servidor.
@@ -105,13 +106,15 @@ export function emailConfig(): EmailConfig | null {
   const fromVariable = emailFromVariable();
   const raw = fromVariable ? read(fromVariable) : undefined;
   if (!apiKey || !raw) return null;
-  // Aspas coladas junto com o valor ("PROJECT 2027 <email>") são ignoradas.
+  // Aspas coladas junto com o valor ("NEXVITA <email>") são ignoradas.
   const from = unquote(raw);
   // Aceita "Nome <email@dominio>" ou só o e-mail.
   const match = /^\s*(.*?)\s*<([^>]+)>\s*$/.exec(from);
   const fromEmail = (match ? match[2]! : from).trim();
   if (!/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(fromEmail)) return null;
-  const fromName = unquote(match?.[1] || read("EMAIL_FROM_NAME") || "PROJECT 2027") || "PROJECT 2027";
+  const configured = unquote(match?.[1] || read("EMAIL_FROM_NAME") || APP_NAME) || APP_NAME;
+  // A variável pode ter ficado com o nome anterior: o remetente acompanha a marca sem mexer na configuração.
+  const fromName = configured.toUpperCase() === FORMER_NAME ? APP_NAME : configured;
   return { provider, apiKey, fromEmail, fromName };
 }
 
@@ -319,7 +322,7 @@ export function googleConfig(): { clientId: string; clientSecret: string } | nul
 }
 
 /** Versão do app que as pessoas veem; acompanha a do package.json (conferido nos testes). */
-export const RELEASE = "1.2";
+export const RELEASE = "1.3";
 
 /** Versão publicada (7 primeiros caracteres do commit na Vercel; "local" fora dela). */
 export function appVersion(): string {

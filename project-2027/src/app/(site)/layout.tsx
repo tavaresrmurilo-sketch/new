@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { LinkButton } from "@/components/ui/button";
+import { BrandNote } from "@/components/shell/brand-note";
 import { BrandLockup, LogoMark } from "@/components/shell/logo";
 import Link from "@/components/ui/link";
+import { APP_NAME } from "@/lib/brand";
 
 export const metadata: Metadata = { robots: { index: true, follow: true } };
 
@@ -10,7 +12,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
   return (
     <div className="bg-bg min-h-dvh">
       <header className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 pb-4 pt-[calc(1.25rem+env(safe-area-inset-top))] sm:px-8">
-        <Link href="/" className="rounded-xl" aria-label="PROJECT 2027 — início">
+        <Link href="/" className="rounded-xl" aria-label={`${APP_NAME} — início`}>
           <BrandLockup className="max-[379px]:hidden" />
           <LogoMark className="size-10 min-[380px]:hidden" />
         </Link>
@@ -35,10 +37,11 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
           </LinkButton>
         </nav>
       </header>
+      <BrandNote className="mx-auto max-w-6xl px-5 pb-2 sm:px-8" />
       {children}
       <footer className="mx-auto mt-16 max-w-6xl border-t border-line px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-8 text-sm text-dim sm:px-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <p>© {new Date().getFullYear()} PROJECT 2027 · Saúde, alimentação, movimento e hábitos.</p>
+          <p>© {new Date().getFullYear()} {APP_NAME} · Saúde, alimentação, movimento e hábitos.</p>
           <nav className="flex flex-wrap gap-x-5 gap-y-2" aria-label="Institucional">
             <Link href="/termos" className="hover:text-fg">
               Termos de Uso
@@ -55,7 +58,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
           </nav>
         </div>
         <p className="mt-4 max-w-3xl text-xs leading-relaxed">
-          O PROJECT 2027 oferece orientações gerais de bem-estar e não substitui médicos, nutricionistas, psicólogos ou profissionais de educação física. Em caso de
+          O {APP_NAME} oferece orientações gerais de bem-estar e não substitui médicos, nutricionistas, psicólogos ou profissionais de educação física. Em caso de
           dor, sintomas ou condições de saúde, procure um profissional. Emergências: SAMU 192.
         </p>
       </footer>

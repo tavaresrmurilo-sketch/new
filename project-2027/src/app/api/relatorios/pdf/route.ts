@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { trackFeature } from "@/lib/activity";
 import { takeSlot } from "@/lib/auth/rate-limit";
 import { getSession } from "@/lib/auth/session";
+import { FILE_PREFIX } from "@/lib/brand";
 import { getPeriodReport } from "@/lib/data/reports";
 import { db } from "@/lib/db";
 import { profiles, users } from "@/lib/db/schema";
@@ -40,7 +41,7 @@ export async function GET(request: NextRequest) {
   const generatedAt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: profile.timezone }).format(new Date());
   const pdf = await renderReportPdf(report, { firstName: session.user.name.split(" ")[0] ?? session.user.name, hydrationGoalMl: profile.hydrationGoalMl, sleep, minor: isMinorOrUnknown(age) }, generatedAt);
   await trackFeature(session.user.id, "relatorio_pdf");
-  const file = `project-2027-relatorio-${fileSuffix(period)}.pdf`;
+  const file = `${FILE_PREFIX}-relatorio-${fileSuffix(period)}.pdf`;
   return new NextResponse(Buffer.from(pdf), {
     headers: {
       "Content-Type": "application/pdf",

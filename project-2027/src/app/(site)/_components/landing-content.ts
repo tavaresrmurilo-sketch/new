@@ -1,3 +1,4 @@
+import { APP_NAME, FORMER_NAME, SHOW_FORMER_NAME } from "@/lib/brand";
 import type { TourItem } from "./feature-tour";
 
 /**
@@ -17,7 +18,7 @@ export const TOUR: TourItem[] = [
     title: "Seu dia em uma tela",
     text: "Água e alimentação no alto da tela e a sua rotina por horário: treino, compromissos, tarefas e a próxima refeição. O dia inteiro fica a um toque.",
     points: ["Toque num horário para abrir os detalhes, iniciar o treino ou registrar a refeição", "Água em um toque e ações rápidas: refeição, check-in, tarefa e compromisso", "Painel personalizável: mostre só o que importa"],
-    image: { src: "/landing/tela-hoje.webp", alt: "Tela Hoje do PROJECT 2027 com água, alimentação e a rotina do dia (dados de exemplo)" },
+    image: { src: "/landing/tela-hoje.webp", alt: `Tela Hoje do ${APP_NAME} com água, alimentação e a rotina do dia (dados de exemplo)` },
   },
   {
     id: "treino",
@@ -25,7 +26,7 @@ export const TOUR: TourItem[] = [
     title: "A ficha do seu instrutor, no seu celular",
     text: "Cadastre exatamente o treino que você recebeu da academia ou do personal (fichas A, B, C... com séries, repetições e cargas) ou importe de outro app, foto, captura de tela ou PDF. Treinos prontos são só uma opção.",
     points: ["Importação por texto, foto, captura de tela ou PDF, com revisão antes de salvar", "Carga planejada e realizada em cada série, com descanso automático", "Recordes, evolução de cada exercício e lembrete com a ficha do dia"],
-    image: { src: "/landing/tela-treino.webp", alt: "Tela Treino do PROJECT 2027 com a ficha da semana e os exercícios (dados de exemplo)" },
+    image: { src: "/landing/tela-treino.webp", alt: `Tela Treino do ${APP_NAME} com a ficha da semana e os exercícios (dados de exemplo)` },
   },
   {
     id: "alimentacao",
@@ -33,7 +34,7 @@ export const TOUR: TourItem[] = [
     title: "Comer bem sem complicar",
     text: "Plano da semana em um toque, com mais de 200 receitas saudáveis. Filtre por rápidas, baratas ou sem fogão e troque qualquer refeição por outra opção.",
     points: ["Respeita alergias e os alimentos que você não come", "Lista de compras automática do plano da semana", "Diário alimentar com a tabela TACO e controle de hidratação"],
-    image: { src: "/landing/tela-alimentacao.webp", alt: "Tela de receitas do PROJECT 2027 com filtros e sugestões saudáveis (dados de exemplo)" },
+    image: { src: "/landing/tela-alimentacao.webp", alt: `Tela de receitas do ${APP_NAME} com filtros e sugestões saudáveis (dados de exemplo)` },
   },
   {
     id: "lembretes",
@@ -41,7 +42,7 @@ export const TOUR: TourItem[] = [
     title: "Lembretes na hora certa",
     text: "Água, refeições, treino, alongamento, sono e hábitos, mesmo com o app fechado. Pule ou adie um lembrete só por hoje.",
     points: ["Notificações no iPhone e no Android com o app instalado", "Lembretes de hoje: pular ou adiar em um toque", "Horário silencioso e limite de lembretes por dia"],
-    image: { src: "/landing/tela-lembretes.webp", alt: "Tela Lembretes de hoje do PROJECT 2027 com opções de pular e adiar (dados de exemplo)" },
+    image: { src: "/landing/tela-lembretes.webp", alt: `Tela Lembretes de hoje do ${APP_NAME} com opções de pular e adiar (dados de exemplo)` },
   },
   {
     id: "evolucao",
@@ -49,7 +50,7 @@ export const TOUR: TourItem[] = [
     title: "Veja a sua constância crescer",
     text: "Relatórios, metas e recordes mostram o quanto você já avançou. Os pontos valorizam a organização e a constância, inclusive nos dias de descanso.",
     points: ["Relatórios da semana e do mês, com PDF", "Metas, recordes pessoais e conquistas", "Ranking opcional, só para adultos: aparece um apelido sorteado, nunca o seu nome"],
-    image: { src: "/landing/tela-evolucao.webp", alt: "Tela Evolução do PROJECT 2027 com constância, metas e conquistas (dados de exemplo)" },
+    image: { src: "/landing/tela-evolucao.webp", alt: `Tela Evolução do ${APP_NAME} com constância, metas e conquistas (dados de exemplo)` },
   },
   {
     id: "assistente",
@@ -57,7 +58,7 @@ export const TOUR: TourItem[] = [
     title: "Ajuda quando você precisar",
     text: "Pergunte sobre o seu treino, a sua alimentação e a sua rotina. O assistente responde com base nos dados do app.",
     points: ["Respostas a partir do seu plano e dos seus registros", "Só cria uma tarefa depois que você confirma", "Segue as regras de idade e de segurança do app"],
-    image: { src: "/landing/tela-assistente.webp", alt: "Tela do assistente do PROJECT 2027 respondendo sobre o treino do dia (dados de exemplo)" },
+    image: { src: "/landing/tela-assistente.webp", alt: `Tela do assistente do ${APP_NAME} respondendo sobre o treino do dia (dados de exemplo)` },
   },
 ];
 
@@ -101,7 +102,7 @@ export const PRICING = {
 export type Faq = { q: string; a: string };
 
 export const FAQ: Faq[] = [
-  { q: "O PROJECT 2027 é gratuito?", a: "Sim. Criar a conta e usar o app é gratuito e sem anúncios." },
+  { q: `O ${APP_NAME} é gratuito?`, a: "Sim. Criar a conta e usar o app é gratuito e sem anúncios." },
   {
     q: "Vai existir um plano pago?",
     a: "Está previsto o Premium, por R$ 19,90 por mês, com recursos extras. Ele ainda não está à venda e nenhuma cobrança é feita. Quando for lançado, avisaremos antes, e tudo o que é gratuito hoje continua gratuito.",
@@ -112,7 +113,7 @@ export const FAQ: Faq[] = [
   },
   {
     q: "Preciso baixar na App Store ou no Google Play?",
-    a: "Não. O PROJECT 2027 funciona direto no navegador e pode ser instalado na tela inicial do celular, como um aplicativo. Instalado, ele abre em tela cheia e pode enviar lembretes.",
+    a: `Não. O ${APP_NAME} funciona direto no navegador e pode ser instalado na tela inicial do celular, como um aplicativo. Instalado, ele abre em tela cheia e pode enviar lembretes.`,
   },
   {
     q: "Os lembretes chegam com o app fechado?",
@@ -136,8 +137,11 @@ export const FAQ: Faq[] = [
   },
   {
     q: "O app substitui médico, nutricionista ou profissional de educação física?",
-    a: "Não. O PROJECT 2027 oferece orientações gerais de bem-estar e ajuda a organizar a rotina. Em caso de dor, sintomas ou condições de saúde, procure um profissional.",
+    a: `Não. O ${APP_NAME} oferece orientações gerais de bem-estar e ajuda a organizar a rotina. Em caso de dor, sintomas ou condições de saúde, procure um profissional.`,
   },
+  ...(SHOW_FORMER_NAME
+    ? [{ q: `O ${FORMER_NAME} mudou de nome?`, a: `Sim. O ${FORMER_NAME} agora é ${APP_NAME}: o mesmo app, no mesmo endereço, com as mesmas contas e o mesmo histórico. Quem já usa entra do mesmo jeito e não precisa refazer nada.` }]
+    : []),
   { q: "Posso usar no computador?", a: "Sim. Funciona em qualquer navegador atualizado. No Chrome e no Edge, também dá para instalar no computador." },
 ];
 
@@ -147,7 +151,8 @@ export function structuredData(baseUrl: string) {
     {
       "@context": "https://schema.org",
       "@type": "WebApplication",
-      name: "PROJECT 2027",
+      name: APP_NAME,
+      ...(SHOW_FORMER_NAME && { alternateName: FORMER_NAME }),
       url: baseUrl,
       description: DESCRIPTION,
       applicationCategory: "HealthApplication",

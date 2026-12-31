@@ -8,6 +8,7 @@
  */
 import { createCipheriv, createDecipheriv, createHash, pbkdf2, randomBytes } from "node:crypto";
 import { promisify } from "node:util";
+import { APP_NAME } from "@/lib/brand";
 import { KEY_FILE_BLOCK } from "./file-kind";
 
 const derive = promisify(pbkdf2);
@@ -163,13 +164,13 @@ export function keyFilePage(file: KeyFile): string {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<title>Cópia cifrada das chaves · PROJECT 2027</title>
+<title>Cópia cifrada das chaves · ${APP_NAME}</title>
 <style>${STYLE}</style>
 </head>
 <body>
 <main>
 <h1>Cópia cifrada das chaves</h1>
-<p class="leve">PROJECT 2027 · criada em ${when(file.criadoEm)} (horário de Brasília)</p>
+<p class="leve">${APP_NAME} · criada em ${when(file.criadoEm)} (horário de Brasília)</p>
 <p>Só abre com a senha escolhida na criação. Funciona sem internet e não envia nada para lugar nenhum. Guarde a senha em outro lugar: sem ela, este arquivo não serve para nada.</p>
 <p class="leve">Abrir aqui é para uma emergência e não avisa o painel. Para registrar que esta cópia está boa, use Administração › Cópias › Conferir o arquivo das chaves.</p>
 <form id="abrir">

@@ -1,3 +1,5 @@
+import { APP_NAME } from "@/lib/brand";
+
 /**
  * Recuperação explícita, somente leitura. Não interpreta texto antigo como comando,
  * nem confirma ou repete ações. As linhas devem vir do banco da conta autenticada.
@@ -81,10 +83,10 @@ export function localSocialReply(message: string): string | null {
   if (/^(?:(?:muito |mto |mt )?(?:obrigad[oa]|brigad[oa]|obg|valeu|vlw)(?: (?:demais|viu|mesmo|pela ajuda|por tudo|ai))?|show|beleza)$/.test(n)) return "Por nada! Se precisar, posso consultar suas tarefas, sua agenda ou seus treinos.";
   if (/^(?:(?:tchau|valeu|obrigad[oa]|obg|vlw)[ ,]*)?(?:tchau|ate logo|ate mais|ate amanha|ate depois|bom descanso|fui)$/.test(n)) return "Até mais! Quando voltar, podemos continuar falando sobre sua rotina.";
   if (/^(?:quem e voce|o que voce consegue fazer|o que voce faz|voce e uma ia|como voce funciona)$/.test(n)) {
-    return "Sou o assistente do PROJECT 2027. Neste modo, uso regras e os dados do app, sem recorrer a um modelo de IA externo. Posso consultar agenda, tarefas e treinos, recuperar lembranças que você confirmou e preparar ações para sua aprovação. Não sei tudo e não invento respostas.";
+    return `Sou o assistente do ${APP_NAME}. Neste modo, uso regras e os dados do app, sem recorrer a um modelo de IA externo. Posso consultar agenda, tarefas e treinos, recuperar lembranças que você confirmou e preparar ações para sua aprovação. Não sei tudo e não invento respostas.`;
   }
   if (/^(?:voce e (?:o |a |um |uma )?(?:robo|humano|humana|pessoa|gente|maquina|real|chat ?gpt|gpt|gemini|claude|alexa|siri|bot)(?: de verdade)?|quem (?:te )?(?:criou|fez|programou)(?: voce)?|com quem (?:eu )?(?:estou|to) falando|qual (?:e )?(?:o )?seu nome)$/.test(n)) {
-    return "Sou o assistente do PROJECT 2027: um programa do próprio app, não uma pessoa. Eu consulto o que você registrou aqui e preparo ações para você confirmar.";
+    return `Sou o assistente do ${APP_NAME}: um programa do próprio app, não uma pessoa. Eu consulto o que você registrou aqui e preparo ações para você confirmar.`;
   }
   if (/^(?:(?:voce|vc|isso|esse app|o app) (?:e|foi) (?:(?:muito|bem|tao|super|mt|mto) )?(?:legal|bom|boa|otim[oa]|incrivel|demais|top|show|inteligente|fof[oa]|util|perfeit[oa])|gostei(?: muito| bastante| demais)?|adorei|amei|muito bom|muito boa|boa|top|que (?:legal|bom|otimo)|(?:k{2,}|(?:ha){2,}h?|(?:rs)+) (?:boa|legal|show|top|adorei))$/.test(n)) return "Que bom! O que você quer ver agora?";
   if (/^(?:k{2,}|(?:ha){2,}h?|(?:rs){1,}|he(?:he)+)$/.test(n)) return "Que bom! O que você quer ver agora?";

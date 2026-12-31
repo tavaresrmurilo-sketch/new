@@ -16,6 +16,7 @@ import { wantsFirstSteps } from "@/lib/first-steps";
 import { isEnabled } from "@/lib/flags";
 import { daySchedule, slotForNow } from "@/lib/nutrition/slots";
 import { isMinorOrUnknown } from "@/lib/profile-options";
+import { wantsRenameNotice } from "@/lib/rename-notice";
 import { mealViews, nextOpenMeal } from "@/lib/routine";
 import { firstSteps } from "@/lib/support";
 import { FirstStepsCard } from "./_cards/first-steps";
@@ -23,6 +24,7 @@ import { HomeHeader } from "./_cards/header";
 import { MealsPanel } from "./_cards/meals";
 import { overviewCard } from "./_cards/overview";
 import { QuickActionsCard } from "./_cards/quick-actions";
+import { RenameNotice } from "./_cards/rename-notice";
 import { RoutineSection } from "./_cards/routine";
 import { DashboardCustomizer } from "./_components/dashboard-customizer";
 import { HomeTitle } from "./_components/home-title";
@@ -72,6 +74,7 @@ export default async function TodayPage() {
   return (
     <div>
       <HomeHeader ctx={ctx} />
+      {wantsRenameNotice(profile) && <RenameNotice />}
       {activeSession && (
         <div className="u-mt-30">
           <ActiveSessionNotice session={activeSession} today={today} timeZone={tz} nowMs={nowMs} compact />

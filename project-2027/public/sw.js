@@ -1,5 +1,5 @@
-/* PROJECT 2027 — service worker: instalação, abertura imediata, tela offline e notificações. */
-const VERSION = "p27-v6";
+/* NEXVITA — service worker: instalação, abertura imediata, tela offline e notificações. */
+const VERSION = "p27-v7";
 /** A estrutura de abertura, guardada pelo app com a conta conectada (src/lib/client/opening.ts). Sem dados da pessoa. */
 const OPENING_CACHE = "p27-abertura";
 const OFFLINE_URL = "/offline.html";
@@ -134,7 +134,7 @@ self.addEventListener("push", (event) => {
   } catch {
     data = { body: event.data ? event.data.text() : "" };
   }
-  const title = data.title || "PROJECT 2027";
+  const title = data.title || "NEXVITA";
   event.waitUntil(
     self.registration.showNotification(title, {
       body: data.body || "",

@@ -1,6 +1,6 @@
 import "server-only";
 import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from "pdf-lib";
-import { BRAND, ECG_BLUE, ECG_BOX, ECG_GREEN, ECG_STROKE, MARK_HEART, MARK_PULSE, MARK_STROKE, pulseStroke } from "@/lib/brand";
+import { APP_NAME, BRAND, ECG_BLUE, ECG_BOX, ECG_GREEN, ECG_STROKE, FORMER_NAME, MARK_HEART, MARK_PULSE, MARK_STROKE, pulseStroke, SHOW_FORMER_NAME, WORDMARK } from "@/lib/brand";
 import type { PeriodReport } from "@/lib/data/reports";
 import { formatDateShort, formatDuration, weekdayOf, weekdayShort } from "@/lib/dates";
 import { PERIOD, pdfSafe, reportHighlights } from "@/lib/reports";
@@ -28,15 +28,16 @@ const LINE = hex("#c2defd");
 const SOFT = hex("#e6f3fe");
 
 /** Alto da primeira página: o coração, a divisória, o nome e o eletrocardiograma duplo, como nas telas. */
-function letterhead(page: PDFPage, bold: PDFFont): void {
+function letterhead(page: PDFPage, font: PDFFont, bold: PDFFont): void {
   const top = A4.h - 32;
   const mark = { x: M - 2, y: top, scale: 34 / 64 } as const;
   page.drawSvgPath(MARK_PULSE, { ...mark, borderColor: hex(BRAND.pulse), borderWidth: pulseStroke(MARK_STROKE) });
   page.drawSvgPath(MARK_HEART, { ...mark, borderColor: hex(BRAND.blue), borderWidth: MARK_STROKE });
   page.drawLine({ start: { x: M + 41, y: top - 5 }, end: { x: M + 41, y: top - 26 }, thickness: 0.7, color: LINE });
-  const [name, size, x] = ["PROJECT ", 16.5, M + 51];
-  page.drawText(name, { x, y: top - 20.5, size, font: bold, color: INK });
-  page.drawText("2027", { x: x + bold.widthOfTextAtSize(name, size), y: top - 20.5, size, font: bold, color: GREEN });
+  const [size, x, y] = [16.5, M + 51, SHOW_FORMER_NAME ? top - 16.5 : top - 20.5];
+  page.drawText(WORDMARK[0], { x, y, size, font: bold, color: INK });
+  page.drawText(WORDMARK[1], { x: x + bold.widthOfTextAtSize(WORDMARK[0], size), y, size, font: bold, color: GREEN });
+  if (SHOW_FORMER_NAME) page.drawText(`anteriormente ${FORMER_NAME}`, { x: x + 0.5, y: top - 26, size: 7, font, color: MUTED });
   const ecg = { x: A4.w - M - ECG_BOX.width * 0.4, y: top - 4, scale: 0.4, borderWidth: ECG_STROKE } as const;
   page.drawSvgPath(ECG_BLUE, { ...ecg, borderColor: hex(BRAND.blue) });
   page.drawSvgPath(ECG_GREEN, { ...ecg, borderColor: hex(BRAND.green) });
@@ -198,10 +199,10 @@ const difference = (cur: number | null, prev: number | null, unit = ""): string 
 export async function renderReportPdf(report: PeriodReport, person: { firstName: string; hydrationGoalMl: number; sleep: { min: number; max: number }; minor: boolean }, generatedAt: string): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   const { title } = PERIOD[report.period.kind];
-  doc.setTitle(`PROJECT 2027 · ${title} · ${report.period.label}`);
-  doc.setAuthor("PROJECT 2027");
-  doc.setCreator("PROJECT 2027");
-  doc.setProducer("PROJECT 2027");
+  doc.setTitle(`${APP_NAME} · ${title} · ${report.period.label}`);
+  doc.setAuthor(APP_NAME);
+  doc.setCreator(APP_NAME);
+  doc.setProducer(APP_NAME);
   doc.setLanguage("pt-BR");
   const ctx: Ctx = { doc, page: doc.addPage([A4.w, A4.h]), y: A4.h - M, font: await doc.embedFont(StandardFonts.TimesRoman), bold: await doc.embedFont(StandardFonts.TimesRomanBold), pages: [] };
   ctx.pages.push(ctx.page);
@@ -210,7 +211,7 @@ export async function renderReportPdf(report: PeriodReport, person: { firstName:
   const delta: typeof difference = (...args) => (report.comparable ? difference(...args) : "");
   const count = (v: number) => v.toLocaleString("pt-BR");
 
-  letterhead(ctx.page, ctx.bold);
+  letterhead(ctx.page, ctx.font, ctx.bold);
   ctx.page.drawText(pdfSafe(`${title} · ${period.label}`), { x: M, y: A4.h - 92, size: 21, font: ctx.bold, color: INK });
   ctx.page.drawText(pdfSafe(`${person.firstName} · ${period.complete ? "período completo" : `em andamento (${period.elapsedDays} de ${period.totalDays} dias)`} · gerado em ${generatedAt}`), {
     x: M,
@@ -324,7 +325,7 @@ export async function renderReportPdf(report: PeriodReport, person: { firstName:
 
   // Rodapé em todas as páginas.
   ctx.pages.forEach((pg, i) => {
-    const note = pdfSafe(`Feito só com o que você registrou no PROJECT 2027. Não é um documento médico.   Página ${i + 1} de ${ctx.pages.length}`);
+    const note = pdfSafe(`Feito só com o que você registrou no ${APP_NAME}. Não é um documento médico.   Página ${i + 1} de ${ctx.pages.length}`);
     pg.drawText(note, { x: M, y: 26, size: 9, font: ctx.font, color: MUTED });
   });
   return doc.save();

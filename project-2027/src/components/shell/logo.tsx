@@ -1,8 +1,8 @@
-import { MARK_HEART, MARK_PULSE, MARK_STROKE, MARK_STROKE_SMALL, pulseStroke, type MarkTone } from "@/lib/brand";
+import { MARK_HEART, MARK_PULSE, MARK_STROKE, MARK_STROKE_SMALL, pulseStroke, WORDMARK, type MarkTone } from "@/lib/brand";
 import { cn } from "@/lib/cn";
 
 /**
- * Marca do PROJECT 2027: coração azul em contorno com o pulso verde. Em `tone="ouro"` é o símbolo dos
+ * Marca do NEXVITA: coração azul em contorno com o pulso verde em "N". Em `tone="ouro"` é o símbolo dos
  * pontos. Mesmo desenho do ícone do app (src/lib/brand.ts). `small` engrossa o traço, para usos com menos
  * de 24 pixels.
  */
@@ -18,8 +18,9 @@ export function LogoMark({ className, tone = "cor", small = false }: { className
 
 export function Wordmark({ className }: { className?: string }) {
   return (
-    <span className={cn("num whitespace-nowrap text-[18px] font-bold uppercase leading-none text-fg", className)}>
-      Project <span className="text-brand">2027</span>
+    <span className={cn("num whitespace-nowrap text-[18px] font-bold leading-none text-fg", className)}>
+      {WORDMARK[0]}
+      <span className="text-brand">{WORDMARK[1]}</span>
     </span>
   );
 }
@@ -33,7 +34,7 @@ export function BrandLockup({ className }: { className?: string }) {
     <span className={cn("flex items-start", className)}>
       <LogoMark className="u-size-90" />
       <span className="u-ml-23 u-mt-14 u-h-52 shrink-0 border-l border-line" aria-hidden />
-      <Wordmark className="u-ml-25 u-mt-17 u-text-43" />
+      <Wordmark className="u-ml-25 u-mt-12 u-text-53" />
     </span>
   );
 }

@@ -2,9 +2,10 @@
 
 import { Check, Link2, Share2 } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
+import { APP_NAME } from "@/lib/brand";
 import { cn } from "@/lib/cn";
 
-const TEXT = "PROJECT 2027: treinos, alimentação, hidratação, sono e hábitos organizados num app gratuito. Sua melhor versão começa hoje.";
+const TEXT = `${APP_NAME}: treinos, alimentação, hidratação, sono e hábitos organizados num app gratuito. Sua melhor versão começa hoje.`;
 
 const noSubscribe = () => () => {};
 
@@ -41,7 +42,7 @@ export function ShareButtons({ baseUrl, className }: { baseUrl: string; classNam
 
   async function nativeShare() {
     try {
-      await navigator.share({ title: "PROJECT 2027", text: TEXT, url: sharedUrl(baseUrl, "compartilhar") });
+      await navigator.share({ title: APP_NAME, text: TEXT, url: sharedUrl(baseUrl, "compartilhar") });
     } catch {
       // Cancelado pela pessoa: nada a fazer.
     }

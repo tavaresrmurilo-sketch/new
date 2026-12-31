@@ -1,6 +1,6 @@
 # Recuperação em caso de perda da infraestrutura
 
-O que fazer se a Vercel, a Neon, o GitHub ou uma das chaves do PROJECT 2027 se perderem. Para desfazer uma publicação com problema, o caminho é mais curto: [`reversao.md`](reversao.md).
+O que fazer se a Vercel, a Neon, o GitHub ou uma das chaves do NEXVITA se perderem. Para desfazer uma publicação com problema, o caminho é mais curto: [`reversao.md`](reversao.md).
 
 ## O que precisa estar guardado fora do servidor
 

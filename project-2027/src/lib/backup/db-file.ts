@@ -13,6 +13,7 @@ import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } f
 import { pipeline, Readable, Transform } from "node:stream";
 import { createGzip, gunzipSync } from "node:zlib";
 import type { ClientBase, PoolClient } from "pg";
+import { APP_NAME } from "@/lib/brand";
 import { databaseCopyKey } from "../data-crypto";
 import { DATABASE_COPY_MAGIC } from "./file-kind";
 
@@ -187,7 +188,7 @@ export type OpenedCopy = { header: CopyHeader; rows: Array<{ table: string; json
 
 /** Só o cabeçalho (não cifrado): serve para dizer qual chave abre o arquivo. */
 export function readCopyHeader(file: Buffer): { header: CopyHeader; bodyStart: number } {
-  if (file.length < MAGIC.length + 4 + TAG || !file.subarray(0, MAGIC.length).equals(MAGIC)) throw new Error("Este arquivo não é uma cópia do banco do PROJECT 2027.");
+  if (file.length < MAGIC.length + 4 + TAG || !file.subarray(0, MAGIC.length).equals(MAGIC)) throw new Error(`Este arquivo não é uma cópia do banco do ${APP_NAME}.`);
   const size = file.readUInt32BE(MAGIC.length);
   const bodyStart = MAGIC.length + 4 + size;
   if (size > 5_000_000 || file.length < bodyStart + TAG) throw new Error("Cópia do banco incompleta ou alterada.");

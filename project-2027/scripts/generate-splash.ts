@@ -6,7 +6,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { chromium } from "@playwright/test";
 import sharp from "sharp";
-import { BRAND, markSvg } from "../src/lib/brand";
+import { BRAND, markSvg, WORDMARK } from "../src/lib/brand";
 import { SPLASH_SCREENS, splashFile, type SplashTheme } from "../src/lib/splash";
 import { THEME_COLOR } from "../src/lib/theme";
 
@@ -29,9 +29,9 @@ function html(theme: SplashTheme): string {
     html, body { height: 100%; margin: 0; background: ${THEME_COLOR[theme]}; }
     body { display: flex; flex-direction: column; align-items: center; justify-content: center; }
     svg { width: 27vw; height: 27vw; }
-    p { margin: 4.2vw 0 0; font: 700 7.4vw/1 Marca; color: ${color("color-fg", theme)}; white-space: nowrap; }
+    p { margin: 4.2vw 0 0; font: 700 9.6vw/1 Marca; color: ${color("color-fg", theme)}; white-space: nowrap; }
     b { color: ${color("mark-year", theme)}; }
-  </style><svg viewBox="0 0 64 64">${mark}</svg><p>PROJECT <b>2027</b></p>`;
+  </style><svg viewBox="0 0 64 64">${mark}</svg><p>${WORDMARK[0]}<b>${WORDMARK[1]}</b></p>`;
 }
 
 async function main() {

@@ -10,13 +10,15 @@ import { takeSlot } from "@/lib/auth/rate-limit";
 import { noticeTime, requestDevice } from "@/lib/auth/account-email";
 import { copyFileKind, KEY_FILE_MAX_BYTES } from "@/lib/backup/file-kind";
 import { passphraseProblem } from "@/lib/backup/keys-file";
+import { APP_NAME, FILE_PREFIX, FORMER_FILE_PREFIX } from "@/lib/brand";
 import { logError } from "@/lib/errors";
 
 /** `identidade`: falta confirmar quem é (a tela pede ali mesmo e repete o pedido, sem perder o que foi digitado). */
 export type CopyResult<T = undefined> = { ok: true; data: T } | { ok: false; error: string; reason?: "identidade" };
 
 const VOLTAR = "/admin/copias";
-const NOT_A_KEY_FILE = "Este arquivo não é uma cópia das chaves do PROJECT 2027. O nome começa com project-2027-chaves e termina em .html.";
+const KEY_FILE_NAME = `o nome começa com ${FILE_PREFIX}-chaves (ou ${FORMER_FILE_PREFIX}-chaves, nas cópias antigas) e termina em .html.`;
+const NOT_A_KEY_FILE = `Este arquivo não é uma cópia das chaves do ${APP_NAME}: ${KEY_FILE_NAME}`;
 const CONFIRM: CopyResult<never> = { ok: false, reason: "identidade", error: "Confirme que é você para continuar." };
 
 /** A recusa fica na auditoria com o motivo (nunca com o que foi digitado): é o que a tela mostra depois. */
@@ -62,7 +64,7 @@ export async function checkKeyCopyAction(formData: FormData): Promise<CopyResult
   if (!(await takeSlot(`conferir-chaves:${admin.id}`, 20, 60))) return fail("Foram 20 conferências na última hora. Espere um pouco e tente de novo.");
   const event = "recusou_conferencia_das_chaves";
   if ((await copyFileKind(file)).kind === "banco") {
-    return refuse(admin, event, "arquivo_trocado", "Este é o arquivo do banco. Aqui vai o das chaves: o nome começa com project-2027-chaves e termina em .html.");
+    return refuse(admin, event, "arquivo_trocado", `Este é o arquivo do banco. Aqui vai o das chaves: ${KEY_FILE_NAME}`);
   }
   if (file.size > KEY_FILE_MAX_BYTES) return refuse(admin, event, "arquivo", NOT_A_KEY_FILE);
   const passphrase = String(formData.get("passphrase") ?? "");

@@ -47,3 +47,14 @@ export async function hideFirstSteps(): Promise<ActionResult> {
   revalidateApp();
   return done("Pronto. Os primeiros passos continuam em Ajuda.");
 }
+
+/** Fecha o aviso de que o app mudou de nome, em todos os aparelhos da conta. */
+export async function closeRenameNotice(): Promise<ActionResult> {
+  const { user } = await getActionContext();
+  await db
+    .update(profiles)
+    .set({ uiPrefs: sql`${profiles.uiPrefs} || ${JSON.stringify({ renameSeenAt: new Date().toISOString() })}::jsonb`, updatedAt: new Date() })
+    .where(eq(profiles.userId, user.id));
+  revalidateApp();
+  return done();
+}

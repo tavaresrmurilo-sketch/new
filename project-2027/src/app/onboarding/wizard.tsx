@@ -10,6 +10,7 @@ import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Button } from "@/components/ui/button";
 import { Checkbox, ChipGroup, Field, Input, Segmented, Textarea, Toggle } from "@/components/ui/field";
 import Link from "@/components/ui/link";
+import { APP_NAME } from "@/lib/brand";
 import { cn } from "@/lib/cn";
 import { waterGoalRange } from "@/lib/hydration";
 import { COMMON_DISLIKES, COMMON_LIKES } from "@/lib/nutrition/food-options";
@@ -286,7 +287,7 @@ export function OnboardingWizard({
             <Input id="name" name="name" defaultValue={account.name} required minLength={2} maxLength={60} autoComplete="given-name" enterKeyHint="next" />
           </Field>
           {!account.birthDate && (
-            <BirthDateField hint="Usada para adaptar as recomendações à sua idade." minAge={MIN_AGE} tooYoung={`O PROJECT 2027 é para pessoas a partir de ${MIN_AGE} anos.`} onChange={setBirthDate} />
+            <BirthDateField hint="Usada para adaptar as recomendações à sua idade." minAge={MIN_AGE} tooYoung={`O ${APP_NAME} é para pessoas a partir de ${MIN_AGE} anos.`} onChange={setBirthDate} />
           )}
           <Field label={`Seus objetivos (até ${MAX_GOALS})`} hint={minor ? "Para menores de 18 anos, o foco é saúde, energia e bons hábitos — sem metas de peso." : undefined}>
             <GoalPicker options={goalOptions} defaultValue={defaults?.goals} />
@@ -438,7 +439,7 @@ export function OnboardingWizard({
             </div>
           )}
           <p className="text-xs leading-relaxed text-dim">
-            O PROJECT 2027 organiza sua rotina e acompanha sua evolução. Ele não substitui a orientação de médicos, nutricionistas ou profissionais de educação física. Em caso de dor, sintomas ou
+            O {APP_NAME} organiza sua rotina e acompanha sua evolução. Ele não substitui a orientação de médicos, nutricionistas ou profissionais de educação física. Em caso de dor, sintomas ou
             condição de saúde, procure um profissional.
           </p>
         </Step>

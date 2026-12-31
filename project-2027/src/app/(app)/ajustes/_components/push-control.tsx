@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ActionButton } from "@/components/ui/confirm-button";
 import { Spinner } from "@/components/ui/spinner";
+import { APP_NAME } from "@/lib/brand";
 import { ensureSubscription, PUSH_TIMEOUT, saveOnServer, withTimeout } from "@/lib/push-client";
 import { sendTestNotification } from "../actions";
 
@@ -145,7 +146,7 @@ export function PushControl({ publicKey, deviceCount }: { publicKey: string | nu
   } else if (support === "ios_instalar") {
     body = (
       <Status icon={<Smartphone className="size-4" />} tone="warn" title="Instale o app para receber notificações">
-        No iPhone, as notificações só funcionam com o app na Tela de Início (iOS 16.4 ou mais novo): toque em Compartilhar → “Adicionar à Tela de Início” e abra o PROJECT 2027 por lá.
+        No iPhone, as notificações só funcionam com o app na Tela de Início (iOS 16.4 ou mais novo): toque em Compartilhar → “Adicionar à Tela de Início” e abra o {APP_NAME} por lá.
       </Status>
     );
   } else if (support === "sem_suporte") {
@@ -163,7 +164,7 @@ export function PushControl({ publicKey, deviceCount }: { publicKey: string | nu
   } else if (permission === "denied") {
     body = (
       <Status icon={<BellOff className="size-4" />} tone="warn" title="Notificações bloqueadas neste navegador">
-        Toque no cadeado ao lado do endereço (ou em Configurações do app → Notificações) e permita as notificações do PROJECT 2027. Depois, volte aqui.
+        Toque no cadeado ao lado do endereço (ou em Configurações do app → Notificações) e permita as notificações do {APP_NAME}. Depois, volte aqui.
       </Status>
     );
   } else if (subscribed) {

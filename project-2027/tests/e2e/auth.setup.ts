@@ -43,7 +43,7 @@ setup("cria a conta, conclui a configuração inicial e chega ao painel", async 
   if (!E2E.remote || !E2E.signupCode) await expect(page.locator("#code")).toHaveCount(0);
   else await page.fill("#code", E2E.signupCode);
   await page.fill("#birthDate", birthDateForAge(11));
-  await expect(page.getByText("O PROJECT 2027 é para pessoas a partir de 13 anos.")).toBeVisible();
+  await expect(page.getByText("O NEXVITA é para pessoas a partir de 13 anos.")).toBeVisible();
   await page.fill("#birthDate", birthDateForAge(15));
   await expect(page.locator("#guardianEmail")).toBeVisible();
   await expect(page.locator("#guardianConsent")).toBeVisible();

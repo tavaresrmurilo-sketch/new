@@ -9,6 +9,7 @@ import { Field, Input } from "@/components/ui/field";
 import Link from "@/components/ui/link";
 import { SheetButton } from "@/components/ui/sheet";
 import { CalendarIcon, DumbbellIcon } from "@/components/ui/symbols";
+import { APP_NAME } from "@/lib/brand";
 import { getContext } from "@/lib/context";
 import { cn } from "@/lib/cn";
 import { getPreviousPlanSession, getRecentExerciseSessions, getSessionDetail } from "@/lib/data/training";
@@ -64,7 +65,7 @@ export default async function SessionSummaryPage({ params }: PageProps<"/treino/
   }
   const { summary } = session;
   const shareText = [
-    `Treino concluído no PROJECT 2027: ${session.planName}`,
+    `Treino concluído no ${APP_NAME}: ${session.planName}`,
     `${formatDuration(minutes)} · ${plural(summary.completedSets, "série", "séries")} · ${plural(summary.exercises, "exercício", "exercícios")}${summary.volumeKg > 0 ? ` · ${summary.volumeKg.toLocaleString("pt-BR")} kg de volume` : ""}`,
     records.length > 0 ? `${records.length} ${records.length === 1 ? "recorde pessoal" : "recordes pessoais"}!` : "",
   ]

@@ -10,6 +10,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import Link from "@/components/ui/link";
 import { SectionTitle } from "@/components/ui/page-header";
 import { BookIcon, DumbbellIcon } from "@/components/ui/symbols";
+import { APP_NAME } from "@/lib/brand";
 import { getContext } from "@/lib/context";
 import { getProgressOverview } from "@/lib/data/progress";
 import { getGoals, getJournal, getPersonalRecords } from "@/lib/data/sports";
@@ -96,7 +97,7 @@ export default async function EvolutionOverviewPage() {
                 : journey.daysToReturn === 0
                   ? `Hoje: ${profile.returnLabel}.`
                   : `${profile.returnLabel} · ${formatDateBr(profile.returnDate)}.`
-              : "Desde o início da sua jornada no PROJECT 2027."}
+              : `Desde o início da sua jornada no ${APP_NAME}.`}
           </p>
           {journey.progress !== null && journey.daysToReturn !== null && journey.daysToReturn >= 0 && (
             <div className="mt-auto pt-4">

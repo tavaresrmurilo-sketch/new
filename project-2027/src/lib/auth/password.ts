@@ -45,7 +45,7 @@ const COMMON = new Set(
   123mudar trocar123 teste123 teste1234 teste12345 123teste brasil10 brasil123 brasil2026 brasil2027 flamengo1 flamengo10 flamengo123 corinthians1 corinthians123 palmeiras1 palmeiras123 saopaulo1
   saopaulo123 santos123 gremio123 vasco123 cruzeiro1 cruzeiro123 internacional1 jesus123 jesuscristo1 jesusteamo1 deusefiel1 deusefiel123 deus1234 familia1 familia123 gabriel1 gabriel123 lucas123
   amor1234 teamo123 euteamo1 euteamo123 felicidade1 futebol1 futebol123 estrela1 estrela123 princesa1 princesa123 bemvindo1 bemvindo123 acesso123 usuario1 usuario123 cliente123 celular1 samsung1
-  samsung123 iphone123 google123 facebook1 facebook123 instagram1 instagram123 whatsapp1 project2027 projeto2027 academia1 academia123 treino123 saude123 saude2027 musculacao1`.split(/\s+/),
+  samsung123 iphone123 google123 facebook1 facebook123 instagram1 instagram123 whatsapp1 project2027 projeto2027 nexvita1 nexvita12 nexvita123 nexvita2026 nexvita2027 academia1 academia123 treino123 saude123 saude2027 musculacao1`.split(/\s+/),
 );
 
 export function passwordProblem(password: string): string | null {

@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import type { Metadata } from "next";
 import Link from "@/components/ui/link";
 import { peekEmailToken } from "@/lib/auth/email-tokens";
+import { APP_NAME } from "@/lib/brand";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { firstName } from "@/lib/email/templates";
@@ -19,7 +20,7 @@ export default async function GuardianPage({ searchParams }: PageProps<"/respons
       {pending && teen ? (
         <>
           <p className="mt-3 text-base leading-relaxed text-muted">
-            <strong className="text-fg">{firstName(teen.name)}</strong> criou uma conta no PROJECT 2027 e indicou este e-mail como o do pai, mãe ou responsável legal.
+            <strong className="text-fg">{firstName(teen.name)}</strong> criou uma conta no {APP_NAME} e indicou este e-mail como o do pai, mãe ou responsável legal.
           </p>
           <div className="mt-6 space-y-3 rounded-2xl border border-line bg-surface px-4 py-4 text-sm leading-relaxed text-muted">
             <p className="font-semibold text-fg">O que o app faz</p>

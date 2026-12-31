@@ -1,6 +1,7 @@
 import { BellRing, Brain, CalendarClock, ChevronRight, Clock, Download, EyeOff, Flag, HeartHandshake, Info, LifeBuoy, Link2, LogOut, MonitorSmartphone, Palette, ShieldCheck, Sparkles, Target, Trash2, TriangleAlert, UserRound } from "lucide-react";
 import type { Metadata } from "next";
 import { logoutAction } from "@/app/(auth)/logout-action";
+import { BrandNote } from "@/components/shell/brand-note";
 import { LogoutForm } from "@/components/shell/logout-form";
 import { SectionTop } from "@/components/shell/section-top";
 import { Badge } from "@/components/ui/badge";
@@ -47,6 +48,7 @@ import {
 } from "./_components/settings-forms";
 import { DeleteAccountForm, PasswordForm } from "./_components/security-forms";
 import { googleLoginAvailable } from "@/lib/auth/google-login";
+import { APP_NAME } from "@/lib/brand";
 import { emailAvailable } from "@/lib/email/send";
 import { ADULT_AGE, isMinorOrUnknown } from "@/lib/profile-options";
 import { getGoogleAccount, googleAvailable } from "@/lib/google";
@@ -152,7 +154,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
     sp.google_login === "vinculado"
       ? { tone: "ok" as const, text: "Conta Google vinculada. Agora você pode entrar com o Google." }
       : sp.google_login === "em_uso"
-        ? { tone: "warn" as const, text: "Esta conta Google já está vinculada a outra conta do PROJECT 2027." }
+        ? { tone: "warn" as const, text: `Esta conta Google já está vinculada a outra conta do ${APP_NAME}.` }
         : sp.google_login === "confirmar"
           ? { tone: "warn" as const, text: `Para vincular um Google com outro e-mail, confirme que é você: saia, entre de novo e vincule em até ${RECENT_LOGIN_MINUTES} minutos.` }
           : undefined;
@@ -515,7 +517,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
           <div id="outras-integracoes" className="mt-6 scroll-mt-24 border-t border-line pt-4">
             <h3 className="text-sm font-semibold text-fg">Saúde do celular, relógios e widgets</h3>
             <p className="mt-1 text-sm leading-relaxed text-muted">
-              O PROJECT 2027 é um app web instalável. Algumas integrações só existem para apps baixados da App Store ou do Google Play, por isso ainda não estão
+              O {APP_NAME} é um app web instalável. Algumas integrações só existem para apps baixados da App Store ou do Google Play, por isso ainda não estão
               disponíveis — nada aqui é simulado.
             </p>
             <ul className="mt-3 divide-y divide-line rounded-2xl border border-line text-sm">
@@ -774,7 +776,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
           </details>
         </Section>
 
-        <Section id="sobre" title="Sobre o PROJECT 2027">
+        <Section id="sobre" title={`Sobre o ${APP_NAME}`}>
           <ul className="space-y-3 text-sm leading-relaxed text-muted">
             <li className="flex gap-3">
               <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent" />
@@ -811,6 +813,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
               </span>
             </li>
           </ul>
+          <BrandNote className="mt-4" />
         </Section>
       </SettingsSections>
     </div>

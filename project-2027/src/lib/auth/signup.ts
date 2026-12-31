@@ -17,6 +17,7 @@ import { normalizeSource, SOURCE_COOKIE } from "@/lib/landing/source";
 import { DEFAULT_MEAL_TIMES } from "@/lib/nutrition/slots";
 import { DEFAULT_NOTIFICATION_PREFS, isValidTimezone } from "@/lib/profile-defaults";
 import { ADULT_AGE, ageOn, birthDateProblem } from "@/lib/profile-options";
+import { bornRenamed } from "@/lib/rename-notice";
 import { type BodyInput, starterWaterGoal } from "./signup-rules";
 
 export { nameFromEmail, parseBody, starterWaterGoal, type BodyInput } from "./signup-rules";
@@ -174,6 +175,7 @@ export async function createStarterProfile(userId: string, opts: { birthDate: st
       activities: [],
       hydrationGoalMl: starterWaterGoal(age, opts.body.weightKg),
       ...body,
+      uiPrefs: bornRenamed(now),
       onboardedAt: now,
       updatedAt: now,
     })

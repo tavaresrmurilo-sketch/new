@@ -1,4 +1,6 @@
-# PROJECT 2027
+# NEXVITA
+
+*Anteriormente PROJECT 2027.* A pasta, o endereço publicado e os nomes internos (cookies, banco local, formato das cópias) continuam com o nome antigo de propósito: trocá-los sairia caro para quem já usa. Veja [docs/marca-nexvita.md](docs/marca-nexvita.md).
 
 Plataforma pública de saúde, alimentação, atividade física e hábitos saudáveis. Qualquer pessoa a partir de 13 anos cria a própria conta (de 13 a 17, com a ciência do responsável legal) e recebe uma configuração inicial conforme objetivos, idade, rotina, local de treino e preferências alimentares. Funciona no navegador e no celular como app instalado (PWA), com os dados na nuvem.
 
@@ -77,7 +79,7 @@ As tabelas são criadas automaticamente a cada deploy: o `vercel.json` manda a V
 **iPhone (iOS 16.4 ou mais novo):**
 1. Abra o endereço do app no **Safari** (outros navegadores do iPhone também têm a opção, mas o Safari é o caminho mais garantido).
 2. Toque em **Compartilhar** (quadrado com seta) → **Adicionar à Tela de Início** → **Adicionar**.
-3. Abra o PROJECT 2027 **pelo ícone da Tela de Início** (é ele que pode receber notificações) e entre na sua conta.
+3. Abra o NEXVITA **pelo ícone da Tela de Início** (é ele que pode receber notificações) e entre na sua conta.
 4. **Ajustes → Notificações → Ativar notificações neste aparelho** → **Permitir** → **Enviar teste**.
 
 **Android:** no Chrome, menu **⋮ → Instalar app** (ou **Adicionar à tela inicial**).
@@ -156,7 +158,7 @@ Além disso, o `vercel.json` já agenda na própria Vercel a rotina diária `/ap
 
 O app pode mostrar os eventos do Google na agenda e enviar compromissos do app para o Google (opção em cada compromisso).
 
-1. No [Google Cloud Console](https://console.cloud.google.com), crie um projeto (ex.: "PROJECT 2027").
+1. No [Google Cloud Console](https://console.cloud.google.com), crie um projeto (ex.: "NEXVITA").
 2. **APIs e serviços → Biblioteca:** ative a **Google Calendar API**.
 3. **Google Auth Platform** (tela de consentimento OAuth):
    - **Branding:** nome do app e e-mail de suporte.
@@ -193,7 +195,7 @@ Sem um serviço de e-mail, o app funciona, mas não confirma e-mails, não ofere
 1. Crie a conta em [brevo.com](https://www.brevo.com).
 2. **Senders, Domains & Dedicated IPs → Senders → Add a sender:** use o e-mail que vai aparecer como remetente e confirme o código que chega nele.
 3. **SMTP & API → API Keys → Generate a new API key.**
-4. Na Vercel: `BREVO_API_KEY` = a chave (começa com `xkeysib-`; a chave SMTP `xsmtpsib-` não serve) e `EMAIL_FROM` = `PROJECT 2027 <o-email-verificado>`, sem aspas. Publique de novo **em produção** (um "Redeploy" de uma prévia não leva as variáveis para o endereço principal).
+4. Na Vercel: `BREVO_API_KEY` = a chave (começa com `xkeysib-`; a chave SMTP `xsmtpsib-` não serve) e `EMAIL_FROM` = `NEXVITA <o-email-verificado>`, sem aspas. Publique de novo **em produção** (um "Redeploy" de uma prévia não leva as variáveis para o endereço principal).
 5. **Security → Authorised IPs:** desative o bloqueio de IPs não reconhecidos. Os servidores da Vercel mudam de IP a cada execução; com o bloqueio ativo, a Brevo recusa envios com "unrecognised IP address".
 
 **Conferir e acompanhar:** em **Administração → Sistema → E-mails** há "Testar conexão com a Brevo" (chave, bloqueio de IP, plano e remetente, sem enviar nada), "Enviar e-mail de teste para mim" e os últimos envios com o motivo de cada falha e a entrega na caixa do destinatário (consultada na Brevo a cada 15 minutos, por até 3 dias). Falhas passageiras (rede, erro 5xx, excesso de pedidos) têm uma nova tentativa automática; se o e-mail não sai, o link anterior continua valendo e a tela de cadastro avisa a pessoa. Com 5 falhas ou devoluções em 24 h, abre um incidente para os administradores.
@@ -202,7 +204,7 @@ O app aceita o nome `EMAIL_FORM` (letras trocadas) como se fosse `EMAIL_FROM` e 
 
 **Como a Brevo entrega (conferido com e-mails reais em dezembro de 2026):**
 
-- Remetente de provedor gratuito (Gmail, Yahoo...): a Brevo mostra o nome configurado ("PROJECT 2027"), mas troca o endereço por um do domínio dela (`...@NNNNNNNN.brevosend.com`) e põe o e-mail original como "Responder para". É o que mantém a autenticação (DKIM/DMARC) válida. Para exibir um endereço próprio, é preciso um domínio próprio autenticado na Brevo.
+- Remetente de provedor gratuito (Gmail, Yahoo...): a Brevo mostra o nome configurado ("NEXVITA"), mas troca o endereço por um do domínio dela (`...@NNNNNNNN.brevosend.com`) e põe o e-mail original como "Responder para". É o que mantém a autenticação (DKIM/DMARC) válida. Para exibir um endereço próprio, é preciso um domínio próprio autenticado na Brevo.
 - Links e abertura: no plano gratuito, a Brevo reescreve os links clicáveis para um domínio de rastreio (`*.sendibt3.com`), que redireciona ao app, e acrescenta o pixel de abertura. Pela documentação, o pixel só pode ser removido no plano Enterprise e o rastreio de cliques não muda. Por isso cada e-mail também traz o endereço do link escrito por extenso, como texto, e esse endereço leva direto ao app.
 - Corpo: a Brevo usa um único tipo de corpo por envio, então o app envia só o HTML.
 - Repetição segura: cada envio leva uma chave de idempotência (`idempotencyKey`, válida por 30 minutos). Se a resposta da Brevo se perde e o app tenta de novo, o e-mail não sai em dobro.
@@ -308,7 +310,7 @@ Em **Ajustes → Acesso do profissional**, gere um link (válido por 7, 30 ou 90
 
 Avaliação completa (Capacitor, Apple Saúde, Health Connect, Apple Watch, widgets, notificações nativas, offline e custos de publicação): [docs/avaliacao-apps-nativos.md](docs/avaliacao-apps-nativos.md). Decisão atual: manter a PWA, sem pagamentos.
 
-O PROJECT 2027 é um app web instalável (PWA). Estas integrações **não existem no app** — e nada é simulado:
+O NEXVITA é um app web instalável (PWA). Estas integrações **não existem no app** — e nada é simulado:
 
 | Integração | Situação | Por quê |
 |---|---|---|
@@ -373,7 +375,7 @@ Modelo comentado: [`.env.example`](./.env.example).
 | `CRON_SECRET` | para lembretes | Protege `/api/cron/*`. Enviado como `Authorization: Bearer ...`. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | para Google Agenda e login com Google | Cliente OAuth "Aplicativo da Web". |
 | `BREVO_API_KEY` (ou `RESEND_API_KEY`) | para e-mails | Liga confirmação de e-mail, nova senha e autorização do responsável. |
-| `EMAIL_FROM` | com a chave acima | Remetente verificado no provedor, ex.: `PROJECT 2027 <contato@exemplo.com>`. O nome `EMAIL_FORM` também é aceito. |
+| `EMAIL_FROM` | com a chave acima | Remetente verificado no provedor, ex.: `NEXVITA <contato@exemplo.com>`. O nome `EMAIL_FORM` também é aceito. |
 | `EMAIL_PROVIDER` | não | `brevo` ou `resend` (escolhido pela chave presente se faltar). |
 | `EMAIL_DAILY_LIMIT` | não | Teto de e-mails por dia (padrão 250; a Brevo gratuita permite 300). |
 | `ADMIN_SETUP_TOKEN` | para o painel | Token (24+ caracteres) que prova o controle do servidor: ativa o primeiro administrador em `/admin/ativar` e recupera o acesso de quem perdeu os aparelhos e os códigos. Só funciona junto com o login de uma conta administradora. Guarde em segredo. |
@@ -480,7 +482,7 @@ Tecnologias: Next.js 16 (App Router, Server Actions), React 19, TypeScript, Tail
 |---|---|
 | Erro ao abrir o app logo após o deploy | Confira `DATABASE_URL` e `APP_SECRET` (32+ caracteres) em *Production* e faça Redeploy. `GET /api/health` responde `{"ok":true,"database":"ok"}` quando o banco está acessível. |
 | "Notificações não configuradas no servidor" | Faltam `VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY` (ou o Redeploy depois de criá-las). |
-| "Notificações bloqueadas neste navegador" | Libere em Configurações do Android → Apps → Chrome (ou PROJECT 2027) → Notificações, ou no cadeado ao lado do endereço. |
+| "Notificações bloqueadas neste navegador" | Libere em Configurações do Android → Apps → Chrome (ou NEXVITA) → Notificações, ou no cadeado ao lado do endereço. |
 | Lembretes não chegam | Veja o histórico do cronjob no cron-job.org: `401` = `CRON_SECRET` diferente; `503` = `CRON_SECRET` não definido na Vercel. Confira também se o lembrete está ligado em **Ajustes → Notificações**. |
 | App fora do ar perto do fim do mês, com erro de banco | A cota gratuita da Neon (100 CU-horas) acabou: confira o consumo no Neon Console. Com muitos usuários, migre para um plano pago da Neon (e, se preciso, da Vercel). Não reduza o intervalo do agendador abaixo de 15 minutos. |
 | Muitas contas novas suspeitas | Defina `SIGNUP_MODE=convite` (com `SIGNUP_CODE`) ou `SIGNUP_MODE=fechado` e faça Redeploy; reduza `SIGNUP_HOURLY_LIMIT`. |

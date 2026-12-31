@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
+import { APP_NAME } from "@/lib/brand";
 
 /** Estrutura das páginas institucionais (termos e privacidade). */
 export function LegalPage({ title, updated, intro, children }: { title: string; updated: string; intro: ReactNode; children: ReactNode }) {
   return (
     <main className="mx-auto max-w-3xl px-5 pb-6 pt-8 sm:px-8 lg:pt-12">
-      <p className="eyebrow">PROJECT 2027</p>
+      <p className="eyebrow">Documentos do {APP_NAME}</p>
       <h1 className="title mt-3 text-[34px] leading-[1.08] sm:text-[42px]">{title}</h1>
       <p className="mt-3 text-sm text-dim">Última atualização: {updated}</p>
       <div className="mt-6 text-[15px] leading-relaxed text-muted">{intro}</div>

@@ -1,3 +1,5 @@
+import { APP_NAME } from "@/lib/brand";
+
 /**
  * Regras das indicações (puras, sem banco): formato do código, variações do mesmo e-mail e quando
  * um convite passa a valer. Proporcionais ao que se ganha: só conquistas, nada de dinheiro ou plano.
@@ -73,5 +75,5 @@ export function decideReferral(input: { createdAt: Date; now: Date; onboarded: b
 
 /** Mensagem pronta para compartilhar o convite (WhatsApp, Telegram, copiar). */
 export function inviteMessage(link: string): string {
-  return `Estou usando o PROJECT 2027 para organizar treinos, alimentação, água, sono e hábitos. É grátis! Entra pelo meu convite: ${link}`;
+  return `Estou usando o ${APP_NAME} para organizar treinos, alimentação, água, sono e hábitos. É grátis! Entra pelo meu convite: ${link}`;
 }

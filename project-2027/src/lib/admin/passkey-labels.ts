@@ -1,3 +1,5 @@
+import { APP_NAME } from "@/lib/brand";
+
 /** Regras puras das passkeys (nomes, provedores e textos de erro), sem acesso ao banco. */
 
 /**
@@ -65,7 +67,7 @@ export function ceremonyError(name: string | undefined, purpose: "cadastro" | "v
     case "ConstraintError":
       return "Este aparelho não tem uma forma de verificação compatível. Ative o Face ID, a digital ou o bloqueio de tela, ou use outra forma.";
     case "SecurityError":
-      return "Abra o painel pelo endereço oficial do PROJECT 2027 para usar a passkey.";
+      return `Abra o painel pelo endereço oficial do ${APP_NAME} para usar a passkey.`;
     default:
       return "Não foi possível usar a passkey agora. Tente de novo ou use outra forma de verificação.";
   }

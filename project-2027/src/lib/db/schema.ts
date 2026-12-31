@@ -54,6 +54,8 @@ export type UiPrefs = {
   /** Quando ocultou os primeiros passos da tela Hoje e quando concluiu o passo a passo "Personalizar". */
   firstStepsHiddenAt?: string;
   personalizedAt?: string;
+  /** Quando fechou o aviso de que o app mudou de nome (contas criadas depois da mudança já nascem com ele fechado). */
+  renameSeenAt?: string;
 };
 
 export type NotificationPrefs = {

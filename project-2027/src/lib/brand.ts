@@ -1,9 +1,33 @@
 /**
- * Marca do PROJECT 2027: um coração azul em contorno com um pulso verde dentro, o traço de um
- * eletrocardiograma. O mesmo desenho em dourado é o símbolo dos pontos. Quadro de 64×64.
+ * O nome do app, em um lugar só: telas, e-mails, notificações, documentos, manifesto e ícones leem daqui. Os
+ * arquivos que não passam pela compilação (public/sw.js e public/offline.html) repetem o nome; tests/unit/brand
+ * avisa se um deles ficar diferente.
+ */
+export const APP_NAME = "NEXVITA";
+
+/** O nome na logomarca: a primeira parte na cor do texto, a segunda em verde. */
+export const WORDMARK = ["NEX", "VITA"] as const;
+
+/** O nome usado até a versão 1.2. */
+export const FORMER_NAME = "PROJECT 2027";
+
+/** Enquanto a mudança é recente, o app lembra o nome anterior. Para encerrar essa fase, troque por `false`. */
+export const SHOW_FORMER_NAME: boolean = true;
+
+/** "NEXVITA — anteriormente PROJECT 2027" durante a transição; depois, só o nome. */
+export const APP_NAME_IN_TRANSITION = SHOW_FORMER_NAME ? `${APP_NAME} — anteriormente ${FORMER_NAME}` : APP_NAME;
+
+/** Começo do nome dos arquivos que o app entrega ("nexvita-dados-…"). Os guardados até a 1.2 começam com o anterior. */
+export const FILE_PREFIX = "nexvita";
+export const FORMER_FILE_PREFIX = "project-2027";
+
+/**
+ * A marca: um coração azul em contorno e, dentro dele, um pulso verde de eletrocardiograma que desenha o "N" do nome.
+ * O mesmo desenho em dourado é o símbolo dos pontos. Quadro de 64×64.
  *
- * Fonte única para o ícone do app (scripts/generate-icons.ts), o logotipo, o eletrocardiograma do alto
- * das telas, a página offline e o PDF. As cores das telas (e as do tema escuro) ficam em globals.css.
+ * Fonte única para o ícone do app (scripts/generate-icons.ts), a abertura do iPhone (scripts/generate-splash.ts), o
+ * logotipo, o eletrocardiograma do alto das telas, a página offline e o PDF. As cores das telas (e as do tema escuro)
+ * ficam em globals.css.
  */
 
 export const BRAND = {
@@ -11,7 +35,7 @@ export const BRAND = {
   blue: "#0202fd",
   /** O pulso dentro do coração. */
   pulse: "#04b003",
-  /** O traço de baixo do eletrocardiograma e o "2027". */
+  /** O traço de baixo do eletrocardiograma e a segunda parte do nome. */
   green: "#049903",
   /** Os textos. */
   navy: "#020245",
@@ -22,10 +46,10 @@ export const BRAND = {
   white: "#ffffff",
 } as const;
 
-/** O contorno do coração e, dentro dele, o pulso de um lado ao outro. */
+/** O contorno do coração e, dentro dele, o pulso de um lado ao outro: desce, sobe, cruza e sobe, como um "N". */
 export const MARK_HEART =
   "M32 9.68C29.38 6.71 25.28 5.15 21.03 5.15C11.13 5.15 3.59 13.07 3.59 22.98C3.59 36.56 16.01 46.75 32 58C47.99 46.75 60.41 36.56 60.41 22.98C60.41 13.07 52.87 5.15 42.97 5.15C38.72 5.15 34.62 6.71 32 9.68Z";
-export const MARK_PULSE = "M4.83 31.04H18.34L24.85 18.73L31.58 42.44L39.08 25.03L41.62 31.04H59.31";
+export const MARK_PULSE = "M4.83 31.04H17.4L23.2 41.8V17.4L40.8 41.8V17.4L46.6 31.04H59.31";
 
 /** Espessura do contorno; o pulso é um pouco mais fino. Em tamanhos pequenos a marca pede traço mais grosso. */
 export const MARK_STROKE = 3.2;

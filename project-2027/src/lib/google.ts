@@ -1,5 +1,6 @@
 import "server-only";
 import { and, eq, isNotNull } from "drizzle-orm";
+import { APP_NAME } from "@/lib/brand";
 import { decrypt, encrypt } from "@/lib/crypto";
 import { addDays, minutesToTime, timeToMinutes, zonedNow, zonedToUtc } from "@/lib/dates";
 import { db } from "@/lib/db";
@@ -309,7 +310,7 @@ export async function listGoogleEvents(userId: string, start: string, end: strin
 function googleBody(event: CalendarEvent, tz: string) {
   const base = {
     summary: event.title,
-    description: [event.notes, "Criado pelo PROJECT 2027"].filter(Boolean).join("\n\n"),
+    description: [event.notes, `Criado pelo ${APP_NAME}`].filter(Boolean).join("\n\n"),
     location: event.location ?? undefined,
     recurrence: toRRule(event),
     reminders:

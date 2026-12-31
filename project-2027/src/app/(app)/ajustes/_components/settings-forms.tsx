@@ -4,6 +4,7 @@ import { FoodPicker } from "@/components/features/food-picker";
 import { GoalPicker } from "@/components/features/goal-picker";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Checkbox, ChipGroup, Field, Input, Segmented, Select, Textarea, Toggle } from "@/components/ui/field";
+import { APP_NAME } from "@/lib/brand";
 import type { MealTimes, NotificationPrefs } from "@/lib/db/schema";
 import { DEFAULT_SUMMARY_ITEMS, SUMMARY_ITEMS } from "@/lib/notification-categories";
 import { COMMON_DISLIKES, COMMON_LIKES } from "@/lib/nutrition/food-options";
@@ -450,7 +451,7 @@ export function NotificationPrefsForm({ prefs, wakeTime }: { prefs: Notification
       <NotificationGroup id="notif-avisos" title="Suporte, convites e comunicados" description="Sempre ficam guardados na central de notificações; aqui você escolhe se também chegam ao celular.">
         <Toggle name="support" defaultChecked={prefs.support !== false} label="Respostas do suporte" description="Quando a equipe responde uma solicitação sua na central de ajuda." />
         <Toggle name="invites" defaultChecked={prefs.invites !== false} label="Convite validado" description="Quando alguém que você convidou passa a usar o app (sem mostrar quem é)." />
-        <Toggle name="announcements" defaultChecked={prefs.announcements !== false} label="Comunicados da equipe" description="Novidades e avisos importantes do PROJECT 2027, no máximo um por dia." />
+        <Toggle name="announcements" defaultChecked={prefs.announcements !== false} label="Comunicados da equipe" description={`Novidades e avisos importantes do ${APP_NAME}, no máximo um por dia.`} />
       </NotificationGroup>
 
       <p className="text-xs leading-relaxed text-dim">No Android e no computador, cada lembrete tem o botão “Adiar 30 min”. O iPhone ainda não mostra botões em notificações de apps da web.</p>

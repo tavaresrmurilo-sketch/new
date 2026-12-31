@@ -1,6 +1,6 @@
 # Procedimento de reversão de atualizações
 
-Como desfazer uma publicação do PROJECT 2027 com segurança, sem perder dados. Vale para a versão 1.0 em diante. Se a infraestrutura se perdeu (banco, hospedagem ou chaves), o guia é outro: [`recuperacao-de-desastre.md`](recuperacao-de-desastre.md).
+Como desfazer uma publicação do NEXVITA com segurança, sem perder dados. Vale para a versão 1.0 em diante. Se a infraestrutura se perdeu (banco, hospedagem ou chaves), o guia é outro: [`recuperacao-de-desastre.md`](recuperacao-de-desastre.md).
 
 ## Por que a reversão é segura
 

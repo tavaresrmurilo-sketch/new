@@ -14,7 +14,7 @@ describe("TOTP (RFC 6238)", () => {
     expect(totpAt(secret, totpStep(59_000))).toBe("287082");
   });
   it("base32 vai e volta", () => {
-    expect(base32Decode(base32Encode(Buffer.from("PROJECT 2027"))).toString()).toBe("PROJECT 2027");
+    expect(base32Decode(base32Encode(Buffer.from("NEXVITA"))).toString()).toBe("NEXVITA");
   });
   it("aceita ±30 s, recusa código fora da janela e reuso do mesmo intervalo", () => {
     const now = 1_700_000_000_000;
@@ -32,7 +32,7 @@ describe("TOTP (RFC 6238)", () => {
     const code = newRecoveryCode();
     expect(code).toMatch(/^[A-HJ-NP-Z2-9]{5}-[A-HJ-NP-Z2-9]{5}$/);
     expect(normalizeRecoveryCode(code.toLowerCase())).toBe(code.replace("-", ""));
-    expect(otpauthUri("ABCD", "adm@example.com")).toBe("otpauth://totp/PROJECT%202027:adm%40example.com?secret=ABCD&issuer=PROJECT+2027&algorithm=SHA1&digits=6&period=30");
+    expect(otpauthUri("ABCD", "adm@example.com")).toBe("otpauth://totp/NEXVITA:adm%40example.com?secret=ABCD&issuer=NEXVITA&algorithm=SHA1&digits=6&period=30");
   });
 });
 

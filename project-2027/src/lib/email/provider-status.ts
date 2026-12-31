@@ -1,5 +1,6 @@
 import "server-only";
 import { and, asc, eq, gte, isNotNull, isNull, lt, lte, or } from "drizzle-orm";
+import { APP_NAME } from "@/lib/brand";
 import { db } from "@/lib/db";
 import { emailLog } from "@/lib/db/schema";
 import { deliveryFromEvents, isFreeMailbox, type ProviderEvent } from "@/lib/email/delivery-state";
@@ -86,7 +87,7 @@ export async function checkEmailProvider(): Promise<ProviderCheck> {
 export function providerCheckProblems(check: ProviderCheck): string[] {
   if (!check.configured) {
     if (!check.hasKey) return ["Nenhuma chave de provedor configurada (BREVO_API_KEY)."];
-    return [check.fromVariable ? "O remetente (EMAIL_FROM) está em formato inválido." : "Falta o remetente: crie a variável EMAIL_FROM (ex.: PROJECT 2027 <seu-email@dominio>)."];
+    return [check.fromVariable ? "O remetente (EMAIL_FROM) está em formato inválido." : `Falta o remetente: crie a variável EMAIL_FROM (ex.: ${APP_NAME} <seu-email@dominio>).`];
   }
   const out: string[] = [];
   if (check.keyKind === "smtp") out.push("BREVO_API_KEY contém a chave SMTP (começa com xsmtpsib-). Use a chave de API (começa com xkeysib-), criada em SMTP e API → Chaves de API.");

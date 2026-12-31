@@ -2,6 +2,7 @@ import "server-only";
 import { isMinorAccount } from "@/lib/family/service";
 import { randomBytes } from "node:crypto";
 import { and, count, desc, eq, gte, isNull, sql } from "drizzle-orm";
+import { APP_NAME } from "@/lib/brand";
 import { db } from "@/lib/db";
 import { referrals, users } from "@/lib/db/schema";
 import { notify, pushAllowed } from "@/lib/notifications";
@@ -145,7 +146,7 @@ async function notifyReferralValidated(referrerId: string, referralId: string, n
     {
       category: "convites",
       title: "Convite validado",
-      body: "Uma pessoa que você convidou já está usando o PROJECT 2027. Obrigado por indicar!",
+      body: `Uma pessoa que você convidou já está usando o ${APP_NAME}. Obrigado por indicar!`,
       url: "/convites",
       tag: "convite",
       dedupeKey: `convite:${referralId}`,

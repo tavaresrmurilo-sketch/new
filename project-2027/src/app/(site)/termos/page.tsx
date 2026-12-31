@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "@/components/ui/link";
+import { APP_NAME } from "@/lib/brand";
 import { LegalPage, LegalSection } from "../_components/legal";
 
 export const metadata: Metadata = {
   title: "Termos de Uso",
-  description: "Regras de uso do PROJECT 2027, plataforma de saúde, alimentação, atividade física e hábitos saudáveis.",
+  description: `Regras de uso do ${APP_NAME}, plataforma de saúde, alimentação, atividade física e hábitos saudáveis.`,
 };
 
 export default function TermsPage() {
@@ -14,7 +15,7 @@ export default function TermsPage() {
       updated="25 de dezembro de 2026"
       intro={
         <p>
-          Ao criar uma conta no PROJECT 2027, você concorda com estes termos. Eles existem para que a plataforma seja segura, útil e justa para todas as pessoas que a
+          Ao criar uma conta no {APP_NAME}, você concorda com estes termos. Eles existem para que a plataforma seja segura, útil e justa para todas as pessoas que a
           usam. Leia também a{" "}
           <Link href="/privacidade" className="font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
             Política de Privacidade
@@ -23,7 +24,7 @@ export default function TermsPage() {
         </p>
       }
     >
-      <LegalSection title="1. O que é o PROJECT 2027">
+      <LegalSection title={`1. O que é o ${APP_NAME}`}>
         <p>
           Uma plataforma gratuita para organizar alimentação, atividade física, hidratação, sono e hábitos: planejamento de refeições, receitas, lista de compras,
           planos e registro de treinos, lembretes, painel diário, acompanhamento da evolução e um assistente para tirar dúvidas e organizar a rotina.
@@ -106,7 +107,7 @@ export default function TermsPage() {
 
       <LegalSection title="8. Planos, cupons e cobrança">
         <ul className="list-disc space-y-2 pl-5">
-          <li>Hoje o PROJECT 2027 não faz nenhuma cobrança e não pede dados de pagamento.</li>
+          <li>Hoje o {APP_NAME} não faz nenhuma cobrança e não pede dados de pagamento.</li>
           <li>
             A equipe pode oferecer benefícios sem custo, como um teste do plano Premium ou cupons com dias de Premium. Quando o prazo termina, a conta volta sozinha para o plano Free, sem perder nenhum
             registro.
@@ -127,7 +128,7 @@ export default function TermsPage() {
 
       <LegalSection title="11. Responsabilidade">
         <p>
-          O PROJECT 2027 é oferecido gratuitamente, “no estado em que se encontra”. Na medida permitida pela lei, não respondemos por decisões de saúde, alimentação
+          O {APP_NAME} é oferecido gratuitamente, “no estado em que se encontra”. Na medida permitida pela lei, não respondemos por decisões de saúde, alimentação
           ou treino tomadas apenas com base no app, nem por danos causados por uso em desacordo com estes termos. Nada aqui limita direitos garantidos pelo Código de
           Defesa do Consumidor.
         </p>

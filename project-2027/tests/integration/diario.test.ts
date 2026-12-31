@@ -86,7 +86,7 @@ describe("código de barras", () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
     const [url, init] = fetcher.mock.calls[0]!;
     expect(url).toBe(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_pt,generic_name,brands,quantity,serving_quantity,nutriments,image_front_small_url`);
-    expect((init?.headers as Record<string, string>)["User-Agent"]).toMatch(/^PROJECT2027\//);
+    expect((init?.headers as Record<string, string>)["User-Agent"]).toMatch(/^NEXVITA\//);
 
     expect(await lookupProduct("4006381333932", fetcher as unknown as typeof fetch)).toEqual({ status: "invalid" });
     const missing = vi.fn(async () => new Response(JSON.stringify({ status: 0 }), { status: 200 }));

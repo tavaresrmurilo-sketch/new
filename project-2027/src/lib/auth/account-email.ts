@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { anonymize, takeSlot } from "@/lib/auth/rate-limit";
 import { discardEmailToken, issueEmailToken, retireOtherTokens, type TokenPurpose } from "@/lib/auth/email-tokens";
+import { APP_NAME } from "@/lib/brand";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { sendEmail, type EmailKind, type SendResult } from "@/lib/email/send";
@@ -90,7 +91,7 @@ export async function sendPasswordChangedNotice(user: { email: string; name: str
 export async function sendGoogleLinkedNotice(user: { email: string }, googleEmail: string, device: string): Promise<SendResult> {
   const mail = accessNoticeEmail({
     subject: "Uma conta Google foi vinculada à sua conta",
-    did: `A conta Google ${maskEmail(googleEmail)} passou a entrar na sua conta do PROJECT 2027`,
+    did: `A conta Google ${maskEmail(googleEmail)} passou a entrar na sua conta do ${APP_NAME}`,
     when: noticeTime(),
     device,
     button: { label: "Não fui eu: criar nova senha", url: publicUrl("/recuperar-senha") },

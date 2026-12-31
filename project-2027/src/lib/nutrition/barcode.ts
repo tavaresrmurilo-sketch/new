@@ -12,7 +12,7 @@ export type LookupResult = { status: "found"; product: Product } | { status: "no
 const FOUND_TTL_MS = 30 * 86_400_000;
 const MISSING_TTL_MS = 86_400_000;
 /** O Open Food Facts pede que apps se identifiquem; nenhum dado da pessoa vai junto, só o código. */
-const USER_AGENT = "PROJECT2027/1.0 (+https://project-2027-app.vercel.app)";
+const USER_AGENT = "NEXVITA/1.3 (+https://project-2027-app.vercel.app)";
 
 function fromRow(row: typeof foodProducts.$inferSelect): Product {
   return {

@@ -8,7 +8,7 @@ test.describe("App instalável (PWA)", () => {
     const manifest = await res.json();
     expect(manifest.display).toBe("standalone");
     expect(manifest.start_url).toBe("/hoje");
-    expect(manifest.name).toBe("PROJECT 2027");
+    expect(manifest.name).toBe("NEXVITA");
     expect(manifest.description).toMatch(/saúde|alimentação|treinos|hábitos/i);
     expect(manifest.categories).toEqual(expect.arrayContaining(["health", "fitness"]));
     expect(manifest.shortcuts.map((s: { url: string }) => s.url)).toEqual(["/treino", "/nutricao/agua", "/nutricao", "/assistente"]);
@@ -104,7 +104,7 @@ test.describe("App instalável (PWA)", () => {
   test("exportação dos dados em JSON", async ({ page }) => {
     const res = await page.request.get("/api/export");
     expect(res.status()).toBe(200);
-    expect(res.headers()["content-disposition"]).toMatch(/attachment; filename="project-2027-dados-/);
+    expect(res.headers()["content-disposition"]).toMatch(/attachment; filename="nexvita-dados-/);
     const data = await res.json();
     expect(JSON.stringify(data)).toContain(E2E.person.name);
     expect(JSON.stringify(data)).not.toMatch(/passwordHash|tokenHash|refreshToken/);

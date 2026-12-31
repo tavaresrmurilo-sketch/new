@@ -103,8 +103,8 @@ describe("sugestões e destaques", () => {
 
   it("compartilhar: só treinos, recordes e dias ativos (nada de sono, dor ou água)", () => {
     const t = reportShareText({ kind: "semana", label: "14/12 a 20/12", sessionsDone: 4, records: 2, activeDays: 6 });
-    expect(t).toBe("Minha semana (14/12 a 20/12) no PROJECT 2027: 4 treinos concluídos, 2 recordes pessoais, 6 dias ativos. Sua melhor versão começa hoje.");
-    expect(reportShareText({ kind: "mes", label: "Dezembro de 2026", sessionsDone: 1, records: 0, activeDays: 0 })).toMatch(/^Meu mês \(dezembro de 2026\) no PROJECT 2027: 1 treino concluído\./);
+    expect(t).toBe("Minha semana (14/12 a 20/12) no NEXVITA: 4 treinos concluídos, 2 recordes pessoais, 6 dias ativos. Sua melhor versão começa hoje.");
+    expect(reportShareText({ kind: "mes", label: "Dezembro de 2026", sessionsDone: 1, records: 0, activeDays: 0 })).toMatch(/^Meu mês \(dezembro de 2026\) no NEXVITA: 1 treino concluído\./);
   });
 
   it("texto do PDF só com caracteres das fontes padrão", () => {

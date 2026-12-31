@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import type { Metadata } from "next";
 import Link from "@/components/ui/link";
 import { getSession } from "@/lib/auth/session";
+import { APP_NAME } from "@/lib/brand";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { peekFamilyInvite } from "@/lib/family/service";
@@ -34,7 +35,7 @@ export default async function FamilyInvitePage({ searchParams }: { searchParams:
     <div>
       <h1 className="title text-[33px] leading-[1.08]">Painel da família</h1>
       <p className="mt-3 text-base leading-relaxed text-muted">
-        Acompanhe a conta de <strong className="text-fg">{invite.teenFirstName}</strong> no PROJECT 2027.
+        Acompanhe a conta de <strong className="text-fg">{invite.teenFirstName}</strong> no {APP_NAME}.
       </p>
       <div className="mt-5 space-y-2 rounded-2xl border border-line bg-surface px-4 py-4 text-sm leading-relaxed text-muted">
         <p className="font-semibold text-fg">No painel você pode</p>

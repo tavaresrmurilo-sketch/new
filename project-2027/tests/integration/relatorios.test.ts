@@ -93,7 +93,7 @@ describe("relatórios semanais e mensais", () => {
     const res = await reportPdf(new NextRequest("https://app.test/api/relatorios/pdf?periodo=semana"));
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("application/pdf");
-    expect(res.headers.get("content-disposition")).toMatch(/attachment; filename="project-2027-relatorio-\d{4}-\d{2}-\d{2}\.pdf"/);
+    expect(res.headers.get("content-disposition")).toMatch(/attachment; filename="nexvita-relatorio-\d{4}-\d{2}-\d{2}\.pdf"/);
     expect(res.headers.get("cache-control")).toContain("no-store");
     const bytes = new Uint8Array(await res.arrayBuffer());
     expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe("%PDF-");

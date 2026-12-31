@@ -1,7 +1,24 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { BRAND, ECG_BLUE, ECG_BOX, ECG_GREEN, ECG_STROKE, iconSvg, MARK_HEART, MARK_PULSE, MARK_STROKE, markSvg, pulseStroke } from "@/lib/brand";
+import {
+  APP_NAME,
+  APP_NAME_IN_TRANSITION,
+  BRAND,
+  ECG_BLUE,
+  ECG_BOX,
+  ECG_GREEN,
+  ECG_STROKE,
+  FORMER_NAME,
+  iconSvg,
+  MARK_HEART,
+  MARK_PULSE,
+  MARK_STROKE,
+  markSvg,
+  pulseStroke,
+  WORDMARK,
+} from "@/lib/brand";
 import { RELEASE } from "@/lib/env";
+import { bornRenamed, wantsRenameNotice } from "@/lib/rename-notice";
 import { THEME_COLOR } from "@/lib/theme";
 import pkg from "../../package.json";
 
@@ -56,6 +73,37 @@ describe("marca e ícones", () => {
     }
     // O traço verde corre logo abaixo do azul.
     expect(points(ECG_GREEN)[0]![1]).toBeGreaterThan(points(ECG_BLUE)[0]![1]);
+  });
+});
+
+describe("o nome do app", () => {
+  it("as duas partes da logomarca formam o nome, e a transição lembra o anterior", () => {
+    expect(WORDMARK.join("")).toBe(APP_NAME);
+    expect(APP_NAME_IN_TRANSITION).toBe("NEXVITA — anteriormente PROJECT 2027");
+  });
+
+  it("nenhum outro arquivo do app escreve o nome anterior: ele sai de brand.ts", () => {
+    const sources = readdirSync("src", { recursive: true, encoding: "utf8" }).filter((file) => /\.(tsx?|css)$/.test(file) && file !== "lib/brand.ts");
+    expect(sources.length).toBeGreaterThan(300);
+    expect(sources.filter((file) => /P(ROJECT|roject) ?2027/.test(readFileSync(`src/${file}`, "utf8")))).toEqual([]);
+  });
+
+  it("os arquivos que não passam pela compilação repetem o nome certo", () => {
+    const worker = readFileSync("public/sw.js", "utf8");
+    expect(worker).toContain(`data.title || "${APP_NAME}"`);
+    expect(worker).not.toContain(FORMER_NAME);
+    const offline = readFileSync("public/offline.html", "utf8");
+    expect(offline).toContain(`<title>Sem conexão · ${APP_NAME}</title>`);
+    expect(offline).toContain(`${WORDMARK[0]}<span>${WORDMARK[1]}</span>`);
+    expect(offline).toContain(`<small>${APP_NAME_IN_TRANSITION}</small>`);
+  });
+
+  it("o aviso da mudança é só para quem já usava o app, até a pessoa fechar", () => {
+    const now = new Date("2027-01-20T12:00:00Z");
+    expect(wantsRenameNotice({ onboardedAt: now, uiPrefs: {} })).toBe(true);
+    expect(wantsRenameNotice({ onboardedAt: now, uiPrefs: { renameSeenAt: now.toISOString() } })).toBe(false);
+    expect(wantsRenameNotice({ onboardedAt: null, uiPrefs: {} })).toBe(false);
+    expect(wantsRenameNotice({ onboardedAt: now, uiPrefs: bornRenamed(now) })).toBe(false);
   });
 });
 

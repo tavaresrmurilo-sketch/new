@@ -3,6 +3,7 @@
 import { Download } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { APP_NAME } from "@/lib/brand";
 
 type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
 
@@ -34,7 +35,7 @@ export function InstallButton() {
   if (installed) {
     return (
       <p role="status" className="text-sm font-semibold text-ok">
-        App instalado. Abra o PROJECT 2027 pela tela inicial.
+        App instalado. Abra o {APP_NAME} pela tela inicial.
       </p>
     );
   }

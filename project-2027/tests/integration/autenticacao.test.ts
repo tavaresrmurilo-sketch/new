@@ -28,7 +28,7 @@ import { request, settled } from "./request";
 const ENV = {
   EMAIL_PROVIDER: "brevo",
   BREVO_API_KEY: "chave-falsa-de-teste",
-  EMAIL_FROM: "PROJECT 2027 <no-reply@example.com>",
+  EMAIL_FROM: "NEXVITA <no-reply@example.com>",
   APP_URL: "http://localhost:3000",
   GOOGLE_CLIENT_ID: "cliente-teste.apps.googleusercontent.com",
   GOOGLE_CLIENT_SECRET: "segredo-teste",

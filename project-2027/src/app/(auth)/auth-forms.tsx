@@ -8,6 +8,7 @@ import { GuardianEmailField } from "@/components/features/email-doubt";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Checkbox, Field, Input } from "@/components/ui/field";
 import Link from "@/components/ui/link";
+import { APP_NAME } from "@/lib/brand";
 import { ADULT_AGE, ageOn, MIN_AGE } from "@/lib/profile-options";
 import {
   confirmEmailAction,
@@ -219,7 +220,7 @@ function AgeAndConsents({ emailMode }: { emailMode: boolean }) {
   const minor = age !== null && age >= MIN_AGE && age < ADULT_AGE;
   return (
     <>
-      <BirthDateField hint="Usada para adaptar as recomendações à sua idade." minAge={MIN_AGE} tooYoung={`O PROJECT 2027 é para pessoas a partir de ${MIN_AGE} anos.`} onChange={setBirthDate} />
+      <BirthDateField hint="Usada para adaptar as recomendações à sua idade." minAge={MIN_AGE} tooYoung={`O ${APP_NAME} é para pessoas a partir de ${MIN_AGE} anos.`} onChange={setBirthDate} />
       {minor && emailMode && (
         <GuardianEmailField label="E-mail do seu pai, mãe ou responsável" hint="Enviamos um link para a pessoa responsável confirmar a autorização." />
       )}

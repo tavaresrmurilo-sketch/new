@@ -3,6 +3,7 @@
 import { Check, Copy, Link2, Send, Share2 } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import { buttonClasses } from "@/components/ui/button";
+import { APP_NAME } from "@/lib/brand";
 import { inviteMessage } from "@/lib/referral-rules";
 
 const noSubscribe = () => () => {};
@@ -46,7 +47,7 @@ export function InviteShare({ link, code }: { link: string; code: string }) {
           {copied === "codigo" ? "Código copiado" : "Copiar código"}
         </button>
         <a
-          href={`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent("Estou usando o PROJECT 2027 para organizar treinos, alimentação e hábitos. É grátis!")}`}
+          href={`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(`Estou usando o ${APP_NAME} para organizar treinos, alimentação e hábitos. É grátis!`)}`}
           target="_blank"
           rel="noopener noreferrer"
           className={button}
@@ -57,7 +58,7 @@ export function InviteShare({ link, code }: { link: string; code: string }) {
         {canShare ? (
           <button
             type="button"
-            onClick={() => navigator.share({ title: "PROJECT 2027", text: message, url: link }).catch(() => {})}
+            onClick={() => navigator.share({ title: APP_NAME, text: message, url: link }).catch(() => {})}
             className={button}
           >
             <Share2 className="size-4 text-go" aria-hidden />
@@ -65,7 +66,7 @@ export function InviteShare({ link, code }: { link: string; code: string }) {
           </button>
         ) : (
           <a
-            href={`mailto:?subject=${encodeURIComponent("Convite para o PROJECT 2027")}&body=${encodeURIComponent(message)}`}
+            href={`mailto:?subject=${encodeURIComponent(`Convite para o ${APP_NAME}`)}&body=${encodeURIComponent(message)}`}
             className={button}
           >
             E-mail

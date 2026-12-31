@@ -1,3 +1,4 @@
+import { APP_NAME, APP_NAME_IN_TRANSITION, WORDMARK } from "@/lib/brand";
 import { appUrl } from "@/lib/env";
 
 /**
@@ -86,7 +87,7 @@ function render(subject: string, preheader: string, heading: string, blocks: Blo
 <tr><td style="background:${COLORS.card};border-radius:16px 16px 0 0;padding:16px 16px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
 <td width="40" style="padding-right:10px;vertical-align:middle"><img src="${escapeHtml(`${base}/icons/icon-192.png`)}" width="40" height="40" alt="" style="display:block;width:40px;height:40px;border:0"></td>
-<td style="padding-left:12px;border-left:1px solid ${COLORS.line};vertical-align:middle;white-space:nowrap;font-family:${FONT};font-size:18px;font-weight:700;color:${COLORS.heading}">PROJECT <span style="color:${COLORS.year}">2027</span></td>
+<td style="padding-left:12px;border-left:1px solid ${COLORS.line};vertical-align:middle;white-space:nowrap;font-family:${FONT};font-size:18px;font-weight:700;color:${COLORS.heading}">${WORDMARK[0]}<span style="color:${COLORS.year}">${WORDMARK[1]}</span></td>
 <td class="ecg" align="right" style="padding-left:10px;vertical-align:middle"><img src="${escapeHtml(`${base}/icons/ecg.png`)}" width="106" height="14" alt="" style="display:block;width:106px;height:14px;border:0"></td>
 </tr></table>
 </td></tr>
@@ -94,7 +95,7 @@ function render(subject: string, preheader: string, heading: string, blocks: Blo
 <h1 style="margin:0 0 18px;font-size:26px;line-height:1.2;font-weight:700;color:${COLORS.heading}">${escapeHtml(heading)}</h1>
 ${blocks.map(blockHtml).join("\n")}
 </td></tr>
-<tr><td style="background:${COLORS.footer};border-top:1px solid ${COLORS.line};border-radius:0 0 16px 16px;padding:16px 20px;font-size:14px;line-height:1.55;color:${COLORS.muted}">${escapeHtml(footer)}<br>${link("/", "Abrir o PROJECT 2027")} · ${link("/privacidade", "Privacidade")} · ${link("/termos", "Termos de uso")}</td></tr>
+<tr><td style="background:${COLORS.footer};border-top:1px solid ${COLORS.line};border-radius:0 0 16px 16px;padding:16px 20px;font-size:14px;line-height:1.55;color:${COLORS.muted}">${escapeHtml(footer)}<br>${link("/", `Abrir o ${APP_NAME}`)} · ${link("/privacidade", "Privacidade")} · ${link("/termos", "Termos de uso")}</td></tr>
 </table>
 </td></tr></table>
 </body></html>`;
@@ -105,23 +106,23 @@ ${blocks.map(blockHtml).join("\n")}
     "",
     "—",
     footer,
-    `Abrir o PROJECT 2027: ${base}`,
+    `Abrir o ${APP_NAME}: ${base}`,
   ].join("\n");
   return { subject, html, text };
 }
 
-const FOOTER = "PROJECT 2027 — saúde, alimentação, treinos e hábitos. Este é um e-mail automático; não é preciso responder.";
+const FOOTER = `${APP_NAME_IN_TRANSITION}. Saúde, alimentação, treinos e hábitos. Este é um e-mail automático; não é preciso responder.`;
 
 /** Código de acesso (entrar ou criar conta). O código vai no assunto para aparecer na notificação. */
 export function loginCodeEmail(code: string): RenderedEmail {
   return render(
-    `${code} é o seu código do PROJECT 2027`,
+    `${code} é o seu código do ${APP_NAME}`,
     "Use este código para entrar ou criar sua conta. Ele vale por 10 minutos.",
     "Seu código de acesso",
     [
-      { kind: "p", text: "Digite este código na tela do PROJECT 2027 para continuar:" },
+      { kind: "p", text: `Digite este código na tela do ${APP_NAME} para continuar:` },
       { kind: "code", code },
-      { kind: "small", text: "Ele vale por 10 minutos e só pode ser usado uma vez. Nunca peça nem passe este código para outra pessoa: a equipe do PROJECT 2027 nunca vai pedir." },
+      { kind: "small", text: `Ele vale por 10 minutos e só pode ser usado uma vez. Nunca peça nem passe este código para outra pessoa: a equipe do ${APP_NAME} nunca vai pedir.` },
       { kind: "note", text: "Se não foi você que pediu, ignore este e-mail. Ninguém entra na sua conta sem o código." },
     ],
     FOOTER,
@@ -130,13 +131,13 @@ export function loginCodeEmail(code: string): RenderedEmail {
 
 export function verificationEmail(name: string, url: string): RenderedEmail {
   return render(
-    "Confirme seu e-mail no PROJECT 2027",
+    `Confirme seu e-mail no ${APP_NAME}`,
     "Confirme seu endereço para ativar a conta. O link vale por 24 horas.",
     `Oi, ${firstName(name)}! Falta só confirmar seu e-mail`,
     [
       { kind: "p", text: "Para ativar sua conta e proteger seus dados, confirme que este endereço é seu." },
       { kind: "button", label: "Confirmar e-mail", url },
-      { kind: "note", text: "O link vale por 24 horas. Se você não criou uma conta no PROJECT 2027, ignore este e-mail: nada será feito." },
+      { kind: "note", text: `O link vale por 24 horas. Se você não criou uma conta no ${APP_NAME}, ignore este e-mail: nada será feito.` },
     ],
     FOOTER,
   );
@@ -144,7 +145,7 @@ export function verificationEmail(name: string, url: string): RenderedEmail {
 
 export function passwordResetEmail(name: string, url: string): RenderedEmail {
   return render(
-    "Crie uma nova senha para o PROJECT 2027",
+    `Crie uma nova senha para o ${APP_NAME}`,
     "Use o link em até 1 hora para criar uma nova senha.",
     `${firstName(name)}, vamos criar uma nova senha`,
     [
@@ -162,7 +163,7 @@ export function passwordChangedEmail(name: string, when: string, resetUrl: strin
     `A senha da sua conta foi alterada em ${when}.`,
     `${firstName(name)}, sua senha foi alterada`,
     [
-      { kind: "p", text: `A senha da sua conta no PROJECT 2027 foi alterada em ${when}. Por segurança, os outros aparelhos foram desconectados.` },
+      { kind: "p", text: `A senha da sua conta no ${APP_NAME} foi alterada em ${when}. Por segurança, os outros aparelhos foram desconectados.` },
       { kind: "p", text: "Foi você? Então está tudo certo." },
       { kind: "button", label: "Não fui eu: criar nova senha", url: resetUrl },
     ],
@@ -177,9 +178,9 @@ export function confirmationCodeEmail(code: string, url: string): RenderedEmail 
     "Use este código para criar uma senha ou excluir a conta. Ele vale por 10 minutos.",
     "Confirme que é você",
     [
-      { kind: "p", text: "Digite este código em Ajustes para criar uma senha ou excluir a sua conta no PROJECT 2027:" },
+      { kind: "p", text: `Digite este código em Ajustes para criar uma senha ou excluir a sua conta no ${APP_NAME}:` },
       { kind: "code", code },
-      { kind: "small", text: "Ele vale por 10 minutos, só pode ser usado uma vez e não serve para entrar na conta. A equipe do PROJECT 2027 nunca vai pedir este código." },
+      { kind: "small", text: `Ele vale por 10 minutos, só pode ser usado uma vez e não serve para entrar na conta. A equipe do ${APP_NAME} nunca vai pedir este código.` },
       { kind: "note", text: "Não foi você? Alguém está usando a sua conta em um aparelho. Entre em Ajustes › Segurança e toque em “Sair de todos os aparelhos”." },
       { kind: "button", label: "Ver aparelhos conectados", url },
     ],
@@ -206,13 +207,13 @@ export function accessNoticeEmail(o: { subject: string; did: string; when: strin
 export function guardianEmail(teenName: string, url: string): RenderedEmail {
   const teen = firstName(teenName);
   return render(
-    `${teen} quer usar o PROJECT 2027 — confirme sua autorização`,
-    `${teen} pediu sua autorização para usar o PROJECT 2027. O link vale por 7 dias.`,
-    `Autorização para ${teen} usar o PROJECT 2027`,
+    `${teen} quer usar o ${APP_NAME} — confirme sua autorização`,
+    `${teen} pediu sua autorização para usar o ${APP_NAME}. O link vale por 7 dias.`,
+    `Autorização para ${teen} usar o ${APP_NAME}`,
     [
       {
         kind: "p",
-        text: `${teen} informou que é menor de 18 anos e indicou este e-mail como o do pai, mãe ou responsável legal. O PROJECT 2027 é um app gratuito para organizar rotina, treinos, alimentação, sono, hidratação e hábitos.`,
+        text: `${teen} informou que é menor de 18 anos e indicou este e-mail como o do pai, mãe ou responsável legal. O ${APP_NAME} é um app gratuito para organizar rotina, treinos, alimentação, sono, hidratação e hábitos.`,
       },
       {
         kind: "p",
@@ -232,7 +233,7 @@ export function familyInviteEmail(teenName: string, url: string, invitedBy?: str
     ? `${firstName(invitedBy)}, que já acompanha a conta de ${teen}, convidou você como responsável.`
     : `${teen} indicou este e-mail como o do pai, mãe ou responsável legal.`;
   return render(
-    `Acompanhe a conta de ${teen} no PROJECT 2027`,
+    `Acompanhe a conta de ${teen} no ${APP_NAME}`,
     `Crie seu acesso ao painel da família para acompanhar a conta de ${teen}. O link vale por 7 dias.`,
     `Painel da família: acompanhe ${teen}`,
     [
@@ -253,11 +254,11 @@ export function familyInviteEmail(teenName: string, url: string, invitedBy?: str
 
 export function testEmail(name: string, panelUrl: string): RenderedEmail {
   return render(
-    "Teste de envio do PROJECT 2027",
+    `Teste de envio do ${APP_NAME}`,
     "Se você recebeu esta mensagem, o envio de e-mails do app está funcionando.",
     `${firstName(name)}, o envio de e-mails está funcionando`,
     [
-      { kind: "p", text: "Esta é uma mensagem de teste pedida no painel administrativo do PROJECT 2027. Ela passou pelo mesmo caminho dos e-mails de confirmação, nova senha e autorização do responsável." },
+      { kind: "p", text: `Esta é uma mensagem de teste pedida no painel administrativo do ${APP_NAME}. Ela passou pelo mesmo caminho dos e-mails de confirmação, nova senha e autorização do responsável.` },
       { kind: "button", label: "Abrir o painel de e-mails", url: panelUrl },
       { kind: "note", text: "Se ela caiu no spam, marque como “não é spam”: isso ajuda os próximos e-mails do app a chegarem na caixa de entrada." },
     ],

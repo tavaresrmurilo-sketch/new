@@ -6,6 +6,7 @@ import { familyExport } from "@/lib/family/service";
 import { trackFeature } from "@/lib/activity";
 import { takeSlot } from "@/lib/auth/rate-limit";
 import { getSession, getProfile } from "@/lib/auth/session";
+import { APP_NAME, FILE_PREFIX } from "@/lib/brand";
 import { zonedNow } from "@/lib/dates";
 import { pointsExport } from "@/lib/data/points";
 import { openRows } from "@/lib/data-crypto";
@@ -139,7 +140,7 @@ export async function GET() {
   const tz = profile?.timezone ?? "America/Sao_Paulo";
   const today = zonedNow(tz).date;
   const payload = {
-    app: "PROJECT 2027",
+    app: APP_NAME,
     exportedAt: new Date().toISOString(),
     user: {
       name: session.user.name,
@@ -181,7 +182,7 @@ export async function GET() {
   return new NextResponse(JSON.stringify(payload, null, 2), {
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      "Content-Disposition": `attachment; filename="project-2027-dados-${today}.json"`,
+      "Content-Disposition": `attachment; filename="${FILE_PREFIX}-dados-${today}.json"`,
       "Cache-Control": "no-store",
     },
   });

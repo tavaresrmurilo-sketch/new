@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
- * PROJECT 2027 — sistema visual
+ * NEXVITA — sistema visual
  * Fundo branco, textos em azul-marinho, contornos azul-claros, ícones azuis, ações em verde e dourado só
  * para os pontos. Times New Roman em tudo.
  *
@@ -650,7 +650,7 @@
   background-image: linear-gradient(130deg, var(--color-accent-soft), var(--color-leaf-soft));
 }
 
-/* O verde do "2027" no logotipo e nos títulos grandes. */
+/* O verde da segunda parte do nome no logotipo e nos títulos grandes. */
 @utility text-brand {
   color: var(--mark-year);
 }

@@ -26,6 +26,7 @@ import { LinkButton } from "@/components/ui/button";
 import Link from "@/components/ui/link";
 import { DropIcon } from "@/components/ui/symbols";
 import { getSession } from "@/lib/auth/session";
+import { APP_NAME, APP_NAME_IN_TRANSITION } from "@/lib/brand";
 import { appUrl } from "@/lib/env";
 import { normalizeReferralCode } from "@/lib/referral-rules";
 import { findReferrer } from "@/lib/referrals";
@@ -35,14 +36,15 @@ import { DESCRIPTION, FAQ, PRICING, SLOGAN, STEPS, structuredData, TOUR } from "
 import { PhoneScreen } from "./_components/phone-screen";
 import { ShareButtons } from "./_components/share-buttons";
 
-const TITLE = `PROJECT 2027 · ${SLOGAN}`;
-const OG_IMAGE = { url: "/landing/og.png", width: 1200, height: 630, alt: `PROJECT 2027 — ${SLOGAN}` };
+const TITLE = `${APP_NAME} · ${SLOGAN}`;
+const OG_IMAGE = { url: "/landing/og.png", width: 1200, height: 630, alt: `${APP_NAME} — ${SLOGAN}` };
 
 export const metadata: Metadata = {
   title: { absolute: TITLE },
-  description: DESCRIPTION,
+  // Quem procura pelo nome anterior também encontra a página.
+  description: `${APP_NAME_IN_TRANSITION}. ${DESCRIPTION}`,
   alternates: { canonical: "/" },
-  openGraph: { type: "website", locale: "pt_BR", url: "/", siteName: "PROJECT 2027", title: TITLE, description: DESCRIPTION, images: [OG_IMAGE] },
+  openGraph: { type: "website", locale: "pt_BR", url: "/", siteName: APP_NAME, title: TITLE, description: DESCRIPTION, images: [OG_IMAGE] },
   twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: [OG_IMAGE.url] },
 };
 
@@ -277,7 +279,7 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
           id="instalar-titulo"
           eyebrow="Instale no celular"
           title="Um app na sua tela inicial, sem loja"
-          text="Instalado, o PROJECT 2027 abre em tela cheia e envia lembretes mesmo fechado. Não ocupa espaço como um app de loja."
+          text={`Instalado, o ${APP_NAME} abre em tela cheia e envia lembretes mesmo fechado. Não ocupa espaço como um app de loja.`}
         />
         <div className="mt-8">
           <InstallButton />
@@ -291,7 +293,7 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
             <ol className="mt-4 space-y-3 text-sm leading-relaxed text-muted">
               <li className="flex gap-3">
                 <span className="num flex size-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[13px] font-bold text-accent-bright">1</span>
-                <span>Abra o PROJECT 2027 no Safari.</span>
+                <span>Abra o {APP_NAME} no Safari.</span>
               </li>
               <li className="flex gap-3">
                 <span className="num flex size-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[13px] font-bold text-accent-bright">2</span>
@@ -320,7 +322,7 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
             <ol className="mt-4 space-y-3 text-sm leading-relaxed text-muted">
               <li className="flex gap-3">
                 <span className="num flex size-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[13px] font-bold text-accent-bright">1</span>
-                <span>Abra o PROJECT 2027 no Chrome.</span>
+                <span>Abra o {APP_NAME} no Chrome.</span>
               </li>
               <li className="flex gap-3">
                 <span className="num flex size-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[13px] font-bold text-accent-bright">2</span>

@@ -3,6 +3,7 @@ import { logoutAction } from "@/app/(auth)/logout-action";
 import { PanelTop, panelAction } from "@/components/shell/panel-top";
 import Link from "@/components/ui/link";
 import { requireUser } from "@/lib/auth/session";
+import { APP_NAME } from "@/lib/brand";
 
 export const metadata: Metadata = { title: { template: "%s · Painel da família", default: "Painel da família" }, robots: { index: false, follow: false } };
 
@@ -13,7 +14,7 @@ export default async function FamilyLayout({ children }: { children: React.React
     <div className="bg-bg min-h-dvh">
       <PanelTop
         href="/familia"
-        home="PROJECT 2027, painel da família"
+        home={`${APP_NAME}, painel da família`}
         label="Família"
         width="max-w-[880px]"
         note={user.name}

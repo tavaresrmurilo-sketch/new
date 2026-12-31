@@ -1,5 +1,5 @@
 /**
- * Biblioteca de exercícios do PROJECT 2027 para o público geral: musculação, treino em casa,
+ * Biblioteca de exercícios do NEXVITA para o público geral: musculação, treino em casa,
  * exercícios aeróbicos, core, alongamento e mobilidade. Cargas, volumes e progressões devem
  * respeitar o nível de cada pessoa e, sempre que possível, a orientação de um profissional.
  */

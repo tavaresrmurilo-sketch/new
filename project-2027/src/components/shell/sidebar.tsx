@@ -4,6 +4,7 @@ import { LogOut } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { Suspense, use } from "react";
 import Link from "@/components/ui/link";
+import { APP_NAME } from "@/lib/brand";
 import { cn } from "@/lib/cn";
 import { LogoutForm } from "./logout-form";
 import { BrandLockup } from "./logo";
@@ -21,7 +22,7 @@ function Person({ name }: { name: Promise<string> }) {
       <div className={initial}>{userName.slice(0, 1).toUpperCase()}</div>
       <div className="min-w-0 flex-1">
         <p className="num line-clamp-2 break-words text-base font-bold leading-tight text-fg">{userName}</p>
-        <p className="text-xs text-dim">Rumo a 2027</p>
+        <p className="text-xs text-dim">No seu ritmo</p>
       </div>
     </>
   );
@@ -34,7 +35,7 @@ export function Sidebar({ name, logout, unread }: { name: Promise<string>; logou
   const preload = usePreloadOnTouch();
   return (
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-[248px] flex-col border-r border-line bg-bg px-4 py-6 lg:flex">
-      <Link href="/hoje" className="mb-7 rounded-xl px-1" aria-label="PROJECT 2027, ir para Hoje">
+      <Link href="/hoje" className="mb-7 rounded-xl px-1" aria-label={`${APP_NAME}, ir para Hoje`}>
         <BrandLockup className="[--u:0.45px]" />
       </Link>
       <nav className="flex-1" aria-label="Principal">

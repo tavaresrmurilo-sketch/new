@@ -31,7 +31,7 @@ test.describe("Página inicial", () => {
     await expect(tabs.getByRole("tab", { name: "Alimentação" })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("heading", { name: "Comer bem sem complicar" })).toBeVisible();
     // A tela da aba aberta carrega de verdade (imagem com tamanho real).
-    const shot = page.getByRole("img", { name: /Tela de receitas do PROJECT 2027/ }).filter({ visible: true }).first();
+    const shot = page.getByRole("img", { name: /Tela de receitas do NEXVITA/ }).filter({ visible: true }).first();
     await shot.scrollIntoViewIfNeeded();
     await expect.poll(() => shot.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThan(0);
     await snap(page, "landing-abas");
@@ -65,10 +65,10 @@ test.describe("Página inicial", () => {
 
   test("SEO e compartilhamento: título, descrição, prévia, dados estruturados, sitemap e imagens públicas", async ({ page, request }) => {
     await page.goto("/");
-    await expect(page).toHaveTitle("PROJECT 2027 · Sua melhor versão começa hoje.");
+    await expect(page).toHaveTitle("NEXVITA · Sua melhor versão começa hoje.");
     const meta = (selector: string) => page.locator(selector).first().getAttribute("content");
     expect(await meta('meta[name="description"]')).toMatch(/Treinos no seu nível/);
-    expect(await meta('meta[property="og:title"]')).toBe("PROJECT 2027 · Sua melhor versão começa hoje.");
+    expect(await meta('meta[property="og:title"]')).toBe("NEXVITA · Sua melhor versão começa hoje.");
     expect(await meta('meta[property="og:image"]')).toMatch(/^https?:\/\/.+\/landing\/og\.png$/);
     expect(await meta('meta[name="twitter:card"]')).toBe("summary_large_image");
     expect(await page.locator('link[rel="canonical"]').getAttribute("href")).toMatch(/^https?:\/\/[^/]+\/?$/);

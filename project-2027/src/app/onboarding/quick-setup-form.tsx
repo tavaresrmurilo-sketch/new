@@ -5,6 +5,7 @@ import { BirthDateField } from "@/components/features/birth-date-field";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Checkbox, Field, Input } from "@/components/ui/field";
 import Link from "@/components/ui/link";
+import { APP_NAME } from "@/lib/brand";
 import { ADULT_AGE, ageOn, MIN_AGE } from "@/lib/profile-options";
 import { completeQuickSetup } from "./actions";
 
@@ -26,7 +27,7 @@ export function QuickSetupForm({ birthDate: saved, needsConsents, guardianConsen
     <ActionForm action={completeQuickSetup} className="space-y-5">
       <input type="hidden" name="timezone" value={timezone} />
       {!saved && (
-        <BirthDateField hint="Para adaptar as recomendações à sua idade." minAge={MIN_AGE} tooYoung={`O PROJECT 2027 é para pessoas a partir de ${MIN_AGE} anos.`} onChange={setBirthDate} />
+        <BirthDateField hint="Para adaptar as recomendações à sua idade." minAge={MIN_AGE} tooYoung={`O ${APP_NAME} é para pessoas a partir de ${MIN_AGE} anos.`} onChange={setBirthDate} />
       )}
       <div>
         <div className="grid grid-cols-2 gap-3">

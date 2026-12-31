@@ -25,7 +25,7 @@ import { request } from "./request";
 const ENV = {
   EMAIL_PROVIDER: "brevo",
   BREVO_API_KEY: "chave-falsa-de-teste",
-  EMAIL_FROM: "PROJECT 2027 <no-reply@example.com>",
+  EMAIL_FROM: "NEXVITA <no-reply@example.com>",
   APP_URL: "http://localhost:3000",
   GOOGLE_CLIENT_ID: "cliente-teste.apps.googleusercontent.com",
   GOOGLE_CLIENT_SECRET: "segredo-teste",
@@ -79,7 +79,7 @@ describe("pedir o código", () => {
     const code = await lastCode(fresh);
     expect(code).toMatch(/^\d{6}$/);
     const [mail] = await db.select().from(emailLog).where(eq(emailLog.testTo, fresh)).orderBy(desc(emailLog.id)).limit(1);
-    expect(JSON.parse(mail!.testBody!).subject).toBe(`${code} é o seu código do PROJECT 2027`);
+    expect(JSON.parse(mail!.testBody!).subject).toBe(`${code} é o seu código do NEXVITA`);
     const rows = await db.select().from(loginCodes);
     expect(JSON.stringify(rows)).not.toContain(fresh);
     expect(JSON.stringify(rows)).not.toContain(`"${code}"`);

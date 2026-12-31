@@ -113,7 +113,7 @@ describe("desafios da semana e missões do dia", () => {
   });
 
   it("texto de compartilhamento sem dados de saúde detalhados", () => {
-    expect(shareText(levelFor(650), 12, 3)).toBe("Nível 4 (Constância) no PROJECT 2027 · 12 dias seguidos cuidando de mim · 3 conquistas.");
-    expect(shareText(levelFor(0), 1, 0)).toBe("Nível 1 (Primeiros passos) no PROJECT 2027.");
+    expect(shareText(levelFor(650), 12, 3)).toBe("Nível 4 (Constância) no NEXVITA · 12 dias seguidos cuidando de mim · 3 conquistas.");
+    expect(shareText(levelFor(0), 1, 0)).toBe("Nível 1 (Primeiros passos) no NEXVITA.");
   });
 });

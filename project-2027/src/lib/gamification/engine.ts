@@ -1,5 +1,5 @@
 /**
- * Gamificação do PROJECT 2027: níveis, conquistas, missões e desafios, a partir dos registros da
+ * Gamificação do NEXVITA: níveis, conquistas, missões e desafios, a partir dos registros da
  * pessoa. O nível vem dos pontos (regras em lib/points/engine). Princípios:
  * - Constância acima de volume: contam DIAS (dois treinos no mesmo dia valem como um).
  * - Descanso conta: dia de descanso planejado vale tanto quanto uma sessão de mobilidade.
@@ -8,6 +8,7 @@
  * Módulo puro, testado em tests/unit/gamification.test.ts.
  */
 
+import { APP_NAME } from "@/lib/brand";
 import { INVITE_MILESTONES } from "@/lib/referral-rules";
 import { addDays, eachDay, startOfWeek } from "@/lib/dates";
 
@@ -236,7 +237,7 @@ export function dailyMissions(today: DayFacts, plan: { gymDay: boolean; restDay:
 
 /** Texto para compartilhar (só o que a pessoa vê na tela; nada de dados de saúde detalhados). */
 export function shareText(level: Level, streak: number, unlocked: number): string {
-  const parts = [`Nível ${level.level} (${level.title}) no PROJECT 2027`];
+  const parts = [`Nível ${level.level} (${level.title}) no ${APP_NAME}`];
   if (streak > 1) parts.push(`${streak} dias seguidos cuidando de mim`);
   if (unlocked > 0) parts.push(`${unlocked} ${unlocked === 1 ? "conquista" : "conquistas"}`);
   return `${parts.join(" · ")}.`;

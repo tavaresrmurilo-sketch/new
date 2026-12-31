@@ -1,4 +1,5 @@
 import { createHmac, randomBytes } from "node:crypto";
+import { APP_NAME } from "@/lib/brand";
 
 /**
  * Códigos de uso único por tempo (TOTP, RFC 6238) para a verificação em duas etapas dos
@@ -97,7 +98,7 @@ function constantTimeEqual(a: string, b: string): boolean {
 }
 
 /** Endereço lido pelo aplicativo autenticador (QR code). */
-export function otpauthUri(secret: string, account: string, issuer = "PROJECT 2027"): string {
+export function otpauthUri(secret: string, account: string, issuer = APP_NAME): string {
   const label = `${encodeURIComponent(issuer)}:${encodeURIComponent(account)}`;
   const params = new URLSearchParams({ secret, issuer, algorithm: "SHA1", digits: String(TOTP_DIGITS), period: String(TOTP_PERIOD_SECONDS) });
   return `otpauth://totp/${label}?${params.toString()}`;

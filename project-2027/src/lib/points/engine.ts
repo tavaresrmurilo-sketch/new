@@ -1,5 +1,5 @@
 /**
- * Pontos do PROJECT 2027: medem organização e constância. Funções puras, usadas só no servidor
+ * Pontos do NEXVITA: medem organização e constância. Funções puras, usadas só no servidor
  * (lib/data/points) e nos testes; o aparelho nunca envia pontos, só recebe o resultado.
  *
  * Princípios:

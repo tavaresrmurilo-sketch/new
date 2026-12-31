@@ -1,3 +1,5 @@
+import { APP_NAME, FORMER_NAME } from "@/lib/brand";
+
 /**
  * Central de ajuda: artigos passo a passo e perguntas frequentes (módulo puro). Os textos
  * descrevem só o que o app faz de verdade; cada artigo leva à tela certa ("Ir para a tela").
@@ -33,9 +35,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
     slug: "instalar-no-iphone",
     category: "primeiros",
     title: "Instalar o app no iPhone",
-    summary: "Coloque o PROJECT 2027 na Tela de Início para abrir em tela cheia e receber notificações.",
+    summary: `Coloque o ${APP_NAME} na Tela de Início para abrir em tela cheia e receber notificações.`,
     steps: [
-      "Abra o PROJECT 2027 no Safari.",
+      `Abra o ${APP_NAME} no Safari.`,
       "Toque em Compartilhar (o quadrado com a seta para cima).",
       "Escolha “Adicionar à Tela de Início” e confirme.",
       "Abra o app pelo novo ícone e entre na sua conta.",
@@ -52,12 +54,30 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: "Instalar o app no Android",
     summary: "Instale pelo Chrome para abrir em tela cheia, como um app comum.",
     steps: [
-      "Abra o PROJECT 2027 no Chrome.",
+      `Abra o ${APP_NAME} no Chrome.`,
       "Toque em “Instalar agora” na página inicial ou, no menu ⋮, em “Instalar app” (ou “Adicionar à tela inicial”).",
       "Confirme. O ícone aparece na tela inicial e na gaveta de apps.",
     ],
     tips: ["Se o Chrome não oferecer a instalação, atualize o navegador e tente de novo."],
     keywords: "android chrome instalar app tela inicial pwa",
+  },
+  {
+    slug: "nome-novo",
+    category: "primeiros",
+    title: `O ${FORMER_NAME} agora é ${APP_NAME}`,
+    summary: "É o mesmo app, no mesmo endereço. Sua conta, sua forma de entrar, seu histórico, suas preferências e seus pontos não mudam. O passo a passo é só para trocar o ícone no iPhone, se você quiser.",
+    steps: [
+      "Com internet, abra o app pelo ícone antigo e confira se tudo o que você registrou aparece.",
+      "No Safari, abra o mesmo endereço, toque em Compartilhar e em “Adicionar à Tela de Início”.",
+      "Abra pelo ícone novo, entre na sua conta e ative as notificações em Ajustes › Notificações.",
+      "Apague o ícone antigo.",
+    ],
+    tips: [
+      "No Android e no computador não é preciso fazer nada: o navegador troca o nome e o ícone depois que você abre o app. Se aparecer um pedido para atualizar o app, confirme.",
+      "No iPhone, a troca é opcional: com o ícone antigo, o app e os lembretes funcionam do mesmo jeito, só com o nome anterior embaixo dele.",
+      "Enquanto os dois ícones tiverem as notificações ativas, cada lembrete chega duas vezes.",
+    ],
+    keywords: "nome antigo mudou mudanca marca nexvita project 2027 icone logo atualizar iphone android antigo novo",
   },
   {
     slug: "personalizar-o-app",
@@ -297,7 +317,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     tips: [
       "No iPhone, abra o app pela Tela de Início (iOS 16.4 ou mais novo); no Safari comum não há notificações.",
-      "Se você bloqueou sem querer: no Android, Configurações › Apps › Chrome (ou PROJECT 2027) › Notificações; no iPhone, Ajustes › Notificações › PROJECT 2027.",
+      `Se você bloqueou sem querer: no Android, Configurações › Apps › Chrome (ou ${APP_NAME}) › Notificações; no iPhone, Ajustes › Notificações › ${APP_NAME}.`,
     ],
     action: { href: "/ajustes#notificacoes", label: "Abrir as notificações" },
     keywords: "notificacao push permitir ativar bloqueada nao chega",
@@ -397,7 +417,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
 export type HelpFaq = { q: string; a: string };
 
 export const HELP_FAQ: HelpFaq[] = [
-  { q: "O PROJECT 2027 é gratuito?", a: "Sim. Hoje todas as funções do app são gratuitas, sem cobrança." },
+  { q: `O ${APP_NAME} é gratuito?`, a: "Sim. Hoje todas as funções do app são gratuitas, sem cobrança." },
   {
     q: "O app substitui meu instrutor, médico ou nutricionista?",
     a: "Não. O app organiza a sua rotina e o que o profissional passou para você. Para dor, lesão ou qualquer condição de saúde, procure um profissional.",
@@ -406,7 +426,7 @@ export const HELP_FAQ: HelpFaq[] = [
   { q: "Por que não vejo calorias?", a: "Para menores de 18 anos, o app não mostra calorias nem metas de peso, por cuidado com a saúde." },
   {
     q: "Não recebo notificações no iPhone. O que faço?",
-    a: "Abra o app pelo ícone da Tela de Início (iOS 16.4 ou mais novo), ative em Ajustes › Notificações e permita. Confira também Ajustes do iPhone › Notificações › PROJECT 2027.",
+    a: `Abra o app pelo ícone da Tela de Início (iOS 16.4 ou mais novo), ative em Ajustes › Notificações e permita. Confira também Ajustes do iPhone › Notificações › ${APP_NAME}.`,
   },
   {
     q: "Recebi o mesmo lembrete duas vezes.",
@@ -448,7 +468,7 @@ export function helpArticle(slug: string): HelpArticle | undefined {
   return HELP_ARTICLES.find((a) => a.slug === slug);
 }
 
-const HELP_STOP = new Set("como eu me o a os as um uma de da do das dos e em no na nos nas para pra que faco fazer faz posso consigo quero queria preciso onde qual quais quando app aplicativo project 2027 meu minha meus minhas seu sua isso aqui ajuda ajudar vejo ver fica ficam acho encontro mudo mudar usar uso".split(" "));
+const HELP_STOP = new Set("como eu me o a os as um uma de da do das dos e em no na nos nas para pra que faco fazer faz posso consigo quero queria preciso onde qual quais quando app aplicativo nexvita project 2027 meu minha meus minhas seu sua isso aqui ajuda ajudar vejo ver fica ficam acho encontro mudo mudar usar uso".split(" "));
 const helpTerms = (text: string) => normalizeSearch(text).split(" ").filter((t) => t.length >= 3 && !HELP_STOP.has(t));
 /** Começo da palavra, para "importo", "importar" e "importação" contarem como a mesma. */
 const helpStem = (t: string) => t.slice(0, Math.max(4, Math.min(6, t.length - 2)));

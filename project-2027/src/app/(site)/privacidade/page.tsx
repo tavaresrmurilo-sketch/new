@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "@/components/ui/link";
+import { APP_NAME } from "@/lib/brand";
 import { encryptionMode } from "@/lib/data-crypto";
 import { privacyContact, privacyController } from "@/lib/env";
 import { LegalPage, LegalSection } from "../_components/legal";
 
 export const metadata: Metadata = {
   title: "Política de Privacidade",
-  description: "Como o PROJECT 2027 trata os seus dados pessoais e de saúde, em linha com a LGPD.",
+  description: `Como o ${APP_NAME} trata os seus dados pessoais e de saúde, em linha com a LGPD.`,
 };
 
 export default function PrivacyPage() {
@@ -20,7 +21,7 @@ export default function PrivacyPage() {
       updated="25 de dezembro de 2026"
       intro={
         <p>
-          Esta política explica quais dados o PROJECT 2027 coleta, para que eles servem, com quem são compartilhados e como você controla tudo isso, em linha com a Lei
+          Esta política explica quais dados o {APP_NAME} coleta, para que eles servem, com quem são compartilhados e como você controla tudo isso, em linha com a Lei
           Geral de Proteção de Dados (Lei nº 13.709/2018 — LGPD). Em resumo: usamos seus dados só para fazer o app funcionar para você, não vendemos dados, não
           exibimos anúncios e você pode exportar ou apagar tudo quando quiser.
         </p>
@@ -117,7 +118,7 @@ export default function PrivacyPage() {
 
       <LegalSection title="4. Crianças e adolescentes">
         <p>
-          O PROJECT 2027 é destinado a pessoas a partir de 13 anos. Entre 13 e 17 anos, o cadastro exige a confirmação de que o responsável legal está ciente e de
+          O {APP_NAME} é destinado a pessoas a partir de 13 anos. Entre 13 e 17 anos, o cadastro exige a confirmação de que o responsável legal está ciente e de
           acordo; quando o envio de e-mails está ativo, o próprio responsável recebe um link para autorizar — e, se não autorizar, a conta e todos os dados são
           excluídos na hora. Enquanto ele não responde, tudo o que compartilha dados com outras pessoas ou serviços fica desligado. O app aplica regras de proteção: nada de dietas restritivas, contagem de calorias, metas de emagrecimento ou comentários sobre peso e forma do
           corpo; sono e treinos seguem referências da faixa etária; o assistente com provedor externo de IA fica indisponível; e o ranking de pontos não aceita menores de 18 anos, que

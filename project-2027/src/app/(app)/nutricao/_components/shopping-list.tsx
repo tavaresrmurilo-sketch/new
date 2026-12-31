@@ -4,6 +4,7 @@ import { Check, MessageCircle, Share2, X } from "lucide-react";
 import { startTransition, useOptimistic } from "react";
 import { toast } from "sonner";
 import { buttonClasses } from "@/components/ui/button";
+import { APP_NAME } from "@/lib/brand";
 import { showFailure } from "@/lib/client/notices";
 import { cn } from "@/lib/cn";
 import { PANTRY_CATEGORY_LABEL, type PantryCategory } from "@/lib/nutrition/ingredients";
@@ -47,7 +48,7 @@ export function ShoppingList({ items }: { items: ShoppingItemView[] }) {
   }
 
   const shareText = [
-    "Lista de compras — PROJECT 2027",
+    `Lista de compras — ${APP_NAME}`,
     ...groups.flatMap((g) => [``, `${PANTRY_CATEGORY_LABEL[g.cat]}:`, ...g.list.map((i) => `• ${i.name}${i.quantity ? ` (${i.quantity})` : ""}`)]),
   ].join("\n");
 

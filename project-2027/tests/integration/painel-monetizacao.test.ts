@@ -186,7 +186,7 @@ describe("painel: incidentes e versões", () => {
 
   it("versão registrada no build: marcada no ar e com novidades visíveis só depois de escritas", async () => {
     const sha = "abc1234def5678abc1234def5678abc1234def56";
-    await db.insert(appReleases).values({ commitSha: sha, version: sha.slice(0, 7), title: "PROJECT 2027: teste de versão", environment: "production" }).onConflictDoNothing();
+    await db.insert(appReleases).values({ commitSha: sha, version: sha.slice(0, 7), title: "NEXVITA: teste de versão", environment: "production" }).onConflictDoNothing();
     process.env.VERCEL_GIT_COMMIT_SHA = sha;
     await markRunningRelease();
     delete process.env.VERCEL_GIT_COMMIT_SHA;

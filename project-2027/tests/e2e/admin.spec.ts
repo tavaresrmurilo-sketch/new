@@ -141,7 +141,7 @@ test.describe("Painel administrativo", () => {
     // teste: fica na caixa de saída do servidor) e a lista dos últimos envios sem endereços.
     const emails = page.locator("#emails").locator("..");
     await expect(emails.getByText("Envio pela Brevo", { exact: true })).toBeVisible();
-    await expect(emails.getByText("PROJECT 2027 <no-reply@example.com>")).toBeVisible();
+    await expect(emails.getByText("NEXVITA <no-reply@example.com>")).toBeVisible();
     await expect(emails.getByText("e2e-chave-falsa")).toHaveCount(0);
     await emails.getByRole("button", { name: "Enviar e-mail de teste para mim" }).click();
     await expect(page.locator("[data-sonner-toast]").getByText(/E-mail de teste aceito pela Brevo/)).toBeVisible();

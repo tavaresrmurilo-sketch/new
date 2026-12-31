@@ -120,7 +120,7 @@ describe("envio pela API da Brevo", () => {
     expect(call!.headers["api-key"]).toBe(ENV.BREVO_API_KEY);
     // A Brevo usa um único tipo de corpo por envio: só o HTML vai (o texto puro é para os outros provedores).
     expect(call!.body).toEqual({
-      sender: { name: "PROJECT 2027", email: "remetente@meuapp.com.br" },
+      sender: { name: "NEXVITA", email: "remetente@meuapp.com.br" },
       to: [{ email: to }],
       subject: "Assunto",
       htmlContent: "<p>Oi</p>",
@@ -244,7 +244,7 @@ describe("telas quando o envio falha", () => {
     respond = () => accepted(4);
     expect(await ask(email)).toMatchObject({ ok: true });
     expect(sends()).toHaveLength(1);
-    expect(sends()[0]!.body?.subject).toMatch(/^\d{6} é o seu código do PROJECT 2027$/);
+    expect(sends()[0]!.body?.subject).toMatch(/^\d{6} é o seu código do NEXVITA$/);
   });
 
   it("a parte do dia para endereços novos acaba sem travar quem já tem conta; a resposta não diz quem tem", async () => {
@@ -450,6 +450,6 @@ describe("painel administrativo: testes de e-mail", () => {
     // Conta de teste (example.com): fica na caixa de saída de testes, sem chamar a Brevo.
     const [row] = await db.select().from(emailLog).where(eq(emailLog.testTo, admin.email)).orderBy(desc(emailLog.id)).limit(1);
     expect(row).toMatchObject({ kind: "teste" });
-    expect(JSON.parse(row!.testBody!)).toMatchObject({ subject: "Teste de envio do PROJECT 2027" });
+    expect(JSON.parse(row!.testBody!)).toMatchObject({ subject: "Teste de envio do NEXVITA" });
   });
 });

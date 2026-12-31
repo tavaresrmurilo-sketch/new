@@ -2,6 +2,7 @@
  * Opções de personalização do perfil (objetivos, nível, local de treino e atividades) e regras
  * por faixa etária. Módulo puro: usado no servidor, no onboarding e nos testes.
  */
+import { APP_NAME } from "@/lib/brand";
 import { diffDays, isValidDate } from "@/lib/dates";
 
 export type Option<T extends string = string> = { value: T; label: string; description?: string };
@@ -50,7 +51,7 @@ export function birthDateProblem(birthDate: string, today: string): string | nul
   if (diffDays(birthDate, today) > 120 * 366) return "Confira o ano de nascimento.";
   const age = ageOn(birthDate, today);
   if (age === null) return "Informe uma data de nascimento válida.";
-  if (age < MIN_AGE) return `O PROJECT 2027 é para pessoas a partir de ${MIN_AGE} anos.`;
+  if (age < MIN_AGE) return `O ${APP_NAME} é para pessoas a partir de ${MIN_AGE} anos.`;
   return null;
 }
 

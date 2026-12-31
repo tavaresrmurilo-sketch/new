@@ -1,6 +1,6 @@
 # Supervisão parental (painel da família)
 
-Documento técnico do PROJECT 2027 sobre o painel da família: como funciona, o que guarda, o que o
+Documento técnico do NEXVITA sobre o painel da família: como funciona, o que guarda, o que o
 responsável vê e não vê e como cada parte se relaciona com a LGPD (Lei nº 13.709/2018) e o
 Estatuto Digital da Criança e do Adolescente (ECA Digital, Lei nº 15.211/2025, em vigor desde
 17/03/2026). Texto da lei conferido no site do Planalto em 18/12/2026.

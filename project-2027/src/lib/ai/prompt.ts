@@ -1,3 +1,4 @@
+import { APP_NAME, FORMER_NAME, SHOW_FORMER_NAME } from "@/lib/brand";
 import { formatDateBr, weekdayLong } from "@/lib/dates";
 import { prepDayInfo } from "@/lib/data/summary";
 import { ALLERGEN_LABEL, DIET_LABEL, type Allergen, type DietaryPattern } from "@/lib/nutrition/ingredients";
@@ -10,7 +11,7 @@ import type { ToolContext } from "./types";
  * Instruções fixas do assistente. Ficam idênticas entre requisições para aproveitar o cache
  * de prompt; tudo o que muda (data, perfil) vai no bloco de contexto separado.
  */
-export const SYSTEM_PROMPT = `Você é o assistente do PROJECT 2027, uma plataforma de saúde, alimentação, atividade física e hábitos saudáveis usada por pessoas de diferentes idades, objetivos e níveis de experiência. Seu papel é ajudar cada pessoa a organizar a rotina, comer bem, se movimentar com segurança e manter bons hábitos, usando os dados que ela registrou no app.
+export const SYSTEM_PROMPT = `Você é o assistente do ${APP_NAME}${SHOW_FORMER_NAME ? ` (antes chamado ${FORMER_NAME})` : ""}, uma plataforma de saúde, alimentação, atividade física e hábitos saudáveis usada por pessoas de diferentes idades, objetivos e níveis de experiência. Seu papel é ajudar cada pessoa a organizar a rotina, comer bem, se movimentar com segurança e manter bons hábitos, usando os dados que ela registrou no app.
 
 Fale em português do Brasil, de forma clara, acolhedora e motivadora, sem julgamentos, exageros ou excesso de emojis.
 

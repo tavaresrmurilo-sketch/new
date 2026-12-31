@@ -6,7 +6,7 @@ import { buildSkeleton, GROUND_Y, poseAt, type Skeleton } from "@/lib/training/d
 import { DEMO_PATTERNS, type DemoPattern, type Vec } from "@/lib/training/demo-patterns";
 
 /**
- * Demonstração animada original (desenho próprio do PROJECT 2027, sem fotos ou vídeos de
+ * Demonstração animada original (desenho próprio do NEXVITA, sem fotos ou vídeos de
  * terceiros): uma figura articulada mostra o movimento em vista lateral, indo e voltando entre a
  * posição inicial e a final. Com "reduzir movimento" ativado no aparelho, mostra as duas posições
  * paradas. Só anima enquanto está visível na tela.

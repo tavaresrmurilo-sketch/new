@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardBody } from "@/components/ui/card";
 import { ActionButton } from "@/components/ui/confirm-button";
 import { PageHeader } from "@/components/ui/page-header";
+import { APP_NAME } from "@/lib/brand";
 import { cn } from "@/lib/cn";
 import { getContext } from "@/lib/context";
 import { getTicket } from "@/lib/support";
@@ -51,7 +52,7 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/a
               <li key={m.id} className={cn("flex", m.author === "equipe" ? "justify-start" : "justify-end")}>
                 <div className={cn("max-w-[88%] rounded-2xl px-4 py-3", m.author === "equipe" ? "rounded-bl-md border border-line" : "rounded-br-md bg-accent-soft")}>
                   <p className="mb-1 text-xs font-semibold text-dim">
-                    {m.author === "equipe" ? "Equipe PROJECT 2027" : "Você"} · {fmt.format(m.createdAt)}
+                    {m.author === "equipe" ? `Equipe ${APP_NAME}` : "Você"} · {fmt.format(m.createdAt)}
                   </p>
                   <p className="whitespace-pre-line text-[15px] leading-relaxed text-fg">{m.body}</p>
                 </div>

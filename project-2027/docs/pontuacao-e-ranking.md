@@ -1,6 +1,6 @@
 # Pontuação e ranking
 
-Como os pontos do PROJECT 2027 são calculados, o que aparece no ranking e o que nunca aparece. O cálculo
+Como os pontos do NEXVITA são calculados, o que aparece no ranking e o que nunca aparece. O cálculo
 fica em `src/lib/points/engine.ts` (regras puras) e `src/lib/data/points.ts` (leitura dos registros, gravação e
 ranking). O aparelho nunca envia pontos: só recebe o resultado.
 

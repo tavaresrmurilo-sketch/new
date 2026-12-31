@@ -8,6 +8,7 @@ import { Field, Input } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import type { CopyStep, CopyStepId } from "@/lib/admin/copy-steps";
 import { copyFileKind } from "@/lib/backup/file-kind";
+import { APP_NAME, FILE_PREFIX, FORMER_FILE_PREFIX } from "@/lib/brand";
 import { isOutdated, OUTDATED_SENTENCE } from "@/lib/client/notices";
 import { cn } from "@/lib/cn";
 import { copyText } from "@/lib/copy-text";
@@ -168,7 +169,7 @@ function PickFile({ id, label, hint, wanted, disabled, onPick }: { id: string; l
         setAbout({ ok: true, text: `Arquivo ${wanted === "chaves" ? "das chaves" : "do banco"} criado em ${when(found.createdAt)}.` });
         onPick(file);
       } else if (found.kind === "outro") {
-        setAbout({ ok: false, text: `Este arquivo não é uma cópia do PROJECT 2027. Procure o que começa com project-2027-${wanted}.` });
+        setAbout({ ok: false, text: `Este arquivo não é uma cópia do ${APP_NAME}. Procure o que começa com ${FILE_PREFIX}-${wanted} (ou ${FORMER_FILE_PREFIX}-${wanted}, nas cópias antigas).` });
       } else {
         setAbout({ ok: false, text: wanted === "chaves" ? "Este é o arquivo do banco. Escolha o das chaves, que termina em .html." : "Este é o arquivo das chaves. Escolha o do banco, que termina em .p27." });
       }
@@ -393,7 +394,7 @@ async function requestDatabaseCopy(onProgress: (bytes: number) => void): Promise
     const body = (await res.json().catch(() => null)) as { error?: string; reason?: "identidade" } | null;
     return { ok: false, error: body?.error ?? "O servidor não conseguiu criar a cópia agora. Tente de novo em alguns minutos.", reason: body?.reason };
   }
-  const name = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? "project-2027-banco.p27";
+  const name = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? `${FILE_PREFIX}-banco.p27`;
   const parts: BlobPart[] = [];
   let received = 0;
   const reader = res.body.getReader();

@@ -10,6 +10,7 @@ import Link from "@/components/ui/link";
 import { SheetButton } from "@/components/ui/sheet";
 import { WaterTracker } from "@/components/features/water-tracker";
 import { DropIcon, DumbbellIcon } from "@/components/ui/symbols";
+import { APP_NAME } from "@/lib/brand";
 import { cn } from "@/lib/cn";
 import { getContext } from "@/lib/context";
 import { getRestDaysBetween, isGymDay } from "@/lib/data/agenda";
@@ -399,7 +400,7 @@ export default async function NutritionPage({ searchParams }: PageProps<"/nutric
           </Link>
 
           <p className="px-1 text-xs leading-relaxed text-dim">
-            O PROJECT 2027 sugere refeições a partir do que você tem e das suas preferências. Ele não conta calorias nem substitui o acompanhamento de um nutricionista.
+            O {APP_NAME} sugere refeições a partir do que você tem e das suas preferências. Ele não conta calorias nem substitui o acompanhamento de um nutricionista.
           </p>
         </div>
       </div>

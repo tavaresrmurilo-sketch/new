@@ -39,7 +39,7 @@ Inclui também a rotina de denúncias do ECA Digital (art. 28).
    - dados protegidos por sigilo;
    - tratamento em larga escala.
 
-   **No PROJECT 2027, quase todo incidente com dados pessoais deve ser tratado como relevante**, porque o app trata dados de saúde e de adolescentes.
+   **No NEXVITA, quase todo incidente com dados pessoais deve ser tratado como relevante**, porque o app trata dados de saúde e de adolescentes.
 4. **Comunicar, se relevante:**
    - **à ANPD**, pelo formulário oficial, em até **3 dias úteis** do conhecimento;
    - **aos titulares**, no mesmo prazo, por e-mail e com aviso no app, em linguagem simples. Para adolescentes, avise também o responsável vinculado.

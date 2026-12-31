@@ -21,7 +21,7 @@ const jwt = (claims: Record<string, unknown>) =>
 describe("e-mails transacionais", () => {
   it("o e-mail de confirmação traz o link no HTML e no texto, com o nome escapado", () => {
     const mail = verificationEmail('Ana <script>alert(1)</script>', "https://app.test/verificar-email?token=abc");
-    expect(mail.subject).toBe("Confirme seu e-mail no PROJECT 2027");
+    expect(mail.subject).toBe("Confirme seu e-mail no NEXVITA");
     expect(mail.html).toContain('href="https://app.test/verificar-email?token=abc"');
     expect(mail.html).not.toContain("<script>");
     expect(mail.text).toContain("Confirmar e-mail: https://app.test/verificar-email?token=abc");
@@ -35,7 +35,7 @@ describe("e-mails transacionais", () => {
 
   it("o pedido ao responsável explica as proteções para menores, sem dados de saúde", () => {
     const mail = guardianEmail("Caio Souza", "https://app.test/responsavel?token=y");
-    expect(mail.subject).toContain("Caio quer usar o PROJECT 2027");
+    expect(mail.subject).toContain("Caio quer usar o NEXVITA");
     expect(mail.text).toMatch(/sem metas de emagrecimento|não oferece metas de emagrecimento/);
     expect(mail.text).toContain("https://app.test/responsavel?token=y");
   });
@@ -70,7 +70,7 @@ describe("configuração do envio de e-mails", () => {
     delete process.env.BREVO_API_KEY;
     process.env.RESEND_API_KEY = "re_x";
     process.env.EMAIL_FROM = "avisos@meuapp.com";
-    expect(emailConfig()).toMatchObject({ provider: "resend", fromName: "PROJECT 2027" });
+    expect(emailConfig()).toMatchObject({ provider: "resend", fromName: "NEXVITA" });
     process.env.EMAIL_FROM = "sem-arroba";
     expect(emailConfig()).toBeNull();
   });
@@ -82,20 +82,30 @@ describe("remetente e chave com erros comuns de cadastro na Vercel", () => {
     delete process.env.EMAIL_FROM;
     process.env.EMAIL_FORM = "PROJECT 2027 <avisos@meuapp.com>";
     expect(emailFromVariable()).toBe("EMAIL_FORM");
-    expect(emailConfig()).toMatchObject({ provider: "brevo", fromEmail: "avisos@meuapp.com", fromName: "PROJECT 2027" });
+    expect(emailConfig()).toMatchObject({ provider: "brevo", fromEmail: "avisos@meuapp.com", fromName: "NEXVITA" });
     process.env.EMAIL_FROM = "Outro <outro@meuapp.com>";
     expect(emailFromVariable()).toBe("EMAIL_FROM");
     expect(emailConfig()).toMatchObject({ fromEmail: "outro@meuapp.com", fromName: "Outro" });
   });
 
+  it("o remetente que ficou com o nome anterior na configuração passa a usar o nome do app; outro nome escolhido fica como está", () => {
+    process.env.BREVO_API_KEY = "xkeysib-abc";
+    for (const from of ["PROJECT 2027 <avisos@meuapp.com>", "Project 2027 <avisos@meuapp.com>", "avisos@meuapp.com"]) {
+      process.env.EMAIL_FROM = from;
+      expect(emailConfig()).toMatchObject({ fromName: "NEXVITA", fromEmail: "avisos@meuapp.com" });
+    }
+    process.env.EMAIL_FROM = "Equipe 2027 <avisos@meuapp.com>";
+    expect(emailConfig()).toMatchObject({ fromName: "Equipe 2027" });
+  });
+
   it("ignora aspas coladas no valor, no nome e na chave", () => {
     process.env.BREVO_API_KEY = '"xkeysib-abc"';
     process.env.EMAIL_FROM = '"PROJECT 2027 <avisos@meuapp.com>"';
-    expect(emailConfig()).toEqual({ provider: "brevo", apiKey: "xkeysib-abc", fromEmail: "avisos@meuapp.com", fromName: "PROJECT 2027" });
+    expect(emailConfig()).toEqual({ provider: "brevo", apiKey: "xkeysib-abc", fromEmail: "avisos@meuapp.com", fromName: "NEXVITA" });
     process.env.EMAIL_FROM = '"Equipe 2027" <avisos@meuapp.com>';
     expect(emailConfig()).toMatchObject({ fromName: "Equipe 2027", fromEmail: "avisos@meuapp.com" });
     process.env.EMAIL_FROM = "'avisos@meuapp.com'";
-    expect(emailConfig()).toMatchObject({ fromName: "PROJECT 2027", fromEmail: "avisos@meuapp.com" });
+    expect(emailConfig()).toMatchObject({ fromName: "NEXVITA", fromEmail: "avisos@meuapp.com" });
   });
 
   it("identifica pelo prefixo a chave SMTP colada no lugar da chave de API", () => {
@@ -187,10 +197,11 @@ describe("aparência dos e-mails (identidade do app)", () => {
     const mail = verificationEmail("Ana", "https://app.test/verificar-email?token=abc");
     expect(mail.html).toContain('<html lang="pt-BR">');
     expect(mail.html).toContain('src="https://app.test/icons/icon-192.png"');
-    // O coração, o eletrocardiograma duplo, o verde do botão e do "2027" e Times New Roman: a mesma identidade das telas.
+    // O coração, o eletrocardiograma duplo, o verde do botão e da segunda parte do nome e Times New Roman: a mesma identidade das telas.
     expect(mail.html).toContain('src="https://app.test/icons/ecg.png"');
     expect(mail.html).toContain("background:#028507");
-    expect(mail.html).toContain('PROJECT <span style="color:#049903">2027</span>');
+    expect(mail.html).toContain('NEX<span style="color:#049903">VITA</span>');
+    expect(mail.html).toContain("NEXVITA — anteriormente PROJECT 2027.");
     expect(mail.html).toContain("'Times New Roman'");
     expect(mail.html).toContain("Confirme seu endereço para ativar a conta. O link vale por 24 horas.");
     expect(mail.html).toContain('href="https://app.test/privacidade"');
@@ -199,7 +210,7 @@ describe("aparência dos e-mails (identidade do app)", () => {
     // O endereço por extenso é texto (não link): fica fora do rastreio de cliques do provedor.
     expect(mail.html).toContain('<span style="color:#027f02;word-break:break-all">https://app.test/verificar-email?token=abc</span>');
     expect(mail.html.match(/href="https:\/\/app\.test\/verificar-email\?token=abc"/g)).toHaveLength(1);
-    expect(mail.text).toContain("Abrir o PROJECT 2027: https://app.test");
+    expect(mail.text).toContain("Abrir o NEXVITA: https://app.test");
   });
 
   it("todos os modelos têm assunto, botão com link e versão em texto", () => {

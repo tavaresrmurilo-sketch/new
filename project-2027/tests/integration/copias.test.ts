@@ -37,7 +37,7 @@ const ENV: Record<string, string> = { ADMIN_SETUP_TOKEN: TOKEN, VAPID_PRIVATE_KE
 const EMAIL: Record<string, string> = {
   EMAIL_PROVIDER: "brevo",
   BREVO_API_KEY: "xkeysib-chave-ficticia-de-teste",
-  EMAIL_FROM: "PROJECT 2027 <nao-responda@example.com>",
+  EMAIL_FROM: "NEXVITA <nao-responda@example.com>",
   E2E_OUTBOX_SECRET: "segredo-ficticio-da-caixa-de-testes",
 };
 const restoreEnv = (names: string[]) => {
@@ -183,7 +183,7 @@ describe("cópia cifrada das chaves pelo painel", () => {
     expect(await pendingReminder()).toMatch(/Falta uma cópia conferida das chaves do servidor\. Ainda não há cópia do banco/);
     const result = await createKeyCopyAction(form({ passphrase: PASS, token: TOKEN }));
     // Com a hora no nome, duas cópias do mesmo dia não se confundem.
-    expect(result).toMatchObject({ ok: true, data: { fileName: expect.stringMatching(/^project-2027-chaves-\d{4}-\d{2}-\d{2}-\d{2}h\d{2}\.html$/) } });
+    expect(result).toMatchObject({ ok: true, data: { fileName: expect.stringMatching(/^nexvita-chaves-\d{4}-\d{2}-\d{2}-\d{2}h\d{2}\.html$/) } });
     html = (result as { data: { html: string } }).data.html;
     for (const secret of [process.env.APP_SECRET!, process.env.DATA_ENCRYPTION_KEY!, "chave-privada-de-teste", TOKEN, PASS]) expect(html).not.toContain(secret);
     const [audit] = await db.select().from(t.adminAuditLog).where(eq(t.adminAuditLog.action, "criou_copia_das_chaves")).orderBy(desc(t.adminAuditLog.id)).limit(1);
@@ -302,7 +302,7 @@ describe("perda total e recuperação em outro banco", () => {
     actAs(admin);
     const res = await call();
     expect(res.status).toBe(200);
-    expect(res.headers.get("content-disposition")).toMatch(/^attachment; filename="project-2027-banco-\d{4}-\d{2}-\d{2}-\d{2}h\d{2}\.p27"$/);
+    expect(res.headers.get("content-disposition")).toMatch(/^attachment; filename="nexvita-banco-\d{4}-\d{2}-\d{2}-\d{2}h\d{2}\.p27"$/);
     expect(res.headers.get("cache-control")).toBe("no-store");
     bytes = Buffer.from(await res.arrayBuffer());
     file = path.join(dir, "banco.p27");

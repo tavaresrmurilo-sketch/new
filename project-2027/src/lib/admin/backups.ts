@@ -3,6 +3,7 @@ import { createHmac } from "node:crypto";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { keyFilePage, openKeys, parseKeyFile, sealKeys, type KeyValues } from "@/lib/backup/keys-file";
+import { FILE_PREFIX } from "@/lib/brand";
 import { availableKeyIds, currentKeyId, parseDataKey } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
 import { adminAuditLog, dataKeys } from "@/lib/db/schema";
@@ -46,12 +47,12 @@ export function keysFingerprint(values: KeyValues = serverKeys()): string {
 }
 
 /**
- * "project-2027-chaves-2026-12-23-21h54.html": com a hora, duas cópias do mesmo dia não se confundem.
+ * "nexvita-chaves-2027-01-15-21h54.html": com a hora, duas cópias do mesmo dia não se confundem.
  * As da prévia dizem que são da prévia: não servem para o app oficial.
  */
 export function copyFileName(kind: "chaves" | "banco", now: Date): string {
   const stamp = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(now).replace(" ", "-").replace(":", "h");
-  return `project-2027-${isPreview() ? "PREVIA-" : ""}${kind}-${stamp}.${kind === "chaves" ? "html" : "p27"}`;
+  return `${FILE_PREFIX}-${isPreview() ? "PREVIA-" : ""}${kind}-${stamp}.${kind === "chaves" ? "html" : "p27"}`;
 }
 
 /** Endereço de teste da Vercel, com outro banco e outras chaves. */

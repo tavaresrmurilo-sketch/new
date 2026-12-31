@@ -85,7 +85,7 @@ test.describe("Cópias de segurança", () => {
     await expect(header(page, "criar-chaves")).not.toContainText("Última tentativa");
     await snap(page, "copias-arquivo-criado");
     const keysFile = info.outputPath("chaves.html");
-    expect(await save(page, "Baixar as chaves", keysFile)).toMatch(/^project-2027-chaves-\d{4}-\d{2}-\d{2}-\d{2}h\d{2}\.html$/);
+    expect(await save(page, "Baixar as chaves", keysFile)).toMatch(/^nexvita-chaves-\d{4}-\d{2}-\d{2}-\d{2}h\d{2}\.html$/);
     expect(readFileSync(keysFile, "utf8")).not.toContain("e2e-only-secret");
 
     // O arquivo abre sozinho, sem internet, e só com a senha certa.
@@ -121,7 +121,7 @@ test.describe("Cópias de segurança", () => {
     await page.getByRole("button", { name: "Já guardei: conferir agora" }).click();
     await expect(header(page, "conferir-chaves")).toHaveAttribute("aria-expanded", "true");
     await choose("#key-file", Buffer.from("<html>outra página</html>"), "outra.html");
-    await expect(alert(page, "conferir-chaves")).toContainText("não é uma cópia do PROJECT 2027");
+    await expect(alert(page, "conferir-chaves")).toContainText("não é uma cópia do NEXVITA");
     await choose("#key-file", readFileSync(keysFile), "chaves.html");
     await expect(step(page, "conferir-chaves").getByText(/^Arquivo das chaves criado em \d{2}\/\d{2}\/\d{4}, \d{2}:\d{2}\.$/)).toBeVisible();
     await page.fill("#key-check-pass", "senha errada mas comprida");
@@ -162,7 +162,7 @@ test.describe("Cópias de segurança", () => {
     await confirm.getByRole("button", { name: "Verificar identidade" }).click();
     await expect(page.getByText("Cópia criada, e chegou inteira")).toBeVisible();
     const dbFile = info.outputPath("banco.p27");
-    expect(await save(page, "Baixar o banco", dbFile)).toMatch(/^project-2027-banco-\d{4}-\d{2}-\d{2}-\d{2}h\d{2}\.p27$/);
+    expect(await save(page, "Baixar o banco", dbFile)).toMatch(/^nexvita-banco-\d{4}-\d{2}-\d{2}-\d{2}h\d{2}\.p27$/);
     const bytes = readFileSync(dbFile);
     expect(bytes.subarray(0, 10).toString()).toBe("P27BANCO1\n");
     expect(bytes.includes(E2E.person.email)).toBe(false);

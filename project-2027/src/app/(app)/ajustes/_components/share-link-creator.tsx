@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Segmented } from "@/components/ui/field";
+import { APP_NAME } from "@/lib/brand";
 import { createShareLink } from "../actions";
 
 /** Cria o link do profissional e mostra o endereço uma única vez (só o hash fica guardado). */
@@ -28,7 +29,7 @@ export function ShareLinkCreator({ disabled }: { disabled: boolean }) {
   async function share() {
     if (!url) return;
     try {
-      await navigator.share({ title: "Fichas de treino — PROJECT 2027", text: "Acesso às minhas fichas de treino:", url });
+      await navigator.share({ title: `Fichas de treino — ${APP_NAME}`, text: "Acesso às minhas fichas de treino:", url });
     } catch {
       // compartilhamento cancelado
     }

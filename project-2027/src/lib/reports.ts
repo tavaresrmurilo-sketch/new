@@ -2,6 +2,7 @@
  * Relatórios de evolução (módulo puro): períodos, sugestões e o texto opcional para compartilhar.
  * Tudo é calculado só com o que a pessoa registrou; nada é estimado.
  */
+import { APP_NAME } from "@/lib/brand";
 import { addDays, addMonths, diffDays, endOfMonth, formatDateShort, formatDayMonth, formatMonthYear, isValidDate, startOfMonth, startOfWeek } from "@/lib/dates";
 import type { BucketSize } from "@/lib/training/evolution";
 
@@ -271,7 +272,7 @@ export function reportShareText(input: { kind: PeriodKind; label: string; sessio
   if (input.records > 0) parts.push(`${input.records} ${input.records === 1 ? "recorde pessoal" : "recordes pessoais"}`);
   if (input.activeDays > 0) parts.push(`${input.activeDays} ${input.activeDays === 1 ? "dia ativo" : "dias ativos"}`);
   const when = { semana: "Minha semana", mes: "Meu mês", trimestre: "Meus 3 meses", ano: "Meu ano" }[input.kind] + ` (${input.label.toLowerCase()})`;
-  return parts.length ? `${when} no PROJECT 2027: ${parts.join(", ")}. Sua melhor versão começa hoje.` : `${when} no PROJECT 2027. Sua melhor versão começa hoje.`;
+  return parts.length ? `${when} no ${APP_NAME}: ${parts.join(", ")}. Sua melhor versão começa hoje.` : `${when} no ${APP_NAME}. Sua melhor versão começa hoje.`;
 }
 
 /** Caracteres além do Latin-1 que as fontes padrão do PDF (WinAnsi) também têm. */

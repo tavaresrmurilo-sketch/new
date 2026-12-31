@@ -3,13 +3,14 @@
 import { Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { buttonClasses } from "@/components/ui/button";
+import { APP_NAME } from "@/lib/brand";
 
 /** Compartilhar é opcional e só envia o texto mostrado (sem dados de saúde detalhados). */
 export function ShareButton({ text }: { text: string }) {
   async function share() {
     try {
       if (navigator.share) {
-        await navigator.share({ title: "PROJECT 2027", text });
+        await navigator.share({ title: APP_NAME, text });
         return;
       }
       await navigator.clipboard.writeText(text);

@@ -1,4 +1,5 @@
 import "server-only";
+import { APP_NAME } from "@/lib/brand";
 import { appUrl } from "@/lib/env";
 
 export type RelyingParty = { id: string; origin: string; name: string };
@@ -10,5 +11,5 @@ export type RelyingParty = { id: string; origin: string; name: string };
  */
 export function relyingParty(): RelyingParty {
   const url = new URL(appUrl() ?? "http://localhost:3000");
-  return { id: url.hostname, origin: url.origin, name: "PROJECT 2027" };
+  return { id: url.hostname, origin: url.origin, name: APP_NAME };
 }

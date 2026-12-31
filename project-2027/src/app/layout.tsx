@@ -11,13 +11,14 @@ import { OfflineBanner } from "@/components/shell/offline-banner";
 import { ResumedSuccess } from "@/components/shell/resumed-success";
 import { StartAtTop } from "@/components/shell/start-at-top";
 import { ServiceWorkerRegister } from "@/components/shell/sw-register";
+import { APP_NAME } from "@/lib/brand";
 import "./globals.css";
 
 const metadata: Metadata = {
   metadataBase: new URL(appUrl() ?? "http://localhost:3000"),
-  title: { default: "PROJECT 2027", template: "%s · PROJECT 2027" },
+  title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
   description: "Plataforma de saúde, alimentação, atividade física e hábitos saudáveis: planejamento de refeições, treinos para todos os níveis, lembretes inteligentes e acompanhamento da sua evolução.",
-  applicationName: "PROJECT 2027",
+  applicationName: APP_NAME,
   formatDetection: { telephone: false },
   robots: { index: false, follow: false },
   icons: {
@@ -33,7 +34,7 @@ const metadata: Metadata = {
 /** No iPhone, a barra do relógio acompanha a aparência: texto escuro sobre branco ou claro sobre o azul-noite. */
 export async function generateMetadata(): Promise<Metadata> {
   const theme = await currentTheme();
-  return { ...metadata, appleWebApp: { capable: true, title: "PROJECT 2027", statusBarStyle: theme === "escuro" ? "black-translucent" : "default" } };
+  return { ...metadata, appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: theme === "escuro" ? "black-translucent" : "default" } };
 }
 
 /** Cor da barra do navegador conforme a aparência escolhida (Ajustes › Aparência). */

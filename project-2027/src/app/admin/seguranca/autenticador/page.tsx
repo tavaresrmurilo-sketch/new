@@ -4,6 +4,7 @@ import Link from "@/components/ui/link";
 import { requireAdmin } from "@/lib/admin/auth";
 import { startTotpSetup, TOTP_PENDING_MINUTES } from "@/lib/admin/mfa";
 import { formatSecret, otpauthUri } from "@/lib/auth/totp";
+import { APP_NAME, FORMER_NAME } from "@/lib/brand";
 import { MfaSetupForm } from "../../_components/mfa-forms";
 import { VerifyShell } from "../../_components/verify-shell";
 
@@ -26,7 +27,7 @@ export default async function AdminAuthenticatorPage() {
       </p>
       <ol className="space-y-4 text-sm leading-relaxed text-muted">
         <li>
-          <strong className="text-fg">1.</strong> {renewing ? "No aplicativo autenticador, apague a conta antiga do PROJECT 2027." : "Abra o seu aplicativo autenticador (Google Authenticator, Microsoft Authenticator, Authy, 1Password ou Senhas da Apple)."}
+          <strong className="text-fg">1.</strong> {renewing ? `No aplicativo autenticador, apague a conta antiga do ${APP_NAME} (pode aparecer como ${FORMER_NAME}).` : "Abra o seu aplicativo autenticador (Google Authenticator, Microsoft Authenticator, Authy, 1Password ou Senhas da Apple)."}
         </li>
         <li>
           <strong className="text-fg">2.</strong> Leia o QR code com o aplicativo.

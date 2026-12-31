@@ -1,5 +1,5 @@
 /**
- * Movimentos das demonstrações animadas — desenho próprio do PROJECT 2027, sem imagens de
+ * Movimentos das demonstrações animadas — desenho próprio do NEXVITA, sem imagens de
  * terceiros. Vista lateral, de frente para a direita, chão em y = 180 numa área de 200 × 200.
  * Cada padrão tem a posição inicial e a final; a animação vai e volta entre elas. Medidas do
  * corpo e cálculo das articulações em demo-geometry.ts.

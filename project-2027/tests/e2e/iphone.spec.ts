@@ -64,7 +64,7 @@ test.describe("iPhone 13 Pro Max", () => {
       };
     });
     expect(head.webAppCapable).toBe("yes");
-    expect(head.title).toBe("PROJECT 2027");
+    expect(head.title).toBe("NEXVITA");
     // Fundo branco: o relógio do iPhone fica escuro, sobre a barra branca.
     expect(head.statusBar).toBe("default");
     expect(head.viewport).toContain("viewport-fit=cover");
@@ -89,7 +89,7 @@ test.describe("iPhone 13 Pro Max", () => {
 
     // Manifesto: abre como app (sem a barra do Safari), começando no painel do dia.
     const manifest = await (await page.request.get(head.manifest)).json();
-    expect(manifest).toMatchObject({ display: "standalone", start_url: "/hoje", scope: "/", name: "PROJECT 2027" });
+    expect(manifest).toMatchObject({ display: "standalone", start_url: "/hoje", scope: "/", name: "NEXVITA" });
 
     // Service worker ativo: necessário para as notificações e para a tela sem conexão.
     expect(await page.evaluate(async () => Boolean((await navigator.serviceWorker.ready).active))).toBe(true);
@@ -150,7 +150,7 @@ test.describe("iPhone 13 Pro Max", () => {
       await menu.getByRole("link", { name, exact: true }).click();
       await page.waitForURL(url);
       await expect.poll(position, { message: name }).toBe(0);
-      await expect(page.locator("[data-brand-bar]").getByRole("link", { name: /^PROJECT 2027/ })).toBeInViewport({ ratio: 1 });
+      await expect(page.locator("[data-brand-bar]").getByRole("link", { name: /^NEXVITA/ })).toBeInViewport({ ratio: 1 });
     }
     await page.goBack();
     await page.waitForURL(/\/nutricao$/);

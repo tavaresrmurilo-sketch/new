@@ -8,6 +8,7 @@ import { cn } from "@/lib/cn";
 import { getContext } from "@/lib/context";
 import { HELP_ARTICLES, HELP_CATEGORIES, HELP_FAQ, searchHelp, type HelpCategory } from "@/lib/help/content";
 import { publicNews } from "@/lib/admin/releases";
+import { APP_NAME } from "@/lib/brand";
 import { firstSteps, getRating, listTickets } from "@/lib/support";
 import { RatingForm } from "./_components/forms";
 
@@ -206,7 +207,7 @@ export default async function HelpPage({ searchParams }: PageProps<"/ajuda">) {
           </CardBody>
         </Card>
         <Card>
-          <CardHeader label="Opcional" title="Avalie o PROJECT 2027" />
+          <CardHeader label="Opcional" title={`Avalie o ${APP_NAME}`} />
           <CardBody>
             <p className="mb-3 text-sm leading-relaxed text-muted">Sua opinião ajuda a melhorar o app. É voluntária e você pode mudar quando quiser.</p>
             <RatingForm current={rating} />
