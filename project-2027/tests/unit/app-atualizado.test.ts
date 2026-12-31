@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -67,6 +68,22 @@ describe("identificadores das ações do servidor", () => {
     config(PHASE_PRODUCTION_BUILD);
     expect(await generateEncryptionKeyBase64({ isBuild: true, distDir })).toBe(serverActionsKey(SECRET));
     vi.unstubAllEnvs();
+  });
+
+  it("o registro da compilação mostra se a chave e os identificadores são os mesmos, sem revelar nenhum deles", () => {
+    const report = (ids: string[], encryptionKey: string) => {
+      const cwd = mkdtempSync(path.join(tmpdir(), "p27-impressao-"));
+      mkdirSync(path.join(cwd, ".next", "server"), { recursive: true });
+      writeFileSync(path.join(cwd, ".next/server/server-reference-manifest.json"), JSON.stringify({ node: Object.fromEntries(ids.map((id) => [id, {}])), edge: {}, encryptionKey }));
+      return execFileSync(process.execPath, [path.resolve("scripts/impressao-das-acoes.mjs")], { cwd, encoding: "utf8" }).trim();
+    };
+    const first = report(["acao-um", "acao-dois"], "chave-secreta");
+    expect(first).toMatch(/^Ações do servidor: 2 \| chave [0-9a-f]{12} \| identificadores [0-9a-f]{12}$/);
+    expect(first).not.toMatch(/secreta|acao-/);
+    expect(report(["acao-dois", "acao-um"], "chave-secreta")).toBe(first);
+    const [, key] = first.split(" | ");
+    expect(report(["acao-um"], "chave-secreta")).toContain(key!);
+    expect(report(["acao-um", "acao-dois"], "outra")).not.toContain(key!);
   });
 });
 

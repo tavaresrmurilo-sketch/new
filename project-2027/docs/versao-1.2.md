@@ -121,6 +121,9 @@ perde. Quando isso acontecia, todos mudavam de uma vez e a tela aberta desde a v
   executado, e o app diz que foi atualizado e oferece "Recarregar". O que foi digitado continua no campo, e a água
   registrada fica no aparelho e é enviada na abertura seguinte.
 - Trocar o `APP_SECRET` muda todos os identificadores: vale o mesmo aviso.
+- O registro de cada compilação na Vercel termina com uma linha como `Ações do servidor: 218 | chave 1a2b… |
+  identificadores 3c4d…` (`scripts/impressao-das-acoes.mjs`). Com a mesma chave da publicação anterior, quem estiver
+  com o app aberto continua salvando. Se só os identificadores mudaram, alguma ação foi criada, renomeada ou removida.
 - Na publicação da própria 1.2.1, as telas abertas desde a versão anterior ainda têm os identificadores antigos. É a
   última vez que isso acontece.
 

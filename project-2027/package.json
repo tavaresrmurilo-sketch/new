@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "node scripts/copy-ocr-assets.mjs && tsx scripts/gerar-abertura.tsx && next dev",
     "build": "node scripts/copy-ocr-assets.mjs && tsx scripts/gerar-abertura.tsx && next build",
-    "vercel-build": "node scripts/copy-ocr-assets.mjs && tsx scripts/gerar-abertura.tsx && tsx scripts/migrate.ts && next build",
+    "vercel-build": "node scripts/copy-ocr-assets.mjs && tsx scripts/gerar-abertura.tsx && tsx scripts/migrate.ts && next build && node scripts/impressao-das-acoes.mjs",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
