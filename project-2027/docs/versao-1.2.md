@@ -124,8 +124,10 @@ perde. Quando isso acontecia, todos mudavam de uma vez e a tela aberta desde a v
 - O registro de cada compilação na Vercel termina com uma linha como `Ações do servidor: 218 | chave 1a2b… |
   identificadores 3c4d…` (`scripts/impressao-das-acoes.mjs`). Com a mesma chave da publicação anterior, quem estiver
   com o app aberto continua salvando. Se só os identificadores mudaram, alguma ação foi criada, renomeada ou removida.
-- Na publicação da própria 1.2.1, as telas abertas desde a versão anterior ainda têm os identificadores antigos. É a
-  última vez que isso acontece.
+- Na publicação da própria 1.2.1, as telas abertas desde a versão anterior ainda têm os identificadores sorteados, e
+  o aviso que aparece nelas é o antigo. Melhor publicar num horário de pouco uso.
+- Depois dela, todos só mudam juntos se o `APP_SECRET` mudar ou se uma atualização do Next mudar a forma de criá-los.
+  A impressão no registro da compilação mostra isso antes de a versão entrar no ar.
 
 Quem chama uma ação direto, sem formulário nem `ConfirmButton`, deve mostrar a falha com `showFailure`. As que não
 tratam a falha caem na tela de erro do app, que reconhece o caso.
