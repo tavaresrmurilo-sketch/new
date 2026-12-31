@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "@/components/ui/link";
-import { APP_NAME } from "@/lib/brand";
-import { LegalPage, LegalSection } from "../_components/legal";
+import { APP_NAME, FORMER_NAME } from "@/lib/brand";
+import { LEGAL_UPDATED, LegalPage, LegalSection } from "../_components/legal";
 
 export const metadata: Metadata = {
   title: "Termos de Uso",
@@ -12,16 +12,22 @@ export default function TermsPage() {
   return (
     <LegalPage
       title="Termos de Uso"
-      updated="25 de dezembro de 2026"
+      updated={LEGAL_UPDATED}
       intro={
-        <p>
-          Ao criar uma conta no {APP_NAME}, você concorda com estes termos. Eles existem para que a plataforma seja segura, útil e justa para todas as pessoas que a
-          usam. Leia também a{" "}
-          <Link href="/privacidade" className="font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
-            Política de Privacidade
-          </Link>
-          .
-        </p>
+        <div className="space-y-3">
+          <p>
+            Ao criar uma conta no {APP_NAME}, você concorda com estes termos. Eles existem para que a plataforma seja segura, útil e justa para todas as pessoas que a
+            usam. Leia também a{" "}
+            <Link href="/privacidade" className="font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
+              Política de Privacidade
+            </Link>
+            .
+          </p>
+          <p>
+            {APP_NAME} é o novo nome do {FORMER_NAME}. Só o nome e a marca mudaram: quem já tinha conta continua com a mesma conta, e os termos aceitos no cadastro
+            seguem valendo para ela, com o nome atual.
+          </p>
+        </div>
       }
     >
       <LegalSection title={`1. O que é o ${APP_NAME}`}>
@@ -107,10 +113,13 @@ export default function TermsPage() {
 
       <LegalSection title="8. Planos, cupons e cobrança">
         <ul className="list-disc space-y-2 pl-5">
-          <li>Hoje o {APP_NAME} não faz nenhuma cobrança e não pede dados de pagamento.</li>
           <li>
-            A equipe pode oferecer benefícios sem custo, como um teste do plano Premium ou cupons com dias de Premium. Quando o prazo termina, a conta volta sozinha para o plano Free, sem perder nenhum
-            registro.
+            Hoje o {APP_NAME} não faz nenhuma cobrança e não pede dados de pagamento. O plano Premium aparece só como apresentação: não há assinatura, teste nem
+            cupom, e tudo o que existe no app continua gratuito.
+          </li>
+          <li>
+            Se um dia a equipe oferecer benefícios sem custo, como um teste do plano Premium ou cupons, a conta volta sozinha para o plano Free quando o prazo termina, sem
+            perder nenhum registro.
           </li>
           <li>Se um dia houver planos pagos, você será avisado antes, com as condições, e só pagará se escolher assinar.</li>
         </ul>

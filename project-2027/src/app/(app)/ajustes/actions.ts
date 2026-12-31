@@ -22,6 +22,7 @@ import { isDisposableEmail } from "@/lib/auth/disposable-domains";
 import { emailAvailable, sendEmail } from "@/lib/email/send";
 import { confirmationCodeEmail } from "@/lib/email/templates";
 import { isEnabled } from "@/lib/flags";
+import { allowGoogleInAi, mayLearnFromContent } from "@/lib/ai/google-share";
 import { assistantMode } from "@/lib/ai/mode";
 import { PENDING_DELETION } from "@/lib/family/rules";
 import { familyGate, hasRequestedDeletion, inviteGuardian } from "@/lib/family/service";
@@ -334,6 +335,7 @@ export async function updateAssistant(formData: FormData): Promise<ActionResult>
   if (!enabled) {
     // Desativar também retira o consentimento: para voltar, a pessoa consente de novo.
     await saveProfile(user.id, { aiEnabled: false, aiConsentAt: null, aiConsentProvider: null });
+    await allowGoogleInAi(user.id, null);
     return done("IA desativada: o assistente usará o modo básico.");
   }
   const [account] = await db.select({ birthDate: users.birthDate }).from(users).where(eq(users.id, user.id)).limit(1);
@@ -348,6 +350,8 @@ export async function updateAssistant(formData: FormData): Promise<ActionResult>
     return fail("Para ativar a IA, confirme que leu e concorda com o envio dos dados descritos.");
   }
   await saveProfile(user.id, { aiEnabled: true, aiConsentAt: consentValid ? profile.aiConsentAt : new Date(), aiConsentProvider: config.provider });
+  // Os eventos do Google têm autorização própria, e nunca vão a um provedor que possa aprender com eles.
+  await allowGoogleInAi(user.id, checkbox(formData, "aiGoogle") && !mayLearnFromContent(config) ? config.provider : null);
   return done("IA ativada no assistente.");
 }
 

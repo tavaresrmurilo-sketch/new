@@ -107,7 +107,7 @@ export async function POST(request: Request) {
         });
         const [saved] = await db
           .insert(aiMessages)
-          .values({ conversationId: convId, userId, role: "assistant", content: seal(result.text), actions: seal(result.actions), engine: result.engine })
+          .values({ conversationId: convId, userId, role: "assistant", content: seal(result.text), actions: seal(result.actions), engine: result.engine, usedGoogle: Boolean(result.usedGoogle) })
           .returning({ id: aiMessages.id });
         await db.update(aiConversations).set({ updatedAt: new Date() }).where(and(eq(aiConversations.id, convId), eq(aiConversations.userId, userId)));
         const turns = [...history, { role: "user" as const, content: message }, { role: "assistant" as const, content: result.text, proposals: result.actions }];

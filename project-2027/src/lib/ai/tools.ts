@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { getAgendaRange, getOpenTasks, getRestDaysBetween, hasGoogleConnected, isGymDay, planForWeekday } from "@/lib/data/agenda";
+import { getAgendaRange, getOpenTasks, getRestDaysBetween, isGymDay, planForWeekday } from "@/lib/data/agenda";
 import { getFoodEntriesBetween, getMealsBetween, getNutritionKit, getRecipe, getShoppingList, suggestForSlot, toRecipeLike } from "@/lib/data/nutrition";
 import { getHydrationTotal, getReadiness, getSleepLogs, getUpcomingRestDays } from "@/lib/data/recovery";
 import { getProgressOverview } from "@/lib/data/progress";
@@ -23,6 +23,8 @@ import { CATEGORY_LABEL, EXERCISE_LIBRARY, MUSCLE_GROUP_LABEL, type ExerciseCate
 import { bestExerciseMatch, searchExercises } from "@/lib/training/exercise-search";
 import { demoPatternFor } from "@/lib/training/demo-patterns";
 import { findTemplateSet, TEMPLATE_BY_KEY, TEMPLATE_SETS, assignWeekdays } from "@/lib/training/templates";
+import { getGoogleAccount } from "@/lib/google";
+import { GOOGLE_NOTE, googleInAnswer } from "./google-share";
 import { cleanMemory, getMemories, MAX_MEMORIES, memoryKey } from "./memory";
 import { lastingText, matchBySubject, replacedMemory } from "./memory-match";
 import { createPendingAction } from "./pending";
@@ -74,8 +76,9 @@ const verAgenda = tool({
   async run(ctx, input) {
     if (input.fim < input.inicio) return error("A data final precisa ser igual ou posterior à inicial.");
     const end = diffDays(input.inicio, input.fim) > 13 ? addDays(input.inicio, 13) : input.fim;
-    const google = await hasGoogleConnected(ctx.userId);
-    const range = await getAgendaRange(ctx.userId, ctx.profile, input.inicio, end, { includeMeals: true, includeRoutine: true, includeGoogle: google });
+    const google = googleInAnswer(await getGoogleAccount(ctx.userId), Boolean(ctx.external));
+    const range = await getAgendaRange(ctx.userId, ctx.profile, input.inicio, end, { includeMeals: true, includeRoutine: true, includeGoogle: google === "incluida" });
+    if (ctx.used && [...range.values()].some((day) => day.items.some((i) => i.kind === "google"))) ctx.used.google = true;
     const dias = [...range.entries()].map(([date, day]) => ({
       data: date,
       dia: weekdayLong(weekdayOf(date)),
@@ -84,7 +87,7 @@ const verAgenda = tool({
       itens: day.items.map((i) => ({ tipo: i.kind, titulo: i.title, inicio: i.start, fim: i.end, diaInteiro: i.allDay || undefined, feito: i.done || undefined, local: i.location || undefined })),
       tarefasSemHorario: day.untimedTasks.map((t) => t.title),
     }));
-    return json({ dias, googleAgenda: google ? "incluída" : "não conectada" });
+    return json({ dias, googleAgenda: GOOGLE_NOTE[google] });
   },
 });
 

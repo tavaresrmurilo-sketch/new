@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 import { APP_NAME } from "@/lib/brand";
 
+/** Data dos dois documentos. Troque no dia da publicação de uma versão que mude o texto deles. */
+export const LEGAL_UPDATED = "31 de dezembro de 2026";
+
 /** Estrutura das páginas institucionais (termos e privacidade). */
 export function LegalPage({ title, updated, intro, children }: { title: string; updated: string; intro: ReactNode; children: ReactNode }) {
   return (

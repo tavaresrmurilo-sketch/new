@@ -16,6 +16,10 @@ export type ToolContext = {
   memories: string[];
   /** Começo de uma conversa longa, resumido, quando não cabe no histórico enviado à IA. */
   earlier?: string | null;
+  /** O que as ferramentas devolvem vai para o provedor de IA externa (ausente no modo básico, que fica no app). */
+  external?: boolean;
+  /** Preenchido pelas ferramentas: o que a resposta usou. */
+  used?: { google: boolean };
 };
 
 export type ToolOutcome = { content: string; isError?: boolean; action?: AssistantActionView };
@@ -25,6 +29,10 @@ export type ChatTurn = {
   content: string;
   /** Propostas feitas nesta resposta e a situação delas agora (só para o app; não vai ao provedor). */
   proposals?: Array<Pick<AssistantActionView, "id" | "type" | "status">>;
+  /** A resposta citou eventos do Google Agenda ("talvez": é de antes desse registro). */
+  google?: "sim" | "talvez";
+  /** O texto que vai ao provedor de IA quando esses eventos não podem sair do app. */
+  withoutGoogle?: string;
 };
 
 export type StreamCallbacks = {
@@ -44,4 +52,6 @@ export type TurnResult = {
   notice?: string;
   /** Resposta fixa de proteção (crise, dieta de risco…): não leva sugestões de próximos passos. */
   guarded?: boolean;
+  /** Usou eventos do Google Agenda. */
+  usedGoogle?: boolean;
 };

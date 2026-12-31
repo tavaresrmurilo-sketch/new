@@ -7,7 +7,7 @@ Situação descrita: 22/12/2026.
 
 | Campo | Valor |
 |---|---|
-| Controlador e encarregado | Conforme a seção 11 da Política de Privacidade |
+| Controlador e encarregado | Conforme a seção 12 da Política de Privacidade |
 | Elaboração | Minuta técnica gerada a partir do código; precisa de validação do controlador |
 | Aprovação | _(nome, cargo, data)_ |
 | Próxima revisão | Antes de liberar a IA externa ao público e a cada mudança relevante |
@@ -66,6 +66,7 @@ Escala: probabilidade (P) e impacto (I) baixo, médio ou alto. O risco residual 
 | R20 | Cópia do banco guardada fora do servidor cair em mãos erradas | Baixa | Alto | Arquivo inteiro cifrado com AES-256-GCM; a chave fica em outra cópia, protegida por senha; só um administrador com verificação recente cria a cópia, e a criação fica na auditoria; prazo de 30 dias | Baixo |
 | R21 | Restaurar uma cópia traz de volta contas já excluídas | Baixa | Médio | Procedimento para refazer as exclusões ([guia](../recuperacao-de-desastre.md)); cópias semanais e no máximo 30 dias de guarda | Médio (depende do procedimento) |
 | R22 | Ranking revelar quem é a pessoa, expor adolescentes ou estimular excessos | Baixa | Médio | Participação por escolha própria, só para maiores de 18 anos, com a idade conferida em cada leitura; apelido sorteado, sem texto livre; só posição, apelido e total saem do servidor; lista fechada com menos de três pessoas; pontos por organização e constância, com teto diário, em que descansar vale o mesmo que treinar e comida, peso e carga não contam | Baixo |
+| R23 | Eventos do Google Agenda chegarem ao provedor de IA sem a pessoa saber | Baixa | Médio | Autorização própria, desligada por padrão e retirada na hora; vale só para o provedor informado e nunca para um que possa treinar com o conteúdo; respostas que citaram eventos ficam fora do histórico enviado; descrito na seção 6 da política | Baixo |
 
 ## 5. Plano de ação
 

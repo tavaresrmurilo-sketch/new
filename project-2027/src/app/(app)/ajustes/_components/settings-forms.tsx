@@ -255,12 +255,15 @@ export function AssistantForm({
   consented,
   adult,
   providerNote,
+  google,
 }: {
   aiEnabled: boolean;
   configured: boolean;
   consented: boolean;
   adult: boolean;
   providerNote: string | null;
+  /** Eventos do Google Agenda nas respostas da IA; null sem a agenda conectada. */
+  google: { allowed: boolean; possible: boolean } | null;
 }) {
   if (!adult) {
     return (
@@ -287,7 +290,16 @@ export function AssistantForm({
           label="Usar IA nas respostas"
           description="Quando ativo, suas mensagens e os dados necessários para responder (faixa etária, objetivos, limitações informadas, agenda, treinos, refeições, hidratação, sono, hábitos e preferências alimentares) são enviados ao provedor de IA. Seu nome, seu e-mail e sua data de nascimento não são enviados. Desativado, o assistente usa só o modo básico, sem enviar nada."
         />
+        {google?.possible && (
+          <Toggle
+            name="aiGoogle"
+            defaultChecked={google.allowed}
+            label="Incluir eventos do Google Agenda"
+            description="Autorização à parte: o título, o horário e o local dos eventos do período perguntado vão ao provedor de IA, só para responder a você. Desligado, eles ficam fora das respostas da IA e continuam no Hoje e na Agenda."
+          />
+        )}
       </div>
+      {google && !google.possible && <p className="text-xs leading-relaxed text-dim">Os eventos do Google Agenda não são enviados a este provedor de IA. Eles continuam no Hoje e na Agenda.</p>}
       {providerNote && <p className="text-xs leading-relaxed text-dim">{providerNote}</p>}
       {!consented && (
         <Checkbox
@@ -464,7 +476,7 @@ export function GoogleForm({ showEvents }: { showEvents: boolean }) {
   return (
     <ActionForm action={updateGooglePrefs} className="space-y-3">
       <div className="rounded-2xl border border-line bg-surface-2 px-4">
-        <Toggle name="showEvents" defaultChecked={showEvents} label="Mostrar eventos do Google na agenda" description="Somente leitura: aparecem no Hoje, na Agenda e nas respostas do assistente." />
+        <Toggle name="showEvents" defaultChecked={showEvents} label="Mostrar eventos do Google na agenda" description="Somente leitura: aparecem no Hoje, na Agenda e nas respostas do assistente no modo básico, montadas aqui no app." />
       </div>
       <SubmitButton variant="secondary">Salvar</SubmitButton>
     </ActionForm>

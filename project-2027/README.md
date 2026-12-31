@@ -168,7 +168,9 @@ O app pode mostrar os eventos do Google na agenda e enviar compromissos do app p
 5. Na Vercel: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` e `APP_URL=https://SEU-ENDERECO` (sem barra no final). Faça Redeploy.
 6. No app: **Ajustes → Integrações → Conectar Google Agenda**.
 
-Em modo *Teste*, o Google invalida a autorização a cada 7 dias (você precisaria reconectar toda semana), e só as contas em **Usuários de teste** conseguem entrar com o Google ou conectar a agenda (as outras veem "Acesso bloqueado" na tela do Google). Para evitar, em **Público-alvo** mude o status para **Em produção**. Como o app não passou pela verificação do Google, aparece um aviso de "app não verificado" ao conectar; por ser o seu próprio app, você pode continuar em **Avançado**.
+Em modo *Teste*, o Google invalida a autorização da agenda a cada 7 dias (seria preciso reconectar toda semana), e só as contas em **Usuários de teste** conseguem conectar. Para evitar, em **Público-alvo** mude o status para **Em produção** e reconecte a agenda uma vez. Sem a verificação do Google, aparece um aviso de "app não verificado" ao conectar a agenda e há um limite de 100 pessoas. O passo a passo da verificação, com os textos prontos em português e em inglês, está em [Verificação do Google](docs/verificacao-do-google.md).
+
+Os eventos são lidos na hora e não ficam guardados. Eles aparecem no Hoje, na Agenda e nas respostas do assistente no modo básico, montadas no app. Para a IA externa, dependem de uma autorização à parte em **Ajustes → Assistente**, desligada por padrão.
 
 Na tela do Google, a permissão da agenda pode vir com uma caixa de seleção: ela precisa ficar marcada. Se for desmarcada, o app não conecta e explica o motivo em Ajustes. Falhas depois de conectado (API desativada no projeto, permissão retirada, acesso expirado) aparecem em **Ajustes → Integrações** e na mensagem ao salvar o compromisso, que continua salvo no app.
 
@@ -374,6 +376,7 @@ Modelo comentado: [`.env.example`](./.env.example).
 | `VAPID_SUBJECT` | não | `mailto:` ou `https://` do remetente. Padrão: `APP_URL`. |
 | `CRON_SECRET` | para lembretes | Protege `/api/cron/*`. Enviado como `Authorization: Bearer ...`. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | para Google Agenda e login com Google | Cliente OAuth "Aplicativo da Web". |
+| `GOOGLE_CALENDAR_SCOPE` | não | `owned` pede acesso só às agendas da própria pessoa (`calendar.events.owned`). Use se a verificação do Google pedir um acesso menor. |
 | `BREVO_API_KEY` (ou `RESEND_API_KEY`) | para e-mails | Liga confirmação de e-mail, nova senha e autorização do responsável. |
 | `EMAIL_FROM` | com a chave acima | Remetente verificado no provedor, ex.: `NEXVITA <contato@exemplo.com>`. O nome `EMAIL_FORM` também é aceito. |
 | `EMAIL_PROVIDER` | não | `brevo` ou `resend` (escolhido pela chave presente se faltar). |

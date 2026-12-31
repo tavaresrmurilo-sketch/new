@@ -1198,6 +1198,8 @@ export const aiMessages = pgTable(
     content: sealedText("ai_messages", "content").notNull(),
     actions: sealedJson<AssistantActionView[]>("ai_messages", "actions").notNull().default(sql`'[]'::jsonb`),
     engine: text("engine"),
+    /** A resposta usou eventos do Google Agenda? Nulo nas mensagens de antes da versão 1.3. */
+    usedGoogle: boolean("used_google"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("ai_msg_conv_idx").on(t.conversationId, t.createdAt)],
@@ -1238,6 +1240,9 @@ export const googleAccounts = pgTable("google_accounts", {
   showEvents: boolean("show_events").notNull().default(true),
   connectedAt: timestamp("connected_at", { withTimezone: true }).defaultNow().notNull(),
   lastError: text("last_error"),
+  /** Quando a pessoa autorizou enviar os eventos à IA externa, e a qual provedor (lib/ai/google-share.ts). */
+  aiAllowedAt: timestamp("ai_allowed_at", { withTimezone: true }),
+  aiAllowedProvider: text("ai_allowed_provider"),
 });
 
 export const shareLinks = pgTable(

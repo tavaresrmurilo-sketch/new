@@ -29,6 +29,14 @@ test.describe("Acesso e segurança", () => {
     await page.goto("/privacidade");
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Política de Privacidade");
     await expect(page.getByText(/LGPD/).first()).toBeVisible();
+    // O que a verificação do Google confere: o nome novo e o antigo, o uso dos dados e a declaração de uso limitado.
+    await expect(page.getByText("NEXVITA é o novo nome do PROJECT 2027").first()).toBeVisible();
+    await page.goto("/privacidade#google");
+    const google = page.locator("#google");
+    await expect(google.getByRole("heading", { name: "6. Dados da sua conta Google" })).toBeInViewport();
+    await expect(google).toContainText("including the Limited Use requirements");
+    await expect(google).toContainText("não são usados para criar, treinar ou melhorar modelos");
+    await expect(google.getByRole("link", { name: "Google API Services User Data Policy" })).toHaveAttribute("href", "https://developers.google.com/terms/api-services-user-data-policy");
   });
 
   test("cadastro aberto, com barreiras contra robôs e e-mails temporários", async ({ page }) => {

@@ -1,14 +1,19 @@
 import type { Metadata } from "next";
 import Link from "@/components/ui/link";
-import { APP_NAME } from "@/lib/brand";
+import { APP_NAME, FORMER_NAME } from "@/lib/brand";
 import { encryptionMode } from "@/lib/data-crypto";
 import { privacyContact, privacyController } from "@/lib/env";
-import { LegalPage, LegalSection } from "../_components/legal";
+import { LEGAL_UPDATED, LegalPage, LegalSection } from "../_components/legal";
 
 export const metadata: Metadata = {
   title: "Política de Privacidade",
   description: `Como o ${APP_NAME} trata os seus dados pessoais e de saúde, em linha com a LGPD.`,
 };
+
+const LINK = "font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf";
+/** Regras do Google para apps que usam dados das contas Google (inclui o "uso limitado"). */
+const GOOGLE_DATA_POLICY = "https://developers.google.com/terms/api-services-user-data-policy";
+const GOOGLE_PERMISSIONS = "https://myaccount.google.com/permissions";
 
 export default function PrivacyPage() {
   const contact = privacyContact();
@@ -18,13 +23,22 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="Política de Privacidade"
-      updated="25 de dezembro de 2026"
+      updated={LEGAL_UPDATED}
       intro={
-        <p>
-          Esta política explica quais dados o {APP_NAME} coleta, para que eles servem, com quem são compartilhados e como você controla tudo isso, em linha com a Lei
-          Geral de Proteção de Dados (Lei nº 13.709/2018 — LGPD). Em resumo: usamos seus dados só para fazer o app funcionar para você, não vendemos dados, não
-          exibimos anúncios e você pode exportar ou apagar tudo quando quiser.
-        </p>
+        <div className="space-y-3">
+          <p>
+            Esta política explica quais dados o {APP_NAME} coleta, para que eles servem, com quem são compartilhados e como você controla tudo isso, em linha com a Lei
+            Geral de Proteção de Dados (Lei nº 13.709/2018 — LGPD). Em resumo: usamos seus dados só para fazer o app funcionar para você, não vendemos dados, não
+            exibimos anúncios e você pode exportar ou apagar tudo quando quiser.
+          </p>
+          <p>
+            {APP_NAME} é o novo nome do {FORMER_NAME}. O responsável, os seus dados e as suas escolhas são os mesmos. O que mudou nesta versão da política está na{" "}
+            <Link href="#mudancas" className={LINK}>
+              seção 13
+            </Link>
+            .
+          </p>
+        </div>
       }
     >
       <LegalSection title="1. Dados que coletamos">
@@ -33,8 +47,11 @@ export default function PrivacyPage() {
             <strong>Cadastro e acesso:</strong> e-mail, data de nascimento e, se você quiser informar, peso e altura (opcionais; para menores de 18 anos, nunca
             usados em metas ou comparações). O nome inicial vem do e-mail e pode ser trocado. O acesso é por um código de 6 dígitos enviado ao e-mail, válido por
             10 minutos e de uso único (guardamos só um código irreversível dele). Senha é opcional e, se criada, fica apenas como hash scrypt. Se você entrar com o
-            Google, recebemos do Google apenas seu nome, e-mail e um identificador da conta. Para menores de 18 anos, também o e-mail do responsável legal, usado
-            só para pedir a autorização dele e para o convite ao painel da família.
+            Google, usamos só o nome, o e-mail e o identificador da conta (veja a{" "}
+            <Link href="#google" className={LINK}>
+              seção 6
+            </Link>
+            ). Para menores de 18 anos, também o e-mail do responsável legal, usado só para pedir a autorização dele e para o convite ao painel da família.
           </li>
           <li>
             <strong>Painel da família:</strong> para a conta do responsável, nome, e-mail, data de nascimento (para confirmar a maioridade) e senha (só como hash). Para
@@ -56,7 +73,12 @@ export default function PrivacyPage() {
             Fica guardado só o que você confere e salva na revisão.
           </li>
           <li>
-            <strong>Organização:</strong> compromissos, tarefas e, se você conectar, eventos do Google Agenda.
+            <strong>Organização:</strong> compromissos e tarefas. Se você conectar o Google Agenda, o app também mostra os eventos dela, lidos na hora e sem guardar
+            (veja a{" "}
+            <Link href="#google" className={LINK}>
+              seção 6
+            </Link>
+            ).
           </li>
           <li>
             <strong>Assistente:</strong> as conversas com o assistente e as lembranças que você pedir para ele guardar (no máximo 30 frases curtas, só depois da sua
@@ -132,7 +154,7 @@ export default function PrivacyPage() {
           exemplo, um personal trainer), que depende da permissão do responsável no painel da família: mostra o nome, as fichas e o histórico de treinos (sem as
           observações pessoais do adolescente), permite editar só as fichas e pode ser revogado em Ajustes. Para pedir a exclusão da conta, tirar
           dúvidas ou fazer uma denúncia sobre algo que fira os direitos de uma criança ou de um adolescente, use a central de suporte (opção “Denúncia”) ou o
-          contato da seção 11.
+          contato da seção 12.
         </p>
         <p>
           <strong>Painel da família:</strong> o adolescente pode convidar o responsável (pelo e-mail informado no cadastro) para uma conta própria de acompanhamento.
@@ -156,6 +178,14 @@ export default function PrivacyPage() {
           são trocados por marcadores antes do envio, e as fotos vão sem os metadados (como a localização). Menores de 18 anos usam sempre o modo básico.
         </p>
         <p>
+          <strong>Eventos do Google Agenda ficam de fora.</strong> Eles só vão ao provedor de IA se você der uma autorização à parte, em Ajustes › Assistente, que
+          começa desligada e pode ser retirada a qualquer momento (veja a{" "}
+          <Link href="#google" className={LINK}>
+            seção 6
+          </Link>
+          ).
+        </p>
+        <p>
           Quando o provedor é a <strong>Cloudflare Workers AI</strong> (modelo Gemma 4, do Google, distribuído sob a licença Apache 2.0 e executado na infraestrutura da Cloudflare), segundo a
           Cloudflare o conteúdo é processado só pelo tempo necessário para gerar a resposta, não é guardado depois e não é usado para treinar modelos. O
           processamento pode acontecer fora do Brasil, em servidores da Cloudflare. Há um limite diário de uso por pessoa e para o app; quando ele acaba, o modo
@@ -163,7 +193,8 @@ export default function PrivacyPage() {
         </p>
         <p>
           Quando o provedor é o Google Gemini no plano gratuito, o Google pode usar o conteúdo enviado para melhorar os próprios serviços, inclusive com revisão humana.
-          Por isso, não escreva no chat informações que você não queira compartilhar. O provedor em uso é informado em Ajustes › Assistente.
+          Por isso, não escreva no chat informações que você não queira compartilhar. A esse plano, os eventos do Google Agenda não são enviados nem com autorização. O
+          provedor em uso é informado em Ajustes › Assistente.
         </p>
         <p>
           <strong>Memória do assistente:</strong> as lembranças que você confirmar ficam só na sua conta e servem para personalizar as respostas; no modo com IA
@@ -177,11 +208,79 @@ export default function PrivacyPage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="6. Com quem compartilhamos">
+      <LegalSection id="google" title="6. Dados da sua conta Google">
+        <p>Entrar com o Google e conectar o Google Agenda são opcionais e separados: um não ativa o outro.</p>
+        <p>
+          <strong>Entrar com o Google.</strong> Recebemos do Google o seu nome, o seu e-mail e o identificador da conta. O nome só preenche o nome inicial do perfil, e o
+          e-mail e o identificador servem para reconhecer você na próxima entrada. A foto do perfil não é usada nem guardada, e o app nunca vê a sua senha do Google.
+        </p>
+        <p>
+          <strong>Google Agenda.</strong> Com a sua autorização, o app:
+        </p>
+        <ul>
+          <li>
+            <strong>lê</strong> os eventos da sua agenda principal, no período que você está vendo (título, data, horário, local e o link do evento), para mostrá-los em
+            Hoje, na Agenda e nas respostas do assistente montadas aqui no app;
+          </li>
+          <li>
+            <strong>cria, atualiza e apaga</strong> só os compromissos que você escolher enviar do app para o Google. Os outros eventos da sua agenda não são alterados.
+          </li>
+        </ul>
+        <p>
+          <strong>O que fica guardado:</strong> o e-mail da conta conectada, as credenciais de acesso (cifradas com AES-256-GCM), as suas escolhas e o código dos
+          compromissos que o app criou lá. Os eventos lidos não entram no nosso banco de dados: são buscados na hora em que você abre a tela. Se uma resposta do
+          assistente citar um evento, esse texto fica na sua conversa até você apagá-la.
+        </p>
+        <p>
+          <strong>Com quem compartilhamos:</strong> não vendemos esses dados, não os usamos em anúncios nem para avaliar crédito, e o painel da família e o da equipe
+          não mostram os seus eventos. Eles só saem do app em um caso: se você tiver 18 anos ou mais, ativar a IA externa e, além disso, ligar “Incluir eventos do Google
+          Agenda” em Ajustes › Assistente. Aí o título, o horário e o local dos eventos do período da sua pergunta vão ao provedor de IA informado nessa tela (hoje, a
+          Cloudflare), só para gerar a resposta. Sem essa autorização, o assistente com IA responde sem eles e avisa.
+        </p>
+        <p>
+          <strong>Como encerrar:</strong> em Ajustes › Integrações › Desconectar, o acesso é cancelado no Google e o e-mail e as credenciais são apagados daqui na hora.
+          Excluir a conta faz o mesmo. Você também pode retirar o acesso em{" "}
+          <a href={GOOGLE_PERMISSIONS} target="_blank" rel="noreferrer" className={LINK}>
+            myaccount.google.com/permissions
+          </a>
+          . Os compromissos que o app já criou no seu Google Agenda continuam lá e são seus: apague-os por lá, se quiser.
+        </p>
+        <p>
+          <strong>Uso limitado:</strong> o uso e a transferência, pelo {APP_NAME}, de informações recebidas das APIs do Google seguem a{" "}
+          <a href={GOOGLE_DATA_POLICY} target="_blank" rel="noreferrer" className={LINK}>
+            Política de Dados do Usuário dos Serviços de API do Google
+          </a>
+          , inclusive os requisitos de uso limitado. Esses dados não são usados para criar, treinar ou melhorar modelos de inteligência artificial, e nenhuma pessoa os
+          lê, a não ser com a sua permissão, para apurar um problema de segurança ou por obrigação legal.
+        </p>
+        <div lang="en" className="space-y-3 rounded-2xl border border-line bg-surface p-4">
+          <p>
+            <strong>Google user data: summary in English.</strong> {APP_NAME} (formerly {FORMER_NAME}) uses Google Sign-In (openid, email, profile) only to create and
+            recognise your account. If you choose to connect Google Calendar (calendar.events), the app reads the events of the period you are viewing in order to show
+            them inside the app, and it creates, updates or deletes only the events you choose to send from the app. Events are fetched on demand and are not stored in our
+            database; if an assistant reply quotes an event, that text stays in your conversation until you delete it. Access tokens are encrypted (AES-256-GCM).
+          </p>
+          <p>
+            We do not sell Google user data or use it for advertising, and it is never used to create, train or improve AI models. It is shared with our AI provider only if
+            you are 18 or older and turn on a separate permission, and only to answer your own question. Disconnecting in Settings or deleting your account revokes the
+            access at Google and deletes the tokens.
+          </p>
+          <p>
+            {APP_NAME}&rsquo;s use and transfer to any other app of information received from Google APIs will adhere to the{" "}
+            <a href={GOOGLE_DATA_POLICY} target="_blank" rel="noreferrer" className={LINK}>
+              Google API Services User Data Policy
+            </a>
+            , including the Limited Use requirements.
+          </p>
+        </div>
+      </LegalSection>
+
+      <LegalSection title="7. Com quem compartilhamos">
         <p>Somente com operadores necessários para o serviço funcionar, sob contrato e com medidas de segurança:</p>
         <ul>
           <li>
-            <strong>Vercel</strong> — hospedagem do aplicativo.
+            <strong>Vercel</strong> — hospedagem do aplicativo. Como em toda hospedagem, ela recebe o endereço IP e o navegador de cada acesso, para entregar as páginas e
+            barrar ataques.
           </li>
           <li>
             <strong>Neon</strong> — banco de dados (servidores na região de São Paulo).
@@ -191,16 +290,19 @@ export default function PrivacyPage() {
             forma criptografada.
           </li>
           <li>
-            <strong>Google</strong> — somente se você entrar com o Google, conectar o Google Agenda ou ativar o assistente com o Gemini.
+            <strong>Google</strong> — somente se você entrar com o Google, conectar o Google Agenda (os compromissos que você enviar) ou ativar o assistente com o Gemini.
           </li>
           <li>
             <strong>Cloudflare</strong> — somente se a IA externa estiver liberada e você a ativar em Ajustes (maiores de 18 anos): o pedido ao assistente, com os
-            dados necessários para responder, ou a foto que você escolher enviar.
+            dados necessários para responder, ou a foto que você escolher enviar. Os eventos do Google Agenda, só com a autorização à parte da seção 6.
           </li>
           <li>
             <strong>Serviço de envio de e-mails</strong> (Brevo ou Resend, conforme a configuração) — apenas seu e-mail e o conteúdo das mensagens de conta
             (confirmação de e-mail, nova senha, aviso de alteração de senha e pedido de autorização do responsável). Nenhum dado de saúde vai por e-mail. O serviço
             registra a entrega e, como estatística dele, a abertura e os cliques nos links das mensagens; o app consulta apenas se cada mensagem foi entregue.
+          </li>
+          <li>
+            <strong>Agendador</strong> (cron-job.org) — chama o app de tempos em tempos para os lembretes saírem na hora. Não recebe nenhum dado seu.
           </li>
         </ul>
         <p>
@@ -216,7 +318,7 @@ export default function PrivacyPage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="7. Segurança e isolamento">
+      <LegalSection title="8. Segurança e isolamento">
         <ul>
           <li>Conexões sempre criptografadas (HTTPS) e cabeçalhos de segurança rígidos.</li>
           <li>Senhas com hash scrypt; credenciais do Google Agenda criptografadas com AES-256-GCM. O banco de dados também é criptografado em repouso pelo provedor.</li>
@@ -246,7 +348,7 @@ export default function PrivacyPage() {
         </ul>
       </LegalSection>
 
-      <LegalSection title="8. Por quanto tempo guardamos">
+      <LegalSection title="9. Por quanto tempo guardamos">
         <ul>
           <li>
             Dados da conta: enquanto ela existir. Ao apagar a conta, todos os dados são excluídos do app na hora. A administração guarda cópias de segurança cifradas do
@@ -265,7 +367,7 @@ export default function PrivacyPage() {
         </ul>
       </LegalSection>
 
-      <LegalSection title="9. Seus direitos">
+      <LegalSection title="10. Seus direitos">
         <p>Pela LGPD (art. 18), você pode confirmar o tratamento, acessar, corrigir, levar seus dados para outro serviço, revogar consentimentos e pedir a exclusão:</p>
         <ul>
           <li>
@@ -275,7 +377,7 @@ export default function PrivacyPage() {
             <strong>Corrigir:</strong> diretamente nas telas do app e em Ajustes.
           </li>
           <li>
-            <strong>Revogar consentimentos:</strong> assistente com IA externa, Google Agenda e notificações podem ser desligados em Ajustes.
+            <strong>Revogar consentimentos:</strong> assistente com IA externa, uso do Google Agenda pela IA, Google Agenda e notificações podem ser desligados em Ajustes.
           </li>
           <li>
             <strong>Excluir:</strong> Ajustes › Seus dados › Excluir conta. O responsável por um adolescente também pode pedir a exclusão pelo painel da família.
@@ -283,23 +385,37 @@ export default function PrivacyPage() {
         </ul>
       </LegalSection>
 
-      <LegalSection title="10. Cookies">
-        <p>
-          Usamos um cookie essencial de sessão, para manter você conectado com segurança, e um cookie de preferência que guarda apenas o tema escolhido (escuro,
-          claro ou automático). Na página inicial e no cadastro, um cookie de origem guarda só a categoria do canal por onde você chegou (por exemplo, Google ou
-          WhatsApp) por até 30 dias e é apagado quando a conta é criada. Não usamos cookies de publicidade, de terceiros nem de rastreamento entre sites.
-        </p>
+      <LegalSection title="11. Cookies e dados no seu aparelho">
+        <p>Não usamos cookies de publicidade, de terceiros nem de rastreamento entre sites. Os que existem são do próprio app:</p>
+        <ul>
+          <li>
+            <strong>Sessão:</strong> mantém você conectado com segurança, por até 180 dias.
+          </li>
+          <li>
+            <strong>Tema:</strong> guarda só a escolha entre claro, escuro e automático.
+          </li>
+          <li>
+            <strong>Origem e convite:</strong> na página inicial e no cadastro, a categoria do canal por onde você chegou (por exemplo, Google ou WhatsApp) e, se for o caso, o
+            código de quem convidou, por até 30 dias. São apagados quando a conta é criada.
+          </li>
+          <li>
+            <strong>Temporários de acesso:</strong> durante o cadastro, a confirmação do e-mail ou a entrada com o Google, guardam só o necessário para concluir a etapa e
+            valem de 10 minutos a 1 hora.
+          </li>
+        </ul>
         <p>
           A página inicial conta visitas e cliques no botão de criar conta de forma anônima: guardamos apenas o total de cada dia por origem, sem endereço IP e sem
           nada que identifique quem visitou.
         </p>
         <p>
-          Quando você registra água sem internet, o registro fica guardado no próprio aparelho (armazenamento local do navegador) até ser enviado, o que acontece
-          automaticamente quando a conexão volta.
+          <strong>No próprio aparelho</strong> (armazenamento local do navegador) ficam: a água e as séries do treino registradas sem internet, até serem enviadas quando a
+          conexão volta; o cronômetro de descanso e o passo da receita em andamento; as suas preferências de som e de tela acesa no treino; a estrutura da tela de
+          abertura, sem nenhum dado seu; quantas vezes cada tela principal foi aberta, para carregar antes as que você mais usa; e as marcas de que um aviso já foi fechado
+          e de que as notificações já foram conferidas no dia. A estrutura de abertura e a contagem de telas são apagadas quando você sai da conta.
         </p>
       </LegalSection>
 
-      <LegalSection id="contato" title="11. Contato">
+      <LegalSection id="contato" title="12. Contato">
         {controller && (
           <p>
             Controlador dos dados: <strong>{controller}</strong>.
@@ -318,11 +434,22 @@ export default function PrivacyPage() {
         )}
         <p>
           Se esta política mudar de forma relevante, avisaremos no app antes de a mudança valer. Veja também os{" "}
-          <Link href="/termos" className="font-semibold text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
+          <Link href="/termos" className={LINK}>
             Termos de Uso
           </Link>
           .
         </p>
+      </LegalSection>
+
+      <LegalSection id="mudancas" title="13. O que mudou nesta versão">
+        <ul>
+          <li>O {FORMER_NAME} passou a se chamar {APP_NAME}. O responsável, os seus dados e as suas escolhas não mudaram.</li>
+          <li>
+            A seção 6 é nova: reúne o que fazemos com os dados da sua conta Google. Os eventos do Google Agenda deixaram de acompanhar as perguntas feitas à IA externa e
+            passaram a depender de uma autorização à parte, que começa desligada.
+          </li>
+          <li>As seções 7 e 11 ficaram mais completas: hospedagem, agendador, cookies temporários e o que fica guardado no seu aparelho.</li>
+        </ul>
       </LegalSection>
     </LegalPage>
   );

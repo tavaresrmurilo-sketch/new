@@ -19,9 +19,10 @@ import { bodyOf } from "@/lib/health-numbers";
 import { countSubscriptions, vapidPublicKey } from "@/lib/push";
 import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
 import { currentTheme } from "@/lib/theme-cookie";
+import { googleInAnswer, mayLearnFromContent } from "@/lib/ai/google-share";
 import { assistantMode, PROVIDER_LABEL } from "@/lib/ai/mode";
 import { quotaResetLabel, quotaToday } from "@/lib/ai/quota";
-import { aiConfig, aiPaidTier, appVersion, cronSecret, RELEASE } from "@/lib/env";
+import { aiConfig, appVersion, cronSecret, RELEASE } from "@/lib/env";
 import { isEnabled } from "@/lib/flags";
 import { planMatrix, planStatus, premiumRedemptionsEnabled, TRIAL_DAYS } from "@/lib/monetization";
 import { showcaseBenefits } from "@/lib/plans";
@@ -98,7 +99,7 @@ function aiProviderNote(config: ReturnType<typeof aiConfig>): string | null {
   }
   const gemini = config.provider === "openai" && (config.baseUrl ?? "").includes("generativelanguage.googleapis.com");
   const provider = gemini ? "Google Gemini" : config.provider === "anthropic" ? "Anthropic (Claude)" : "o provedor configurado";
-  if (gemini && !aiPaidTier()) {
+  if (mayLearnFromContent(config)) {
     return `Provedor atual: ${provider}, no plano gratuito. Nesse plano, o Google pode usar o conteúdo enviado para melhorar os próprios serviços, inclusive com revisão humana. Por isso o app não envia seu nome nem seu e-mail. Não escreva no chat dados que você não queira compartilhar.`;
   }
   return `Provedor atual: ${provider}. O conteúdo é processado conforme os termos do provedor; o app não envia seu nome nem seu e-mail.`;
@@ -195,6 +196,8 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
   const mailOn = emailAvailable();
   const premium = account?.plan === "premium";
   const googleLink = linkedLogins.find((l) => l.provider === "google");
+  // Os eventos do Google só entram nas respostas da IA externa com a autorização à parte (Ajustes › Assistente).
+  const googleInAi = aiMode.mode === "ia" && googleInAnswer(google && { ...google, showEvents: true }, true, aiCfg) === "incluida";
   const minor = age !== null && age < ADULT_AGE;
   const dateOnly = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: profile.timezone });
   // Família: o adolescente vê quem acompanha e tudo o que o responsável vê e muda; adultos que
@@ -481,6 +484,18 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
                 </div>
               </div>
               <GoogleForm showEvents={google.showEvents} />
+              <p className="text-xs leading-relaxed text-dim">
+                Os eventos são lidos na hora e não ficam guardados no app.{" "}
+                {googleInAi ? "Você autorizou o assistente com IA a usá-los nas respostas." : "Eles não são enviados à IA."}{" "}
+                {googleInAi && (
+                  <Link href="#assistente" className="font-semibold text-go">
+                    Mudar em Ajustes › Assistente
+                  </Link>
+                )}{" "}
+                <Link href="/privacidade#google" className="font-semibold text-go">
+                  Como tratamos os dados do Google
+                </Link>
+              </p>
               <div className="flex flex-wrap gap-2 border-t border-line pt-4">
                 {google.lastError && googleAvailable() && (
                   <a href="/api/google/connect" className={buttonClasses("secondary", "sm")}>
@@ -501,7 +516,17 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
               <a href="/api/google/connect" className={buttonClasses("secondary")}>
                 <CalendarIcon className="size-4" /> Conectar Google Agenda
               </a>
-              <p className="text-xs leading-relaxed text-dim">O app pede acesso só aos eventos da agenda. Os tokens ficam cifrados no banco e você pode desconectar quando quiser.</p>
+              <div className="space-y-2 text-xs leading-relaxed text-dim">
+                <p>
+                  O app pede acesso só aos eventos da agenda: lê os do período que você está vendo, para mostrá-los aqui dentro, e cria, atualiza ou apaga apenas os compromissos que você mandar para lá.
+                </p>
+                <p>
+                  Os eventos lidos não ficam guardados no app nem vão para a IA sem uma autorização sua à parte. As credenciais ficam cifradas. Ao desconectar, o acesso é cancelado no Google e apagado daqui.{" "}
+                  <Link href="/privacidade#google" className="font-semibold text-go">
+                    Como tratamos os dados do Google
+                  </Link>
+                </p>
+              </div>
             </div>
           ) : (
             <div className="flex items-start gap-3 rounded-2xl border border-line bg-surface-2 p-4 text-sm">
@@ -620,6 +645,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
                   consented={Boolean(profile.aiConsentAt) && profile.aiConsentProvider === config?.provider}
                   adult={age !== null && age >= ADULT_AGE}
                   providerNote={mode.mode === "basico" && mode.reason === "nao_liberada" ? null : aiProviderNote(config)}
+                  google={google && config ? { allowed: googleInAi, possible: !mayLearnFromContent(config) } : null}
                 />
                 <div id="memoria" className="scroll-mt-24 border-t border-line pt-4">
                   <h3 className="flex items-center gap-2 text-sm font-semibold text-fg">

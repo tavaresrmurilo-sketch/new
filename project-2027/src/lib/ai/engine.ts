@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { aiConversations, aiMessages, type AssistantActionView } from "@/lib/db/schema";
 import { aiConfig } from "@/lib/env";
 import { AiTurnError } from "./errors";
+import { GOOGLE_LEFT_OUT, historyForAi } from "./google-share";
 import { answer, answerHere, type LocalReply } from "./local";
 import { assistantMode } from "./mode";
 import { CLOUDFLARE_LIMITS, runOpenAiTurn } from "./openai";
@@ -36,7 +37,7 @@ const STATUS_NOTE: Record<AssistantActionView["status"], string> = {
 /** Últimas mensagens da conversa no formato da API (alternando papéis, começando pela pessoa). */
 export async function loadHistory(userId: string, conversationId: string, limit = HISTORY_ROWS): Promise<ChatTurn[]> {
   const stored = await db
-    .select({ role: aiMessages.role, content: aiMessages.content, actions: aiMessages.actions })
+    .select({ role: aiMessages.role, content: aiMessages.content, actions: aiMessages.actions, usedGoogle: aiMessages.usedGoogle })
     .from(aiMessages)
     .where(and(eq(aiMessages.conversationId, conversationId), eq(aiMessages.userId, userId)))
     .orderBy(desc(aiMessages.createdAt))
@@ -49,18 +50,23 @@ export async function loadHistory(userId: string, conversationId: string, limit 
     const role = r.role === "assistant" ? "assistant" : "user";
     let content = r.content.slice(0, 6000);
     const actions = r.actions ?? [];
+    let made = "";
     if (role === "assistant" && actions.length > 0) {
       const notes = actions.map((a) => `${a.summary} (${STATUS_NOTE[statuses.get(a.id)?.status ?? a.status]})`).join("; ");
-      content = `${content}\n\n[Propostas feitas: ${notes}]`.trim();
+      made = `\n\n[Propostas feitas: ${notes}]`;
+      content = `${content}${made}`.trim();
     }
     if (!content.trim()) continue;
+    const google = role === "user" || r.usedGoogle === false ? undefined : r.usedGoogle ? "sim" : "talvez";
     const proposals = actions.map((a) => ({ id: a.id, type: a.type, status: statuses.get(a.id)?.status ?? a.status }));
     const last = turns[turns.length - 1];
     // Mensagem repetida depois de uma falha conta uma vez só.
     if (last && last.role === role) {
       if (last.content !== content) last.content = `${last.content}\n\n${content}`;
       last.proposals = [...(last.proposals ?? []), ...proposals];
-    } else turns.push({ role, content, ...(proposals.length ? { proposals } : {}) });
+      if (google) last.google = google === "sim" ? google : (last.google ?? google);
+      if (last.google) last.withoutGoogle = GOOGLE_LEFT_OUT;
+    } else turns.push({ role, content, ...(proposals.length ? { proposals } : {}), ...(google ? { google, withoutGoogle: `${GOOGLE_LEFT_OUT}${made}` } : {}) });
   }
   while (turns.length > 0 && turns[0].role !== "user") turns.shift();
   // A nova mensagem da pessoa entra depois: o histórico precisa terminar com o assistente.
@@ -133,7 +139,13 @@ export function suggestionsAfter(turns: ChatTurn[], ctx: { today: string; age: n
  * Responde a uma mensagem: com IA quando configurada e ativada; senão (ou se a IA falhar antes
  * de responder), no modo básico, que usa as mesmas ferramentas com regras fixas.
  */
-export async function runAssistantTurn(ctx: ToolContext, history: ChatTurn[], message: string, cb: StreamCallbacks): Promise<TurnResult> {
+export async function runAssistantTurn(base: ToolContext, history: ChatTurn[], message: string, cb: StreamCallbacks): Promise<TurnResult> {
+  const used = { google: false };
+  const result = await respond({ ...base, used }, history, message, cb);
+  return { ...result, usedGoogle: used.google };
+}
+
+async function respond(ctx: ToolContext, history: ChatTurn[], message: string, cb: StreamCallbacks): Promise<TurnResult> {
   let streamed = "";
   const streamedActions: AssistantActionView[] = [];
   const out: StreamCallbacks = {
@@ -177,8 +189,8 @@ export async function runAssistantTurn(ctx: ToolContext, history: ChatTurn[], me
   const here = await answerHere(ctx, ask, thread, message, history.at(-1)?.content ?? "");
   if (here) return reply(here);
 
-  const sent = trimHistory(history, config.provider === "cloudflare" ? CLOUDFLARE_LIMITS.history : PROVIDER_HISTORY);
-  const aiCtx = { ...ctx, earlier: earlierTopics(history.slice(0, history.length - sent.length)) };
+  const sent = await historyForAi(ctx.userId, trimHistory(history, config.provider === "cloudflare" ? CLOUDFLARE_LIMITS.history : PROVIDER_HISTORY));
+  const aiCtx = { ...ctx, external: true, earlier: earlierTopics(history.slice(0, history.length - sent.length)) };
   try {
     await recordApiUsage("ia", "requisicoes");
     const result = config.provider === "anthropic" ? await (await import("./anthropic")).runAnthropicTurn(config, aiCtx, sent, message, out) : await runOpenAiTurn(config, aiCtx, sent, message, out);

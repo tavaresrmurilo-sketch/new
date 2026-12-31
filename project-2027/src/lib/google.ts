@@ -6,7 +6,7 @@ import { addDays, minutesToTime, timeToMinutes, zonedNow, zonedToUtc } from "@/l
 import { db } from "@/lib/db";
 import { googleAccounts, type CalendarEvent } from "@/lib/db/schema";
 import { appUrl, googleConfig } from "@/lib/env";
-import { CALENDAR_SCOPE, classifyCalendarError, missingCalendarScope, tokenErrorMessage, type CalendarFailure } from "@/lib/google-errors";
+import { CALENDAR_SCOPE, classifyCalendarError, missingCalendarScope, OWN_CALENDAR_SCOPE, tokenErrorMessage, type CalendarFailure } from "@/lib/google-errors";
 import { toRRule } from "@/lib/recurrence";
 import { safeErrorMessage } from "@/lib/safe-log";
 
@@ -19,7 +19,7 @@ const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const REVOKE_URL = "https://oauth2.googleapis.com/revoke";
 const API = "https://www.googleapis.com/calendar/v3";
-const SCOPES = ["openid", "email", CALENDAR_SCOPE];
+const scopes = () => ["openid", "email", process.env.GOOGLE_CALENDAR_SCOPE === "owned" ? OWN_CALENDAR_SCOPE : CALENDAR_SCOPE];
 
 export function googleRedirectUri(): string | null {
   const base = appUrl();
@@ -38,7 +38,7 @@ export function buildGoogleAuthUrl(state: string): string | null {
     client_id: cfg.clientId,
     redirect_uri: redirectUri,
     response_type: "code",
-    scope: SCOPES.join(" "),
+    scope: scopes().join(" "),
     access_type: "offline",
     prompt: "consent",
     include_granted_scopes: "true",
@@ -92,13 +92,17 @@ export async function connectGoogleAccount(userId: string, code: string): Promis
   });
   if (missingCalendarScope(token.scope)) throw new Error("google_scope_missing");
   if (!token.refresh_token) throw new Error("google_no_refresh_token");
+  const email = emailFromIdToken(token.id_token);
+  const before = await getGoogleAccount(userId);
   const values = {
-    email: emailFromIdToken(token.id_token),
+    email,
     refreshTokenEnc: encrypt(token.refresh_token),
     accessTokenEnc: encrypt(token.access_token),
     accessTokenExpiresAt: new Date(Date.now() + (token.expires_in - 60) * 1000),
     connectedAt: new Date(),
     lastError: null,
+    // Outra conta Google é outra agenda: a autorização para a IA usar os eventos precisa ser dada de novo.
+    ...(before && before.email !== email ? { aiAllowedAt: null, aiAllowedProvider: null } : {}),
   };
   await db
     .insert(googleAccounts)
@@ -261,6 +265,8 @@ export async function listGoogleEvents(userId: string, start: string, end: strin
     singleEvents: "true",
     orderBy: "startTime",
     maxResults: "250",
+    // Só o que o app mostra: convidados, descrição e anexos nem chegam a sair do Google.
+    fields: "items(id,status,summary,location,htmlLink,start,end,extendedProperties/private)",
   });
   try {
     const res = await fetch(`${API}/calendars/${encodeURIComponent(account.calendarId)}/events?${params}`, {

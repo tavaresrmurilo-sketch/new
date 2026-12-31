@@ -131,7 +131,7 @@ export async function GET() {
     db.select({ date: t.featureUsage.date, feature: t.featureUsage.feature, count: t.featureUsage.count }).from(t.featureUsage).where(eq(t.featureUsage.userId, userId)),
     db.select({ method: t.sessions.method, device: t.sessions.userAgent, createdAt: t.sessions.createdAt, lastSeenAt: t.sessions.lastSeenAt }).from(t.sessions).where(eq(t.sessions.userId, userId)),
     db.select({ device: t.pushSubscriptions.userAgent, createdAt: t.pushSubscriptions.createdAt }).from(t.pushSubscriptions).where(eq(t.pushSubscriptions.userId, userId)),
-    db.select({ email: t.googleAccounts.email, connectedAt: t.googleAccounts.connectedAt, showEvents: t.googleAccounts.showEvents }).from(t.googleAccounts).where(eq(t.googleAccounts.userId, userId)),
+    db.select({ email: t.googleAccounts.email, connectedAt: t.googleAccounts.connectedAt, showEvents: t.googleAccounts.showEvents, aiAllowedAt: t.googleAccounts.aiAllowedAt, aiAllowedProvider: t.googleAccounts.aiAllowedProvider }).from(t.googleAccounts).where(eq(t.googleAccounts.userId, userId)),
     db.select({ plan: t.users.plan }).from(t.users).where(eq(t.users.id, userId)),
     db.select({ event: t.subscriptionEvents.event, plan: t.subscriptionEvents.plan, premiumUntil: t.subscriptionEvents.premiumUntil, createdAt: t.subscriptionEvents.createdAt }).from(t.subscriptionEvents).where(eq(t.subscriptionEvents.userId, userId)),
     db.select({ label: t.adminPasskeys.label, createdAt: t.adminPasskeys.createdAt, lastUsedAt: t.adminPasskeys.lastUsedAt, revokedAt: t.adminPasskeys.revokedAt }).from(t.adminPasskeys).where(eq(t.adminPasskeys.userId, userId)),

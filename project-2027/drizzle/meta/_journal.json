@@ -218,6 +218,13 @@
       "when": 1798170466374,
       "tag": "0030_pontos_e_ranking",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798761113817,
+      "tag": "0031_google_na_ia",
+      "breakpoints": true
     }
   ]
 }

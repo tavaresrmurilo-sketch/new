@@ -135,6 +135,11 @@ export const FAQ: Faq[] = [
     q: "Como os meus dados de saúde são protegidos?",
     a: "Cada conta é isolada e só você acessa os seus registros. O acesso é por código de uso único enviado ao seu e-mail, o banco de dados fica no Brasil (São Paulo) e não há anúncios nem venda de dados. Em Ajustes › Seus dados, você baixa uma cópia de tudo ou exclui a conta quando quiser.",
   },
+  // O Google pede que a página inicial explique para que o app acessa a conta de quem o conecta.
+  {
+    q: "Para que serve conectar a minha conta Google?",
+    a: "É opcional. Entrar com o Google usa o seu nome e o seu e-mail para abrir a sua conta, sem digitar código. Conectar o Google Agenda, à parte, mostra os seus eventos ao lado dos treinos e das refeições e envia para lá só os compromissos que você escolher. Esses dados não vão para anúncios, e você desconecta quando quiser em Ajustes. Os detalhes estão na seção 6 da Política de Privacidade.",
+  },
   {
     q: "O app substitui médico, nutricionista ou profissional de educação física?",
     a: `Não. O ${APP_NAME} oferece orientações gerais de bem-estar e ajuda a organizar a rotina. Em caso de dor, sintomas ou condições de saúde, procure um profissional.`,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CALENDAR_SCOPE, classifyCalendarError, missingCalendarScope, tokenErrorMessage } from "@/lib/google-errors";
+import { CALENDAR_SCOPE, classifyCalendarError, missingCalendarScope, OWN_CALENDAR_SCOPE, tokenErrorMessage } from "@/lib/google-errors";
 
 describe("erros da API do Google Agenda", () => {
   it("API desativada no projeto (accessNotConfigured / SERVICE_DISABLED)", () => {
@@ -31,6 +31,7 @@ describe("erros da API do Google Agenda", () => {
 describe("consentimento granular do Google", () => {
   it("detecta a permissão da agenda desmarcada pelos escopos concedidos", () => {
     expect(missingCalendarScope(`openid https://www.googleapis.com/auth/userinfo.email ${CALENDAR_SCOPE}`)).toBe(false);
+    expect(missingCalendarScope(`openid ${OWN_CALENDAR_SCOPE}`)).toBe(false);
     expect(missingCalendarScope("openid https://www.googleapis.com/auth/userinfo.email")).toBe(true);
     // Resposta sem o campo "scope": não dá para saber; segue o fluxo normal.
     expect(missingCalendarScope(undefined)).toBe(false);

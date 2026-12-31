@@ -4,6 +4,11 @@
  */
 
 export const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events";
+/**
+ * A versão mais restrita: só as agendas da própria pessoa, que são as que o app usa. Fica pronta para o caso de a
+ * verificação do Google pedir um acesso menor (GOOGLE_CALENDAR_SCOPE=owned; ver docs/verificacao-do-google.md).
+ */
+export const OWN_CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events.owned";
 
 export type CalendarFailureCode =
   | "api_desativada"
@@ -65,5 +70,6 @@ export function tokenErrorMessage(error: string): string {
  */
 export function missingCalendarScope(grantedScopes: string | undefined): boolean {
   if (grantedScopes === undefined) return false;
-  return !grantedScopes.split(/\s+/).includes(CALENDAR_SCOPE);
+  const granted = grantedScopes.split(/\s+/);
+  return !granted.includes(CALENDAR_SCOPE) && !granted.includes(OWN_CALENDAR_SCOPE);
 }

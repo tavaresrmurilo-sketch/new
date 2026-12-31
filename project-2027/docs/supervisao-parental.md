@@ -107,7 +107,7 @@ nas contas existentes). A exportação (Ajustes › Seus dados) inclui a seção
 | Art. 39 (modulação por porte e funcionalidades) | — | Avaliar com a revisão jurídica. |
 | LGPD art. 14 (melhor interesse; informação clara) | Regras próprias para menores, textos simples, autorização do responsável. | — |
 | LGPD art. 18 (direitos) | Exportação e exclusão pelo próprio adolescente; exclusão também pelo responsável. | — |
-| LGPD art. 41 (encarregado) | `PRIVACY_CONTROLLER` e `PRIVACY_CONTACT` configuradas na Vercel (produção) e exibidas na seção 11 da Política. | — |
+| LGPD art. 41 (encarregado) | `PRIVACY_CONTROLLER` e `PRIVACY_CONTACT` configuradas na Vercel (produção) e exibidas na seção 12 da Política. | — |
 
 ## Riscos que continuam
 

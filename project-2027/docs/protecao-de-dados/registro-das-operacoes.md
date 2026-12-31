@@ -1,13 +1,13 @@
 # Registro das operações de tratamento de dados pessoais (LGPD art. 37)
 
 **Minuta para revisão do controlador e da assessoria jurídica.** Este documento não é parecer jurídico.
-Ele foi montado a partir do que o código do NEXVITA faz em 25/12/2026. Os pontos
+Ele foi montado a partir do que o código do NEXVITA (anteriormente PROJECT 2027) faz na versão 1.3. Os pontos
 marcados com **[revisar]** dependem de decisão do controlador.
 
 | Campo | Valor |
 |---|---|
-| Controlador | Conforme a seção 11 da Política de Privacidade (variável `PRIVACY_CONTROLLER`) |
-| Encarregado | Conforme a seção 11 da Política de Privacidade (variável `PRIVACY_CONTACT`) |
+| Controlador | Conforme a seção 12 da Política de Privacidade (variável `PRIVACY_CONTROLLER`) |
+| Encarregado | Conforme a seção 12 da Política de Privacidade (variável `PRIVACY_CONTACT`) |
 | Produto | NEXVITA (https://project-2027-app.vercel.app), app web/PWA de saúde, alimentação, atividade física e hábitos |
 | Público | Pessoas a partir de 13 anos; de 13 a 17 anos, com autorização do responsável |
 | Revisão | A cada mudança relevante do app e, no mínimo, uma vez por ano |
@@ -21,10 +21,10 @@ marcados com **[revisar]** dependem de decisão do controlador.
 | 3 | Perfil e rotina | Usuários | **Peso e altura (opcionais)**; objetivos, nível, local e dias de treino, horários, preferências e restrições alimentares, **alergias e limitações físicas** (todos opcionais, informados quando a pessoa quiser) | Personalizar treinos, refeições, lembretes e assistente; peso de adultos sugere a meta de água (menores: nunca usado em metas) | Consentimento específico para dados de saúde (art. 11, I), colhido no cadastro | Enquanto a conta existir (apagáveis em Ajustes) |
 | 4 | Registros de saúde e bem-estar | Usuários | Treinos, séries, cargas, refeições, diário alimentar, sono, hidratação, check-ins (energia, dor, humor, estresse), hábitos, metas e diário | Funções principais do app, relatórios e conquistas | Consentimento específico (art. 11, I) | Enquanto a conta existir |
 | 5 | Assistente (modo básico) | Usuários | Mensagens, memórias confirmadas pela pessoa | Responder com os dados do próprio app | Consentimento específico (art. 11, I) | Conversas enquanto a conta existir (a pessoa pode apagar); memórias até 30 frases, apagáveis |
-| 6 | Assistente com IA externa (liberada pela administração em 18/12/2026, só para maiores de 18 anos) | Adultos que consentirem | Mensagens e dados do app ligados ao pedido, faixa etária; sem nome, e-mail nem data de nascimento; contatos e documentos trocados por marcadores; fotos sem metadados | Respostas, receitas, leitura de ficha e de foto | Consentimento específico do adulto, por provedor (art. 11, I) | Na Cloudflare: segundo ela, sem retenção após a resposta. No app: consumo só em números por 90 dias; diagnósticos com dados fictícios por 90 dias |
+| 6 | Assistente com IA externa (liberada pela administração em 18/12/2026, só para maiores de 18 anos) | Adultos que consentirem | Mensagens e dados do app ligados ao pedido, faixa etária; sem nome, e-mail nem data de nascimento; contatos e documentos trocados por marcadores; fotos sem metadados. Eventos do Google Agenda só com autorização à parte (título, horário e local do período perguntado) | Respostas, receitas, leitura de ficha e de foto | Consentimento específico do adulto, por provedor (art. 11, I) | Na Cloudflare: segundo ela, sem retenção após a resposta. No app: consumo só em números por 90 dias; diagnósticos com dados fictícios por 90 dias |
 | 7 | Notificações | Usuários | Inscrição de push do aparelho, texto dos lembretes, central de notificações | Lembretes e avisos | Execução de contrato e permissão do navegador | Central, 90 dias; registro de envios, 7 dias |
 | 8 | E-mails transacionais | Usuários e responsáveis | E-mail, primeiro nome, link de uso único | Confirmar e-mail, nova senha, autorização do responsável, convite do painel | Execução de contrato; art. 14 para o responsável | Links, 1 dia depois de usados ou vencidos; registro (destinatário em HMAC), 90 dias |
-| 9 | Google Agenda (opcional; menores só com permissão do responsável) | Usuários | Tokens cifrados (AES-256-GCM), eventos lidos e enviados | Mostrar e enviar compromissos | Consentimento (art. 7º, I) | Até desconectar ou excluir a conta |
+| 9 | Google Agenda (opcional; menores só com permissão do responsável) | Usuários | E-mail da conta conectada e tokens cifrados (AES-256-GCM); eventos lidos na hora e não armazenados (título, data, horário, local e link); compromissos que a pessoa escolhe enviar | Mostrar e enviar compromissos | Consentimento (art. 7º, I); para a IA externa, consentimento à parte | Até desconectar ou excluir a conta (o acesso é revogado no Google). Um evento citado pelo assistente fica na conversa até a pessoa apagá-la |
 | 10 | Link do profissional (menores só com permissão do responsável) | Usuários; profissional convidado | Fichas e histórico de treinos; rótulo do link | Permitir que o instrutor veja e ajuste as fichas | Consentimento do titular (art. 11, I) | Até a validade (7, 30 ou 90 dias) ou a revogação |
 | 11 | Painel da família | Adolescentes e responsáveis | Vínculo, permissões, total de minutos de uso por dia, histórico da supervisão, pedido de exclusão | Supervisão parental (ECA Digital, arts. 17 e 18) | Cumprimento de obrigação legal (art. 7º, II) e melhor interesse (art. 14) [revisar] | Minutos de uso, 90 dias; histórico, 1 ano; vínculos e permissões enquanto as contas existirem |
 | 12 | Convites (indicações; desligados para menores) | Usuários adultos | Código, vínculo entre quem convidou e quem entrou, código irreversível da rede | Programa de convites e antifraude | Legítimo interesse (art. 7º, IX) | Enquanto a conta existir |
@@ -44,7 +44,7 @@ marcados com **[revisar]** dependem de decisão do controlador.
 | Neon | Banco de dados PostgreSQL | Todos os dados armazenados | AWS `sa-east-1` (São Paulo) | Termos e DPA da Neon |
 | Brevo | Envio de e-mails | E-mail, primeiro nome, links | União Europeia (França) | Termos e DPA da Brevo |
 | Cloudflare (Workers AI) | IA externa (só maiores de 18 anos que consentirem) | Ver operação 6 | Rede global | DPA da Cloudflare (revisão informada como concluída pelo proprietário em 18/12/2026) |
-| Google | Login e Google Agenda (opcionais) | Identificador, e-mail, tokens e eventos | EUA e outros | Termos das APIs do Google |
+| Google | Login e Google Agenda (opcionais) | Identificador, nome e e-mail no login; compromissos enviados pela pessoa | EUA e outros | Termos das APIs do Google e política de uso limitado |
 | Apple, Google e Mozilla (push) | Entrega de notificações | Texto do lembrete e endereço de push | Vários | Termos dos serviços de push |
 | cron-job.org | Agendador | Nenhum dado pessoal (só chama o endereço do app) | Alemanha | — |
 | Open Food Facts | Base pública de produtos | Só o código de barras | França | — |
