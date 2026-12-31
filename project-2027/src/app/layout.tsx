@@ -8,6 +8,7 @@ import { THEME_COLOR } from "@/lib/theme";
 import { currentTheme } from "@/lib/theme-cookie";
 import { MotionProvider } from "@/components/motion-provider";
 import { OfflineBanner } from "@/components/shell/offline-banner";
+import { ResumedSuccess } from "@/components/shell/resumed-success";
 import { StartAtTop } from "@/components/shell/start-at-top";
 import { ServiceWorkerRegister } from "@/components/shell/sw-register";
 import "./globals.css";
@@ -105,6 +106,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             },
           }}
         />
+        <ResumedSuccess />
         <ServiceWorkerRegister />
       </body>
     </html>

@@ -5,6 +5,7 @@ import { Fragment, useEffect, useMemo, useRef, useState, useTransition, type Rea
 import { buttonClasses } from "@/components/ui/button";
 import { shrinkImage } from "@/lib/client/images";
 import { clearImportDraft, useImportDraft } from "@/lib/client/import-draft";
+import { isOutdated, OUTDATED_SENTENCE } from "@/lib/client/notices";
 import { cn } from "@/lib/cn";
 import type { MatchCandidate } from "@/lib/training/exercise-match";
 import { appendPages, emptySheet, toDraft, toPayload, type DraftSheet, type SavedSheet } from "@/lib/training/sheet-draft";
@@ -20,7 +21,7 @@ import type { Picture } from "./photo-strip";
 export type ImportState = { from: Source; sheets: DraftSheet[]; loose: LooseLine[]; original: string; legibility: number | null; lines: number; pages: number };
 
 const NOTHING_FOUND = "Nenhum exercício reconhecido.";
-const messageOf = (error: unknown, fallback: string) => (error instanceof Error && error.message ? error.message : fallback);
+const messageOf = (error: unknown, fallback: string) => (isOutdated(error) ? OUTDATED_SENTENCE : error instanceof Error && error.message ? error.message : fallback);
 const when = (at: number) => new Date(at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 /**
@@ -173,7 +174,7 @@ export function SheetImporter({ userId, library, saved, ai }: { userId: string; 
         // O redirecionamento para a ficha salva também chega por aqui.
         if (error && typeof error === "object" && "digest" in error) throw error;
         finished.current = false;
-        setSaveError("Não foi possível salvar. Verifique a conexão e tente de novo: a revisão continua aqui.");
+        setSaveError(isOutdated(error) ? OUTDATED_SENTENCE : "Não foi possível salvar. Verifique a conexão e tente de novo: a revisão continua aqui.");
       }
     });
   }

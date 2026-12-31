@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { NextConfig } from "next";
+import { PHASE_PRODUCTION_BUILD } from "next/constants";
+import { serverActionsKey } from "./src/lib/actions-key";
 
 // Este app vive na pasta project-2027/ de um repositório que contém outros projetos
 // (cada um com seu próprio package-lock.json). Fixamos a raiz para o Turbopack não subir até a pasta pai.
@@ -82,4 +84,11 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default function config(phase: string): NextConfig {
+  // Só ao compilar: o servidor usa a chave que ficou gravada na compilação, nunca uma recalculada por ele.
+  if (phase === PHASE_PRODUCTION_BUILD) {
+    const key = serverActionsKey(process.env.APP_SECRET);
+    if (key) process.env.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY ??= key;
+  }
+  return nextConfig;
+}

@@ -31,6 +31,7 @@ import Link from "@/components/ui/link";
 import { Spinner } from "@/components/ui/spinner";
 import { AppleIcon, CalendarIcon, DumbbellIcon, type AppIcon } from "@/components/ui/symbols";
 import type { Suggestion, SuggestionIcon } from "@/lib/ai/labels";
+import { showFailure } from "@/lib/client/notices";
 import { noSubscribe, recognitionCtor, speechErrorMessage, type Recognition } from "@/lib/client/speech";
 import { cn } from "@/lib/cn";
 import type { AssistantActionView } from "@/lib/db/schema";
@@ -97,8 +98,8 @@ function ActionCard({ action, onChange }: { action: AssistantActionView; onChang
         }
         onChange({ ...action, status: kind === "confirm" ? "confirmada" : "cancelada", result: res.message ?? action.result });
         if (kind === "confirm" && res.message) toast.success(res.message);
-      } catch {
-        toast.error("Não foi possível concluir. Verifique a conexão.");
+      } catch (error) {
+        showFailure(error, "Não foi possível concluir. Verifique a conexão.");
       }
     });
   }

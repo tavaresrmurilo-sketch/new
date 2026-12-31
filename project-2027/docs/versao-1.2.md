@@ -102,3 +102,46 @@ tabela existente muda e não há variável nova.
 Direta, pelo passo 2 de [`reversao.md`](reversao.md) ("Instant Rollback"). A versão anterior ignora as tabelas
 novas. O que foi registrado na 1.2 continua aberto e editável, e os pontos voltam a aparecer se a 1.2 for
 publicada de novo.
+
+## Versão 1.2.1: duas correções
+
+Sem funções novas, sem mudança no visual, sem migração e sem variável nova.
+
+### Quem está com o app aberto durante uma publicação
+
+Cada ação do servidor (salvar, concluir, adicionar) tem um identificador, e a tela aberta o usa para pedir a ação. O
+Next sorteia a chave que forma esses identificadores e a troca a cada 14 dias, ou quando o cache da compilação se
+perde. Quando isso acontecia, todos mudavam de uma vez e a tela aberta desde a versão anterior não conseguia salvar.
+
+- A chave agora é derivada do `APP_SECRET` por um caminho sem volta (`src/lib/actions-key.ts`, usada só na compilação
+  por `next.config.ts`). O mesmo ambiente gera sempre os mesmos identificadores.
+- A tela aberta salva no servidor novo, passa sozinha para a versão nova, e a confirmação ("Perfil atualizado.")
+  aparece nela (`src/lib/client/notices.ts`).
+- Uma ação renomeada, movida de arquivo ou removida continua sendo desconhecida para a tela antiga. Nesse caso nada é
+  executado, e o app diz que foi atualizado e oferece "Recarregar". O que foi digitado continua no campo, e a água
+  registrada fica no aparelho e é enviada na abertura seguinte.
+- Trocar o `APP_SECRET` muda todos os identificadores: vale o mesmo aviso.
+- O registro de cada compilação na Vercel termina com uma linha como `Ações do servidor: 218 | chave 1a2b… |
+  identificadores 3c4d…` (`scripts/impressao-das-acoes.mjs`). Com a mesma chave da publicação anterior, quem estiver
+  com o app aberto continua salvando. Se só os identificadores mudaram, alguma ação foi criada, renomeada ou removida.
+- Na publicação da própria 1.2.1, as telas abertas desde a versão anterior ainda têm os identificadores sorteados, e
+  o aviso que aparece nelas é o antigo. Melhor publicar num horário de pouco uso.
+- Depois dela, todos só mudam juntos se o `APP_SECRET` mudar ou se uma atualização do Next mudar a forma de criá-los.
+  A impressão no registro da compilação mostra isso antes de a versão entrar no ar.
+
+Quem chama uma ação direto, sem formulário nem `ConfirmButton`, deve mostrar a falha com `showFailure`. As que não
+tratam a falha caem na tela de erro do app, que reconhece o caso.
+
+### Conexão com o banco que falha ao abrir
+
+Abrir uma conexão pode falhar uma vez sem defeito nenhum: o banco está acordando, a rede piscou ou a hospedagem
+congelou o servidor no meio da abertura. Antes, a tela inteira dava erro.
+
+- `src/lib/db/retry.ts` tenta abrir de novo, até três vezes. Quando a espera se esgota (8 segundos), só mais uma.
+- Só a abertura é repetida, antes de qualquer consulta ser enviada: nada é gravado em dobro. Uma consulta já enviada
+  nunca é repetida.
+- Senha, permissão ou nome do banco errados não são repetidos.
+- Cada repetição deixa uma linha `[db]` nos registros da hospedagem, sem dados pessoais.
+
+Testes: `tests/unit/app-atualizado.test.ts`, `tests/unit/db-conexao-instavel.test.ts` e
+`tests/e2e/atualizacao.spec.ts`.

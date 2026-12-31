@@ -5,6 +5,7 @@ import { startTransition, useOptimistic } from "react";
 import { toast } from "sonner";
 import { buttonClasses } from "@/components/ui/button";
 import Link from "@/components/ui/link";
+import { showFailure } from "@/lib/client/notices";
 import { cn } from "@/lib/cn";
 import { setExerciseDone } from "../actions";
 
@@ -40,8 +41,8 @@ export function TodayChecklist({ planId, sessionId, rows }: { planId: string | n
       try {
         const result = await setExerciseDone({ sessionId, planId, position: row.position, done });
         if (!result.ok) toast.error(result.error);
-      } catch {
-        toast.error("Sem conexão: tente marcar de novo.");
+      } catch (error) {
+        showFailure(error, "Sem conexão: tente marcar de novo.");
       }
     });
   }

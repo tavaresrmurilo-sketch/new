@@ -5,11 +5,13 @@ import { Pool } from "pg";
 import { databaseUrl } from "@/lib/env";
 import { safeErrorMessage } from "@/lib/safe-log";
 import { poolOptions } from "./pool";
+import { retryConnections } from "./retry";
 
 const early = globalThis as unknown as { __p27pool?: Pool };
 
 function openPool(): Pool {
-  const pool = new Pool(poolOptions(databaseUrl()));
+  // Até 8 s por tentativa: sobra para um banco que demora a acordar e, se ele não responder nunca, a espera total é de 16 s.
+  const pool = retryConnections(new Pool({ ...poolOptions(databaseUrl()), connectionTimeoutMillis: 8_000 }));
   // Conexão ociosa derrubada pelo servidor (ex.: Neon suspenso): o pool descarta o cliente.
   // Sem este ouvinte, o evento "error" derrubaria o processo.
   pool.on("error", (err) => console.error("[db] conexão ociosa encerrada:", safeErrorMessage(err)));

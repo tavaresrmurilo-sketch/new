@@ -11,6 +11,7 @@ import { ActionButton, ConfirmButton } from "@/components/ui/confirm-button";
 import { Field, Input } from "@/components/ui/field";
 import { Sheet, SheetButton } from "@/components/ui/sheet";
 import { cn } from "@/lib/cn";
+import { showFailure } from "@/lib/client/notices";
 import { formatClock, haptic, usePreference, useServerNow, useWakeLock, useWakeLockSupported } from "@/lib/client/timer";
 import { formatDateShort } from "@/lib/dates";
 import type { EquipmentTag } from "@/lib/training/equipment";
@@ -130,8 +131,8 @@ export function SessionLogger({
         try {
           const r = await resumeSession(sessionId);
           if (!r.ok) toast.error(r.error);
-        } catch {
-          toast.error("Sem conexão: tente retomar de novo.");
+        } catch (error) {
+          showFailure(error, "Sem conexão: tente retomar de novo.");
         }
       });
     } else {
@@ -140,8 +141,8 @@ export function SessionLogger({
         try {
           const r = await pauseSession(sessionId);
           if (!r.ok) toast.error(r.error);
-        } catch {
-          toast.error("Sem conexão: tente pausar de novo.");
+        } catch (error) {
+          showFailure(error, "Sem conexão: tente pausar de novo.");
         }
       });
     }
@@ -401,8 +402,8 @@ export function SessionLogger({
                       setShowForgotten(false);
                       if (r.message) toast.success(r.message);
                     } else toast.error(r.error);
-                  } catch {
-                    toast.error("Sem conexão: tente de novo.");
+                  } catch (error) {
+                    showFailure(error, "Sem conexão: tente de novo.");
                   }
                 })
               }

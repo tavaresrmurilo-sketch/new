@@ -1,12 +1,12 @@
 {
   "name": "project-2027",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "description": "PROJECT 2027 — plataforma de saúde, alimentação, atividade física e hábitos saudáveis.",
   "scripts": {
     "dev": "node scripts/copy-ocr-assets.mjs && tsx scripts/gerar-abertura.tsx && next dev",
     "build": "node scripts/copy-ocr-assets.mjs && tsx scripts/gerar-abertura.tsx && next build",
-    "vercel-build": "node scripts/copy-ocr-assets.mjs && tsx scripts/gerar-abertura.tsx && tsx scripts/migrate.ts && next build",
+    "vercel-build": "node scripts/copy-ocr-assets.mjs && tsx scripts/gerar-abertura.tsx && tsx scripts/migrate.ts && next build && node scripts/impressao-das-acoes.mjs",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
