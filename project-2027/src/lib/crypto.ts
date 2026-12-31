@@ -34,7 +34,8 @@ export function encrypt(plaintext: string): string {
 export function decrypt(payload: string): string {
   const [version, iv, tag, data] = payload.split(".");
   if (version !== "v1" || !iv || !tag || !data) throw new Error("Formato de dado cifrado inválido");
-  const decipher = createDecipheriv("aes-256-gcm", encryptionKey(), Buffer.from(iv, "base64url"));
+  // Sem o tamanho fixo, o Node aceitaria um selo de integridade encurtado (4 bytes), mais fácil de adivinhar.
+  const decipher = createDecipheriv("aes-256-gcm", encryptionKey(), Buffer.from(iv, "base64url"), { authTagLength: 16 });
   decipher.setAuthTag(Buffer.from(tag, "base64url"));
   return Buffer.concat([decipher.update(Buffer.from(data, "base64url")), decipher.final()]).toString("utf8");
 }

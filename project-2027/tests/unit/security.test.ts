@@ -32,8 +32,15 @@ describe("criptografia dos tokens guardados", () => {
     expect(sealed).not.toContain("refresh-token");
     expect(decrypt(sealed)).toBe("refresh-token-do-google");
     const [v, iv, tag, data] = sealed.split(".");
-    const tampered = [v, iv, tag, `${data.slice(0, -2)}${data.endsWith("A") ? "B" : "A"}A`].join(".");
-    expect(() => decrypt(tampered)).toThrow();
+    // Um único bit trocado em cada parte já basta. (Trocar letras do base64 podia, por acaso, dar no mesmo texto.)
+    const flip = (part: string) => {
+      const bytes = Buffer.from(part, "base64url");
+      bytes[0]! ^= 1;
+      return bytes.toString("base64url");
+    };
+    for (const parts of [[v, flip(iv!), tag, data], [v, iv, flip(tag!), data], [v, iv, tag, flip(data!)]]) expect(() => decrypt(parts.join("."))).toThrow();
+    // O selo de integridade tem sempre 16 bytes: um pedaço dele, mais fácil de adivinhar, não é aceito.
+    for (const size of [4, 8, 12, 15]) expect(() => decrypt([v, iv, Buffer.from(tag!, "base64url").subarray(0, size).toString("base64url"), data].join("."))).toThrow();
   });
 
   it("hash de token determinístico e comparação segura", () => {
