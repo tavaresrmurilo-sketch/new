@@ -15,6 +15,11 @@ export type PastSpan = {
   before: { start: string; end: string; text: string } | null;
   /** O mesmo período na tela de relatório, quando existe. */
   report?: string;
+  /**
+   * Um dia só, dito pela pessoa ("hoje", "ontem"). Comparar o começo com o fim não serve: no dia 1º, "neste mês" e
+   * "neste ano" também começam e terminam hoje, e na segunda-feira "nesta semana" também.
+   */
+  day?: true;
 };
 
 const MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
@@ -23,7 +28,7 @@ const monthNumber = (word: string) => MONTH_WORDS.split("|").indexOf(word) + 1;
 const NUMBERS: Record<string, number> = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, doze: 12, quinze: 15, vinte: 20, trinta: 30, sessenta: 60, noventa: 90 };
 const pad = (n: number) => String(n).padStart(2, "0");
 
-const day = (date: string, text: string): PastSpan => ({ start: date, end: date, text, before: null });
+const day = (date: string, text: string): PastSpan => ({ start: date, end: date, text, before: null, day: true });
 
 function week(start: string, today: string, text: string): PastSpan {
   const end = addDays(start, 6);
@@ -169,9 +174,9 @@ const RULES: Rule[] = [
     /\bem (20\d{2})\b/,
     (m, today) => (Number(m[1]) > Number(today.slice(0, 4)) ? null : m[1] === today.slice(0, 4) ? year(Number(m[1]), today, "neste ano") : year(Number(m[1]), today, `em ${m[1]}`)),
   ],
-  [/\b(?:n?ess[ea]|n?est[ea]|na|da) (?:minha )?semana(?: (?:toda|inteira))?\b(?! (?:que vem|passada|anterior))/, (_, today) => week(startOfWeek(today), today, "nesta semana")],
-  [/\b(?:n?esse|n?este|no|do) mes(?: (?:todo|inteiro))?\b(?! (?:que vem|passado|anterior))/, (_, today) => month(startOfMonth(today), today, "neste mês")],
-  [/\b(?:n?esse|n?este|no|do|meu) ano(?: (?:todo|inteiro))?\b(?! (?:que vem|passado|anterior))/, (_, today) => year(Number(today.slice(0, 4)), today, "neste ano")],
+  [/\b(?:[nd]?ess[ea]|[nd]?est[ea]|na|da) (?:minha )?semana(?: (?:toda|inteira))?\b(?! (?:que vem|passada|anterior))/, (_, today) => week(startOfWeek(today), today, "nesta semana")],
+  [/\b(?:[nd]?esse|[nd]?este|no|do) mes(?: (?:todo|inteiro))?\b(?! (?:que vem|passado|anterior))/, (_, today) => month(startOfMonth(today), today, "neste mês")],
+  [/\b(?:[nd]?esse|[nd]?este|no|do|meu) ano(?: (?:todo|inteiro))?\b(?! (?:que vem|passado|anterior))/, (_, today) => year(Number(today.slice(0, 4)), today, "neste ano")],
   [/\banteontem\b/, (_, today) => day(addDays(today, -2), "anteontem")],
   [/\bontem\b/, (_, today) => day(addDays(today, -1), "ontem")],
   [/(?<!\bate )\bhoje\b/, (_, today) => day(today, "hoje")],

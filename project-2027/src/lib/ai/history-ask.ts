@@ -181,7 +181,7 @@ function numbers(u: string, rest: string, span: PastSpan | null, last: Ask | nul
   const did = /\b(?:fiz|fui|trein(?:ei|ando|o|os|amos)|complet\w+|conclu\w+|marquei|levant\w+|dur\w+|tenho|foram|deu|deram|academia)\b/.test(u);
   const count = (of: NumberOf): Ask => ({ do: "numeros", of, span: kept });
   if (/\bexercicios?\b/.test(u) && /\bmais\b/.test(rest) && /\b(?:fac[oa]|fiz|treino|treinei|feitos?|repet\w+|repito)\b/.test(rest) && !GROWTH.test(rest)) return count("exercicios");
-  const day = span?.start === span?.end && span ? span.start : null;
+  const day = span?.day ? span.start : null;
   if (asks && did && /\b(?:repeticoes|reps|series?)\b/.test(rest) && !/\b(?:faltam?|restam?)\b/.test(u)) {
     // Um dia só: a lista do treino responde melhor do que a soma.
     if (day) return { do: "ultimo-treino", date: day };
@@ -211,7 +211,7 @@ function listed(u: string, rest: string, span: PastSpan | null): Ask | null {
   }
   if (/^(?:meu |o )?historico de treinos?$/.test(rest)) return { do: "treinos-feitos", count: null, span };
   if (!/\b(?:quais|que|lista\w*|liste|mostr\w+|ver|todos)\b.*\btreinos\b/.test(rest)) return null;
-  return /\b(?:fiz|feitos|concluid\w+|completei|terminei)\b/.test(rest) || (span && span.start !== span.end && !/\b(?:tenho|faltam?|vou|proximos)\b/.test(rest)) ? { do: "treinos-feitos", count: null, span } : null;
+  return /\b(?:fiz|feitos|concluid\w+|completei|terminei)\b/.test(rest) || (span && !span.day && !/\b(?:tenho|faltam?|vou|proximos)\b/.test(rest)) ? { do: "treinos-feitos", count: null, span } : null;
 }
 
 /** A evolução num exercício citado (ou no que já estava em assunto). */

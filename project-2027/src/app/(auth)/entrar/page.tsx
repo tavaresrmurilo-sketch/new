@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { GoogleButton } from "@/components/ui/google-button";
 import Link from "@/components/ui/link";
 import { googleLoginAvailable } from "@/lib/auth/google-login";
 import { registrationState } from "@/lib/auth/registration";
@@ -9,7 +10,7 @@ import { emailAvailable } from "@/lib/email/send";
 import { appSecret } from "@/lib/env";
 import { pick } from "@/lib/validation";
 import { EmailCodeForm } from "../acesso-forms";
-import { GoogleButton, LoginForm, OrDivider } from "../auth-forms";
+import { LoginForm, OrDivider } from "../auth-forms";
 
 export const metadata: Metadata = { title: "Entrar" };
 
@@ -45,7 +46,9 @@ export default async function LoginPage({ searchParams }: PageProps<"/entrar">) 
       <div className="mt-8">
         {google && (
           <>
-            <GoogleButton next={next} />
+            <GoogleButton wide href={next ? `/api/auth/google?next=${encodeURIComponent(next)}` : "/api/auth/google"}>
+              Continuar com o Google
+            </GoogleButton>
             <OrDivider />
           </>
         )}

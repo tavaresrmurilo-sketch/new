@@ -28,6 +28,7 @@ Limites do plano gratuito (Hobby):
 
 - A volta imediata pode valer só para a publicação logo anterior.
 - A Vercel apaga publicações antigas por conta própria. Ela guarda as 3 últimas de produção, as 3 últimas criadas e as que têm um endereço apontado; passando do limite de espaço da conta, as outras saem na hora ([regra de retenção](https://vercel.com/docs/deployment-retention)). Não conte com uma publicação de semanas atrás.
+- Uma publicação apagada que tinha ficado pronta pode ser recuperada por até 30 dias, em **Settings › Security › Recently Deleted Deployments** ([prazos](https://vercel.com/docs/deployment-retention#restoring-a-deleted-deployment)). Ela volta com o código antigo e o banco atual: recupere só para guardar ou conferir, e nunca a promova sem revisar.
 - O código de todas as versões continua no Git. Se a publicação de que você precisa não existir mais, use o passo 3.
 
 ## 3. Reverter o código (Git)
@@ -45,7 +46,7 @@ Limites do plano gratuito (Hobby):
   3. Apague a branch de conferência: ela guarda dados pessoais.
 - Esse caminho foi testado em 22/12/2026: branch separada do dia 18/12, com esquema idêntico, as 24 migrações da época, nenhuma linha órfã e uma conta de teste já excluída de volta. A branch foi apagada em seguida.
 - **Voltar para antes das passkeys (migração `0025`):** pode reverter sem mexer no banco. A versão anterior ignora as tabelas novas; o painel volta a pedir o aplicativo autenticador. As chaves antigas continuam recusadas (de propósito) e os códigos de recuperação continuam valendo.
-- **Voltar da 1.3 para a 1.2.1 (migração `0031`):** direto, sem mexer no banco. A 1.2.1 ignora as colunas novas, e quem estiver com o app aberto continua salvando: a tela se recarrega na versão que voltou. O nome volta a ser o anterior. Um cuidado com os compromissos "Sem lembrete" está em [`versao-1.3.md`](versao-1.3.md).
+- **Voltar da 1.3 para a 1.2.1 (migração `0031`):** direto, sem mexer no banco. A 1.2.1 ignora as colunas novas, e quem estiver com o app aberto continua salvando: a tela se recarrega na versão que voltou. O nome volta a ser o anterior. Para ensaiar a troca com abas abertas, controle o navegador sem conectar a ferramenta ao service worker, como o Playwright faz sozinho: essa conexão trava o recarregamento de algumas abas (13 de 20 voltas com ela, nenhuma de 74 sem ela). Um cuidado com os compromissos "Sem lembrete" está em [`versao-1.3.md`](versao-1.3.md).
 - **Voltar da 1.2.1 para a 1.2:** direto, sem mexer no banco. Quem estiver com a 1.2.1 aberta e tentar salvar vê "O app foi atualizado" e o botão "Recarregar".
 - **Voltar da 1.2 para a 1.1 (migração `0030`):** direto, sem mexer no banco. A 1.1 ignora as tabelas de pontos e de ranking, e nada do que foi registrado se perde.
 - **Voltar da 1.1 para a 1.0:** direto, sem mexer no banco. A 1.1 não tem migração; o que foi registrado nela continua aberto e editável na 1.0. Ensaiado em 24/12/2026 em banco local com um ano de histórico, com a criptografia desligada e ligada: nenhuma linha perdida na ida, na volta nem ao avançar de novo.

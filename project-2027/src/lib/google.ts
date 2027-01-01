@@ -11,7 +11,7 @@ import { toRRule } from "@/lib/recurrence";
 import { safeErrorMessage } from "@/lib/safe-log";
 
 /**
- * Integração opcional com o Google Agenda (OAuth 2.0, escopo calendar.events).
+ * Integração opcional com o Google Agenda (OAuth 2.0, escopo calendar.events.owned: só as agendas da própria pessoa).
  * Os tokens ficam cifrados no banco (AES-256-GCM com APP_SECRET).
  */
 
@@ -19,7 +19,7 @@ const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const REVOKE_URL = "https://oauth2.googleapis.com/revoke";
 const API = "https://www.googleapis.com/calendar/v3";
-const scopes = () => ["openid", "email", process.env.GOOGLE_CALENDAR_SCOPE === "owned" ? OWN_CALENDAR_SCOPE : CALENDAR_SCOPE];
+const scopes = () => ["openid", "email", process.env.GOOGLE_CALENDAR_SCOPE === "todas" ? CALENDAR_SCOPE : OWN_CALENDAR_SCOPE];
 
 /** Volta para o mesmo endereço em que a pessoa estava (`base`): é lá que estão a sessão e o cookie que confere a resposta. */
 export function googleRedirectUri(base = appUrl()): string | null {

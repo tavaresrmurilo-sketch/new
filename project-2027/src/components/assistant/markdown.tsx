@@ -4,10 +4,23 @@ import { internalPath } from "@/lib/internal-path";
 
 /**
  * Markdown mínimo e seguro para as respostas do assistente (sem HTML bruto):
- * parágrafos, listas, títulos, **negrito**, _itálico_, `código` e links internos ou https.
+ * parágrafos, listas, títulos, **negrito**, _itálico_, `código` e links para telas do app.
+ *
+ * Endereço de fora nunca vira link: a IA não navega, e um texto mal-intencionado (um convite no Google Agenda, por
+ * exemplo) poderia fazê-la montar um endereço que leva dados da conversa embora com um toque. Fica o nome do site.
  */
 
 const INLINE = /(\*\*[^*\n]+\*\*|`[^`\n]+`|\[[^\]\n]+\]\([^)\s]+\)|(?<![\w*])_[^_\n]+_(?!\w)|(?<![\w*])\*[^*\n]+\*(?![\w*]))/g;
+
+/** O nome do site de um endereço https ("exemplo.com"), sem o resto do endereço. */
+function outsideSite(href: string): string | null {
+  try {
+    const url = new URL(href);
+    return url.protocol === "https:" ? url.hostname.replace(/^www\./, "") : null;
+  } catch {
+    return null;
+  }
+}
 
 function renderInline(text: string, keyPrefix: string): ReactNode[] {
   const out: ReactNode[] = [];
@@ -41,14 +54,9 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
             {label}
           </Link>,
         );
-      } else if (/^https:\/\/[^\s]+$/i.test(href)) {
-        out.push(
-          <a key={key} href={href} target="_blank" rel="noopener noreferrer" className="font-medium text-go underline decoration-leaf/50 underline-offset-2 hover:decoration-leaf">
-            {label}
-          </a>,
-        );
       } else {
-        out.push(label);
+        const site = outsideSite(href);
+        out.push(site && !label.includes(site) ? `${label} (${site})` : label);
       }
     } else {
       out.push(

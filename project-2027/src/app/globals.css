@@ -46,6 +46,15 @@
     url("/fonts/tinos-5.3.1-700.woff2") format("woff2");
 }
 
+/* A letra dos botões do Google, exigida pelas regras de marca dele: só as letras, sem números (licença ao lado). */
+@font-face {
+  font-family: "P27 Google";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/google-sans-6.0.2-500-botao.woff2") format("woff2");
+}
+
 @theme {
   --font-sans: "P27 Times", "Times New Roman", Times, serif;
   --font-display: var(--font-sans);
@@ -176,6 +185,10 @@
     --heat-3: #2f86fd;
     --heat-4: #0202c4;
     --shadow-float: 0 18px 44px -20px rgb(2 2 69 / 0.4), 0 2px 8px rgb(2 2 69 / 0.08);
+    /* Botões do Google: as cores oficiais do botão claro e, abaixo, do escuro. */
+    --google-fill: #ffffff;
+    --google-line: #747775;
+    --google-ink: #1f1f1f;
   }
   :root[data-theme="escuro"] {
     color-scheme: dark;
@@ -205,6 +218,9 @@
     --heat-3: #4b8bff;
     --heat-4: #a9cbff;
     --shadow-float: 0 20px 60px -20px rgb(0 0 0 / 0.85);
+    --google-fill: #131314;
+    --google-line: #8e918f;
+    --google-ink: #e3e3e3;
     --color-bg: #04051f;
     --color-surface: #090c30;
     --color-surface-2: #0f1442;
@@ -276,6 +292,9 @@
       --heat-3: #4b8bff;
       --heat-4: #a9cbff;
       --shadow-float: 0 20px 60px -20px rgb(0 0 0 / 0.85);
+      --google-fill: #131314;
+      --google-line: #8e918f;
+      --google-ink: #e3e3e3;
       --color-bg: #04051f;
       --color-surface: #090c30;
       --color-surface-2: #0f1442;
@@ -494,6 +513,47 @@
   font-size-adjust: none;
   text-wrap: balance;
   color: var(--color-fg);
+}
+
+/*
+ * Botão do Google (components/ui/google-button.tsx). O oficial tem 40 px de altura, "G" de 20, letra 14/20, 12 de
+ * margem e 10 entre o "G" e o texto. Aqui as medidas crescem juntas: 44 px de altura e, nas telas de entrada, 48.
+ */
+@utility google-button {
+  --k: 1.1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(0.625rem * var(--k));
+  min-height: calc(2.5rem * var(--k));
+  padding-inline: calc(0.75rem * var(--k));
+  border: 1px solid var(--google-line);
+  border-radius: calc(0.25rem * var(--k));
+  background-color: var(--google-fill);
+  color: var(--google-ink);
+  font: 500 calc(0.875rem * var(--k)) / calc(1.25rem * var(--k)) "P27 Google", "Google Sans", Arial, sans-serif;
+  font-size-adjust: none;
+  letter-spacing: normal;
+  user-select: none;
+  transition: box-shadow 0.2s;
+  & > img {
+    width: calc(1.25rem * var(--k));
+    height: calc(1.25rem * var(--k));
+    flex-shrink: 0;
+  }
+  &:hover {
+    box-shadow:
+      0 1px 2px rgb(60 64 67 / 0.3),
+      0 1px 3px 1px rgb(60 64 67 / 0.15);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  &.google-button-wide {
+    --k: 1.2;
+    width: 100%;
+  }
 }
 
 /* Barra de progresso: o trilho e, dentro dele, a parte preenchida (`bar-fill`), no azul da referência. */

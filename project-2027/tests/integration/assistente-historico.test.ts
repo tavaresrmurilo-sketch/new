@@ -15,7 +15,8 @@ type SetInput = { exerciseId: string; reps?: number; loadKg?: number; durationSe
 
 const today = zonedNow(TZ).date;
 const day = (n: number) => addDays(today, -n);
-const br = (date: string) => formatDateBr(date).slice(0, 5);
+/** Como o app escreve a data: com o ano quando não é o de hoje. */
+const br = (date: string) => formatDateBr(date).slice(0, date.slice(0, 4) === today.slice(0, 4) ? 5 : 10);
 const kg = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
 let ana: TestUser;
 let bia: TestUser;

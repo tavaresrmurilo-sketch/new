@@ -7,6 +7,7 @@ import { SectionTop } from "@/components/shell/section-top";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClasses, LinkButton } from "@/components/ui/button";
 import { ActionButton, ConfirmButton } from "@/components/ui/confirm-button";
+import { GoogleButton } from "@/components/ui/google-button";
 import Link from "@/components/ui/link";
 import { AppleIcon, CalendarIcon } from "@/components/ui/symbols";
 import { needsEmailCode, RECENT_LOGIN_MINUTES } from "@/lib/auth/identity";
@@ -498,9 +499,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
               </p>
               <div className="flex flex-wrap gap-2 border-t border-line pt-4">
                 {google.lastError && googleAvailable() && (
-                  <a href="/api/google/connect" className={buttonClasses("secondary", "sm")}>
-                    Conectar de novo
-                  </a>
+                  <GoogleButton href="/api/google/connect">Conectar de novo</GoogleButton>
                 )}
                 <ConfirmButton action={disconnectGoogleAction} variant="outline" confirmLabel="Desconectar?">
                   Desconectar Google Agenda
@@ -512,21 +511,24 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
               Conectar o Google Agenda precisa da autorização do seu responsável, no painel da família (Ajustes › Família mostra como convidar).
             </p>
           ) : googleAvailable() ? (
-            <div className="space-y-3">
-              <a href="/api/google/connect" className={buttonClasses("secondary")}>
-                <CalendarIcon className="size-4" /> Conectar Google Agenda
-              </a>
-              <div className="space-y-2 text-xs leading-relaxed text-dim">
+            <div className="space-y-4">
+              {/* O Google pede que esta explicação venha logo antes do pedido de acesso, na própria tela. */}
+              <div className="space-y-2 text-sm leading-relaxed text-muted">
+                <p className="font-semibold text-fg">Antes de conectar</p>
                 <p>
-                  O app pede acesso só aos eventos da agenda: lê os do período que você está vendo, para mostrá-los aqui dentro, e cria, atualiza ou apaga apenas os compromissos que você mandar para lá.
+                  <strong className="text-fg">O que o app lê:</strong> título, data, horário e local dos eventos da sua agenda principal, no período que você está vendo, para mostrá-los aqui dentro. Eles não ficam guardados no app.
                 </p>
                 <p>
-                  Os eventos lidos não ficam guardados no app nem vão para a IA sem uma autorização sua à parte. As credenciais ficam cifradas. Ao desconectar, o acesso é cancelado no Google e apagado daqui.{" "}
+                  <strong className="text-fg">O que o app muda:</strong> cria, atualiza ou apaga só os compromissos que você mandar para o Google.
+                </p>
+                <p>
+                  Os eventos não vão para a IA sem uma autorização sua à parte. Você desconecta aqui quando quiser: o acesso é cancelado no Google e apagado do app.{" "}
                   <Link href="/privacidade#google" className="font-semibold text-go">
                     Como tratamos os dados do Google
                   </Link>
                 </p>
               </div>
+              <GoogleButton href="/api/google/connect">Conectar Google Agenda</GoogleButton>
             </div>
           ) : (
             <div className="flex items-start gap-3 rounded-2xl border border-line bg-surface-2 p-4 text-sm">
@@ -711,9 +713,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/ajustes
               ) : (
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                   <p className="text-sm text-muted">Use sua conta Google para entrar sem digitar a senha.</p>
-                  <a href="/api/auth/google?next=%2Fajustes%23seguranca" className={buttonClasses("secondary", "sm")}>
-                    Vincular conta Google
-                  </a>
+                  <GoogleButton href="/api/auth/google?next=%2Fajustes%23seguranca">Vincular conta Google</GoogleButton>
                 </div>
               )}
             </div>

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { GoogleButton } from "@/components/ui/google-button";
 import Link from "@/components/ui/link";
 import { issueFormToken } from "@/lib/auth/form-token";
 import { googleLoginAvailable } from "@/lib/auth/google-login";
@@ -11,7 +12,7 @@ import { appSecret } from "@/lib/env";
 import { normalizeReferralCode } from "@/lib/referral-rules";
 import { REFERRAL_COOKIE } from "@/lib/referrals";
 import { EmailCodeForm } from "../acesso-forms";
-import { GoogleButton, OrDivider, RegisterForm } from "../auth-forms";
+import { OrDivider, RegisterForm } from "../auth-forms";
 
 export const metadata: Metadata = { title: "Criar conta" };
 
@@ -37,7 +38,9 @@ export default async function RegisterPage({ searchParams }: PageProps<"/cadastr
         <div className="mt-8">
           {googleLoginAvailable() && (
             <>
-              <GoogleButton label="Criar conta com Google" />
+              <GoogleButton wide href="/api/auth/google">
+                Continuar com o Google
+              </GoogleButton>
               <OrDivider />
             </>
           )}

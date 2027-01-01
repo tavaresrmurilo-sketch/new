@@ -23,7 +23,7 @@ export default function ResetRequestPage() {
         <div className="mt-6 space-y-3 rounded-2xl border border-line bg-surface px-4 py-4 text-sm leading-relaxed text-muted" role="status">
           <p className="font-semibold text-fg">A recuperação por e-mail ainda não está ativa neste servidor.</p>
           <p>
-            Se você entra com o Google, use “Continuar com Google” na tela de entrada.
+            Se você entra com o Google, use “Continuar com o Google” na tela de entrada.
             {contact ? ` Para recuperar o acesso de outra forma, fale com o suporte: ${contact}.` : " Para recuperar o acesso de outra forma, fale com o responsável pelo app."}
           </p>
         </div>

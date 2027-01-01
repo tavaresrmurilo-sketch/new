@@ -19,6 +19,7 @@ describe("resumo do período que a pessoa disse", () => {
     ["como foi meu ano?", "2026-01-01", TODAY],
     ["resumo do ano", "2026-01-01", TODAY],
     ["retrospectiva do ano passado", "2025-01-01", "2025-12-31"],
+    ["resumo deste ano", "2026-01-01", TODAY],
     ["resumo dos últimos 3 meses", "2026-09-24", TODAY],
     ["como foram os últimos 6 meses?", "2026-06-24", TODAY],
   ];
@@ -41,6 +42,29 @@ describe("resumo do período que a pessoa disse", () => {
 
   it("“melhor mês” é o de mais treinos, e não o relatório do mês de hoje", () => {
     for (const text of ["qual foi meu melhor mês?", "meu melhor mês do ano"]) expect(ask(text), text).toMatchObject({ do: "numeros", of: "treinos", byMonth: true });
+  });
+});
+
+describe("no primeiro dia do período", () => {
+  // "Este mês" e "este ano" começam e terminam hoje no dia 1º, e "esta semana" na segunda-feira: continuam sendo o período.
+  const on = (today: string, text: string) => understand(text, today, NEW_THREAD);
+
+  it.each([
+    ["quantos treinos fiz esse ano?", { do: "numeros", of: "treinos", span: expect.objectContaining({ start: "2027-01-01", end: "2027-01-01", text: "neste ano" }) }],
+    ["quantos treinos fiz esse mês?", { do: "numeros", of: "treinos", span: expect.objectContaining({ text: "neste mês" }) }],
+    ["quantas séries fiz esse mês?", { do: "numeros", of: "series", span: expect.objectContaining({ text: "neste mês" }) }],
+    ["quanto peso levantei este ano?", { do: "numeros", of: "volume", span: expect.objectContaining({ text: "neste ano" }) }],
+    ["como foi meu ano?", { do: "mes", span: expect.objectContaining({ text: "neste ano" }) }],
+    ["quais treinos desse mês?", { do: "treinos-feitos", span: expect.objectContaining({ text: "neste mês" }) }],
+    ["quantos treinos fiz hoje?", { do: "ultimo-treino", date: "2027-01-01" }],
+    ["quantas séries fiz ontem?", { do: "ultimo-treino", date: "2026-12-31" }],
+  ])("1º de janeiro: %s", (text, expected) => {
+    expect(on("2027-01-01", text)).toMatchObject(expected);
+  });
+
+  it("segunda-feira: as séries da semana, e não só as de hoje", () => {
+    expect(on("2027-02-01", "quantas séries fiz essa semana?")).toMatchObject({ do: "numeros", of: "series", span: expect.objectContaining({ start: "2027-02-01", end: "2027-02-01", text: "nesta semana" }) });
+    expect(on("2027-02-01", "quantos treinos fiz essa semana?")).toMatchObject({ do: "semana", date: "2027-02-01", focus: "treinos" });
   });
 });
 

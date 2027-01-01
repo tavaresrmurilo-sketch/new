@@ -915,7 +915,7 @@ function aboutAgenda(r: Reading): Ask | null {
 /** O período dito na frase: "resumo de novembro", "como foi meu ano?". A semana, a semana passada e o mês de hoje têm regra própria. */
 function recapOf(u: string, today: string): Ask | null {
   const { span } = findPastSpan(u, today);
-  if (!span?.start || span.start === span.end || ["nesta semana", "na semana passada", "neste mês"].includes(span.text)) return null;
+  if (!span?.start || span.day || ["nesta semana", "na semana passada", "neste mês"].includes(span.text)) return null;
   const asked = /\b(?:resumo|relatorio|balanco|retrospectiva)\b|^(?:e )?(?:me (?:diz|conta|fala) )?como (?:que )?(?:foi|foram|esta|estao|anda|vai)\b/.test(u) || (/\b(?:mes|semana)\b/.test(u) && /\b(?:como|foi|passad[oa]|anterior|retrasad[oa])\b/.test(u));
   if (!asked) return null;
   return span.report?.startsWith("periodo=semana") ? { do: "semana", date: span.end, focus: null } : { do: "mes", span };

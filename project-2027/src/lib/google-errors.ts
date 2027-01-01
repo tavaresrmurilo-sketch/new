@@ -3,12 +3,16 @@
  * testáveis sem rede. As mensagens aparecem em Ajustes › Integrações e nunca levam tokens.
  */
 
-export const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events";
 /**
- * A versão mais restrita: só as agendas da própria pessoa, que são as que o app usa. Fica pronta para o caso de a
- * verificação do Google pedir um acesso menor (GOOGLE_CALENDAR_SCOPE=owned; ver docs/verificacao-do-google.md).
+ * O que o app pede: os eventos das agendas da própria pessoa. É a menor permissão que lê e grava eventos na agenda
+ * principal, a única que o app usa, e a verificação do Google exige pedir só o necessário.
  */
 export const OWN_CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events.owned";
+/**
+ * A permissão pedida até a versão 1.2.1: os eventos de todas as agendas, inclusive as compartilhadas por outras
+ * pessoas. Quem conectou com ela continua conectado. Para voltar a pedi-la: GOOGLE_CALENDAR_SCOPE=todas.
+ */
+export const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events";
 
 export type CalendarFailureCode =
   | "api_desativada"

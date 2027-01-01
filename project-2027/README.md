@@ -167,7 +167,7 @@ O app pode mostrar os eventos do Google na agenda e enviar compromissos do app p
 3. **Google Auth Platform** (tela de consentimento OAuth):
    - **Branding:** nome do app e e-mail de suporte.
    - **Público-alvo:** tipo **Externo**. Enquanto estiver em *Teste*, adicione a sua conta Google em **Usuários de teste**.
-   - **Acesso a dados:** adicione o escopo `https://www.googleapis.com/auth/calendar.events`.
+   - **Acesso a dados:** adicione o escopo `https://www.googleapis.com/auth/calendar.events.owned`.
 4. **Clientes → Criar cliente → Aplicativo da Web.** Em **URIs de redirecionamento autorizados**, coloque exatamente `https://SEU-ENDERECO/api/google/callback`.
 5. Na Vercel: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` e `APP_URL=https://SEU-ENDERECO` (sem barra no final). Faça Redeploy.
 6. No app: **Ajustes → Integrações → Conectar Google Agenda**.
@@ -381,7 +381,7 @@ Modelo comentado: [`.env.example`](./.env.example).
 | `VAPID_SUBJECT` | não | `mailto:` ou `https://` do remetente. Padrão: `APP_URL`. |
 | `CRON_SECRET` | para lembretes | Protege `/api/cron/*`. Enviado como `Authorization: Bearer ...`. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | para Google Agenda e login com Google | Cliente OAuth "Aplicativo da Web". |
-| `GOOGLE_CALENDAR_SCOPE` | não | `owned` pede acesso só às agendas da própria pessoa (`calendar.events.owned`). Use se a verificação do Google pedir um acesso menor. |
+| `GOOGLE_CALENDAR_SCOPE` | não | O app pede acesso só às agendas da própria pessoa (`calendar.events.owned`). `todas` volta à permissão pedida até a 1.2.1 (`calendar.events`). |
 | `BREVO_API_KEY` (ou `RESEND_API_KEY`) | para e-mails | Liga confirmação de e-mail, nova senha e autorização do responsável. |
 | `EMAIL_FROM` | com a chave acima | Remetente verificado no provedor, ex.: `NEXVITA <contato@exemplo.com>`. O nome `EMAIL_FORM` também é aceito. |
 | `EMAIL_PROVIDER` | não | `brevo` ou `resend` (escolhido pela chave presente se faltar). |

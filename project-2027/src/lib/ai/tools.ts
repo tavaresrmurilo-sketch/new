@@ -25,6 +25,7 @@ import { demoPatternFor } from "@/lib/training/demo-patterns";
 import { findTemplateSet, TEMPLATE_BY_KEY, TEMPLATE_SETS, assignWeekdays } from "@/lib/training/templates";
 import { getGoogleAccount } from "@/lib/google";
 import { GOOGLE_NOTE, googleInAnswer } from "./google-share";
+import { outsideText } from "./outside-text";
 import { cleanMemory, getMemories, MAX_MEMORIES, memoryKey } from "./memory";
 import { lastingText, matchBySubject, replacedMemory } from "./memory-match";
 import { createPendingAction } from "./pending";
@@ -84,7 +85,11 @@ const verAgenda = tool({
       dia: weekdayLong(weekdayOf(date)),
       treino: day.gymDay ? { horario: ctx.profile.gymTime, ficha: day.plan?.name ?? null, feito: day.sessionDone } : null,
       descanso: day.restDay ? day.restDay.type : null,
-      itens: day.items.map((i) => ({ tipo: i.kind, titulo: i.title, inicio: i.start, fim: i.end, diaInteiro: i.allDay || undefined, feito: i.done || undefined, local: i.location || undefined })),
+      itens: day.items.map((i) => {
+        // Os eventos do Google podem ter sido escritos por outra pessoa (convites).
+        const text = (value: string) => (i.kind === "google" ? outsideText(value) : value);
+        return { tipo: i.kind, titulo: text(i.title), inicio: i.start, fim: i.end, diaInteiro: i.allDay || undefined, feito: i.done || undefined, local: i.location ? text(i.location) : undefined };
+      }),
       tarefasSemHorario: day.untimedTasks.map((t) => t.title),
     }));
     return json({ dias, googleAgenda: GOOGLE_NOTE[google] });

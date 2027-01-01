@@ -8,7 +8,8 @@ import { GET as diagnosticsRoute } from "@/app/api/test/google/route";
 import { servicesStatus } from "@/lib/admin/system";
 import { db } from "@/lib/db";
 import { events, googleAccounts } from "@/lib/db/schema";
-import { CALENDAR_SCOPE } from "@/lib/google-errors";
+import { buildGoogleAuthUrl } from "@/lib/google";
+import { CALENDAR_SCOPE, OWN_CALENDAR_SCOPE } from "@/lib/google-errors";
 import { actAs, createUser, form, signOut, today, type TestUser } from "./helpers";
 
 /**
@@ -77,6 +78,14 @@ function eventForm(extra: Record<string, string> = {}) {
 }
 
 describe("conectar o Google Agenda", () => {
+  it("pede só o necessário: quem é a pessoa e os eventos das agendas dela", () => {
+    const asked = () => new URL(buildGoogleAuthUrl("ESTADO")!).searchParams.get("scope");
+    expect(asked()).toBe(`openid email ${OWN_CALENDAR_SCOPE}`);
+    vi.stubEnv("GOOGLE_CALENDAR_SCOPE", "todas");
+    expect(asked()).toBe(`openid email ${CALENDAR_SCOPE}`);
+    vi.stubEnv("GOOGLE_CALENDAR_SCOPE", "");
+  });
+
   it("permissão da agenda desmarcada na tela do Google: nada é conectado e a tela explica", async () => {
     actAs(person);
     respond = (url) => (url.startsWith("https://oauth2.googleapis.com/token") ? tokenResponse("openid https://www.googleapis.com/auth/userinfo.email") : json(404, {}));
@@ -99,7 +108,7 @@ describe("conectar o Google Agenda", () => {
       const body = new URLSearchParams(call.body);
       expect(body.get("redirect_uri")).toBe("http://localhost:3000/api/google/callback");
       expect(body.get("grant_type")).toBe("authorization_code");
-      return tokenResponse(`openid https://www.googleapis.com/auth/userinfo.email ${CALENDAR_SCOPE}`);
+      return tokenResponse(`openid https://www.googleapis.com/auth/userinfo.email ${OWN_CALENDAR_SCOPE}`);
     };
     const res = await connect();
     expect(res.headers.get("location")).toContain("/ajustes?google=conectado#integracoes");

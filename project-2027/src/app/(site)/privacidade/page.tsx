@@ -215,7 +215,7 @@ export default function PrivacyPage() {
           e-mail e o identificador servem para reconhecer você na próxima entrada. A foto do perfil não é usada nem guardada, e o app nunca vê a sua senha do Google.
         </p>
         <p>
-          <strong>Google Agenda.</strong> Com a sua autorização, o app:
+          <strong>Google Agenda.</strong> O app pede acesso só aos eventos das agendas que são suas. Com a sua autorização, ele:
         </p>
         <ul>
           <li>
@@ -256,9 +256,10 @@ export default function PrivacyPage() {
         <div lang="en" className="space-y-3 rounded-2xl border border-line bg-surface p-4">
           <p>
             <strong>Google user data: summary in English.</strong> {APP_NAME} (formerly {FORMER_NAME}) uses Google Sign-In (openid, email, profile) only to create and
-            recognise your account. If you choose to connect Google Calendar (calendar.events), the app reads the events of the period you are viewing in order to show
-            them inside the app, and it creates, updates or deletes only the events you choose to send from the app. Events are fetched on demand and are not stored in our
-            database; if an assistant reply quotes an event, that text stays in your conversation until you delete it. Access tokens are encrypted (AES-256-GCM).
+            recognise your account. If you choose to connect Google Calendar (calendar.events.owned: events on calendars you own), the app reads the events of your primary
+            calendar for the period you are viewing in order to show them inside the app, and it creates, updates or deletes only the events you choose to send from the
+            app. Events are fetched on demand and are not stored in our database; if an assistant reply quotes an event, that text stays in your conversation until you
+            delete it. Access tokens are encrypted (AES-256-GCM).
           </p>
           <p>
             We do not sell Google user data or use it for advertising, and it is never used to create, train or improve AI models. It is shared with our AI provider only if

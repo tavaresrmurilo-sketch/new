@@ -365,6 +365,28 @@ export const HELP_ARTICLES: HelpArticle[] = [
     keywords: "exportar excluir apagar conta lgpd dados",
   },
   {
+    slug: "google-agenda",
+    category: "conta",
+    title: "Conectar ou desconectar o Google Agenda",
+    summary: "O que o app lê do seu Google, como esconder os eventos e como retirar o acesso.",
+    steps: [
+      "Abra Ajustes › Integrações, confira o que o app vai ler e toque em “Conectar Google Agenda”.",
+      "Escolha a conta e, na tela do Google, marque a permissão da agenda.",
+      "Os eventos da sua agenda principal passam a aparecer em Hoje e na Agenda. Eles são lidos na hora e não ficam guardados no app.",
+      "Para mandar um compromisso do app para o Google, ligue “Enviar para o Google Agenda” ao criá-lo.",
+      "Para esconder os eventos sem desconectar, desligue “Mostrar eventos do Google na agenda” em Ajustes › Integrações.",
+      "Para retirar o acesso, toque em “Desconectar Google Agenda”. Ele é cancelado no Google, e o e-mail e as credenciais são apagados daqui.",
+    ],
+    tips: [
+      "Os compromissos que o app já criou continuam no seu Google Agenda. Apague-os por lá, se quiser.",
+      "Os eventos não vão para a IA sem a sua autorização, em Ajustes › Assistente.",
+      "Entrar com o Google é à parte: vincule ou desvincule a conta em Ajustes › Segurança. Também dá para retirar qualquer acesso em myaccount.google.com/permissions.",
+      "Quem tem menos de 18 anos pode precisar da autorização do responsável, no painel da família.",
+    ],
+    action: { href: "/ajustes#integracoes", label: "Abrir Integrações" },
+    keywords: "google agenda calendario conectar desconectar eventos compromissos permissao revogar apagar dados sincronizar",
+  },
+  {
     slug: "senha-e-aparelhos",
     category: "conta",
     title: "Acesso, senha e aparelhos conectados",
