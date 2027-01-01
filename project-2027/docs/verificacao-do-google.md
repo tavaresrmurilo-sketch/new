@@ -42,7 +42,7 @@ Enquanto a marca não é verificada, a tela do Google mostra o endereço do site
 
 1. **Publique a 1.3** e abra a página inicial sem entrar na conta: nome, descrição e links da política e dos termos.
 2. **Search Console:** com a mesma conta Google que é dona (ou editora) do projeto no Google Cloud, confira se o endereço exato aparece como verificado. Não remova o arquivo de confirmação.
-3. **Público-alvo (Audience):** tipo *Externo* e status **Em produção**. Em *Teste*, o acesso à agenda expira em 7 dias. As autorizações dadas em *Teste* continuam expirando: quem conectou antes precisa tocar em **Conectar de novo** uma vez.
+3. **Público-alvo (Audience):** tipo *Externo* e status **Em produção**. Em *Teste*, só as contas da lista de testes têm acesso, e o da agenda expira em 7 dias. Esse passo não depende do nome: pode ser feito antes da publicação. As autorizações dadas em *Teste* continuam expirando: quem conectou antes precisa tocar em **Conectar de novo** uma vez.
 4. **Clientes (Clients):** deixe só os endereços de retorno de produção, `/api/auth/google/callback` e `/api/google/callback`. Endereços de teste ficam em outro projeto.
 5. **Marca (Branding):** preencha os campos da tabela abaixo e salve. As mudanças ficam como **rascunho** (*Draft Branding*) até a verificação.
 6. **Verificar a marca (*Verify Branding*):** a análise automática costuma levar minutos. Sem resultado automático, vira análise manual, de 2 a 3 dias úteis. Não edite os campos durante a análise.

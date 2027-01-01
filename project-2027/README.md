@@ -67,6 +67,8 @@ As tabelas são criadas automaticamente a cada deploy: o `vercel.json` manda a V
    | `PRIVACY_CONTACT` | contato do encarregado de dados, exibido na Política de Privacidade (recomendado) |
 
 5. **Deploy.** O app sai da branch de produção do projeto (normalmente a `main`).
+6. **Plano gratuito (Hobby):** os [termos da Vercel](https://vercel.com/legal/terms) só permitem uso pessoal ou não comercial. Antes de cobrar por qualquer coisa, troque de plano.
+7. **Privacidade na hospedagem:** em **Team Settings → Data Preferences**, escolha **Opt-Out**. No plano gratuito, o padrão é permitir que a Vercel use código e estatísticas para treinar IA ([explicação dela](https://vercel.com/changelog/updates-to-terms-of-service-march-2026)).
 
 ### 3. Primeiro acesso
 
