@@ -18,7 +18,6 @@ import { sameOrigin } from "@/lib/same-origin";
 import { readJson } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
 
 const bodySchema = z.object({
   conversationId: z.string().uuid().optional(),

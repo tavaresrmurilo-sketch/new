@@ -12,7 +12,6 @@ import { dailyCleanup, runMorningDigest } from "@/lib/reminders-runner";
 import { safeErrorMessage } from "@/lib/safe-log";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
 
 /** Cron diário (vercel.json): limpeza, resumo da manhã e convites. Com trava contra execução em dobro. */
 async function handle(request: Request) {

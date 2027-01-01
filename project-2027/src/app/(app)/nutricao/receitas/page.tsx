@@ -28,8 +28,6 @@ import { RecipeFiltersForm } from "../_components/recipe-filters-form";
 import { RecipeForm } from "../_components/recipe-form";
 
 export const metadata: Metadata = { title: "Receitas" };
-// A geração de receitas com IA (Server Action desta página) pode levar até ~1 min.
-export const maxDuration = 60;
 
 function Chip({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
   return (

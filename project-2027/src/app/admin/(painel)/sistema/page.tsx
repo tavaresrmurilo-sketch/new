@@ -20,8 +20,6 @@ import { requireAdmin } from "@/lib/admin/auth";
 
 export const metadata: Metadata = { title: "Sistema" };
 export const dynamic = "force-dynamic";
-// O teste completo da IA (várias chamadas seguidas à Cloudflare) roda por ação desta página.
-export const maxDuration = 300;
 
 const STATE: Record<string, { tone: "ok" | "warn" | "danger" | "neutral"; label: string }> = {
   ok: { tone: "ok", label: "Funcionando" },

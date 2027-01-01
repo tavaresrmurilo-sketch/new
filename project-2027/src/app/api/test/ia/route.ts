@@ -5,7 +5,6 @@ import { safeEqual } from "@/lib/crypto";
 import { e2eOutboxSecret } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 300;
 
 function authorized(request: NextRequest): boolean | null {
   const secret = e2eOutboxSecret();

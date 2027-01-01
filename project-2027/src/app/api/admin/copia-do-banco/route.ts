@@ -13,7 +13,6 @@ import { logError } from "@/lib/errors";
 import { sameOrigin } from "@/lib/same-origin";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 300;
 
 const refuse = (status: number, error: string, reason?: "identidade") => NextResponse.json({ error, reason }, { status, headers: { "Cache-Control": "no-store" } });
 

@@ -152,6 +152,10 @@ As notificações de refeições, treino, movimento, alongamento, hábitos, comp
 3. Clique em **Test run**: a resposta deve ser `200` com `{"ok":true,...}`.
 4. Em **Notifications**, ative o aviso de falhas: você recebe um e-mail se o app parar de responder. Em **History**, cada execução mostra o código (`200`) e a resposta: `due` é quantos lembretes estavam no horário e `sent`, quantas notificações foram entregues aos aparelhos (um lembrete já enviado não sai de novo).
 
+**O que essa visita faz pela velocidade.** Na Vercel, as telas e as rotas internas rodam em servidores separados, e cada um dorme alguns minutos depois do último uso. Além dos lembretes, a visita abre a tela Hoje por dentro da hospedagem, sem entrar em conta nenhuma. Assim, quem abre o app nos minutos seguintes encontra o servidor das telas ligado e com o código carregado. Pelo mesmo motivo, nenhuma tela ou rota define `maxDuration`: um limite próprio a colocaria em um servidor só dela, que liga do zero (o limite padrão da Vercel, 5 minutos, já basta).
+
+**Opcional: servidor sempre acordado.** Entre uma visita e outra, o servidor das telas ainda pode dormir. Um segundo cronjob gratuito, com o mesmo cabeçalho, resolve: URL `https://SEU-ENDERECO/api/cron/telas`, a cada 5 minutos. Ele abre só a tela de entrar e não acorda o banco, para não gastar a cota da Neon. Na Vercel, são cerca de 27 mil pedidos por mês, dentro do limite gratuito de 1 milhão.
+
 Além disso, o `vercel.json` já agenda na própria Vercel a rotina diária `/api/cron/daily` (11:00 UTC, 8h em Brasília): limpeza de registros antigos e o resumo da manhã. A Vercel envia o `CRON_SECRET` sozinha nessa chamada. Em **Ajustes → Notificações** aparece quando saiu o último lembrete; você escolhe quais lembretes quer e com quanta antecedência.
 
 ### Google Agenda

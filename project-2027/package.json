@@ -27,7 +27,7 @@
     "banco:restaurar": "tsx scripts/restaurar-banco.ts"
   },
   "engines": {
-    "node": "22.x || 24.x"
+    "node": ">=22 <27"
   },
   "overrides": {
     "@esbuild-kit/core-utils": {
