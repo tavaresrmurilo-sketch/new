@@ -2,7 +2,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as visitaLeve } from "@/app/api/cron/telas/route";
-import { SESSION_COOKIE } from "@/lib/auth/session";
 import { wakeScreens } from "@/lib/warm-up";
 
 const calls: { url: string; headers: Record<string, string>; redirect?: string }[] = [];
@@ -24,21 +23,18 @@ afterEach(() => {
 });
 
 describe("servidor das telas acordado pela visita do agendador", () => {
-  it("pede a tela Hoje com uma sessão que não existe, sem seguir o desvio nem levar segredo", async () => {
+  it("abre só a tela de entrar, sem sessão nem segredo (não consulta o banco) e sem seguir desvio", async () => {
     expect(await wakeScreens()).toBe(true);
     expect(calls).toHaveLength(1);
-    expect(calls[0]!.url).toBe("https://app.test/hoje");
+    expect(calls[0]!.url).toBe("https://app.test/entrar");
     expect(calls[0]!.redirect).toBe("manual");
-    expect(Object.keys(calls[0]!.headers).sort()).toEqual(["cookie", "user-agent"]);
-    const [name, value] = calls[0]!.headers.cookie!.split("=");
-    expect(name).toBe(SESSION_COOKIE);
-    expect(value).not.toMatch(/^[\w-]{43}$/); // nunca tem a forma de uma sessão de verdade
+    expect(Object.keys(calls[0]!.headers)).toEqual(["user-agent"]);
   });
 
-  it("a visita leve abre só a tela de entrar, sem sessão (não consulta o banco)", async () => {
-    expect(await wakeScreens("leve")).toBe(true);
-    expect(calls[0]!.url).toBe("https://app.test/entrar");
-    expect(calls[0]!.headers.cookie).toBeUndefined();
+  it("a visita dos lembretes não liga o servidor das telas: a cada 15 minutos, isso dobraria o gasto de processador", () => {
+    const rota = readFileSync(join(process.cwd(), "src/app/api/cron/reminders/route.ts"), "utf8");
+    expect(rota).toContain("runReminders()");
+    expect(rota).not.toMatch(/warm-up|wakeScreens|fetch\(/);
   });
 
   it("falha, erro da hospedagem ou app fora da Vercel: nada quebra", async () => {

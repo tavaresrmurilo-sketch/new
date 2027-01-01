@@ -13,7 +13,7 @@ O PROJECT 2027 passa a se chamar NEXVITA. Parte da 1.2.1, sem reconstruir o app:
 - **Botões do Google** no padrão oficial, no tema claro e no escuro.
 - **Assistente mais protegido.** O texto de um convite recebido na agenda é tratado como informação, nunca como ordem para a IA, e as respostas só abrem links do próprio app. Um endereço externo aparece como texto.
 - **Política de Privacidade.** Reescrita conforme o tratamento real dos dados, com o que é lido do Google, para quê, por quanto tempo e como desconectar.
-- **Abertura.** O servidor das telas fica acordado com mais frequência: quem abre o app depois de um tempo parado espera menos.
+- **Abertura.** Receitas não liga mais um servidor só dela. Para as outras telas, uma visita gratuita, opcional e desligada, evita a espera de quem abre o app depois de um tempo parado (ver "Velocidade").
 
 ## Para quem administra
 
@@ -24,9 +24,11 @@ O PROJECT 2027 passa a se chamar NEXVITA. Parte da 1.2.1, sem reconstruir o app:
 
 ## Velocidade
 
-Na hospedagem, as telas e as rotas internas rodam em servidores separados, e cada um dorme alguns minutos depois do último uso. A visita dos lembretes, a cada 15 minutos, só acordava o das rotas. Agora ela também abre a tela Hoje por dentro, sem entrar em conta nenhuma (`src/lib/warm-up.ts`).
+Na hospedagem, as telas e as rotas internas rodam em servidores separados, e cada um dorme alguns minutos depois do último uso. Quem abre o app depois disso espera o das telas ligar. A visita dos lembretes, a cada 15 minutos, liga só o das rotas.
 
-Uma visita leve a cada 5 minutos, opcional e desligada, cobriria o intervalo que sobra. O consumo estimado e o teste de 3 dias recomendado estão no [README](../README.md) ("Servidor sempre acordado").
+Uma visita leve a cada 5 minutos, opcional e desligada, mantém os dois acordados sem usar o banco (`src/lib/warm-up.ts`). O consumo estimado e o teste de 3 dias recomendado estão no [README](../README.md) ("Servidor sempre acordado").
+
+Os lembretes não acordam as telas de propósito. Com 15 minutos entre uma visita e outra, elas estariam sempre dormindo, e ligar mais um servidor a cada visita dobraria o gasto de processador, que tem limite por mês no plano gratuito.
 
 Receitas e o painel Sistema tinham um limite de tempo próprio, e por isso rodavam em servidores só deles, que ligavam do zero. O limite próprio saiu de todas as telas e rotas; um teste impede que volte.
 
