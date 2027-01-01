@@ -78,6 +78,12 @@ test.describe("Conta nova: do cadastro aos primeiros passos", () => {
     // O passo feito sai do destaque; ocultar tira o cartão daqui e ele continua em Ajuda.
     await expect(card.getByRole("heading", { name: "Continue de onde parou" })).toBeVisible();
     await expect(card.getByText("1 de 8")).toBeVisible();
+
+    // Dias de treino desta semana, antes do cadastro: não foram deixados de fazer (só a partir do dia seguinte).
+    await page.goto("/treino");
+    await expect(page.getByText("Esta semana")).toBeVisible();
+    await expect(page.getByRole("img", { name: "Treino não registrado" })).toHaveCount(0);
+    await page.goto("/hoje");
     await expect(card.getByRole("link", { name: "Abrir fichas" })).toBeVisible();
     await serverAction(page, () => card.getByRole("button", { name: "Ocultar os primeiros passos" }).click());
     await expect(card).toHaveCount(0);

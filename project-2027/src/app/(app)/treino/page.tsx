@@ -12,7 +12,7 @@ import { getContext } from "@/lib/context";
 import { getAgendaRange } from "@/lib/data/agenda";
 import { ActiveSessionNotice } from "@/components/features/active-session";
 import { getActiveSession, getPlansWithItems, getRecentSessions, getSessionDetail, type SetView } from "@/lib/data/training";
-import { addDays, formatDateShort, formatDuration, relativeDayLabel, startOfWeek, weekdayOf, weekdayShort } from "@/lib/dates";
+import { addDays, formatDateShort, formatDuration, relativeDayLabel, startOfWeek, weekdayOf, weekdayShort, zonedNow } from "@/lib/dates";
 import { plural } from "@/lib/plural";
 import { describeScheme, schemeOf } from "@/lib/training/set-scheme";
 import { isTimedExercise, isTimedSet } from "@/lib/training/completion";
@@ -105,6 +105,9 @@ export default async function TrainingPage() {
       : [];
   const noPlans = plans.length === 0 && !activeDetail;
   const noDays = profile.gymDays.length === 0;
+  // Quem acabou de criar a conta não deixou treino nenhum para trás: a cobrança começa no dia seguinte ao cadastro.
+  const startedOn = profile.onboardedAt ? zonedNow(tz, profile.onboardedAt).date : null;
+  const missed = (date: string) => date < today && (startedOn === null || date > startedOn);
   const checklistTitle = activeDetail?.planName ?? plan?.name ?? (day.gymDay ? "Treino livre" : day.restDay ? "Dia de descanso" : "Sem treino hoje");
 
   return (
@@ -141,8 +144,8 @@ export default async function TrainingPage() {
                       <CheckCircle2 className="size-4 text-ok" aria-label="Treino feito" />
                     ) : info.restDay ? (
                       <Moon className="size-4 text-dim" aria-label="Descanso" />
-                    ) : info.gymDay ? (
-                      <span role="img" className={cn("size-2.5 rounded-full", date < today ? "bg-danger/70" : "bg-accent")} aria-label={date < today ? "Treino não registrado" : "Treino previsto"} />
+                    ) : info.gymDay && (date >= today || missed(date)) ? (
+                      <span role="img" className={cn("size-2.5 rounded-full", missed(date) ? "bg-danger/70" : "bg-accent")} aria-label={missed(date) ? "Treino não registrado" : "Treino previsto"} />
                     ) : (
                       <span className="size-1.5 rounded-full bg-surface-4" aria-hidden />
                     )}
