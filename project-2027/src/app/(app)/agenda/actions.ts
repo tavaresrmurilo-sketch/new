@@ -32,7 +32,7 @@ const eventSchema = z
       .string()
       .optional()
       .transform((v) => (v === undefined || v === "" ? null : Number(v)))
-      .refine((v) => v === null || (Number.isInteger(v) && v >= 0 && v <= 10080), { error: "Lembrete inválido." }),
+      .refine((v) => v === null || (Number.isInteger(v) && v >= -1 && v <= 10080), { error: "Lembrete inválido." }),
   })
   .refine((d) => !d.endTime || !d.startTime || d.endTime > d.startTime, { error: "O fim precisa ser depois do início." })
   .refine((d) => !d.recurrenceUntil || d.recurrenceUntil >= d.date, { error: "A repetição precisa terminar depois da data inicial." });

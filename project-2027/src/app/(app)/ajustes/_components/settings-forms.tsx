@@ -456,8 +456,8 @@ export function NotificationPrefsForm({ prefs, wakeTime }: { prefs: Notification
       </NotificationGroup>
 
       <NotificationGroup id="notif-agenda" title="Agenda">
-        <Toggle name="agenda" defaultChecked={prefs.agenda} label="Compromissos" description="Com a antecedência escolhida em cada compromisso (padrão: 30 min)." />
-        <Toggle name="tasks" defaultChecked={prefs.tasks} label="Tarefas com horário" description="No horário marcado em cada tarefa." />
+        <Toggle name="agenda" defaultChecked={prefs.agenda} label="Compromissos" description="Com a antecedência escolhida em cada compromisso (padrão: 30 min), a qualquer hora." />
+        <Toggle name="tasks" defaultChecked={prefs.tasks} label="Tarefas com horário" description="No horário marcado em cada tarefa, a qualquer hora." />
       </NotificationGroup>
 
       <NotificationGroup id="notif-avisos" title="Suporte, convites e comunicados" description="Sempre ficam guardados na central de notificações; aqui você escolhe se também chegam ao celular.">

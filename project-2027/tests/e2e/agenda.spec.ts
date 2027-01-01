@@ -44,6 +44,27 @@ test.describe("Organização pessoal", () => {
     await expect(page.getByText("18:30").first()).toBeVisible();
   });
 
+  test("lembrete do compromisso: o formulário mostra o que vai acontecer e guarda a escolha", async ({ page }) => {
+    const title = "Reunião da turma";
+    await page.goto(`/agenda?d=${todayInTestZone()}`);
+    await page.getByRole("button", { name: "Novo", exact: true }).click();
+    const sheet = page.getByRole("dialog");
+    await sheet.locator("#ev-title").fill(title);
+    await sheet.locator("#ev-start").fill("19:00");
+    // Sem escolher nada, o aviso sai 30 minutos antes, e é isso que aparece.
+    await expect(sheet.locator("#ev-reminder option:checked")).toHaveText("30 min antes");
+    await sheet.locator("#ev-reminder").selectOption({ label: "Sem lembrete" });
+    await sheet.getByRole("button", { name: "Criar compromisso" }).click();
+    await expect(sheet).toBeHidden();
+    // Dia inteiro não tem horário para avisar: o campo some, e a escolha volta com o horário.
+    await page.getByRole("button", { name: new RegExp(title) }).first().click();
+    await expect(sheet.locator("#ev-reminder option:checked")).toHaveText("Sem lembrete");
+    await sheet.getByRole("checkbox", { name: "Dia inteiro" }).check();
+    await expect(sheet.locator("#ev-reminder")).toHaveCount(0);
+    await sheet.getByRole("checkbox", { name: "Dia inteiro" }).uncheck();
+    await expect(sheet.locator("#ev-reminder option:checked")).toHaveText("Sem lembrete");
+  });
+
   test("não cria tarefa sem título", async ({ page }) => {
     await page.goto("/agenda/tarefas");
     await page.getByRole("button", { name: "Nova", exact: true }).click();

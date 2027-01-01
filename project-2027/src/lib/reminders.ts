@@ -1,5 +1,5 @@
 import type { MealSlot, NotificationPrefs, SummaryItem } from "@/lib/db/schema";
-import { minutesToTime, timeToMinutes, zonedNow } from "@/lib/dates";
+import { addDays, minutesToTime, timeToMinutes, zonedNow } from "@/lib/dates";
 import { DEFAULT_SUMMARY_ITEMS } from "@/lib/notification-categories";
 import { decimalText } from "@/lib/number";
 import { plural } from "@/lib/plural";
@@ -21,9 +21,12 @@ export type ReminderItem = {
   location?: string | null;
   sourceId?: string;
   slot?: MealSlot;
-  /** Antecedência do lembrete (eventos). */
+  /** Antecedência do lembrete (eventos): vazio = padrão; negativo = sem lembrete. */
   leadMinutes?: number | null;
 };
+
+/** Sem escolha no compromisso, o aviso sai 30 minutos antes. */
+export const DEFAULT_EVENT_LEAD = 30;
 
 export type ReminderInput = {
   date: string;
@@ -40,6 +43,8 @@ export type ReminderInput = {
   /** Horário próprio da ficha do dia ("HH:MM"); vazio = horário de academia do perfil. */
   planTime?: string | null;
   items: ReminderItem[];
+  /** Compromissos de amanhã com horário: o aviso de alguns sai hoje ("1 dia antes", ou logo depois da meia-noite). */
+  tomorrowEvents?: ReminderItem[];
   untimedTaskCount: number;
   hydrationMl: number;
   hydrationGoalMl: number;
@@ -143,7 +148,23 @@ export function computeReminders(input: ReminderInput): Reminder[] {
   const dayEnd = sleepRaw > wake ? sleepRaw : 24 * 60 - 1;
   const out: Reminder[] = [];
   const push = (r: ReminderDraft) => {
-    if (r.at >= wake && r.at <= dayEnd) out.push({ ...r, ...classify(r.tag) });
+    const kind = classify(r.tag);
+    // O que a própria pessoa marcou avisa a qualquer hora; os lembretes do app, só enquanto ela está acordada.
+    const inTime = kind.essential ? r.at > -REMINDER_WINDOW.late && r.at < 24 * 60 : r.at >= wake && r.at <= dayEnd;
+    if (inTime) out.push({ ...r, ...kind });
+  };
+  const pushEvent = (item: ReminderItem, tomorrow: boolean) => {
+    const lead = item.leadMinutes ?? DEFAULT_EVENT_LEAD;
+    if (!item.start || lead < 0) return;
+    const day = tomorrow ? addDays(date, 1) : date;
+    push({
+      key: `evento:${item.sourceId ?? item.key}:${day}`,
+      at: timeToMinutes(item.start) + (tomorrow ? 24 * 60 : 0) - lead,
+      title: item.title,
+      body: `${tomorrow ? "Amanhã, às" : "Começa às"} ${item.start}${item.location ? ` · ${item.location}` : ""}`,
+      url: `/agenda?d=${day}`,
+      tag: `evento-${item.sourceId ?? item.key}`,
+    });
   };
 
   if (prefs.dailySummary) {
@@ -209,15 +230,7 @@ export function computeReminders(input: ReminderInput): Reminder[] {
     if (item.allDay || !item.start || item.done) continue;
     const start = timeToMinutes(item.start);
     if (item.kind === "evento" && prefs.agenda) {
-      const lead = item.leadMinutes ?? 30;
-      push({
-        key: `evento:${item.sourceId ?? item.key}:${date}`,
-        at: start - lead,
-        title: item.title,
-        body: `Começa às ${item.start}${item.location ? ` · ${item.location}` : ""}`,
-        url: `/agenda?d=${date}`,
-        tag: `evento-${item.sourceId ?? item.key}`,
-      });
+      pushEvent(item, false);
     } else if (item.kind === "tarefa" && prefs.tasks) {
       push({
         key: `tarefa:${item.sourceId ?? item.key}:${date}`,
@@ -238,6 +251,8 @@ export function computeReminders(input: ReminderInput): Reminder[] {
       });
     }
   }
+
+  if (prefs.agenda) for (const item of input.tomorrowEvents ?? []) pushEvent(item, true);
 
   if (prefs.hydration && input.hydrationGoalMl > 0) {
     const interval = Math.max(60, Math.min(240, prefs.hydrationIntervalMin));
@@ -342,8 +357,8 @@ export function computeReminders(input: ReminderInput): Reminder[] {
 export const REMINDER_WINDOW = { early: 8, late: 20 } as const;
 
 /**
- * Pode haver lembrete agora? Fora do horário em que a pessoa está acordada (com a tolerância da
- * janela de envio) nenhum lembrete sai: o executor pula a conta sem consultar o banco.
+ * A pessoa está acordada (com a tolerância da janela de envio)? Fora desse horário não sai nenhum lembrete do app, e
+ * o executor pula a conta: só o compromisso e a tarefa com horário que ela mesma marcou continuam avisando.
  */
 export function withinAwakeWindow(
   profile: { timezone: string; wakeTime: string; sleepTime: string },
@@ -359,8 +374,10 @@ export function withinAwakeWindow(
 
 /** Lembretes a enviar agora (ver REMINDER_WINDOW). */
 export function selectDue(reminders: Reminder[], nowMinutes: number, window: { early: number; late: number } = REMINDER_WINDOW): Reminder[] {
-  return reminders.filter((r) => r.at <= nowMinutes + window.early && r.at > nowMinutes - window.late);
+  return reminders.filter((r) => isDue(r.at, nowMinutes, window));
 }
+
+export const isDue = (at: number, nowMinutes: number, window: { early: number; late: number } = REMINDER_WINDOW) => at <= nowMinutes + window.early && at > nowMinutes - window.late;
 
 export function describeAt(r: Reminder): string {
   return minutesToTime(Math.max(0, r.at));

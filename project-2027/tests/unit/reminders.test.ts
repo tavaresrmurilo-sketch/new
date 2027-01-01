@@ -75,10 +75,40 @@ describe("lembretes do dia", () => {
     expect(computeReminders(input({ hydrationMl: 2000 })).some((r) => r.key.startsWith("agua:"))).toBe(false);
   });
 
-  it("nada antes de acordar ou depois de dormir", () => {
-    const list = computeReminders(input({ items: [{ kind: "tarefa", key: "task:x", title: "Madrugada", start: "05:00", allDay: false, sourceId: "x" }] }));
-    expect(list.some((r) => r.key.startsWith("tarefa:x"))).toBe(false);
-    expect(list.every((r) => r.at >= 7 * 60 && r.at <= 22 * 60 + 30)).toBe(true);
+  it("lembretes do app só com a pessoa acordada; a tarefa e o compromisso que ela marcou avisam a qualquer hora", () => {
+    const list = computeReminders(
+      input({
+        items: [
+          { kind: "tarefa", key: "task:x", title: "Remédio", start: "05:00", allDay: false, sourceId: "x" },
+          { kind: "evento", key: "ev:v", title: "Voo", start: "23:50", allDay: false, sourceId: "v" },
+          { kind: "refeicao", key: "meal:2026-12-07:ceia", title: "Ceia", start: "23:30", allDay: false, slot: "ceia" },
+        ],
+      }),
+    );
+    expect(byKey(list).get("tarefa:x:2026-12-07")?.at).toBe(5 * 60);
+    expect(byKey(list).get("evento:v:2026-12-07")?.at).toBe(23 * 60 + 20);
+    const fromApp = list.filter((r) => !r.essential);
+    expect(fromApp.length).toBeGreaterThan(3);
+    expect(fromApp.every((r) => r.at >= 7 * 60 && r.at <= 22 * 60 + 30)).toBe(true);
+  });
+
+  it("aviso que cai no dia anterior: “1 dia antes” e compromisso logo depois da meia-noite", () => {
+    const event = (id: string, start: string, leadMinutes: number | null) => ({ kind: "evento", key: `ev:${id}`, title: id, start, allDay: false, sourceId: id, leadMinutes }) as const;
+    const r = byKey(computeReminders(input({ items: [], tomorrowEvents: [event("prova", "15:00", 1440), event("virada", "00:10", 30), event("aula", "10:00", 60)] })));
+    expect(r.get("evento:prova:2026-12-08")).toMatchObject({ at: 15 * 60, body: "Amanhã, às 15:00", url: "/agenda?d=2026-12-08", essential: true });
+    expect(r.get("evento:virada:2026-12-08")?.at).toBe(23 * 60 + 40);
+    expect(r.has("evento:aula:2026-12-08")).toBe(false); // avisa no próprio dia
+    expect(r.get("resumo:2026-12-07")?.body).not.toContain("compromisso"); // o resumo é só de hoje
+    // No dia seguinte, o mesmo compromisso não avisa de novo.
+    const next = byKey(computeReminders(input({ date: "2026-12-08", items: [event("prova", "15:00", 1440), event("virada", "00:10", 30)] })));
+    expect(next.has("evento:prova:2026-12-08")).toBe(false);
+    expect(selectDue([...next.values()], 10).map((x) => x.key)).not.toContain("evento:virada:2026-12-08");
+  });
+
+  it("sem escolha, o compromisso avisa 30 min antes; “Sem lembrete” não avisa", () => {
+    const event = (leadMinutes: number | null) => ({ kind: "evento", key: "ev:a", title: "Aula", start: "10:00", allDay: false, sourceId: "a", leadMinutes }) as const;
+    expect(byKey(computeReminders(input({ items: [event(null)] }))).get("evento:a:2026-12-07")?.at).toBe(9 * 60 + 30);
+    expect(byKey(computeReminders(input({ items: [event(-1)] }))).has("evento:a:2026-12-07")).toBe(false);
   });
 
   it("seleciona os lembretes dentro da janela (até 8 min antes, até 20 min depois)", () => {

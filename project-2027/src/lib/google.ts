@@ -321,7 +321,7 @@ function googleBody(event: CalendarEvent, tz: string) {
     recurrence: toRRule(event),
     reminders:
       event.reminderMinutes !== null && event.reminderMinutes !== undefined
-        ? { useDefault: false, overrides: [{ method: "popup", minutes: event.reminderMinutes }] }
+        ? { useDefault: false, overrides: event.reminderMinutes < 0 ? [] : [{ method: "popup", minutes: event.reminderMinutes }] }
         : { useDefault: true },
     extendedProperties: { private: { p27: "1", p27EventId: event.id } },
   };

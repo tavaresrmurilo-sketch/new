@@ -45,8 +45,9 @@ export const TASK_REPEAT: Option[] = [
   { value: "monthly", label: "Todo mês" },
 ];
 
+/** Aviso do compromisso, em minutos antes; -1 = sem aviso. Sem escolha guardada, vale "30 min antes". */
 export const REMINDER_OPTIONS: Option[] = [
-  { value: "", label: "Sem lembrete" },
+  { value: "-1", label: "Sem lembrete" },
   { value: "0", label: "Na hora" },
   { value: "10", label: "10 min antes" },
   { value: "30", label: "30 min antes" },

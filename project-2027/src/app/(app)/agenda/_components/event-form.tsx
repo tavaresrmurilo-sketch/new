@@ -91,15 +91,20 @@ export function EventForm({ defaults, googleConnected, occurrence }: { defaults:
             ))}
           </Select>
         </Field>
-        <Field label="Lembrete" htmlFor="ev-reminder">
-          <Select id="ev-reminder" name="reminderMinutes" defaultValue={defaults.reminderMinutes === null || defaults.reminderMinutes === undefined ? "" : String(defaults.reminderMinutes)}>
-            {REMINDER_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        {allDay ? (
+          // O aviso depende do horário; ao editar, a escolha já guardada não se perde.
+          <input type="hidden" name="reminderMinutes" value={defaults.reminderMinutes ?? ""} />
+        ) : (
+          <Field label="Lembrete" htmlFor="ev-reminder">
+            <Select id="ev-reminder" name="reminderMinutes" defaultValue={String(defaults.reminderMinutes ?? 30)}>
+              {REMINDER_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
       </div>
       {recurrence === "weekly" && (
         <Field label="Dias da semana" hint="Sem seleção, repete no mesmo dia da semana da data inicial.">

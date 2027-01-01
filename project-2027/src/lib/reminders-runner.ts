@@ -1,11 +1,11 @@
 import "server-only";
-import { and, count, eq, gte, inArray, isNotNull, isNull, lt, lte, notExists, sql } from "drizzle-orm";
-import { getEventsBetween, getDayAgenda } from "@/lib/data/agenda";
+import { and, count, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, notExists, or, sql } from "drizzle-orm";
+import { expandEvents, getEventsBetween, getDayAgenda } from "@/lib/data/agenda";
 import { getHabitsWithLogs } from "@/lib/data/habits";
 import { getHydrationTotal, getReadiness } from "@/lib/data/recovery";
-import { addDays, zonedNow } from "@/lib/dates";
+import { addDays, timeToMinutes, zonedNow } from "@/lib/dates";
 import { db } from "@/lib/db";
-import { adminAuditLog, aiDiagnostics, aiUsage, cronRuns, dailyActivity, emailLog, errorLog, familyEvents, featureUsage, foodProducts, mobilityLogs, notificationLog, profiles, pushSubscriptions, snoozedReminders, type MealSlot, type Profile, usageMinutes, users, workoutSessions } from "@/lib/db/schema";
+import { adminAuditLog, aiDiagnostics, aiUsage, cronRuns, dailyActivity, emailLog, errorLog, events, familyEvents, featureUsage, foodProducts, mobilityLogs, notificationLog, profiles, pushSubscriptions, snoozedReminders, tasks, type MealSlot, type Profile, usageMinutes, users, workoutSessions } from "@/lib/db/schema";
 import { endLinksAtAdulthood, purgeScheduledDeletions } from "@/lib/family/service";
 import { purgeEmailTokens } from "@/lib/auth/email-tokens";
 import { purgePasskeys } from "@/lib/admin/passkeys";
@@ -16,7 +16,8 @@ import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
 import { ageGroupOf, ageOn, sleepRange } from "@/lib/profile-options";
 import { notify, purgeOldNotifications } from "@/lib/notifications";
 import { purgeOldTickets } from "@/lib/support";
-import { applyDailyCap, computeReminders, selectDue, summaryMinutes, withinAwakeWindow, type Reminder, type ReminderItem } from "@/lib/reminders";
+import { occursOn } from "@/lib/recurrence";
+import { applyDailyCap, computeReminders, DEFAULT_EVENT_LEAD, isDue, selectDue, summaryMinutes, withinAwakeWindow, type Reminder, type ReminderItem } from "@/lib/reminders";
 import { recordsOnHold } from "@/lib/env";
 import { safeErrorMessage } from "@/lib/safe-log";
 
@@ -51,9 +52,10 @@ export async function remindersFor({ profile, birthDate }: Recipient, now: Date)
   const prefs = { ...DEFAULT_NOTIFICATION_PREFS, ...profile.notificationPrefs };
   const sleep = sleepRange(ageGroupOf(ageOn(birthDate, zn.date)));
   const yesterday = addDays(zn.date, -1);
+  const tomorrow = addDays(zn.date, 1);
   const [day, events, water, readiness, habitList, mobility, intense] = await Promise.all([
     getDayAgenda(profile.userId, profile, zn.date, { includeMeals: true, includeRoutine: false, includeGoogle: false }),
-    getEventsBetween(profile.userId, zn.date, zn.date),
+    getEventsBetween(profile.userId, zn.date, tomorrow),
     getHydrationTotal(profile.userId, zn.date),
     getReadiness(profile.userId, zn.date, sleep.min),
     prefs.habits ? getHabitsWithLogs(profile.userId, zn.date, zn.date) : Promise.resolve([]),
@@ -85,6 +87,9 @@ export async function remindersFor({ profile, birthDate }: Recipient, now: Date)
     slot: i.kind === "refeicao" ? (i.key.split(":")[2] as MealSlot) : undefined,
     leadMinutes: i.kind === "evento" && i.sourceId ? (leadById.get(i.sourceId) ?? null) : null,
   }));
+  const tomorrowEvents: ReminderItem[] = expandEvents(events, tomorrow, tomorrow)
+    .filter(({ event }) => event.startTime && !event.allDay)
+    .map(({ event }) => ({ kind: "evento", key: `ev:${event.id}:${tomorrow}`, title: event.title, start: event.startTime, allDay: false, location: event.location, sourceId: event.id, leadMinutes: event.reminderMinutes }));
   const reminders = computeReminders({
     date: zn.date,
     prefs,
@@ -98,6 +103,7 @@ export async function remindersFor({ profile, birthDate }: Recipient, now: Date)
     planId: day.plan?.id ?? null,
     planTime: day.plan?.reminderTime ?? null,
     items,
+    tomorrowEvents,
     untimedTaskCount: day.untimedTasks.length,
     hydrationMl: water,
     hydrationGoalMl: profile.hydrationGoalMl,
@@ -151,9 +157,42 @@ async function deliver(userId: string, r: Reminder, now: Date): Promise<number> 
 }
 
 /**
- * Executado a cada 15 minutos por um agendador externo (ver README). Contas fora do horário em
- * que estão acordadas são puladas sem consulta; as demais são processadas em paralelo, com
- * poucas conexões simultâneas (o pool serverless tem 5), e uma falha numa conta não afeta as outras.
+ * Das contas fora do horário acordado, as que têm um compromisso ou uma tarefa com horário vencendo agora. São duas
+ * consultas para todas juntas, só com datas e horários: as outras continuam puladas.
+ */
+async function dueWhileAsleep(asleep: Recipient[], now: Date): Promise<Recipient[]> {
+  if (!asleep.length) return [];
+  const local = new Map(asleep.map(({ profile }) => [profile.userId, zonedNow(profile.timezone, now)]));
+  const ids = [...local.keys()];
+  const dates = [...local.values()].map((zn) => zn.date).sort();
+  const [first, last] = [dates[0]!, addDays(dates.at(-1)!, 1)];
+  const [timedTasks, timedEvents] = await Promise.all([
+    db
+      .select({ userId: tasks.userId, dueDate: tasks.dueDate, dueTime: tasks.dueTime })
+      .from(tasks)
+      .where(and(inArray(tasks.userId, ids), isNull(tasks.completedAt), isNotNull(tasks.dueTime), gte(tasks.dueDate, first), lte(tasks.dueDate, last))),
+    db
+      .select({ userId: events.userId, date: events.date, startTime: events.startTime, reminderMinutes: events.reminderMinutes, recurrence: events.recurrence, recurrenceDays: events.recurrenceDays, recurrenceUntil: events.recurrenceUntil, exceptions: events.exceptions })
+      .from(events)
+      .where(and(inArray(events.userId, ids), isNotNull(events.startTime), eq(events.allDay, false), lte(events.date, last), or(gte(events.date, first), ne(events.recurrence, "none")))),
+  ]);
+  const due = new Set<string>();
+  for (const t of timedTasks) {
+    const zn = local.get(t.userId)!;
+    if (t.dueDate === zn.date && isDue(timeToMinutes(t.dueTime!), zn.minutes)) due.add(t.userId);
+  }
+  for (const e of timedEvents) {
+    const zn = local.get(e.userId)!;
+    const at = timeToMinutes(e.startTime!) - (e.reminderMinutes ?? DEFAULT_EVENT_LEAD);
+    if ((isDue(at, zn.minutes) && occursOn(e, zn.date)) || (isDue(at + 24 * 60, zn.minutes) && occursOn(e, addDays(zn.date, 1)))) due.add(e.userId);
+  }
+  return asleep.filter(({ profile }) => due.has(profile.userId));
+}
+
+/**
+ * Executado a cada 15 minutos por um agendador externo (ver README). Contas fora do horário em que estão acordadas só
+ * são processadas quando algo que a pessoa marcou vence agora; as demais são processadas em paralelo, com poucas
+ * conexões simultâneas (o pool serverless tem 5), e uma falha numa conta não afeta as outras.
  */
 export async function runReminders(now = new Date()): Promise<{ users: number; checked: number; due: number; sent: number; snoozed: number }> {
   const snoozed = await deliverSnoozed(now).catch((err) => {
@@ -162,9 +201,14 @@ export async function runReminders(now = new Date()): Promise<{ users: number; c
   });
   const recipients = await usersWithDevices();
   const awake = recipients.filter((r) => withinAwakeWindow(r.profile, now));
+  const woken = await dueWhileAsleep(recipients.filter((r) => !awake.includes(r)), now).catch((err) => {
+    console.error("[lembretes] falha fora do horário acordado", safeErrorMessage(err));
+    return [];
+  });
+  const toCheck = [...awake, ...woken];
   let due = 0;
   let sent = 0;
-  await forEachLimited(awake, 4, async (recipient) => {
+  await forEachLimited(toCheck, 4, async (recipient) => {
     try {
       const { reminders, nowMinutes, cap, dayStart } = await remindersFor(recipient, now);
       let list = selectDue(reminders, nowMinutes);
@@ -177,7 +221,7 @@ export async function runReminders(now = new Date()): Promise<{ users: number; c
       console.error("[lembretes] falha para uma conta", safeErrorMessage(err));
     }
   });
-  return { users: recipients.length, checked: awake.length, due, sent, snoozed };
+  return { users: recipients.length, checked: toCheck.length, due, sent, snoozed };
 }
 
 /**

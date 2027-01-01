@@ -2,7 +2,8 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { GET as cronReminders } from "@/app/api/cron/reminders/route";
 import { db } from "@/lib/db";
-import { habitLogs, habits, profiles, pushSubscriptions } from "@/lib/db/schema";
+import { events, habitLogs, habits, profiles, pushSubscriptions, tasks } from "@/lib/db/schema";
+import { addDays } from "@/lib/dates";
 import { runReminders } from "@/lib/reminders-runner";
 import { createUser, notificationTarget, register, today, type TestUser } from "./helpers";
 
@@ -65,7 +66,7 @@ describe("lembretes na nuvem (executor do cron)", () => {
   it("processa só contas configuradas, com aparelho e acordadas; cada pessoa recebe só o que é seu", async () => {
     const result = await runReminders(now);
     expect(result.users).toBe(3); // u1, u2 e a conta que está dormindo
-    expect(result.checked).toBe(2); // quem está dormindo é pulado sem consultar o banco
+    expect(result.checked).toBe(2); // quem está dormindo, sem nada marcado para agora, é pulado
     expect(result.sent).toBeGreaterThanOrEqual(2);
 
     const toU1 = push.sent.filter((s) => s.endpoint.endsWith("/u1"));
@@ -94,6 +95,35 @@ describe("lembretes na nuvem (executor do cron)", () => {
     const again = await runReminders(new Date(now.getTime() + 60_000));
     expect(again.sent).toBe(0);
     expect(push.sent.length).toBe(before);
+  });
+
+  it("fora do horário acordado, sai só o que a própria pessoa marcou, uma vez, e cada conta recebe o seu", async () => {
+    const [early, late, resting] = await Promise.all([createUser(), createUser(), createUser()]);
+    for (const [user, name] of [[early, "cedo"], [late, "tarde"], [resting, "folga"]] as const) await addDevice(user, `https://push.example/${name}`);
+    const day = addDays(today(), 3);
+    const at = (time: string, date = day) => new Date(`${date}T${time}:00-03:00`);
+    await db.insert(tasks).values([
+      { userId: early.id, title: "Remédio das cinco", dueDate: day, dueTime: "05:00" },
+      { userId: early.id, title: "Já concluída", dueDate: day, dueTime: "05:00", completedAt: new Date() },
+      { userId: resting.id, title: "Só à tarde", dueDate: day, dueTime: "15:00" },
+    ]);
+    await db.insert(events).values([
+      // Toda semana, começando na semana passada; o aviso de 30 minutos cai às 04:55.
+      { userId: early.id, title: "Ônibus do trabalho", date: addDays(day, -7), startTime: "05:25", recurrence: "weekly" },
+      { userId: late.id, title: "Voo da madrugada", date: addDays(day, 1), startTime: "00:20", reminderMinutes: 30 },
+      { userId: late.id, title: "Sem aviso nenhum", date: addDays(day, 1), startTime: "00:20", reminderMinutes: -1 },
+      { userId: resting.id, title: "Prova", date: addDays(day, 1), startTime: "23:45", reminderMinutes: 1440 },
+    ]);
+    const since = async (when: Date) => {
+      const from = push.sent.length;
+      await runReminders(when);
+      return push.sent.slice(from).filter((s) => /\/(?:cedo|tarde|folga)$/.test(s.endpoint)).map((s) => `${s.endpoint.split("/").at(-1)}: ${s.title}`).sort();
+    };
+    expect(await since(at("04:30"))).toEqual([]);
+    expect(await since(at("05:02"))).toEqual(["cedo: Tarefa: Remédio das cinco", "cedo: Ônibus do trabalho"]);
+    expect(await since(at("05:17"))).toEqual([]);
+    expect(await since(at("23:52"))).toEqual(["folga: Prova", "tarde: Voo da madrugada"]);
+    expect(await since(at("00:07", addDays(day, 1)))).toEqual([]);
   });
 
   it("a rota do cron exige o segredo no cabeçalho Authorization", async () => {
