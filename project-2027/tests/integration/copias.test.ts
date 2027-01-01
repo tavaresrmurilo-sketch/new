@@ -32,7 +32,8 @@ const source = new URL(process.env.DATABASE_URL!);
 const restoredUrl = Object.assign(new URL(source), { pathname: `/${RESTORED}` }).toString();
 const dir = mkdtempSync(path.join(tmpdir(), "p27-copias-"));
 const savedEnv = { ...process.env };
-const ENV: Record<string, string> = { ADMIN_SETUP_TOKEN: TOKEN, VAPID_PRIVATE_KEY: "chave-privada-de-teste" };
+// A situação de quem já ligou a criptografia: é nela que a conferência das chaves também libera os textos.
+const ENV: Record<string, string> = { ADMIN_SETUP_TOKEN: TOKEN, VAPID_PRIVATE_KEY: "chave-privada-de-teste", DATA_ENCRYPTION: "ativa" };
 /** E-mail em modo de teste (example.com nunca é enviado de verdade). */
 const EMAIL: Record<string, string> = {
   EMAIL_PROVIDER: "brevo",

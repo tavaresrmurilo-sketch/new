@@ -44,7 +44,7 @@ test.describe("Cópias de segurança", () => {
       await page.goto("/admin/dispositivos");
       await page.fill("#passkey-label", "Aparelho das cópias");
       await page.getByRole("button", { name: "Cadastrar este aparelho" }).click();
-      await expect(page.getByRole("list", { name: "Aparelhos autorizados" }).getByText("Aparelho das cópias")).toBeVisible();
+      await expect(page.getByRole("list", { name: "Aparelhos autorizados" }).getByText("Aparelho das cópias").first()).toBeVisible();
     }
 
     await page.goto("/admin/copias");
