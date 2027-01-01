@@ -52,11 +52,11 @@ import { lastingText, matchBySubject, replacedMemory } from "./memory-match";
 import { findPastActions, findPastConversations } from "./past";
 import { ACTION_TTL_MS, cancelPendingAction, openPendingAction, PAYLOADS } from "./pending";
 import { formatActionRecall, formatSavedMemories, safeText } from "./recall";
-import { findDate, findDelay, findRepeat, findTime, findTimeRange, normalizeMessage, parseWeekdays, type Repeat, type Span } from "./text-parse";
+import { findDate, findDelay, findDuration, findRepeat, findTime, findTimeRange, normalizeMessage, parseWeekdays, type Repeat, type Span } from "./text-parse";
 import { readThread } from "./thread";
 import { compareWorkouts, exerciseProgress, lastTime, listWorkouts, muscleWork, performance, trainingHabits, trainingNumbers, trainingRecords, unknownExercise } from "./training-answers";
 import type { ChatTurn, ToolContext } from "./types";
-import { cutSpans, understand, type Ask, type Thread } from "./understand";
+import { cutSpans, isFood, readyToCreate, understand, type Ask, type CreateAsk, type Thread } from "./understand";
 import { plainWords } from "./words";
 
 /**
@@ -78,8 +78,8 @@ const propose = (r: { action?: AssistantActionView; error?: string }, text: stri
 
 function cleanTitle(text: string): string {
   let t = text.replace(/\s+/g, " ").trim();
-  t = t.replace(/^(?:(?:de|para|pra|pro|que|a|o|as|os|um|uma|eu|:|-|,)\s+)+/i, "").replace(/[\s,.;:!?-]+$/g, "").replace(/\b(por favor|pfv|pf)\b/gi, "").trim();
-  t = t.replace(/(?:\s+(?:de|para|pra|no|na|as|às|em|a|dia|e|que))+$/i, "").trim();
+  t = t.replace(/^(?:(?:de|para|pra|pro|que|a|o|as|os|um|uma|eu|:|-|,|chamad[oa]s?|intitulad[oa]s?|com o (?:nome|t[íi]tulo)(?: de)?)\s+)+/i, "").replace(/[\s,.;:!?-]+$/g, "").replace(/\b(por favor|pfv|pf)\b/gi, "").trim();
+  t = t.replace(/(?:\s+(?:de|para|pra|no|na|as|às|em|a|dia|e|que|com))+$/i, "").replace(/^["“'](.+)["”']$/, "$1").trim();
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
@@ -94,9 +94,15 @@ function readRequest(ctx: ToolContext, text: string): { title: string; date: str
   const time = at ? { time: minutesToTime(at.minutes), span: delay.span } : range ? null : findTime(n);
   const urgent = /\b(urgente|importante|prioridade alta)\b/.exec(n);
   const repeat = findRepeat(n);
-  const spans: Span[] = [repeat?.span, date?.span, range?.span, at ? undefined : time?.span, urgent ? { start: urgent.index, end: urgent.index + urgent[0].length } : undefined].filter((s): s is Span => Boolean(s));
-  return { title: cleanTitle(cutSpans(original.length === n.length ? original : n, spans)), date: date?.date ?? null, start: range?.start ?? time?.time ?? null, end: range?.end ?? null, urgent: Boolean(urgent), repeat: repeat?.repeat ?? null, n };
+  const length = range || at || !time ? null : findDuration(n);
+  const start = range?.start ?? time?.time ?? null;
+  const end = range?.end ?? (start && length ? minutesToTime(Math.min(23 * 60 + 59, timeToMinutes(start) + length.minutes)) : null);
+  const spans: Span[] = [repeat?.span, date?.span, range?.span, length?.span, at ? undefined : time?.span, urgent ? { start: urgent.index, end: urgent.index + urgent[0].length } : undefined].filter((s): s is Span => Boolean(s));
+  return { title: cleanTitle(cutSpans(original.length === n.length ? original : n, spans)), date: date?.date ?? null, start, end, urgent: Boolean(urgent), repeat: repeat?.repeat ?? null, n };
 }
+
+const REPEATS = { todo_dia: "todo dia", toda_semana: "toda semana", todo_mes: "todo mês" } as const;
+const repeats = (repeat: Repeat | null) => (repeat ? `, repetindo **${REPEATS[repeat]}**` : "");
 
 async function createTask(ctx: ToolContext, text: string): Promise<LocalReply> {
   const { title, date: day, start, urgent, repeat, n } = readRequest(ctx, text);
@@ -112,7 +118,7 @@ async function createTask(ctx: ToolContext, text: string): Promise<LocalReply> {
         ? "alimentacao"
         : undefined;
   const r = await call(ctx, "propor_tarefa", { titulo: title.slice(0, 160), prioridade: urgent ? 1 : 2, ...(date ? { data: date } : {}), ...(date && start ? { hora: start } : {}), ...(date && repeat ? { repetir: repeat } : {}), ...(category ? { categoria: category } : {}) });
-  const whenText = date ? ` para **${when(date, ctx.today)}**${start ? ` às **${start}**` : ""}${repeat ? `, repetindo **${{ todo_dia: "todo dia", toda_semana: "toda semana", todo_mes: "todo mês" }[repeat]}**` : ""}` : "";
+  const whenText = date ? ` para **${when(date, ctx.today)}**${start ? ` às **${start}**` : ""}${repeats(repeat)}` : "";
   return propose(
     r,
     `Preparei a tarefa **${title}**${whenText}. Confira e toque em **Confirmar** para criar.${date ? "" : "\n\nSem data, ela fica na lista de tarefas. Se quiser um dia, diga por exemplo “amanhã às 15h”."}`,
@@ -122,7 +128,7 @@ async function createTask(ctx: ToolContext, text: string): Promise<LocalReply> {
 
 async function createEvent(ctx: ToolContext, text: string, missing: Extract<Ask, { do: "criar-compromisso" }>["missing"]): Promise<LocalReply> {
   if (missing === "um-dia") return say("Para agendar um treino avulso, informe um dia por vez. Assim não altero sua rotina semanal por engano.");
-  const { title, date, start, end: givenEnd, n } = readRequest(ctx, text);
+  const { title, date, start, end: givenEnd, repeat, n } = readRequest(ctx, text);
   if (title.length < 2) return say("Qual é o compromisso? Escreva, por exemplo: **aula de inglês sexta às 10h**.");
   if (!date) return say(`Para qual dia? Escreva, por exemplo: **${start ? "amanhã" : "amanhã às 14h"}**. Eu completo com **${title}**.`);
   const category = /\b(consulta|dentista|medic|fisioterap|nutricionista|exame|vacina|terapia|psicolog)\w*/.test(n)
@@ -135,8 +141,24 @@ async function createEvent(ctx: ToolContext, text: string, missing: Extract<Ask,
           ? "familia"
           : "pessoal";
   const end = start ? (givenEnd ?? minutesToTime(Math.min(23 * 60 + 59, timeToMinutes(start) + 60))) : null;
-  const r = await call(ctx, "propor_compromisso", { titulo: title.slice(0, 120), data: date, categoria: category, ...(start ? { inicio: start, fim: end } : {}) });
-  return propose(r, `Preparei **${title}** para **${when(date, ctx.today)}**${start ? ` das **${start}** às **${end}**` : ", dia inteiro"}. Confira e toque em **Confirmar** para adicionar à agenda.`, "Não consegui preparar esse compromisso.");
+  const r = await call(ctx, "propor_compromisso", { titulo: title.slice(0, 120), data: date, categoria: category, ...(start ? { inicio: start, fim: end } : {}), ...(repeat ? { repetir: repeat } : {}) });
+  return propose(r, `Preparei **${title}** para **${when(date, ctx.today)}**${start ? ` das **${start}** às **${end}**` : ", dia inteiro"}${repeats(repeat)}. Confira e toque em **Confirmar** para adicionar à agenda.`, "Não consegui preparar esse compromisso.");
+}
+
+/** Junta ao cartão a resposta da outra pergunta da mesma mensagem. */
+async function andAlso(ctx: ToolContext, card: LocalReply, more: string | undefined, thread: Thread): Promise<LocalReply> {
+  if (!more) return card;
+  const ask = understand(more, ctx.today, { ...thread, last: null });
+  if (ask.do === "nao-sei" || ask.do === "social") return { ...card, text: `${card.text}\n\nA outra parte da mensagem eu não entendi. Pode mandar separada?` };
+  const other = await answer(ctx, ask, thread);
+  return { text: `${card.text}\n\n${other.text}`, actions: [...card.actions, ...other.actions], cancelled: other.cancelled };
+}
+
+/** Um cartão para cada coisa pedida na mesma frase. */
+async function createSeveral(ctx: ToolContext, asks: CreateAsk[]): Promise<LocalReply> {
+  const replies: LocalReply[] = [];
+  for (const ask of asks.slice(0, 5)) replies.push(ask.do === "criar-tarefa" ? await createTask(ctx, ask.text) : await createEvent(ctx, ask.text, ask.missing));
+  return { text: replies.map((r) => r.text).join("\n\n"), actions: replies.flatMap((r) => r.actions) };
 }
 
 async function createRest(ctx: ToolContext, date: string, type: "total" | "ativo"): Promise<LocalReply> {
@@ -148,6 +170,8 @@ async function createRest(ctx: ToolContext, date: string, type: "total" | "ativo
     "Não consegui preparar o descanso.",
   );
 }
+
+const TOOL_REPEAT = { daily: "todo_dia", weekly: "toda_semana", monthly: "todo_mes" } as const;
 
 /** Refaz uma proposta aberta com outro dia ou horário e cancela a antiga. */
 async function changeProposal(ctx: ToolContext, id: string, date: string | null, time: string | null): Promise<LocalReply> {
@@ -161,7 +185,7 @@ async function changeProposal(ctx: ToolContext, id: string, date: string | null,
     const newTime = time ?? p.dueTime;
     const newDate = date ?? p.dueDate ?? (newTime ? soon(newTime) : null);
     what = `**${p.title}**${newDate ? ` para **${when(newDate, ctx.today)}**${newTime ? ` às **${newTime}**` : ""}` : ""}`;
-    r = await call(ctx, "propor_tarefa", { titulo: p.title, prioridade: p.priority, categoria: p.category, ...(newDate ? { data: newDate } : {}), ...(newTime ? { hora: newTime } : {}), ...(p.repeat !== "none" ? { repetir: ({ daily: "todo_dia", weekly: "toda_semana", monthly: "todo_mes" } as const)[p.repeat] } : {}), ...(p.notes ? { observacoes: p.notes } : {}) });
+    r = await call(ctx, "propor_tarefa", { titulo: p.title, prioridade: p.priority, categoria: p.category, ...(newDate ? { data: newDate } : {}), ...(newTime ? { hora: newTime } : {}), ...(p.repeat !== "none" ? { repetir: TOOL_REPEAT[p.repeat] } : {}), ...(p.notes ? { observacoes: p.notes } : {}) });
   } else if (open.type === "compromisso") {
     const p = PAYLOADS.compromisso.parse(open.payload);
     const start = time ?? p.startTime;
@@ -170,7 +194,7 @@ async function changeProposal(ctx: ToolContext, id: string, date: string | null,
     const end = start ? minutesToTime(Math.min(23 * 60 + 59, timeToMinutes(start) + length)) : null;
     const newDate = date ?? p.date;
     what = `**${p.title}** para **${when(newDate, ctx.today)}**${start ? ` das **${start}** às **${end}**` : ", dia inteiro"}`;
-    r = await call(ctx, "propor_compromisso", { titulo: p.title, data: newDate, categoria: p.category, ...(start ? { inicio: start, fim: end } : {}), ...(p.location ? { local: p.location } : {}), ...(p.notes ? { observacoes: p.notes } : {}) });
+    r = await call(ctx, "propor_compromisso", { titulo: p.title, data: newDate, categoria: p.category, ...(start ? { inicio: start, fim: end } : {}), ...(p.repeat !== "none" ? { repetir: TOOL_REPEAT[p.repeat] } : {}), ...(p.location ? { local: p.location } : {}), ...(p.notes ? { observacoes: p.notes } : {}) });
   } else if (open.type === "descanso" && date) {
     const p = PAYLOADS.descanso.parse(open.payload);
     what = `**descanso ${p.type}** para **${when(date, ctx.today)}**`;
@@ -515,9 +539,11 @@ export async function answer(ctx: ToolContext, ask: Ask, thread: Thread): Promis
     case "gostos":
       return updateTastes(ctx, ask);
     case "criar-tarefa":
-      return createTask(ctx, ask.text);
+      return andAlso(ctx, await createTask(ctx, ask.text), ask.more, thread);
     case "criar-compromisso":
-      return createEvent(ctx, ask.text, ask.missing);
+      return andAlso(ctx, await createEvent(ctx, ask.text, ask.missing), ask.more, thread);
+    case "criar-varios":
+      return createSeveral(ctx, ask.asks);
     case "descanso":
       return createRest(ctx, ask.date, ask.type);
     case "rotina":
@@ -558,13 +584,36 @@ export async function runLocalTurn(ctx: ToolContext, message: string, history: r
   return answer(ctx, understand(message, ctx.today, thread), thread);
 }
 
+/** Pedidos que terminam em um cartão para confirmar. */
+const MAKES_CARD = new Set<Ask["do"]>(["criar-tarefa", "criar-compromisso", "criar-varios", "descanso", "rotina", "ficha", "lembretes", "compras-adicionar", "compras-da-receita", "geladeira-adicionar", "lembrar", "gostos"]);
+/** A IA disse que o cartão está aí ("aguardando a sua confirmação", "no cartão que aparecerá"). */
+const PROMISED = /aguard\w+ (?:a )?(?:sua )?confirma|cart[ãa]o (?:de confirma|que aparec|abaixo|acima|para (?:voc[êe] )?confirmar)|(?:confirme|toque em \**confirmar\**)[^.?!]{0,40}(?:cart[ãa]o|abaixo)/i;
+
 /**
- * O que o app resolve sozinho também com a IA externa ligada: a memória da pessoa, as propostas
- * abertas e os números dos treinos já feitos. É mais rápido e mais certeiro, não gasta a cota e não
+ * A IA respondeu a um pedido de criar algo, mas o cartão não veio. O app monta o cartão com o mesmo pedido: ninguém
+ * fica esperando uma confirmação que não existe nem precisa pedir de novo. Devolve null quando não há o que fazer (a
+ * IA perguntou o que falta, ou o pedido era outro).
+ */
+export async function missingCard(ctx: ToolContext, ask: Ask, thread: Thread, reply: string): Promise<{ reply: LocalReply } | { notice: string } | null> {
+  const promised = PROMISED.test(reply);
+  const creating = ask.do === "criar-tarefa" || ask.do === "criar-compromisso" || ask.do === "criar-varios";
+  if (!promised && !(creating && !reply.includes("?"))) return null;
+  // O resto da mensagem a IA já respondeu: aqui entra só o cartão.
+  const only: Ask = ask.do === "criar-tarefa" || ask.do === "criar-compromisso" ? { ...ask, more: undefined } : ask;
+  if (MAKES_CARD.has(ask.do) && (!creating || readyToCreate(only, "text" in only ? only.text : "", ctx.today))) {
+    const made = await answer(ctx, only, thread);
+    if (made.actions.length) return { reply: made };
+  }
+  return promised ? { notice: "O cartão de confirmação não foi criado, e nada foi alterado. Diga o que é, o dia e o horário na mesma frase. Por exemplo: “marque dentista sexta às 15h”." } : null;
+}
+
+/**
+ * O que o app resolve sozinho também com a IA externa ligada: os pedidos completos de criar tarefa ou
+ * compromisso, a memória da pessoa, as propostas abertas e os números dos treinos já feitos. É mais rápido e mais certeiro, não gasta a cota e não
  * envia nada para fora. Devolve null quando a IA deve responder.
  */
 export async function answerHere(ctx: ToolContext, ask: Ask, thread: Thread, message: string, lastReply: string): Promise<LocalReply | null> {
-  if (onlyNumbers(ask, plainWords(message))) return answer(ctx, ask, thread);
+  if (onlyNumbers(ask, plainWords(message)) || readyToCreate(ask, message, ctx.today)) return answer(ctx, ask, thread);
   switch (ask.do) {
     case "lembrancas":
     case "esquecer":
@@ -572,6 +621,9 @@ export async function answerHere(ctx: ToolContext, ask: Ask, thread: Thread, mes
     case "acao-passada":
     case "proposta-mudar":
       return answer(ctx, ask, thread);
+    // Lista simples de comidas; "os ingredientes da receita de ontem" fica com a IA.
+    case "compras-adicionar":
+      return ask.items.length > 0 && ask.items.every((i) => i.split(" ").length <= 3 && isFood(i)) ? answer(ctx, ask, thread) : null;
     // Um "não" ou "sim" sozinho pode responder a outra pergunta que a IA fez junto da proposta.
     case "proposta-nao":
       return ask.clear || !lastReply.includes("?") ? answer(ctx, ask, thread) : null;

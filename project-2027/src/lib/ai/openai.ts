@@ -238,11 +238,6 @@ export async function runOpenAiTurn(
   }
 
   flushRestorer();
-  // O modelo às vezes diz que preparou um cartão sem ter chamado a ferramenta: avisa a pessoa,
-  // para ninguém esperar uma confirmação que não existe.
-  if (cloudflare && actions.length === 0 && /aguardando (a )?(sua )?confirma|cart[ãa]o (de confirma|que aparecer)/i.test(text)) {
-    notice = "O cartão de confirmação não foi criado desta vez. Peça de novo, por exemplo: “crie a tarefa beber água amanhã às 10h”.";
-  }
   opts.onRedacted?.(redactor?.count ?? 0);
   return { text, actions, notice };
 }

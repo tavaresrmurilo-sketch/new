@@ -81,8 +81,11 @@ export type Ask =
   | { do: "esquecer"; query: string; all: boolean }
   | { do: "gostos"; likes: string[]; dislikes: string[]; allergies: Allergen[]; diet: DietaryPattern | null; unknownAllergy: string | null }
   // Propostas (nada é gravado sem a pessoa confirmar)
-  | { do: "criar-tarefa"; text: string }
-  | { do: "criar-compromisso"; text: string; missing: "data" | "titulo" | "um-dia" | null }
+  /** `more`: outra pergunta na mesma mensagem ("… e me diga o que posso comer"). */
+  | { do: "criar-tarefa"; text: string; more?: string }
+  | { do: "criar-compromisso"; text: string; missing: "data" | "titulo" | "um-dia" | null; more?: string }
+  /** Duas ou mais coisas para criar na mesma frase: um cartão para cada uma. */
+  | { do: "criar-varios"; asks: CreateAsk[] }
   | { do: "descanso"; date: string; type: "total" | "ativo" }
   /** `missing`: falta dizer os dias da semana. */
   | { do: "rotina"; text: string; missing: boolean }
@@ -100,6 +103,8 @@ export type Ask =
   // Sem resposta pronta
   | { do: "fora-da-lista"; size: number }
   | { do: "nao-sei"; confused: boolean; text: string };
+
+export type CreateAsk = Extract<Ask, { do: "criar-tarefa" | "criar-compromisso" }>;
 
 export type GuidanceTopic = "emagrecer" | "massa" | "culpa" | "registrar-comida" | "registrar-agua" | "doente" | "triste" | "aquecer" | "equipamento" | "trocar-exercicio" | "frequencia" | "cardapio" | "tirar-da-lista" | "suplementos" | "sem-fome" | "ajustar-carga" | "trocar-ficha" | "despertador" | "gestante" | "menstruacao" | "pouco-tempo" | "series" | "faltei" | "mudar-horario" | "condicao" | "remedio" | "alcool" | "cafeina";
 export type ExerciseFocus = "como" | "serve" | "alternativas" | "seguranca";
@@ -497,14 +502,52 @@ function remembered(r: Reading): Ask | null {
 
 /* --------------------------------- Pedidos --------------------------------- */
 
-const POLITE = "^(?:(?:por favor|pfv|pf),?\\s+)?(?:(?:voce|vc)\\s+)?(?:(?:pode|poderia|consegue|quero|queria|preciso|gostaria de|vamos)\\s+)?(?:me\\s+)?";
+const POLITE = "^(?:(?:por favor|pfv|pf),?\\s+)?(?:(?:voce|vc|eu)\\s+)?(?:(?:pode|poderia|consegue|quero|queria|preciso|gostaria de|vamos|da (?:para|pra)|tem como)\\s+)?(?:por favor,?\\s+)?(?:me\\s+)?";
+/** Verbos de criar em todas as formas do pedido: "marca", "marque", "marcar", "coloque", "insira". */
+const MAKE = "(?:(?:cri|adicion|acrescent|anot|agend|reserv|registr|bot|inclu|poe|ponh)(?:e|ar|a|r|ir|ua|i)?|(?:marc|coloc)(?:a|ar)?|(?:marqu|coloqu)e|ins(?:ira|ere|erir)|program(?:e|ar))";
+/** Palavras que a pessoa põe entre o verbo e o pedido: "marca aí para mim". */
+const FILL = "(?:\\s+(?:ai|aqui|(?:para|pra) mim|por favor))*";
 /** Comandos de criar algo (a pessoa ainda confirma). */
 export const TASK_PREFIX = new RegExp(
-  `${POLITE}(?:(?:cri|adicion|anot|coloc|agend|marc|bot|registr|inclu|poe|ponh)(?:e|ar|a|r|ir|ua|i)?\\s+(?:(?:uma|a|mais uma|nova|outra)\\s+)*(?:tarefa|lembrete|pendencia)s?(?:\\s+(?:de|para|pra|que))?|(?:lembr|avis|record)(?:e|ar|a)(?:-me)?(?:\\s+(?:de|que|pra|para))?|(?:nao\\s+me\\s+deix(?:a|e)|nao\\s+posso|nao\\s+deixa\\s+eu)\\s+esquecer(?:\\s+d[eoa]s?|\\s+que)?|nao\\s+(?:se\\s+)?esquec(?:e|er|a)\\s+d[eoa]s?|anot(?:a|e|ar)(?:\\s+(?:ai|isso|pra mim|para mim))?|lembrete|tarefa)\\b\\s*[:,-]?\\s*`,
+  `${POLITE}(?:(?:${MAKE}|fac(?:a|o)|faz(?:er)?)${FILL}\\s+(?:(?:um|uma|o|a|mais um|mais uma|nov[oa]|outr[oa])\\s+)*(?:tarefa|lembrete|pendencia)s?(?:\\s+(?:de|para|pra|que))?|(?:lembr|avis|record)(?:e|ar|a)(?:-me)?(?:\\s+(?:de|que|pra|para))?|(?:nao\\s+me\\s+deix(?:a|e)|nao\\s+posso|nao\\s+deixa\\s+eu)\\s+esquecer(?:\\s+d[eoa]s?|\\s+que)?|nao\\s+(?:se\\s+)?esquec(?:e|er|a)\\s+d[eoa]s?|anot(?:a|e|ar)(?:\\s+(?:ai|isso|pra mim|para mim))?|lembrete|tarefa)\\b\\s*[:,-]?\\s*`,
 );
 export const EVENT_PREFIX = new RegExp(
-  `${POLITE}(?:(?:marc|agend|reserv|adicion|cri|coloc|bot|inclu|registr|poe|ponh)(?:e|ar|a|r|ir|ua|i)?)\\s+(?:ai\\s+)?(?:(?:um|uma|o|a|meu|minha|novo|nova)\\s+)*(?:(?:compromisso|evento)\\b)?(?:\\s*(?:de|para|pra|na agenda|no calendario)\\b)?\\s*[:,-]?\\s*`,
+  `${POLITE}${MAKE}${FILL}\\s+(?:(?:um|uma|o|a|meu|minha|novo|nova)\\s+)*(?:(?:compromisso|evento)\\b)?(?:\\s*(?:de|para|pra|na (?:minha )?agenda|no (?:meu )?calendario)\\b)?\\s*[:,-]?\\s*`,
 );
+/** "marque", "agende" e "reserve" falam de compromisso mesmo sem dia nem horário. */
+const BOOKING = new RegExp(`${POLITE}(?:marc|marqu|agend|reserv|program)`);
+/** "adicione pagar a luz amanhã": depois do verbo de criar vem outra ação, que é uma tarefa. Treino continua sendo compromisso. */
+const ACTION_FIRST = /^(?!(?:jantar|lugar|bar|par|mar|lar|celular|mulher|treinar|malhar)\b)(?:[a-z]+(?:ar|er|ir)|ir|por)\s/;
+const IN_AGENDA = /\s*\bn(?:a|o) (?:minha |meu )?(?:agenda|calendario)\b/;
+/** Um segundo pedido de criar na mesma frase: "… e me lembre de levar os exames". */
+const AND_MAKE = new RegExp(`(?:\\s*[,;.]\\s*(?:e\\s+)?|\\s+e\\s+)(?:tambem\\s+|depois\\s+)?(?=(?:(?:crie|cria|adicione|adiciona|acrescente|marque|coloque|coloca|agende|insira|anote|bote|registre)\\s|me\\s+(?:lembr|avis)[ea]\\s))`);
+/** Outra pergunta junto do pedido de criar: "… e me diga o que posso comer agora". */
+const SECOND_ASK =
+  /(?:\s*[,;.]\s*(?:e\s+)?|\s+e\s+)(?:tambem\s+|depois\s+)?(?=(?:me\s+(?:diga|diz|fale?|mostr[ae]|expli(?:que|ca)|sug(?:ira|ere)|cont[ae]|mand[ae]|pass[ae]|ajud[ae]|indi(?:que|ca)|recomend[ae])|diga|mostre|explique|sugira|monte|organize|calcule|verifique|veja se)\s|(?:qual|quais|o que|que horas|quanto|quantos|quantas|tenho|posso|devo|da tempo|atrapalha)\s.*\?)/;
+const DAY_NAME = "(?:segunda|terca|quarta|quinta|sexta|sabado|domingo)(?:-feira|s)?";
+/** "segunda e quarta", "na terça, quinta e sábado": cada dia vira um cartão. */
+const DAY_LIST = new RegExp(`\\b(?:n?[ao]s? )?${DAY_NAME}(?:\\s*(?:,|\\be\\b)\\s*(?:n?[ao]s? |toda )?${DAY_NAME})+\\b`);
+/** Mais alguma coisa além de criar: outra pergunta, outro pedido, várias coisas ou algo dito antes. */
+const AND_MORE = /(?:^|[,;.!?]\s*|\s)(?:e|depois|tambem|mas|ou)\s+(?:me\s+)?(?:diga|diz|fale?|mostre?|mostra|explique|explica|sugira|sugere|monte|monta|organize|organiza|calcule|calcula|veja|conte|envie|mande|manda|qual|quais|quanto|quantos|quantas|como|o que|que horas|onde|por que|tenho|posso|devo|da tempo|cri[ae]|adicion[ae]|marque|coloque|agende|lembr[ae]|avis[ae])\b/;
+const MANY = /\b(?:tarefas|lembretes|pendencias|compromissos|eventos|reunioes|consultas|cada|ambos|ambas|vari[oa]s|alguns|algumas|dias alternados|dia sim|dias uteis|tod[oa]s (?:as|os)(?! (?:dias|meses|semanas|segundas?|tercas?|quartas?|quintas?|sextas?|sabados?|domingos?)\b))\b|\bde (?:segunda|terca|quarta|quinta|sexta|sabado|domingo)\S* (?:a|ate) /;
+const REFERS = /\b(?:isso|isto|disso|nisso|aquilo|ess[ea]s?|aquel[ea]s?|acima|anterior|mesm[oa]|que (?:voce|eu) \w+|sugeri\w*|recomend\w*)\b/;
+const ASKS_TO_MAKE = new RegExp(`${POLITE}(?:${MAKE}|fazer|lembrar|avisar)\\b`);
+
+/**
+ * O pedido de criar já traz tudo o que o cartão precisa, e nada além disso. Com a IA externa ligada, o app monta esse
+ * cartão sozinho: ele sempre aparece, o dia e o horário saem certos e nada vai para fora. Todo o resto continua com a IA.
+ */
+export function readyToCreate(ask: Ask, message: string, today: string): boolean {
+  const asks = ask.do === "criar-varios" ? ask.asks : ask.do === "criar-tarefa" || ask.do === "criar-compromisso" ? [ask] : [];
+  // Uma frase só: textos maiores trazem detalhes que a IA lê melhor.
+  if (!asks.length || message.length > 240 || /\n\s*\S|[.!?]\s+\S/.test(message.trim())) return false;
+  if (!asks.every((a) => hasAll(a, today) && !a.more)) return false;
+  const n = normalizeMessage(message.trim());
+  if (/\?/.test(n) && !ASKS_TO_MAKE.test(n)) return false;
+  if (MANY.test(n) || REFERS.test(n)) return false;
+  return asks.every((a) => !AND_MORE.test(normalizeMessage(a.text)));
+}
+
 const HAVE_EVENT = /^(?:eu\s+)?(?:tenho|vou ter|terei|vai ter)\s+(?:(?:um|uma|o|a)\s+)?/;
 /** "preciso ir no médico", "vou ao cinema sexta": o compromisso é o lugar. */
 const GO_TO = /^(?:eu\s+)?(?:preciso|tenho\s+que|tenho\s+de|vou|devo)\s+(?:(?:ir|passar)\s+)?(?:n[oa]s?|ao?s?|em)\s+(?:um\s+|uma\s+)?/;
@@ -512,11 +555,44 @@ const TRAVEL = /^(?:eu\s+)?(?:vou\s+viajar|viajo)\b|\b(?:eu\s+)?(?:viajo|vou\s+v
 const MUST_DO = /^(?:eu\s+)?(?:tenho que|tenho de|preciso|vou ter que|precisava|tinha que)\s+(?=\w+[aei]r\b)/;
 const NOT_A_TASK = /\b(?:treinar|malhar|comer|almocar|jantar|lanchar|dormir|beber|descansar|emagrecer|organizar|saber|ver)\b/;
 
+/** Um pedido de criar ou, quando a frase traz mais de um, todos eles. */
 function creating(r: Reading): Ask | null {
+  const first = AND_MAKE.exec(r.n);
+  const piece = (start: number, end?: number): Reading => {
+    const original = r.original.slice(start, end).trim();
+    const n = normalizeMessage(original);
+    return { ...r, original, n, u: plainWords(original), question: false };
+  };
+  if (first && first.index > 0) {
+    const asks = [piece(0, first.index), piece(first.index + first[0].length)].flatMap((part) => {
+      const ask = creating(part);
+      return ask?.do === "criar-varios" ? ask.asks : ask ? [ask as CreateAsk] : [null];
+    });
+    // Só separa quando cada parte é um pedido completo: "comprar tinta e marca texto" é uma coisa só.
+    if (asks.every((a): a is CreateAsk => a !== null && hasAll(a, r.today))) return { do: "criar-varios", asks };
+  }
+  const second = SECOND_ASK.exec(r.n);
+  if (second && second.index > 0) {
+    const ask = creating(piece(0, second.index));
+    if ((ask?.do === "criar-tarefa" || ask?.do === "criar-compromisso") && hasAll(ask, r.today)) return { ...ask, more: r.original.slice(second.index + second[0].length).trim() };
+  }
+  const ask = createOne(r);
+  if (ask?.do !== "criar-tarefa" && ask?.do !== "criar-compromisso") return ask;
+  const days = hasAll(ask, r.today) ? DAY_LIST.exec(normalizeMessage(ask.text)) : null;
+  if (!days) return ask;
+  const asks = (days[0].match(new RegExp(DAY_NAME, "g")) ?? []).map((day) => ({ ...ask, text: `${ask.text.slice(0, days.index)}${day.replace(/s$/, "")}${ask.text.slice(days.index + days[0].length)}` }));
+  return { do: "criar-varios", asks };
+}
+
+/** O pedido já diz o que é (e, no compromisso, quando é). */
+const hasAll = (ask: Ask, today: string) =>
+  (ask.do === "criar-tarefa" && untimed(ask.text).length >= 2) || (ask.do === "criar-compromisso" && ask.missing === null && untimed(ask.text).length >= 2 && findDate(normalizeMessage(ask.text), today) !== null);
+
+function createOne(r: Reading): Ask | null {
   const { n, u, today } = r;
   const date = findDate(n, today);
   const time = findTimeRange(n) ?? findTime(n);
-  if (/^(?:marc|coloc)\w* como (?:feit[oa]|conclu)|\b(?:conclui\w*|finaliz\w*)\b/.test(u)) return null;
+  if (/\bcomo (?:ja )?(?:feit[oa]s?|conclu\w+|pront[oa]s?|finalizad[oa]s?)\b|^(?:eu )?(?:ja )?(?:conclui\w*|finaliz\w*)\b/.test(u)) return null;
   // Agendar um treino avulso cria só um compromisso: nunca muda a ficha nem a rotina.
   const workout = /^(?:(?:quero|pode|voce pode|preciso) )?(?:agendar|agende|agenda|marcar|marque|marca) (?:um |o |meu )?(?=treino\b)/.exec(n);
   if (workout) return { do: "criar-compromisso", text: r.original.slice(workout[0].length), missing: parseWeekdays(n).length > 1 ? "um-dia" : date ? null : "data" };
@@ -527,18 +603,30 @@ function creating(r: Reading): Ask | null {
   const asksHow = /^como (?:que )?(?:eu )?(?:faco para |posso |consigo )?(?:cri|adicion|marc|agend|coloc)\w* (?:um |uma |o |a )?(tarefa|lembrete|compromisso|evento)s?$/.exec(u);
   if (asksHow) return /^(?:tarefa|lembrete)/.test(asksHow[1]) ? { do: "criar-tarefa", text: "" } : { do: "criar-compromisso", text: "", missing: "titulo" };
   const task = TASK_PREFIX.exec(n);
-  if (task && !/\bna agenda\b/.test(n)) return { do: "criar-tarefa", text: r.original.slice(task[0].length).trim() };
+  if (task && !/\bna (?:minha )?agenda\b/.test(n)) {
+    // "crie um lembrete de água", sem horário: é o lembrete do próprio app.
+    if (/\blembretes?\b/.test(task[0]) && !date && !time && REMINDER_TOPIC.test(u)) return { do: "lembretes", text: r.original };
+    const text = r.original.slice(task[0].length).trim();
+    // "crie uma tarefa e me diga o que comer": ainda falta dizer qual é a tarefa.
+    return { do: "criar-tarefa", text: /^e\s/.test(normalizeMessage(text)) ? "" : text };
+  }
   const go = r.question ? null : GO_TO.exec(n);
   if (go && new RegExp(`^${EVENT_NOUN.source}`).test(n.slice(go[0].length))) return { do: "criar-compromisso", text: r.original.slice(go[0].length), missing: date ? null : "data" };
   if (!r.question && date && TRAVEL.test(n.replace(/[.!\s]+$/, ""))) return { do: "criar-compromisso", text: `Viagem ${r.original.slice(date.span.start, date.span.end)}`, missing: null };
   if (!r.question && MUST_DO.test(n) && (date || time) && !NOT_A_TASK.test(u)) return { do: "criar-tarefa", text: r.original.slice(MUST_DO.exec(n)![0].length).trim() };
 
   const event = EVENT_PREFIX.exec(n);
-  if (event) {
-    const text = r.original.slice(event[0].length).trim();
-    const booking = /^(?:(?:por favor|pfv|pf),? )?(?:(?:voce|vc) )?(?:(?:pode|poderia|consegue|quero|queria|preciso|gostaria de|vamos) )?(?:marc|agend|reserv)/.test(n);
+  // "crie três tarefas para amanhã": falta dizer quais.
+  if (event && /^(?:dois|duas|tres|quatro|cinco|seis|\d{1,2}|alg\w+|vari\w+|umas?|uns)\s+(?:tarefas|lembretes|pendencias|compromissos|eventos|coisas)\b/.test(n.slice(event[0].length))) return { do: "criar-tarefa", text: "" };
+  // O alarme do celular não é um compromisso: outra regra explica o que o app faz.
+  if (event && !/\b(?:despertador|alarme)\b/.test(u)) {
+    const where = IN_AGENDA.exec(n.slice(event[0].length));
+    const rest = r.original.slice(event[0].length);
+    const text = (where ? rest.slice(0, where.index) + rest.slice(where.index + where[0].length) : rest).trim();
+    const booking = BOOKING.test(n) || Boolean(where) || /\b(?:compromisso|evento|agenda|calendario)\b/.test(event[0]);
     const noun = EVENT_NOUN.test(u);
     if (!noun && !date && !time && !booking) return null;
+    if (!booking && !noun && ACTION_FIRST.test(normalizeMessage(text)) && !findTimeRange(n)) return { do: "criar-tarefa", text };
     const title = cutSpans(normalizeMessage(text), [findDate(normalizeMessage(text), today)?.span, (findTimeRange(normalizeMessage(text)) ?? findTime(normalizeMessage(text)))?.span].filter((s): s is Span => Boolean(s)));
     const named = title.replace(/\b(?:para|pra|as|no|na|o|a|dia|de|das|um|uma|compromisso|evento)\b/g, "").trim().length >= 2;
     return { do: "criar-compromisso", text, missing: !named ? "titulo" : date ? null : "data" };
@@ -549,7 +637,7 @@ function creating(r: Reading): Ask | null {
   return null;
 }
 
-const REMINDER_REQUEST = /\b(?:ativ|lig|desativ|deslig|par[ae]|parar|tir[ae]|quero|mud|alter|configur|coloc|program)\w*\b.*\b(?:lembretes?|notificac\w*|avisos?|alertas?)\b/;
+const REMINDER_REQUEST = /\b(?:ativ|lig|desativ|deslig|par[ae]|parar|tir[ae]|quero|mud|alter|configur|colo(?:c|qu)|program)\w*\b.*\b(?:lembretes?|notificac\w*|avisos?|alertas?)\b/;
 const REMINDER_TOPIC = /\b(?:agua|hidrat\w*|beber|along\w*|habitos?|sono|dormir|refeic\w*|comer|treino|treinar|academia|moviment\w*|caminhad\w*)\b/;
 const ROUTINE_TOPIC = /\b(?:treinar|treino|treinos|academia)\b/;
 const ROUTINE_CHANGE = /\b(?:mud\w*|alter\w*|defin\w*|troc\w*|passar a|passe a|ajust\w*)\b/;
@@ -592,18 +680,18 @@ function resting({ u, today, question }: Reading): Ask | null {
   if (question || !/\b(?:descanso|descansar|folga|folgar)\b/.test(u)) return null;
   const date = findDate(u, today)?.date;
   const asked =
-    /\b(?:marc|coloc|agend|bot|poe|cri|adicion|registr|inclu)\w*\b.*\b(?:descanso|descansar|folga)\b/.test(u) ||
+    /\b(?:mar(?:c|qu)|colo(?:c|qu)|agend|bot|poe|cri|adicion|registr|inclu)\w*\b.*\b(?:descanso|descansar|folga)\b/.test(u) ||
     (date && /\b(?:quero|vou|queria|preciso|gostaria|pretendo|prefiro)\b.*\b(?:descans\w+|folga\w*)\b/.test(u)) ||
     (date && /^(?:um )?(?:dia de )?(?:descanso|descansar|folga)\b/.test(u));
   return asked ? { do: "descanso", date: date ?? today, type: /\bativo\b/.test(u) ? "ativo" : "total" } : null;
 }
 
-const ADD = "(?:adicion|coloc|acrescent|inclu|anot|bot|poe|ponh|jog|insir|registr|cadastr)\\w*";
+const ADD = "(?:adicion|colo(?:c|qu)|acrescent|inclu|anot|bot|poe|ponh|jog|ins[ie]r|registr|cadastr)\\w*";
 const TO_LIST = new RegExp(`${POLITE}${ADD}\\s+(.+?)\\s+(?:n[ao]|para a|pra|a)\\s+(?:minha\\s+)?(?:lista(?:\\s+d[eoa]\\s+(?:compras?|mercado|supermercado|feira))?|compras)\\b`);
 const TO_FRIDGE = new RegExp(`${POLITE}${ADD}\\s+(.+?)\\s+(?:na|no)\\s+(?:minha\\s+|meu\\s+)?(?:geladeira|despensa|freezer|armario)\\b`);
 const TO_BUY = /^(?:(?:\w+\s+){1,4}pediu\s+(?:para|pra)\s+(?:eu\s+)?|(?:eu\s+)?(?:preciso|tenho que|falta|vou|quero)\s+(?:de\s+)?)comprar\s+(.+)$/;
 /** "adiciona banana e uva", sem dizer onde: vai para a lista de compras, e a pessoa confere no cartão. */
-const JUST_ADD = /^(?:adicion|acrescent|inclu)\w*\s+(.+)$/;
+const JUST_ADD = /^(?:adicion|acrescent|inclu)\w*\s+(?:comprar\s+)?(.+)$/;
 const BOUGHT = /^(?:eu\s+)?(?:ja\s+)?(?:comprei|acabei de comprar|trouxe|chegou|chegaram|guardei)\s+(.+?)(?:\s+(?:hoje|agora|no mercado|na feira|no supermercado|na geladeira|na despensa|pra casa|para casa))*\s*[.!]*$/;
 
 /** "acabou o leite" e "o leite acabou". */
@@ -630,19 +718,20 @@ function groceries(r: Reading): Ask | null {
   if (over.length && over.every(isFood)) return { do: "compras-adicionar", items: over };
   const buy = findDate(r.n, r.today) ? [] : items(TO_BUY);
   if (buy.length && buy.every(isFood)) return { do: "compras-adicionar", items: buy };
-  const added = slotIn(r.u) ? [] : items(JUST_ADD);
+  // Com dia ou horário ("adicione comprar leite amanhã às 18h"), é uma tarefa.
+  const added = slotIn(r.u) || findDate(r.n, r.today) || findTime(r.n) ? [] : items(JUST_ADD);
   if (added.length && added.every(isFood)) return { do: "compras-adicionar", items: added };
   const bought = items(BOUGHT);
   return bought.length && bought.some(isFood) ? { do: "geladeira-adicionar", items: bought.filter(isFood) } : null;
 }
 
-const CHANGE = /^(?:voce )?(?:pode |poderia |consegue |quero |preciso |queria |da para |tem como |como (?:eu )?)?(cancel|desmarc|remarc|adi|exclu|apag|apagu|remov|delet|tir|mud|troc|reagend|transfer|conclu|finaliz|risc)(?:o|a|ar|e|er|ir|i|ua|uir)?\s+(.+)$/;
+const CHANGE = /^(?:voce )?(?:pode |poderia |consegue |quero |preciso |queria |da para |tem como |como (?:eu )?)?(cancel|desmar(?:c|qu)|remar(?:c|qu)|adi|exclu|apag|apagu|remov|delet|tir|mud|tro(?:c|qu)|reagend|transfer|transfir|conclu|finaliz|ris(?:c|qu))(?:o|a|ar|e|er|ir|i|ua|uir)?\s+(.+)$/;
 
-const subjectOf = (text: string) => text.replace(/\b(?:o|a|os|as|meu|minha|meus|minhas|de|do|da|todas?|todos?|tarefas?|compromissos?|eventos?|agenda|para|esse|essa|aquele|aquela|por favor|hoje|ja)\b/g, " ").replace(/\s+/g, " ").trim();
+const subjectOf = (text: string) => text.replace(/\b(?:o|a|os|as|meu|minha|meus|minhas|de|do|da|todas?|todos?|tarefas?|compromissos?|eventos?|horario|agenda|para|esse|essa|aquele|aquela|por favor|hoje|ja)\b/g, " ").replace(/\s+/g, " ").trim();
 
 /** Mexer em algo que já está na agenda ou nas tarefas: o assistente mostra onde, sem alterar. */
 function changing({ u, thread }: Reading): Ask | null {
-  const done = /^(?:voce )?(?:pode )?(?:marc|coloc)\w* (.*)\bcomo (?:feit[oa]|concluid[oa])\b(.*)$/.exec(u);
+  const done = /^(?:voce )?(?:pode )?(?:mar(?:c|qu)|colo(?:c|qu))\w* (.*)\bcomo (?:ja )?(?:feit[oa]|concluid[oa]|pront[oa])\b(.*)$/.exec(u);
   const finished = /^(?:eu )?(?:ja )?(?:terminei|conclui|paguei|entreguei|resolvi) (?:de )?(.+)$/.exec(u);
   if (finished && /\b(?:treino|treinar|academia|serie|series|exercicios?)\b/.test(finished[1])) return null;
   if (done || finished) return { do: "mexer-agenda", what: "tarefa", verb: "concluir", query: subjectOf(done ? `${done[1]} ${done[2]}` : finished![1]) };
@@ -655,7 +744,7 @@ function changing({ u, thread }: Reading): Ask | null {
   const event = /\bagenda\b/.test(m[2]) || EVENT_NOUN.test(m[2]);
   const subject = thread.last?.do === "tarefas" || thread.last?.do === "pendencias" ? "tarefa" : thread.last?.do === "agenda" || thread.last?.do === "evento" ? "compromisso" : null;
   if (!task && !event && !subject) return null;
-  const verb = /^conclu|^finaliz|^risc/.test(m[1]) ? "concluir" : /^(?:remarc|adi|mud|troc|reagend|transfer)/.test(m[1]) ? "mudar" : "cancelar";
+  const verb = /^conclu|^finaliz|^risc/.test(m[1]) ? "concluir" : /^(?:remar|adi|mud|tro|reagend|transf)/.test(m[1]) ? "mudar" : "cancelar";
   return { do: "mexer-agenda", what: task || (!event && subject === "tarefa") ? "tarefa" : "compromisso", verb, query: subjectOf(cutSpans(m[2], [findDate(m[2], "2026-01-01")?.span, findTime(m[2])?.span].filter((s): s is Span => Boolean(s)))) };
 }
 

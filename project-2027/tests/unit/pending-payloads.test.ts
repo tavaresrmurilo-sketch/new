@@ -14,6 +14,8 @@ describe("propostas do assistente (validadas de novo antes de executar)", () => 
   it("compromisso exige data válida e horário HH:MM", () => {
     expect(PAYLOADS.compromisso.safeParse({ title: "Fisioterapia", date: "2026-12-10", startTime: "09:00", endTime: "10:00", category: "saude", location: null, notes: null }).success).toBe(true);
     expect(PAYLOADS.compromisso.safeParse({ title: "Fisioterapia", date: "2026-12-10", startTime: "9h", endTime: null, category: "saude", location: null, notes: null }).success).toBe(false);
+    // Cartões abertos antes da repetição continuam valendo, uma vez só.
+    expect(PAYLOADS.compromisso.parse({ title: "Fisioterapia", date: "2026-12-10", startTime: "09:00", endTime: null, category: "saude", location: null, notes: null }).repeat).toBe("none");
   });
 
   it("compras e geladeira têm limites", () => {

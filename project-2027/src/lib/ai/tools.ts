@@ -446,12 +446,13 @@ const proporCompromisso = tool({
     fim: zTime.optional(),
     categoria: z.enum(EVENT_CATEGORIES.map((c) => c.value) as [string, ...string[]]).optional(),
     local: z.string().max(160).optional(),
+    repetir: z.enum(["todo_dia", "toda_semana", "todo_mes"]).optional().describe("Só se a pessoa pedir repetição; data é a primeira vez."),
     observacoes: z.string().max(500).optional(),
   }),
   async run(ctx, input) {
     if (input.data < ctx.today) return error("A data já passou. Confirme a data com a pessoa.");
     if (input.inicio && input.fim && input.fim <= input.inicio) return error("O horário de fim precisa ser depois do início.");
-    const summary = `Adicionar “${input.titulo}” em ${br(input.data)}${input.inicio ? `, ${input.inicio}${input.fim ? `–${input.fim}` : ""}` : " (dia inteiro)"}`;
+    const summary = `Adicionar “${input.titulo}” em ${br(input.data)}${input.inicio ? `, ${input.inicio}${input.fim ? `–${input.fim}` : ""}` : " (dia inteiro)"}${input.repetir ? `, ${REPEAT[input.repetir].text}` : ""}`;
     const action = await createPendingAction(ctx.userId, ctx.conversationId, "compromisso", {
       title: input.titulo,
       date: input.data,
@@ -460,6 +461,7 @@ const proporCompromisso = tool({
       category: input.categoria ?? "pessoal",
       location: input.local ?? null,
       notes: input.observacoes ?? null,
+      repeat: input.repetir ? REPEAT[input.repetir].value : "none",
     }, summary);
     return { content: `Proposta registrada (${summary}). Aguardando confirmação.`, action };
   },

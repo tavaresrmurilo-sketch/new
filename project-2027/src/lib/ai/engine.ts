@@ -8,7 +8,7 @@ import { aiConversations, aiMessages, type AssistantActionView } from "@/lib/db/
 import { aiConfig } from "@/lib/env";
 import { AiTurnError } from "./errors";
 import { GOOGLE_LEFT_OUT, historyForAi } from "./google-share";
-import { answer, answerHere, type LocalReply } from "./local";
+import { answer, answerHere, missingCard, type LocalReply } from "./local";
 import { assistantMode } from "./mode";
 import { CLOUDFLARE_LIMITS, runOpenAiTurn } from "./openai";
 import { trimHistory } from "./openai-stream";
@@ -175,17 +175,16 @@ async function respond(ctx: ToolContext, history: ChatTurn[], message: string, c
 
   const thread = readThread(history, ctx.today);
   const ask = understand(message, ctx.today, thread);
-  const local = async (notice?: string): Promise<TurnResult> => {
-    // O pedido completado com o que foi dito antes passa de novo pela triagem de segurança.
-    const joined = "text" in ask ? screenMessage(ask.text, ctx.age) : null;
-    return joined ? guard(joined.text) : reply(await answer(ctx, ask, thread), notice);
-  };
+  // O pedido completado com o que foi dito antes passa de novo pela triagem de segurança.
+  const joined = "text" in ask ? screenMessage(ask.text, ctx.age) : null;
+  if (joined) return guard(joined.text);
+  const local = async (notice?: string): Promise<TurnResult> => reply(await answer(ctx, ask, thread), notice);
 
   const mode = await assistantMode(ctx.profile, ctx.age);
   const config = aiConfig();
   if (mode.mode === "basico" || !config) return local();
 
-  // Memória, propostas abertas e números dos treinos são resolvidos no app, inclusive com a cota esgotada.
+  // Criar algo com o pedido completo, memória, propostas abertas e números dos treinos: resolvidos no app, mesmo sem cota.
   const here = await answerHere(ctx, ask, thread, message, history.at(-1)?.content ?? "");
   if (here) return reply(here);
 
@@ -194,9 +193,14 @@ async function respond(ctx: ToolContext, history: ChatTurn[], message: string, c
   try {
     await recordApiUsage("ia", "requisicoes");
     const result = config.provider === "anthropic" ? await (await import("./anthropic")).runAnthropicTurn(config, aiCtx, sent, message, out) : await runOpenAiTurn(config, aiCtx, sent, message, out);
-    if (!result.text.trim() && result.actions.length === 0) out.onText("Não consegui montar uma resposta agora. Pode reformular a pergunta?");
-    if (result.notice) out.onText(`\n\n_${result.notice}_`);
-    return { text: streamed, actions: streamedActions, engine: config.provider, notice: result.notice };
+    const card = result.actions.length === 0 ? await missingCard(aiCtx, ask, thread, result.text) : null;
+    if (card && "reply" in card) {
+      if (streamed.trim()) out.onText("\n\n");
+      reply(card.reply);
+    } else if (!result.text.trim() && result.actions.length === 0) out.onText("Não consegui montar uma resposta agora. Pode reformular a pergunta?");
+    const notice = result.notice ?? (card && "notice" in card ? card.notice : undefined);
+    if (notice) out.onText(`\n\n_${notice}_`);
+    return { text: streamed, actions: streamedActions, engine: config.provider, notice };
   } catch (err) {
     if (err instanceof AiQuotaError) {
       // Cota do dia acabou (da pessoa ou do app): o modo básico assume, com aviso.

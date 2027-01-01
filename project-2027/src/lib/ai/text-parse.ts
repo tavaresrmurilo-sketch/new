@@ -121,6 +121,15 @@ export function findDelay(n: string): { minutes: number; span: Span } | null {
   return minutes > 0 && minutes <= 24 * 60 ? { minutes, span: spanOf(m) } : null;
 }
 
+/** "por 30 minutos", "com duração de 1 hora e meia": quanto dura, em minutos. */
+export function findDuration(n: string): { minutes: number; span: Span } | null {
+  const m = /\b(?:por|durante|com (?:a )?duracao de|duracao de|de) (?:(meia hora)|(\d{1,3}|uma|duas|tres|quatro|dez|quinze|vinte|trinta|quarenta) ?(horas?|h|minutos?|min)( e meia)?)\b(?! (?:da|as|ate)\b)/.exec(n);
+  if (!m) return null;
+  const amount = m[1] ? 30 : (SMALL_NUMBERS[m[2]] ?? { quinze: 15, vinte: 20, trinta: 30, quarenta: 40 }[m[2]] ?? Number(m[2]));
+  const minutes = m[1] || !m[3].startsWith("h") ? amount : amount * 60 + (m[4] ? 30 : 0);
+  return minutes >= 5 && minutes <= 12 * 60 ? { minutes, span: spanOf(m) } : null;
+}
+
 const WEEKDAY_WORDS: Array<[RegExp, number]> = [
   [/\bdomingos?\b/, 0],
   [/\bsegundas?(?:-feira)?\b/, 1],

@@ -207,7 +207,7 @@ describe("conversa pela Cloudflare (simulada)", () => {
       () => sse([{ choices: [{ delta: { tool_calls: [{ index: 0, id: "c1", type: "function", function: { name: "propor_tarefa", arguments: JSON.stringify({ titulo: "Comprar meias de corrida" }) } }] }, finish_reason: null }] }, { choices: [{ delta: {}, finish_reason: "tool_calls" }] }]),
       answerWith("Preparei a tarefa. Confira e confirme no cartão."),
     ];
-    const proposal = await ask("Anota pra eu comprar meias de corrida", conv!.id);
+    const proposal = await ask("Anota uma tarefa com isso que eu falei das meias de corrida", conv!.id);
     const id = /event: action\ndata: \{"id":"([0-9a-f-]{36})"/.exec(proposal)?.[1];
     expect(id).toBeTruthy();
     expect(calls).toHaveLength(2);

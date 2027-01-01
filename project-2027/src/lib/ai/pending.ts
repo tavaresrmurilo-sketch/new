@@ -44,6 +44,7 @@ export const PAYLOADS = {
     category: z.string().max(30),
     location: z.string().max(160).nullable(),
     notes: z.string().max(2000).nullable(),
+    repeat: z.enum(["none", "daily", "weekly", "monthly"]).default("none"),
   }),
   refeicao: z.object({
     date: zDate,
@@ -139,6 +140,7 @@ async function execute(userId: string, profile: Profile, type: string, payload: 
         category: p.category,
         location: p.location,
         notes: p.notes,
+        recurrence: p.repeat,
         createdBy: "assistente",
       });
       return { ok: true, message: `Compromisso “${p.title}” adicionado à agenda.` };
