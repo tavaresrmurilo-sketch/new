@@ -44,6 +44,24 @@ export function appUrl(): string | undefined {
   return undefined;
 }
 
+/**
+ * Endereço anterior, que segue funcionando por inteiro depois de uma troca de domínio. Vazio enquanto houver um
+ * só endereço. Ver docs/dominio-e-continuidade.md.
+ */
+export function formerAppUrl(): string | undefined {
+  const url = read("APP_URL_ANTERIOR")?.replace(/\/$/, "");
+  return url && URL.canParse(url) && url !== appUrl() ? url : undefined;
+}
+
+/**
+ * O endereço por onde o pedido chegou, se for um dos nossos; senão, o oficial. Quem faz o pedido controla o
+ * cabeçalho Host: aqui ele só escolhe entre os dois endereços configurados, nunca cria um.
+ */
+export function requestAppUrl(host: string | null | undefined): string | undefined {
+  const former = formerAppUrl();
+  return former && host && new URL(former).host === host.toLowerCase() ? former : appUrl();
+}
+
 export function signupCode(): string | undefined {
   return read("SIGNUP_CODE");
 }

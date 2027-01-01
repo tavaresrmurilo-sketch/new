@@ -48,7 +48,7 @@ Nenhum deles precisa de aplicativo adicional.
 ## O que o servidor confere
 
 - **Desafio:** aleatório, um por sessão e por finalidade (cadastro ou verificação), válido por 5 minutos e apagado no primeiro uso, mesmo que a conferência falhe. No banco fica só um HMAC dele.
-- **Origem e RP ID:** precisam ser os do `APP_URL`. O cabeçalho `Host` do pedido não é usado.
+- **Origem e RP ID:** precisam ser os do `APP_URL`. O cabeçalho `Host` do pedido não é usado, exceto depois de uma troca de domínio, para escolher entre os dois endereços configurados (`APP_URL` e `APP_URL_ANTERIOR`).
 - **Assinatura:** com a chave pública guardada no cadastro (ES256, RS256 ou Ed25519), pela biblioteca [SimpleWebAuthn](https://simplewebauthn.dev).
 - **Verificação da pessoa:** o aparelho precisa confirmar a biometria ou o bloqueio de tela; só o toque é recusado.
 - **Conta e sessão:** a credencial precisa ser da conta que está na sessão e não estar revogada.
@@ -63,7 +63,7 @@ Tabela `admin_passkeys`: identificador e chave pública da credencial, contador,
 
 ## Limites conhecidos
 
-- As passkeys valem só no endereço em que foram criadas (`APP_URL`). Se o domínio do app mudar, entre com um código de recuperação ou com o token e cadastre os aparelhos de novo.
+- As passkeys valem só no endereço em que foram criadas. Se o domínio do app mudar, as antigas continuam abrindo o painel pelo endereço antigo; no novo, entre com um código de recuperação ou com o token e cadastre os aparelhos. Ver [`dominio-e-continuidade.md`](dominio-e-continuidade.md).
 - Uma passkey sincronizada depende da segurança da conta em que está (Conta Apple ou Google): mantenha a verificação em duas etapas dela ativa.
 - O `ADMIN_SETUP_TOKEN` é a chave de última instância. Guarde-o como uma senha e troque-o na Vercel se alguém mais tiver visto.
 

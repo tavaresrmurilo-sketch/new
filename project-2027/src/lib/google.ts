@@ -21,8 +21,8 @@ const REVOKE_URL = "https://oauth2.googleapis.com/revoke";
 const API = "https://www.googleapis.com/calendar/v3";
 const scopes = () => ["openid", "email", process.env.GOOGLE_CALENDAR_SCOPE === "owned" ? OWN_CALENDAR_SCOPE : CALENDAR_SCOPE];
 
-export function googleRedirectUri(): string | null {
-  const base = appUrl();
+/** Volta para o mesmo endereço em que a pessoa estava (`base`): é lá que estão a sessão e o cookie que confere a resposta. */
+export function googleRedirectUri(base = appUrl()): string | null {
   return base ? `${base}/api/google/callback` : null;
 }
 
@@ -30,9 +30,9 @@ export function googleAvailable(): boolean {
   return Boolean(googleConfig() && googleRedirectUri());
 }
 
-export function buildGoogleAuthUrl(state: string): string | null {
+export function buildGoogleAuthUrl(state: string, base?: string): string | null {
   const cfg = googleConfig();
-  const redirectUri = googleRedirectUri();
+  const redirectUri = googleRedirectUri(base);
   if (!cfg || !redirectUri) return null;
   const params = new URLSearchParams({
     client_id: cfg.clientId,
@@ -79,9 +79,9 @@ function emailFromIdToken(idToken?: string): string | null {
   }
 }
 
-export async function connectGoogleAccount(userId: string, code: string): Promise<void> {
+export async function connectGoogleAccount(userId: string, code: string, base?: string): Promise<void> {
   const cfg = googleConfig();
-  const redirectUri = googleRedirectUri();
+  const redirectUri = googleRedirectUri(base);
   if (!cfg || !redirectUri) throw new Error("google_not_configured");
   const token = await tokenRequest({
     code,

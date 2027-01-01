@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSession } from "@/lib/auth/session";
+import { requestAppUrl } from "@/lib/env";
 import { familyGate } from "@/lib/family/service";
 import { connectGoogleAccount } from "@/lib/google";
 import { safeErrorMessage } from "@/lib/safe-log";
@@ -35,7 +36,7 @@ export async function GET(request: NextRequest) {
   if (!(await familyGate(session.user.id, "google_agenda")).ok) return back("responsavel");
 
   try {
-    await connectGoogleAccount(session.user.id, code);
+    await connectGoogleAccount(session.user.id, code, requestAppUrl(request.headers.get("host")));
     return back("conectado");
   } catch (error) {
     const reason = error instanceof Error ? error.message : "";

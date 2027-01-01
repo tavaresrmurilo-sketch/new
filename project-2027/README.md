@@ -4,7 +4,7 @@
 
 Plataforma pública de saúde, alimentação, atividade física e hábitos saudáveis. Qualquer pessoa a partir de 13 anos cria a própria conta (de 13 a 17, com a ciência do responsável legal) e recebe uma configuração inicial conforme objetivos, idade, rotina, local de treino e preferências alimentares. Funciona no navegador e no celular como app instalado (PWA), com os dados na nuvem.
 
-Versão atual: **1.2** ([o que mudou](docs/versao-1.2.md)). Anteriores: [1.1](docs/versao-1.1.md) e [1.0](docs/versao-1.0.md). Para desfazer uma publicação: [docs/reversao.md](docs/reversao.md).
+Versão atual: **1.3** ([o que mudou](docs/versao-1.3.md)). Anteriores: [1.2](docs/versao-1.2.md), [1.1](docs/versao-1.1.md) e [1.0](docs/versao-1.0.md). Para desfazer uma publicação: [docs/reversao.md](docs/reversao.md).
 
 > **Cuidados de saúde.** As recomendações seguem a faixa etária: para menores de 18 anos não há metas de emagrecimento, déficit calórico, jejum, dietas restritivas nem contagem de calorias, e o sono de referência é de 8 a 10 h. Para adultos, mudanças são sempre graduais. Alergias e restrições bloqueiam receitas e substituições. Os treinos priorizam técnica, descanso e progressão gradual. Nada aqui substitui médico, nutricionista ou profissional de educação física.
 
@@ -366,6 +366,7 @@ Modelo comentado: [`.env.example`](./.env.example).
 | `PRIVACY_CONTACT` | recomendada | Contato do encarregado de dados (e-mail ou página), exibido na Política de Privacidade. |
 | `AI_PAID_TIER` | não | `true` quando a chave de IA é de plano pago (ajusta o aviso de privacidade do assistente). |
 | `APP_URL` | para Google com domínio próprio | Endereço público, sem barra no final. Na Vercel, o domínio de produção é usado se ela faltar. |
+| `APP_URL_ANTERIOR` | só depois de trocar de domínio | O endereço antigo, que continua funcionando por inteiro junto com o novo. Ver [`docs/dominio-e-continuidade.md`](docs/dominio-e-continuidade.md). |
 | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | não | IA externa pela Cloudflare Workers AI (cota gratuita). Liberação para o público no painel. |
 | `CLOUDFLARE_AI_MODEL` | não | Modelo da Cloudflare (padrão `@cf/google/gemma-4-26b-a4b-it`; modelos pagos são recusados). |
 | `AI_DAILY_NEURONS`, `AI_DAILY_NEURONS_PER_USER` | não | Tetos diários de neurônios do app (padrão 7.500, máx. 9.500) e por pessoa (padrão 750). |

@@ -18,8 +18,8 @@ export const GOOGLE_LOGIN_COOKIE = "p27_google_login";
 export const GOOGLE_SIGNUP_COOKIE = "p27_google_signup";
 const SIGNUP_TTL_MS = 30 * 60_000;
 
-export function googleLoginRedirectUri(): string | null {
-  const base = appUrl();
+/** Volta para o mesmo endereço em que a pessoa estava (`base`): é lá que está o cookie que confere a resposta. */
+export function googleLoginRedirectUri(base = appUrl()): string | null {
   return base ? `${base}/api/auth/google/callback` : null;
 }
 
@@ -32,9 +32,9 @@ export function pkcePair(): { verifier: string; challenge: string } {
   return { verifier, challenge: createHash("sha256").update(verifier).digest("base64url") };
 }
 
-export function buildGoogleLoginUrl(state: string, challenge: string): string | null {
+export function buildGoogleLoginUrl(state: string, challenge: string, base?: string): string | null {
   const cfg = googleConfig();
-  const redirectUri = googleLoginRedirectUri();
+  const redirectUri = googleLoginRedirectUri(base);
   if (!cfg || !redirectUri) return null;
   const params = new URLSearchParams({
     client_id: cfg.clientId,
@@ -78,9 +78,9 @@ export function parseIdToken(idToken: string, clientId: string, now = Date.now()
   return { sub: claims.sub, email: claims.email.trim().toLowerCase(), name: claims.name?.trim().slice(0, 60) || null };
 }
 
-export async function exchangeGoogleLoginCode(code: string, verifier: string): Promise<GoogleIdentity> {
+export async function exchangeGoogleLoginCode(code: string, verifier: string, base?: string): Promise<GoogleIdentity> {
   const cfg = googleConfig();
-  const redirectUri = googleLoginRedirectUri();
+  const redirectUri = googleLoginRedirectUri(base);
   if (!cfg || !redirectUri) throw new Error("google_not_configured");
   const res = await fetch(TOKEN_URL, {
     method: "POST",

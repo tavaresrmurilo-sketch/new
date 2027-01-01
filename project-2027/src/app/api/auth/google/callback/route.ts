@@ -10,6 +10,7 @@ import { safeEqual } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { oauthAccounts, users } from "@/lib/db/schema";
 import { emailAvailable } from "@/lib/email/send";
+import { requestAppUrl } from "@/lib/env";
 import { internalPath } from "@/lib/internal-path";
 import { safeErrorMessage } from "@/lib/safe-log";
 
@@ -35,7 +36,7 @@ export async function GET(request: NextRequest) {
 
   let identity;
   try {
-    identity = await exchangeGoogleLoginCode(code, verifier);
+    identity = await exchangeGoogleLoginCode(code, verifier, requestAppUrl(request.headers.get("host")));
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     console.error("[google-login] falha", safeErrorMessage(error));

@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth/session";
+import { requestAppUrl } from "@/lib/env";
 import { isEnabled } from "@/lib/flags";
 import { familyGate } from "@/lib/family/service";
 import { buildGoogleAuthUrl, googleAvailable } from "@/lib/google";
@@ -17,7 +18,7 @@ export async function GET(request: Request) {
   // Menores: conectar o Google Agenda depende da permissão do responsável (painel da família).
   if (!(await familyGate(session.user.id, "google_agenda")).ok) return NextResponse.redirect(new URL("/ajustes?google=responsavel#integracoes", request.url));
   const state = randomBytes(24).toString("base64url");
-  const url = buildGoogleAuthUrl(state);
+  const url = buildGoogleAuthUrl(state, requestAppUrl(request.headers.get("host")));
   if (!url) return NextResponse.redirect(new URL("/ajustes?google=indisponivel#integracoes", request.url));
   const response = NextResponse.redirect(url);
   response.cookies.set(GOOGLE_STATE_COOKIE, `${state}.${session.user.id}`, {

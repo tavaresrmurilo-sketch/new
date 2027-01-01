@@ -80,11 +80,13 @@ async function reject(reason: PasskeyFailure, attempt?: Attempt): Promise<{ ok: 
   return { ok: false, reason, error: MESSAGES[reason] };
 }
 
-function activePasskeys(userId: string) {
+/** As passkeys desta conta cadastradas no endereço em uso. */
+async function activePasskeys(userId: string) {
+  const { id: rpId } = await relyingParty();
   return db
     .select()
     .from(adminPasskeys)
-    .where(and(eq(adminPasskeys.userId, userId), isNull(adminPasskeys.revokedAt), eq(adminPasskeys.rpId, relyingParty().id)));
+    .where(and(eq(adminPasskeys.userId, userId), isNull(adminPasskeys.revokedAt), eq(adminPasskeys.rpId, rpId)));
 }
 
 /** Guarda o desafio desta sessão (só o HMAC). Um pedido novo substitui o anterior, que deixa de valer. */
@@ -135,7 +137,7 @@ export async function passkeyRegistrationOptions(
   if (!(await mayAsk(sessionId))) return reject("bloqueado");
   const existing = await activePasskeys(user.id);
   if (existing.length >= MAX_PASSKEYS) return reject("limite");
-  const rp = relyingParty();
+  const rp = await relyingParty();
   const options = await generateRegistrationOptions({
     rpName: rp.name,
     rpID: rp.id,
@@ -168,7 +170,7 @@ export async function registerPasskey(
   const challenge = await consumeChallenge(userId, sessionId, "cadastro", response.response.clientDataJSON, now);
   if (!challenge) return reject("desafio", attempt);
 
-  const rp = relyingParty();
+  const rp = await relyingParty();
   let info;
   try {
     const result = await verifyRegistrationResponse({
@@ -223,7 +225,7 @@ export async function passkeyAuthenticationOptions(userId: string, sessionId: st
   const passkeys = await activePasskeys(userId);
   if (passkeys.length === 0) return { ok: false, reason: "credencial", error: MESSAGES.credencial };
   const options = await generateAuthenticationOptions({
-    rpID: relyingParty().id,
+    rpID: (await relyingParty()).id,
     allowCredentials: passkeys.map((p) => ({ id: p.credentialId, transports: p.transports })),
     userVerification: "required",
     timeout: CEREMONY_TIMEOUT_MS,
@@ -247,7 +249,7 @@ export async function verifyPasskey(userId: string, sessionId: string, raw: unkn
   const handle = response.response.userHandle;
   if (handle && handle !== Buffer.from(userHandle(userId)).toString("base64url")) return reject("credencial", attempt);
 
-  const rp = relyingParty();
+  const rp = await relyingParty();
   let newCounter: number;
   let synced: boolean;
   try {

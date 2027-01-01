@@ -89,13 +89,14 @@ export type AdminSecurity = {
  * - "ok": painel liberado.
  */
 export async function adminSecurity(userId: string, sessionId: string, now = new Date()): Promise<AdminSecurity> {
+  const { id: rpId } = await relyingParty();
   const [row] = await db
     .select({
       at: sessions.mfaVerifiedAt,
       secretEnc: mfaFactors.secretEnc,
       confirmedAt: mfaFactors.confirmedAt,
       revokedAt: mfaFactors.revokedAt,
-      passkeys: sql<number>`(select count(*)::int from ${adminPasskeys} where ${adminPasskeys.userId} = ${sessions.userId} and ${adminPasskeys.revokedAt} is null and ${adminPasskeys.rpId} = ${relyingParty().id})`,
+      passkeys: sql<number>`(select count(*)::int from ${adminPasskeys} where ${adminPasskeys.userId} = ${sessions.userId} and ${adminPasskeys.revokedAt} is null and ${adminPasskeys.rpId} = ${rpId})`,
     })
     .from(sessions)
     .leftJoin(mfaFactors, eq(mfaFactors.userId, sessions.userId))
