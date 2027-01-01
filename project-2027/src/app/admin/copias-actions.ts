@@ -44,7 +44,7 @@ export async function createKeyCopyAction(formData: FormData): Promise<CopyResul
     return refuse(admin, "recusou_copia_das_chaves", "token", "Token do servidor incorreto. Copie de novo o ADMIN_SETUP_TOKEN que você guardou, inteiro, e veja se ele não foi trocado pela senha do arquivo.");
   }
   // Só depois de o token ser aceito: antes, esta resposta ajudaria a adivinhá-lo.
-  if (serverTokenMatches(passphrase)) return fail("Você colou o token do servidor no campo da senha. Copie a senha que você guardou para o arquivo e cole de novo.");
+  if (serverTokenMatches(passphrase)) return fail("Você colou o token do servidor no campo da senha. Gere uma senha nova ou cole a que você guardou para o arquivo.");
   try {
     const copy = await createKeyCopy(passphrase);
     await logSecurityEvent(admin, "criou_copia_das_chaves", { chaves: copy.names, impressao: copy.fingerprint, criadaEm: copy.createdAt, navegador: await requestDevice() });
@@ -93,7 +93,7 @@ export async function checkDatabaseCopyAction(sha256: string): Promise<CopyResul
   const admin = await requireAdmin({ voltar: VOLTAR });
   const copy = await findDatabaseCopy(String(sha256));
   if (!copy) {
-    return refuse(admin, "recusou_conferencia_do_banco", "arquivo", "Este arquivo não é igual a nenhuma cópia criada neste painel. Ele pode estar incompleto, alterado ou ser da prévia: crie outra na etapa 3.");
+    return refuse(admin, "recusou_conferencia_do_banco", "arquivo", "Este arquivo não é igual a nenhuma cópia criada neste painel. Ele pode estar incompleto, alterado ou ser da prévia: crie outra na etapa 1.");
   }
   await logSecurityEvent(admin, "conferiu_copia_do_banco", { copia: noticeTime(copy.at), sha256: String(sha256), navegador: await requestDevice() });
   return { ok: true, data: { createdAt: copy.at.toISOString(), rows: Number(copy.details.registros ?? 0) } };

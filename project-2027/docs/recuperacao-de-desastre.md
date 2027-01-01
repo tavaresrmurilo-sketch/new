@@ -6,15 +6,24 @@ O que fazer se a Vercel, a Neon, o GitHub ou uma das chaves do NEXVITA se perder
 
 | O quê | De onde sai | Onde guardar | Quando refazer |
 |---|---|---|---|
-| **Cópia das chaves** (`project-2027-chaves-AAAA-MM-DD-HHhMM.html`) | Administração › Cópias › Criar o arquivo das chaves | Nuvem pessoal ou pen drive | Sempre que uma chave mudar (o painel avisa) |
+| **Cópia das chaves** (`nexvita-chaves-AAAA-MM-DD-HHhMM.html`) | Administração › Cópias, etapa 1 | Nuvem pessoal ou pen drive | Sempre que uma chave mudar (o painel avisa) |
 | **Senha dessa cópia** | Escolhida ou gerada na criação | Gerenciador de senhas ou papel, **longe** do arquivo | Junto com a cópia |
-| **Cópia do banco** (`project-2027-banco-AAAA-MM-DD-HHhMM.p27`) | Administração › Cópias › Criar a cópia do banco | Nuvem pessoal ou computador, em lugar diferente da cópia das chaves | Uma por semana (o painel avisa depois de 7 dias) |
+| **Cópia do banco** (`nexvita-banco-AAAA-MM-DD-HHhMM.p27`) | Administração › Cópias, etapa 1 | Nuvem pessoal ou computador, em lugar diferente da cópia das chaves | Uma por semana (o painel avisa depois de 7 dias) |
 | **`ADMIN_SETUP_TOKEN`** | Vercel | Gerenciador de senhas | Quando for trocado |
 | **Este guia** | Este arquivo | Junto com as cópias | Quando mudar |
 
+As cópias feitas antes da versão 1.3 têm nomes que começam com `project-2027-`. Elas continuam valendo, com a mesma senha: não é preciso refazer nada por causa da mudança de nome.
+
+O procedimento inteiro tem duas etapas, na mesma tela:
+
+1. **Criar e guardar.** O que falta já vem marcado. Um botão cria os dois arquivos, e cada um tem o seu botão de guardar. Se o arquivo das chaves já existe e continua atual, só a cópia do banco é criada, sem senha e sem token.
+2. **Conferir.** Escolha os dois arquivos juntos (ou um de cada vez) e traga a senha do seu app de senhas. O app reconhece qual arquivo é qual.
+
+Depois disso, a rotina é só a cópia semanal do banco: um botão para criar, outro para conferir.
+
 Regras simples:
 
-- **Confira cada cópia** logo depois de guardar, na mesma tela. Uma cópia que ninguém abriu não conta. A tela mostra quatro etapas e diz quando está tudo pronto; enquanto faltar uma, ela diz qual é e o que houve na última tentativa.
+- **Confira cada cópia** logo depois de guardar, na mesma tela. Uma cópia que ninguém abriu não conta. A tela mostra a situação de cada arquivo nas duas etapas, diz quando está tudo pronto e, enquanto faltar algo, diz o que é e o que houve na última tentativa.
 - **Abrir o arquivo das chaves fora do app não vale como conferência:** é para uma emergência, e o painel não fica sabendo.
 - **Nunca apague a única cópia de uma chave.** Ao trocar uma chave, só descarte a anterior depois que a nova cópia estiver conferida.
 - **A cópia do banco tem dados pessoais de todas as contas.** Não envie a ninguém. Apague as cópias com mais de 30 dias: quem excluiu a conta não pode continuar existindo em arquivos antigos.

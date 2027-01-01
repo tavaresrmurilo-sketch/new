@@ -1,12 +1,12 @@
 "use client";
 
-import { Check, ChevronDown, CircleAlert, CircleCheck, Eye, EyeOff } from "lucide-react";
+import { Check, ChevronDown, Circle, CircleAlert, CircleCheck, Eye, EyeOff } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
-import { Button, type ButtonVariant } from "@/components/ui/button";
+import { Button, buttonClasses, type ButtonVariant } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
-import type { CopyStep, CopyStepId } from "@/lib/admin/copy-steps";
+import type { CopyFileId, CopyLine, CopyStep, CopyStepId } from "@/lib/admin/copy-steps";
 import { copyFileKind } from "@/lib/backup/file-kind";
 import { APP_NAME, FILE_PREFIX, FORMER_FILE_PREFIX } from "@/lib/brand";
 import { isOutdated, OUTDATED_SENTENCE } from "@/lib/client/notices";
@@ -23,7 +23,7 @@ const noSubscribe = () => () => {};
 
 /** Faz o pedido e, se faltar confirmar a identidade, pede ali mesmo e repete. Nunca lança erro. */
 type Guarded = <T>(call: () => Promise<CopyResult<T>>) => Promise<CopyResult<T>>;
-type StepProps = { guarded: Guarded; goTo: (step: CopyStepId) => void };
+type Lines = CopyStep["lines"];
 
 /* ---------------------------------- Peças --------------------------------- */
 
@@ -109,7 +109,7 @@ function download(file: File) {
 }
 
 /** Arquivo pronto: guardar no app de arquivos do aparelho ou baixar. Diz o que aconteceu em cada caso. */
-function SaveFile({ file, downloadLabel, onSaved }: { file: File; downloadLabel: string; onSaved: () => void }) {
+function ReadyFile({ file, title, children, what, saved, onSaved }: { file: File; title: string; children: ReactNode; what: string; saved: boolean; onSaved: () => void }) {
   const share = useSyncExternalStore(noSubscribe, () => (canShare(file) ? (isIos() ? "arquivos" : "compartilhar") : "nao"), () => "nao");
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -126,261 +126,50 @@ function SaveFile({ file, downloadLabel, onSaved }: { file: File; downloadLabel:
       onSaved();
     } catch (error) {
       const closed = error instanceof Error && error.name === "AbortError";
-      setNote({ ok: false, text: closed ? "A janela foi fechada antes de guardar. Toque de novo para escolher onde salvar." : `O aparelho não abriu as opções de salvar. Use “${downloadLabel}”.` });
+      setNote({ ok: false, text: closed ? "A janela foi fechada antes de guardar. Toque de novo para escolher onde salvar." : `O aparelho não abriu as opções de salvar. Use “Baixar ${what}”.` });
     }
   }
 
   const downloadButton = (variant: ButtonVariant) => (
-    <Button key="baixar" variant={variant} onClick={save}>
-      {downloadLabel}
+    <Button key="baixar" variant={variant} size="sm" onClick={save}>
+      Baixar {what}
     </Button>
   );
   const shareButton = (label: string, variant: ButtonVariant) => (
-    <Button key="guardar" variant={variant} onClick={() => void send()}>
+    <Button key="guardar" variant={variant} size="sm" onClick={() => void send()}>
       {label}
     </Button>
   );
+  const first: ButtonVariant = saved ? "secondary" : "primary";
   return (
-    <div className="space-y-3">
-      <p className="break-all rounded-xl bg-surface-2 px-3 py-2 font-mono text-[13px] text-fg">{file.name}</p>
+    <li className="space-y-3 rounded-2xl border border-line bg-surface p-4">
+      <div className="flex items-start gap-3">
+        <CircleCheck className="mt-0.5 size-5 shrink-0 text-ok" aria-hidden />
+        <div className="min-w-0 space-y-1 text-sm leading-relaxed text-muted">
+          <p className="font-semibold text-fg">{title}</p>
+          <p>{children}</p>
+          <p className="break-all font-mono text-xs text-fg">{file.name}</p>
+        </div>
+      </div>
       <div className="flex flex-wrap gap-2">
-        {share === "arquivos" ? [shareButton("Salvar em Arquivos", "primary"), downloadButton("secondary")] : [downloadButton("primary"), share === "compartilhar" && shareButton("Enviar para…", "secondary")]}
+        {share === "arquivos" ? [shareButton(`Guardar ${what} em Arquivos`, first), downloadButton("secondary")] : [downloadButton(first), share === "compartilhar" && shareButton(`Enviar ${what} para…`, "secondary")]}
       </div>
       {note && (
         <p className={cn("text-[13px] leading-relaxed", note.ok ? "text-muted" : "font-medium text-danger")} role={note.ok ? "status" : "alert"}>
           {note.text}
         </p>
       )}
-    </div>
+    </li>
   );
 }
 
-/** Escolhe um arquivo guardado e diz na hora qual é, antes de conferir. */
-function PickFile({ id, label, hint, wanted, disabled, onPick }: { id: string; label: string; hint?: string; wanted: "chaves" | "banco"; disabled?: boolean; onPick: (file: File | null) => void }) {
-  const [about, setAbout] = useState<{ ok: boolean; text: string } | null>(null);
-
-  async function pick(file: File | undefined) {
-    setAbout(null);
-    onPick(null);
-    if (!file) return;
-    try {
-      const found = await copyFileKind(file);
-      if (found.kind === wanted) {
-        setAbout({ ok: true, text: `Arquivo ${wanted === "chaves" ? "das chaves" : "do banco"} criado em ${when(found.createdAt)}.` });
-        onPick(file);
-      } else if (found.kind === "outro") {
-        setAbout({ ok: false, text: `Este arquivo não é uma cópia do ${APP_NAME}. Procure o que começa com ${FILE_PREFIX}-${wanted} (ou ${FORMER_FILE_PREFIX}-${wanted}, nas cópias antigas).` });
-      } else {
-        setAbout({ ok: false, text: wanted === "chaves" ? "Este é o arquivo do banco. Escolha o das chaves, que termina em .html." : "Este é o arquivo das chaves. Escolha o do banco, que termina em .p27." });
-      }
-    } catch {
-      setAbout({ ok: false, text: UNREADABLE });
-    }
-  }
-
-  return (
-    <Field label={label} htmlFor={id} hint={hint}>
-      <input
-        id={id}
-        type="file"
-        accept={wanted === "chaves" ? ".html,text/html" : ".p27,application/octet-stream"}
-        disabled={disabled}
-        className="block min-h-11 w-full text-sm text-muted file:mr-3 file:h-11 file:rounded-xl file:border-0 file:bg-surface-3 file:px-4 file:text-sm file:font-semibold file:text-fg"
-        onChange={(e) => void pick(e.target.files?.[0])}
-      />
-      {about && (
-        <p className={cn("mt-2 text-[13px] font-medium leading-relaxed", about.ok ? "text-fg" : "text-danger")} role={about.ok ? "status" : "alert"}>
-          {about.text}
-        </p>
-      )}
-    </Field>
-  );
-}
-
-/* --------------------------------- Etapas --------------------------------- */
+/* ----------------------- Etapa 1: criar e guardar os dois ----------------------- */
 
 /** 125 bits, sem letras que se confundem: cabe em qualquer gerenciador de senhas. */
 function randomPassphrase(): string {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   const chars = Array.from(crypto.getRandomValues(new Uint8Array(25)), (b) => alphabet[b % 32]);
   return Array.from({ length: 5 }, (_, i) => chars.slice(i * 5, i * 5 + 5).join("")).join("-");
-}
-
-function CreateKeys({ guarded, goTo }: StepProps) {
-  const [generated, setGenerated] = useState("");
-  const [passphrase, setPassphrase] = useState("");
-  const [token, setToken] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [file, setFile] = useState<File | null>(null);
-  const [saved, setSaved] = useState(false);
-
-  const problem = !passphrase.trim()
-    ? "Cole a senha que você guardou para o arquivo."
-    : passphrase.trim().length < 16
-      ? "A senha precisa ter pelo menos 16 caracteres."
-      : !token.trim()
-        ? "Cole o token do servidor."
-        : passphrase.trim() === token.trim()
-          ? "A senha e o token estão iguais: um deles foi colado no campo errado."
-          : null;
-
-  async function create() {
-    setError(problem);
-    if (problem) return;
-    setBusy(true);
-    const data = new FormData();
-    data.set("passphrase", passphrase);
-    data.set("token", token);
-    const result = await guarded(() => createKeyCopyAction(data));
-    setBusy(false);
-    if (!result.ok) return setError(result.error);
-    setFile(new File([result.data.html], result.data.fileName, { type: "text/html" }));
-    setSaved(false);
-    setToken("");
-  }
-
-  if (file) {
-    return (
-      <div className="space-y-4">
-        <Result ok title="Arquivo criado e testado">
-          O servidor já abriu este arquivo com a sua senha. Agora guarde-o fora do app, por exemplo no iCloud Drive, longe da senha.
-        </Result>
-        <SaveFile file={file} downloadLabel="Baixar as chaves" onSaved={() => setSaved(true)} />
-        <CopyPassphrase value={passphrase.trim()} label="Senha deste arquivo (fica aqui só até você sair desta tela)" />
-        <div className="flex flex-wrap gap-2">
-          <Button variant={saved ? "primary" : "secondary"} onClick={() => goTo("conferir-chaves")}>
-            Já guardei: conferir agora
-          </Button>
-          <Button variant="ghost" onClick={() => setFile(null)}>
-            Criar outro arquivo
-          </Button>
-        </div>
-      </div>
-    );
-  }
-  return (
-    <form
-      noValidate
-      className="max-w-md space-y-5"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!busy) void create();
-      }}
-    >
-      <p className="text-sm leading-relaxed text-muted">O arquivo guarda as chaves do servidor, trancadas com uma senha que só você conhece. Comece guardando a senha: sem ela, ninguém abre o arquivo, nem o app.</p>
-      <div className="space-y-3">
-        <p className="text-sm font-semibold text-fg">Primeiro, a senha do arquivo</p>
-        {generated ? (
-          <CopyPassphrase value={generated} label="Copie, abra o seu app de senhas, crie um item novo e cole. Depois volte para cá." />
-        ) : (
-          <Button variant="secondary" size="sm" onClick={() => setGenerated(randomPassphrase())}>
-            Gerar uma senha forte
-          </Button>
-        )}
-        <Field
-          label="Cole aqui a senha que você guardou"
-          htmlFor="key-pass"
-          hint={generated && passphrase.trim() === generated ? "É a senha gerada acima." : "Pode ser a gerada acima ou outra sua, com pelo menos 16 caracteres. Se a tela recarregar, é só colar de novo."}
-        >
-          <SecretInput id="key-pass" what="a senha do arquivo" startVisible maxLength={200} value={passphrase} onChange={(e) => setPassphrase(e.target.value)} />
-        </Field>
-      </div>
-      <Field label="Depois, o token do servidor" htmlFor="key-token" hint="O ADMIN_SETUP_TOKEN que você guardou. Todos os administradores recebem um aviso por e-mail.">
-        <SecretInput id="key-token" what="o token" maxLength={300} value={token} onChange={(e) => setToken(e.target.value)} />
-      </Field>
-      {error && !busy && (
-        <Result key={error} ok={false} title="O arquivo não foi criado">
-          {error}
-        </Result>
-      )}
-      {busy ? <Busy>Criando o arquivo e testando se ele abre…</Busy> : <Button type="submit">Criar o arquivo</Button>}
-    </form>
-  );
-}
-
-const CHECK_LABEL: Record<string, string> = {
-  igual: "igual à do servidor",
-  diferente: "diferente da do servidor",
-  falta_na_copia: "falta nesta cópia",
-  so_na_copia: "não está mais no servidor",
-};
-
-type KeyCheckData = Extract<Awaited<ReturnType<typeof checkKeyCopyAction>>, { ok: true }>["data"];
-
-function CheckKeys({ guarded, goTo, databaseDone, allDone }: StepProps & { databaseDone: boolean; allDone: boolean }) {
-  const [file, setFile] = useState<File | null>(null);
-  const [passphrase, setPassphrase] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<{ n: number; text: string } | null>(null);
-  const [checked, setChecked] = useState<KeyCheckData | null>(null);
-  const failed = (text: string) => setError((e) => ({ n: (e?.n ?? 0) + 1, text }));
-
-  async function check() {
-    setError(null);
-    setChecked(null);
-    if (!file) return failed("Escolha o arquivo das chaves que você guardou.");
-    if (!passphrase.trim()) return failed("Cole a senha que você guardou para este arquivo.");
-    setBusy(true);
-    const data = new FormData();
-    data.set("file", file);
-    data.set("passphrase", passphrase);
-    const result = await guarded(() => checkKeyCopyAction(data));
-    setBusy(false);
-    if (!result.ok) return failed(result.error);
-    setChecked(result.data);
-    if (result.data.complete) setPassphrase("");
-  }
-
-  return (
-    <form
-      noValidate
-      className="max-w-md space-y-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!busy) void check();
-      }}
-    >
-      <p className="text-sm leading-relaxed text-muted">Escolha o arquivo no lugar em que você guardou e cole a senha a partir do seu app de senhas. O servidor abre o arquivo e compara cada chave, sem mostrar nenhum valor.</p>
-      <PickFile id="key-file" label="Arquivo das chaves" hint="Termina em .html. No iPhone, procure em Arquivos." wanted="chaves" disabled={busy} onPick={setFile} />
-      <Field label="Senha do arquivo" htmlFor="key-check-pass">
-        <SecretInput id="key-check-pass" what="a senha do arquivo" maxLength={200} value={passphrase} onChange={(e) => setPassphrase(e.target.value)} />
-      </Field>
-      {busy ? (
-        <Busy>Abrindo o arquivo e comparando as chaves…</Busy>
-      ) : (
-        <Button type="submit" variant={checked?.complete ? "secondary" : "primary"}>
-          Conferir
-        </Button>
-      )}
-      {error && !busy && (
-        <Result key={error.n} ok={false} title="Ainda não está conferido">
-          {error.text}
-        </Result>
-      )}
-      {checked && (
-        <Result ok={checked.complete} title={checked.complete ? "Cópia completa e atual" : "Este arquivo não tem todas as chaves em uso"}>
-          <p>
-            {checked.complete
-              ? `O arquivo criado em ${when(checked.createdAt)} abre com a sua senha e tem todas as chaves em uso. Guarde os dois em lugares separados.`
-              : checked.madeHere
-                ? "As chaves do servidor mudaram depois dele. Crie outro arquivo na etapa 1."
-                : "Ele não foi criado neste painel: pode ser um arquivo da prévia. Escolha o que você criou aqui ou crie outro na etapa 1."}
-          </p>
-          <ul className="mt-2 space-y-1 text-[13px]" aria-label="Resultado da conferência">
-            {checked.items.map((i) => (
-              <li key={i.name}>
-                <span className="break-all font-mono text-xs text-fg">{i.name}</span>: {CHECK_LABEL[i.state]}
-              </li>
-            ))}
-          </ul>
-        </Result>
-      )}
-      {checked?.complete && !databaseDone && <Button onClick={() => goTo("criar-banco")}>Próxima etapa: cópia do banco</Button>}
-      {checked?.complete && allDone && <p className="text-sm font-semibold text-fg">Acabou: as quatro etapas estão concluídas.</p>}
-      {checked && !checked.complete && <Button onClick={() => goTo("criar-chaves")}>Criar outro arquivo</Button>}
-    </form>
-  );
 }
 
 const hex = (digest: ArrayBuffer) => Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
@@ -412,84 +201,399 @@ async function requestDatabaseCopy(onProgress: (bytes: number) => void): Promise
   return { ok: true, data: new File(parts, name, { type: "application/octet-stream" }) };
 }
 
-function CreateDatabase({ guarded, goTo }: StepProps) {
-  const [progress, setProgress] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [file, setFile] = useState<File | null>(null);
-  const [saved, setSaved] = useState(false);
+type Problem = { n: number; title: string; text: string };
+const nextProblem = (title: string, text: string) => (last: Problem | null): Problem => ({ n: (last?.n ?? 0) + 1, title, text });
 
-  async function create() {
-    setError(null);
-    setFile(null);
-    setSaved(false);
-    setProgress("O servidor está reunindo os registros…");
-    const copy = await guarded(() => requestDatabaseCopy((bytes) => setProgress(`Recebendo o arquivo… ${size(bytes)}`)));
-    if (copy.ok) {
-      setProgress("Conferindo se o arquivo chegou inteiro…");
-      const digest = await sha256(copy.data);
-      const arrived = await guarded(() => databaseCopyArrivedAction(digest));
-      if (arrived.ok) setFile(copy.data);
-      else setError(arrived.error);
-    } else setError(copy.error);
-    setProgress(null);
-  }
+const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
+/** O que criar agora: o que falta já vem marcado. */
+function WhatToCreate({ lines, want, can, onChange }: { lines: Lines; want: Record<CopyFileId, boolean>; can: Record<CopyFileId, boolean>; onChange: (file: CopyFileId, on: boolean) => void }) {
+  const [keys, database] = lines;
+  const hint: Record<CopyFileId, string> = {
+    chaves: !can.chaves
+      ? "Para criar, cadastre o ADMIN_SETUP_TOKEN na Vercel e publique de novo."
+      : keys.done
+        ? `O que foi ${keys.detail.replace(/\.$/, "")} continua valendo. Marque só se você não encontra o arquivo ou a senha dele.`
+        : `Guarda as chaves do servidor, trancadas com uma senha sua. ${sentence(keys.detail)}`,
+    banco: !can.banco
+      ? "Para criar, cadastre a DATA_ENCRYPTION_KEY na Vercel e publique de novo."
+      : `Guarda todas as contas e registros, e só abre com o arquivo das chaves. ${sentence(database.detail)}`,
+  };
   return (
-    <div className="max-w-md space-y-4">
-      <p className="text-sm leading-relaxed text-muted">Reúne todas as contas e registros em um arquivo cifrado, que só abre com o arquivo das chaves. Tem dados pessoais de todo mundo: não envie a ninguém.</p>
-      {file && (
-        <>
-          <Result ok title="Cópia criada, e chegou inteira">
-            São {size(file.size)}. Agora guarde o arquivo fora do app, longe do arquivo das chaves.
-          </Result>
-          <SaveFile file={file} downloadLabel="Baixar o banco" onSaved={() => setSaved(true)} />
-          <Button variant={saved ? "primary" : "secondary"} onClick={() => goTo("conferir-banco")}>
-            Já guardei: conferir agora
-          </Button>
-        </>
+    <fieldset className="space-y-2">
+      <legend className="num mb-1.5 text-base font-bold text-fg">O que criar agora</legend>
+      {lines.map(({ file, label }) => (
+        <label key={file} className={cn("flex items-start gap-3 rounded-2xl border p-3.5", want[file] ? "border-accent-line bg-accent-soft" : "border-line", !can[file] && "opacity-70")}>
+          <input type="checkbox" className="tick mt-0.5" checked={want[file]} disabled={!can[file]} onChange={(e) => onChange(file, e.target.checked)} />
+          <span className="min-w-0">
+            <span className="block text-[15px] font-semibold text-fg">{label}</span>
+            <span className="block text-[13px] leading-relaxed text-muted">{hint[file]}</span>
+          </span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+/** A senha nasce aqui, vai para o app de senhas e é pedida de novo na conferência: é lá que se prova que ela foi guardada. */
+function FilePassphrase({ value, kept, onChange, onKept }: { value: string; kept: boolean; onChange: (value: string) => void; onKept: (kept: boolean) => void }) {
+  const [copied, setCopied] = useState<boolean | null>(null);
+  function generate() {
+    const fresh = randomPassphrase();
+    onChange(fresh);
+    void copyText(fresh).then(setCopied);
+  }
+  return (
+    <div className="space-y-3">
+      <Field
+        label="Senha do arquivo das chaves"
+        htmlFor="key-pass"
+        hint="Pode ser a gerada aqui ou outra sua, com pelo menos 16 caracteres. Sem ela, ninguém abre o arquivo, nem o app. Se a tela recarregar, é só colar de novo."
+      >
+        <SecretInput
+          id="key-pass"
+          what="a senha do arquivo"
+          startVisible
+          maxLength={200}
+          value={value}
+          onChange={(e) => {
+            setCopied(null);
+            onChange(e.target.value);
+          }}
+        />
+      </Field>
+      <Button variant="secondary" size="sm" onClick={generate}>
+        {value ? "Gerar outra e copiar" : "Gerar e copiar a senha"}
+      </Button>
+      {copied !== null && (
+        <p className="text-[13px] leading-relaxed text-muted" role="status">
+          {copied ? "Senha copiada. Abra o seu app de senhas, crie um item novo, cole e volte para cá." : "O aparelho não deixou copiar: toque na senha acima, segure e copie. Depois guarde no seu app de senhas."}
+        </p>
       )}
-      {error && (
-        <Result ok={false} title="A cópia não foi criada">
-          {error}
-        </Result>
-      )}
-      {progress ? (
-        <Busy>{progress}</Busy>
-      ) : (
-        <Button className="block" variant={file ? "ghost" : "primary"} onClick={() => void create()}>
-          {file ? "Criar outra cópia" : "Criar cópia do banco"}
-        </Button>
-      )}
+      <label className="flex items-start gap-3 text-sm leading-relaxed text-fg">
+        <input type="checkbox" className="tick mt-0.5" checked={kept} onChange={(e) => onKept(e.target.checked)} />
+        Já guardei esta senha no meu app de senhas, longe dos arquivos.
+      </label>
     </div>
   );
 }
 
-/** O resumo do arquivo é calculado no próprio aparelho (nada é enviado); o servidor diz se ele é íntegro. */
-function CheckDatabase({ guarded, allDone }: StepProps & { allDone: boolean }) {
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ n: number; ok: boolean; text: string } | null>(null);
+function CreateCopies({ guarded, lines, can, onDone }: { guarded: Guarded; lines: Lines; can: Record<CopyFileId, boolean>; onDone: () => void }) {
+  // O que falta já vem marcado. Com tudo pronto, o mais comum é a cópia semanal do banco.
+  const [want, setWant] = useState<Record<CopyFileId, boolean>>(() => ({ chaves: can.chaves && !lines[0].done, banco: can.banco && (!lines[1].done || lines[0].done) }));
+  const [passphrase, setPassphrase] = useState("");
+  const [kept, setKept] = useState(false);
+  const [token, setToken] = useState("");
+  const [progress, setProgress] = useState<string | null>(null);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const [ready, setReady] = useState<Partial<Record<CopyFileId, File>>>({});
+  const [saved, setSaved] = useState<Partial<Record<CopyFileId, boolean>>>({});
+  const keep = (file: CopyFileId, made: File) => {
+    setReady((r) => ({ ...r, [file]: made }));
+    setSaved((s) => ({ ...s, [file]: false }));
+  };
 
-  async function check(file: File | null) {
-    if (!file) return setResult(null);
-    setBusy(true);
-    const answer = await sha256(file)
-      .then((digest) => guarded(() => checkDatabaseCopyAction(digest)))
-      .catch((): CopyResult<never> => ({ ok: false, error: UNREADABLE }));
-    setResult((r) => ({ n: (r?.n ?? 0) + 1, ok: answer.ok, text: answer.ok ? `É a cópia de ${when(answer.data.createdAt)}, com ${answer.data.rows.toLocaleString("pt-BR")} registros.` : answer.error }));
-    setBusy(false);
+  function missing(): string | null {
+    if (!want.chaves && !want.banco) return "Marque o que você quer criar.";
+    if (!want.chaves) return null;
+    if (!passphrase.trim()) return "Gere a senha do arquivo ou cole a que você guardou.";
+    if (passphrase.trim().length < 16) return "A senha precisa ter pelo menos 16 caracteres.";
+    if (!token.trim()) return "Cole o token do servidor.";
+    if (passphrase.trim() === token.trim()) return "A senha e o token estão iguais: um deles foi colado no campo errado.";
+    return kept ? null : "Guarde a senha no seu app de senhas e marque a confirmação: sem ela, o arquivo não abre.";
   }
 
+  async function createDatabase() {
+    setProblem(null);
+    setProgress("Reunindo os registros do banco…");
+    const copy = await guarded(() => requestDatabaseCopy((bytes) => setProgress(`Recebendo a cópia do banco… ${size(bytes)}`)));
+    if (!copy.ok) setProblem(nextProblem("A cópia do banco não foi criada", copy.error));
+    else {
+      setProgress("Conferindo se a cópia chegou inteira…");
+      const digest = await sha256(copy.data);
+      const arrived = await guarded(() => databaseCopyArrivedAction(digest));
+      if (arrived.ok) keep("banco", copy.data);
+      else setProblem(nextProblem("A cópia do banco não foi criada", arrived.error));
+    }
+    setProgress(null);
+  }
+
+  async function create() {
+    const gap = missing();
+    if (gap) return setProblem(nextProblem("Nada foi criado ainda", gap));
+    setProblem(null);
+    if (want.chaves) {
+      setProgress("Criando o arquivo das chaves e testando se ele abre…");
+      const data = new FormData();
+      data.set("passphrase", passphrase);
+      data.set("token", token);
+      const made = await guarded(() => createKeyCopyAction(data));
+      if (!made.ok) {
+        setProgress(null);
+        return setProblem(nextProblem("Nada foi criado ainda", made.error));
+      }
+      keep("chaves", new File([made.data.html], made.data.fileName, { type: "text/html" }));
+      setToken("");
+    }
+    if (want.banco) await createDatabase();
+    else setProgress(null);
+  }
+
+  const problemBox = problem && !progress && (
+    <Result key={problem.n} ok={false} title={problem.title}>
+      {problem.text}
+    </Result>
+  );
+
+  if (ready.chaves || ready.banco) {
+    const files = [ready.chaves && "chaves", ready.banco && "banco"].filter(Boolean) as CopyFileId[];
+    const allSaved = files.every((f) => saved[f]);
+    return (
+      <div className="max-w-md space-y-4">
+        <div>
+          <p className="text-[15px] font-semibold text-fg" role="status">
+            {files.length === 2 ? "Os dois arquivos estão prontos. Agora guarde cada um." : "O arquivo está pronto. Agora guarde-o."}
+          </p>
+          <p className="mt-1 text-sm leading-relaxed text-muted">
+            {files.length === 2
+              ? "Eles ficam só nesta tela até você guardar. Prefira lugares diferentes, como o iCloud Drive para as chaves e o computador para o banco."
+              : ready.banco
+                ? "Ele fica só nesta tela até você guardar. Prefira um lugar diferente do arquivo das chaves."
+                : "Ele fica só nesta tela até você guardar. Escolha um lugar fora do app, longe da senha."}{" "}
+            {ready.banco && "A cópia do banco tem dados pessoais de todo mundo: não envie a ninguém."}
+          </p>
+        </div>
+        <ul className="space-y-3" aria-label="Arquivos prontos">
+          {ready.chaves && (
+            <ReadyFile key={ready.chaves.name} file={ready.chaves} title="Arquivo das chaves" what="as chaves" saved={Boolean(saved.chaves)} onSaved={() => setSaved((s) => ({ ...s, chaves: true }))}>
+              O servidor já abriu este arquivo com a sua senha.
+            </ReadyFile>
+          )}
+          {ready.banco && (
+            <ReadyFile key={ready.banco.name} file={ready.banco} title="Cópia do banco" what="o banco" saved={Boolean(saved.banco)} onSaved={() => setSaved((s) => ({ ...s, banco: true }))}>
+              Chegou inteira, com {size(ready.banco.size)}.
+            </ReadyFile>
+          )}
+        </ul>
+        {progress && <Busy>{progress}</Busy>}
+        {problemBox}
+        {!progress && want.banco && !ready.banco && <Button onClick={() => void createDatabase()}>Tentar de novo a cópia do banco</Button>}
+        {ready.chaves && <CopyPassphrase value={passphrase.trim()} label="Senha do arquivo das chaves (fica aqui só até você sair desta tela)" />}
+        {!progress && (
+          <div className="flex flex-wrap gap-2">
+            <Button variant={allSaved ? "primary" : "secondary"} onClick={onDone}>
+              Já guardei: conferir agora
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setReady({});
+                setProblem(null);
+              }}
+            >
+              Criar de novo
+            </Button>
+          </div>
+        )}
+      </div>
+    );
+  }
   return (
-    <div className="max-w-md space-y-4">
-      <PickFile id="db-file" label="Arquivo do banco que você guardou" hint="Termina em .p27. Ele não sai do aparelho: só o resumo dele é comparado." wanted="banco" disabled={busy} onPick={(file) => void check(file)} />
-      {busy && <Busy>Conferindo o arquivo…</Busy>}
-      {result && !busy && (
-        <Result key={result.n} ok={result.ok} title={result.ok ? "O arquivo guardado está inteiro" : "Ainda não está conferido"}>
-          <p>{result.text}</p>
-          {result.ok && allDone && <p className="mt-1 font-semibold text-fg">Acabou: as quatro etapas estão concluídas.</p>}
+    <form
+      noValidate
+      className="max-w-md space-y-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!progress) void create();
+      }}
+    >
+      <WhatToCreate lines={lines} want={want} can={can} onChange={(file, on) => setWant((w) => ({ ...w, [file]: on }))} />
+      {want.chaves && (
+        <>
+          <FilePassphrase
+            value={passphrase}
+            kept={kept}
+            onKept={setKept}
+            onChange={(value) => {
+              setPassphrase(value);
+              setKept(false);
+            }}
+          />
+          <Field label="Token do servidor" htmlFor="key-token" hint="O ADMIN_SETUP_TOKEN que você guardou. Todos os administradores recebem um aviso por e-mail.">
+            <SecretInput id="key-token" what="o token" maxLength={300} value={token} onChange={(e) => setToken(e.target.value)} />
+          </Field>
+        </>
+      )}
+      {problemBox}
+      {progress ? <Busy>{progress}</Busy> : <Button type="submit">{want.chaves && want.banco ? "Criar os dois arquivos" : want.chaves ? "Criar o arquivo das chaves" : "Criar a cópia do banco"}</Button>}
+    </form>
+  );
+}
+
+/* ----------------------- Etapa 2: conferir os dois juntos ----------------------- */
+
+const CHECK_LABEL: Record<string, string> = {
+  igual: "igual à do servidor",
+  diferente: "diferente da do servidor",
+  falta_na_copia: "falta nesta cópia",
+  so_na_copia: "não está mais no servidor",
+};
+
+type Picked = { file: File; createdAt: string };
+type Outcome = { ok: boolean; title: string; text: string; keys?: Array<{ name: string; state: string }> };
+
+/** Um campo só para os dois arquivos: o app reconhece qual é qual, juntos ou um de cada vez. */
+function CheckCopies({ guarded, lines, goBack }: { guarded: Guarded; lines: Lines; goBack: () => void }) {
+  const [picked, setPicked] = useState<Partial<Record<CopyFileId, Picked>>>({});
+  const [passphrase, setPassphrase] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const [outcome, setOutcome] = useState<Partial<Record<CopyFileId, Outcome>>>({});
+  const settled = (file: CopyFileId, result: Outcome) => setOutcome((o) => ({ ...o, [file]: result }));
+  const allDone = lines.every((l) => l.done);
+
+  async function pick(list: File[]) {
+    setProblem(null);
+    const found: typeof picked = {};
+    const strange: string[] = [];
+    for (const file of list) {
+      try {
+        const kind = await copyFileKind(file);
+        if (kind.kind === "outro") strange.push(`“${file.name}” não é uma cópia do ${APP_NAME}.`);
+        else found[kind.kind] = { file, createdAt: kind.createdAt };
+      } catch {
+        strange.push(UNREADABLE);
+      }
+    }
+    setPicked((p) => ({ ...p, ...found }));
+    setOutcome((o) => ({ ...(found.chaves ? {} : { chaves: o.chaves }), ...(found.banco ? {} : { banco: o.banco }) }));
+    if (strange.length > 0) setProblem(nextProblem("Arquivo não reconhecido", `${[...new Set(strange)].join(" ")} Os nomes começam com ${FILE_PREFIX}-chaves e ${FILE_PREFIX}-banco (ou ${FORMER_FILE_PREFIX}, nas cópias antigas).`));
+  }
+
+  async function check() {
+    setProblem(null);
+    if (!picked.chaves && !picked.banco) return setProblem(nextProblem("Nada foi conferido ainda", "Escolha os arquivos que você guardou."));
+    if (picked.chaves && !passphrase.trim()) return setProblem(nextProblem("Nada foi conferido ainda", "Cole a senha que você guardou para o arquivo das chaves."));
+    setOutcome({});
+    if (picked.chaves) {
+      setBusy("Abrindo o arquivo das chaves e comparando com o servidor…");
+      const data = new FormData();
+      data.set("file", picked.chaves.file);
+      data.set("passphrase", passphrase);
+      const result = await guarded(() => checkKeyCopyAction(data));
+      if (!result.ok) settled("chaves", { ok: false, title: "Arquivo das chaves: ainda não está conferido", text: result.error });
+      else {
+        const { complete, madeHere, createdAt, items } = result.data;
+        settled("chaves", {
+          ok: complete,
+          title: complete ? "Arquivo das chaves: completo e atual" : "Arquivo das chaves: não tem todas as chaves em uso",
+          text: complete
+            ? `Criado em ${when(createdAt)}, abre com a sua senha e tem todas as chaves em uso.`
+            : madeHere
+              ? "As chaves do servidor mudaram depois dele. Crie outro na etapa 1."
+              : "Ele não foi criado neste painel: pode ser um arquivo da prévia. Escolha o que você criou aqui ou crie outro na etapa 1.",
+          keys: items,
+        });
+        if (complete) setPassphrase("");
+      }
+    }
+    if (picked.banco) {
+      setBusy("Conferindo a cópia do banco…");
+      // O resumo é calculado no próprio aparelho (o arquivo não é enviado); o servidor diz se ele é íntegro.
+      const result = await sha256(picked.banco.file)
+        .then((digest) => guarded(() => checkDatabaseCopyAction(digest)))
+        .catch((): CopyResult<never> => ({ ok: false, error: UNREADABLE }));
+      if (result.ok) settled("banco", { ok: true, title: "Cópia do banco: inteira", text: `É a cópia de ${when(result.data.createdAt)}, com ${result.data.rows.toLocaleString("pt-BR")} registros.` });
+      else settled("banco", { ok: false, title: "Cópia do banco: ainda não está conferida", text: result.error });
+    }
+    setBusy(null);
+  }
+
+  const shown = (["chaves", "banco"] as const).flatMap((file) => (outcome[file] ? [{ file, ...outcome[file] }] : []));
+  const left = lines.filter((l) => !l.done && !picked[l.file]);
+  const failed = shown.some((o) => !o.ok);
+  return (
+    <form
+      noValidate
+      className="max-w-md space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!busy) void check();
+      }}
+    >
+      <p className="text-sm leading-relaxed text-muted">Escolha os arquivos no lugar em que você guardou, os dois juntos ou um de cada vez. O app reconhece qual é qual.</p>
+      <div>
+        <input
+          id="copy-files"
+          type="file"
+          multiple
+          accept=".html,text/html,.p27,application/octet-stream"
+          disabled={Boolean(busy)}
+          className="peer sr-only"
+          onChange={(e) => {
+            const list = [...(e.target.files ?? [])];
+            // Escolher o mesmo arquivo de novo também conta como escolha.
+            e.target.value = "";
+            if (list.length > 0) void pick(list);
+          }}
+        />
+        <label htmlFor="copy-files" className={cn(buttonClasses("secondary"), "cursor-pointer peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent", busy && "pointer-events-none opacity-60")}>
+          {picked.chaves || picked.banco ? "Trocar ou completar os arquivos" : "Escolher os arquivos"}
+        </label>
+        <ul className="mt-3 space-y-1.5 text-[13px] leading-relaxed" aria-label="Arquivos escolhidos">
+          {lines.map(({ file, label, done }) => {
+            const chosen = picked[file];
+            return (
+              <li key={file} className="flex items-start gap-2 text-muted">
+                {chosen ? <CircleCheck className="mt-0.5 size-4 shrink-0 text-ok" aria-hidden /> : <Circle className="mt-0.5 size-4 shrink-0 text-dim" aria-hidden />}
+                <span>
+                  <span className="font-semibold text-fg">{label}</span>: {chosen ? `escolhido, de ${when(chosen.createdAt)}.` : done ? "já está conferido." : "falta escolher."}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      {(picked.chaves || !lines[0].done) && (
+        <Field label="Senha do arquivo das chaves" htmlFor="key-check-pass" hint="Traga do seu app de senhas: é a prova de que ela foi guardada.">
+          <SecretInput id="key-check-pass" what="a senha do arquivo" maxLength={200} value={passphrase} onChange={(e) => setPassphrase(e.target.value)} />
+        </Field>
+      )}
+      {problem && !busy && (
+        <Result key={problem.n} ok={false} title={problem.title}>
+          {problem.text}
         </Result>
       )}
-    </div>
+      {busy ? (
+        <Busy>{busy}</Busy>
+      ) : (
+        <Button type="submit" variant={shown.length > 0 && !failed ? "secondary" : "primary"}>
+          Conferir
+        </Button>
+      )}
+      {!busy &&
+        shown.map((o) => (
+          <Result key={o.file} ok={o.ok} title={o.title}>
+            <p>{o.text}</p>
+            {o.keys && (
+              <ul className="mt-2 space-y-1 text-[13px]" aria-label="Resultado da conferência">
+                {o.keys.map((k) => (
+                  <li key={k.name}>
+                    <span className="break-all font-mono text-xs text-fg">{k.name}</span>: {CHECK_LABEL[k.state]}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Result>
+        ))}
+      {!busy && shown.length > 0 && allDone && <p className="text-sm font-semibold text-fg">Acabou: as duas cópias estão guardadas e conferidas.</p>}
+      {!busy && shown.length > 0 && !failed && left.length > 0 && <p className="text-sm font-semibold text-fg">Falta escolher e conferir: {left.map((l) => l.label.toLowerCase()).join(" e ")}.</p>}
+      {!busy && failed && (
+        <Button variant="secondary" onClick={goBack}>
+          Voltar à etapa 1 para criar outro
+        </Button>
+      )}
+    </form>
   );
 }
 
@@ -506,6 +610,20 @@ function useStillConfirmed(until: number | null): boolean {
   return until !== null && expired !== until;
 }
 
+/** A situação de cada arquivo, sempre à vista, mesmo com a etapa fechada. */
+function StepLine({ line }: { line: CopyLine }) {
+  const Icon = line.done ? CircleCheck : Circle;
+  return (
+    <span className="mt-1 flex items-start gap-2 text-[13px] leading-relaxed text-muted" data-file={line.file} data-done={line.done ? "sim" : "nao"}>
+      <Icon className={cn("mt-0.5 size-4 shrink-0", line.done ? "text-ok" : "text-dim")} aria-hidden />
+      <span className="min-w-0">
+        <span className="font-semibold text-fg">{line.label}</span>: {line.detail}
+        {line.problem && <span className="mt-0.5 block font-medium text-danger">{line.problem}</span>}
+      </span>
+    </span>
+  );
+}
+
 const isRedirect = (error: unknown) => typeof error === "object" && error !== null && "digest" in error;
 
 export function CopiesFlow({
@@ -516,7 +634,7 @@ export function CopiesFlow({
   canCreateKeys,
   canCreateDatabase,
 }: {
-  steps: CopyStep[];
+  steps: [save: CopyStep, check: CopyStep];
   headline: string;
   /** Data em que a cópia do banco pede uma nova (com tudo em dia). */
   nextDatabaseCopy: string | null;
@@ -552,11 +670,10 @@ export function CopiesFlow({
     requestAnimationFrame(() => document.getElementById(step)?.scrollIntoView({ block: "start", behavior: "smooth" }));
   }, []);
 
+  const [save, check] = steps;
   const content: Record<CopyStepId, ReactNode> = {
-    "criar-chaves": canCreateKeys ? <CreateKeys guarded={guarded} goTo={goTo} /> : <p className="text-sm text-muted">Para criar o arquivo, cadastre o ADMIN_SETUP_TOKEN na Vercel e publique de novo.</p>,
-    "conferir-chaves": <CheckKeys guarded={guarded} goTo={goTo} databaseDone={steps.some((s) => s.id === "criar-banco" && s.done)} allDone={finished === steps.length} />,
-    "criar-banco": canCreateDatabase ? <CreateDatabase guarded={guarded} goTo={goTo} /> : <p className="text-sm text-muted">Para criar a cópia do banco, cadastre a DATA_ENCRYPTION_KEY na Vercel e publique de novo.</p>,
-    "conferir-banco": <CheckDatabase guarded={guarded} goTo={goTo} allDone={finished === steps.length} />,
+    guardar: <CreateCopies guarded={guarded} lines={save.lines} can={{ chaves: canCreateKeys, banco: canCreateDatabase }} onDone={() => goTo("conferir")} />,
+    conferir: <CheckCopies guarded={guarded} lines={check.lines} goBack={() => goTo("guardar")} />,
   };
 
   return (
@@ -576,7 +693,7 @@ export function CopiesFlow({
           <p className="text-lg font-semibold tracking-tight text-fg" role="status">
             {headline}
           </p>
-          <div className="mt-2.5 grid grid-cols-4 gap-1.5" role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={finished} aria-label="Etapas concluídas">
+          <div className="mt-2.5 grid grid-cols-2 gap-1.5" role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={finished} aria-label="Etapas concluídas">
             {steps.map((s) => (
               <span key={s.id} className={cn("h-1.5 rounded-full", s.done ? "bg-ok" : "bg-surface-4")} />
             ))}
@@ -608,8 +725,9 @@ export function CopiesFlow({
                       {s.title}
                       <span className="sr-only">{s.done ? " (concluída)" : " (falta fazer)"}</span>
                     </span>
-                    <span className="mt-0.5 block text-[13px] leading-relaxed text-muted">{s.detail}</span>
-                    {s.problem && <span className="mt-1 block text-[13px] font-medium leading-relaxed text-danger">{s.problem}</span>}
+                    {s.lines.map((l) => (
+                      <StepLine key={l.file} line={l} />
+                    ))}
                   </span>
                   <ChevronDown className={cn("mt-1.5 size-4 shrink-0 text-dim transition-transform", expanded && "rotate-180")} aria-hidden />
                 </button>

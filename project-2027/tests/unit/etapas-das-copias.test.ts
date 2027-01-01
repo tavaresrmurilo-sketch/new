@@ -21,32 +21,43 @@ const nothing: CopiesStatus = {
   databaseCheckedCopyAt: null,
   databaseCheckRefused: null,
 };
-const done = (s: Partial<CopiesStatus>) => copySteps({ ...nothing, ...s }, when).map((x) => x.done);
 const view = (s: Partial<CopiesStatus>) => copySteps({ ...nothing, ...s }, when);
+/** [chaves criadas, banco criado, chaves conferidas, banco conferido] */
+const done = (s: Partial<CopiesStatus>) => view(s).flatMap((step) => step.lines.map((l) => l.done));
+const problems = (s: Partial<CopiesStatus>) => view(s).flatMap((step) => step.lines.map((l) => l.problem));
 
 describe("etapas das cópias de segurança", () => {
-  it("nada feito: faltam as quatro, sem erro inventado", () => {
+  it("nada feito: faltam as duas etapas, sem erro inventado", () => {
     expect(done({})).toEqual([false, false, false, false]);
-    expect(view({}).map((s) => s.problem)).toEqual([null, null, null, null]);
-    expect(copyHeadline(view({}))).toBe("Faltam 4 de 4 etapas");
+    expect(problems({})).toEqual([null, null, null, null]);
+    expect(copyHeadline(view({}))).toBe("Faltam 2 de 2 etapas");
   });
 
   it("arquivo das chaves criado, conferência recusada e banco esquecido: diz exatamente o que falta", () => {
     // A situação real que motivou esta tela: a pessoa achava que tinha terminado.
-    const steps = view({ keys: "nao_conferida", keysCreatedAt: at("16:21"), keysCreatedCurrent: true, keysCheckRefused: { at: at("19:44"), reason: "senha" } });
-    expect(steps.map((s) => s.done)).toEqual([true, false, false, false]);
-    expect(copyHeadline(steps)).toBe("Faltam 3 de 4 etapas");
-    expect(steps[0]!.detail).toBe("Criado em 2026-12-23 16:21.");
-    expect(steps[1]!.problem).toBe("Última tentativa em 2026-12-23 19:44: a senha não abriu o arquivo.");
-    expect(steps[2]!.detail).toBe("Ainda não foi criada.");
+    const status: Partial<CopiesStatus> = { keys: "nao_conferida", keysCreatedAt: at("16:21"), keysCreatedCurrent: true, keysCheckRefused: { at: at("19:44"), reason: "senha" } };
+    const [save, check] = view(status);
+    expect(done(status)).toEqual([true, false, false, false]);
+    expect([save.done, check.done]).toEqual([false, false]);
+    expect(save.lines[0]).toMatchObject({ label: "Arquivo das chaves", detail: "criado em 2026-12-23 16:21.", problem: null });
+    expect(save.lines[1]).toMatchObject({ label: "Cópia do banco", detail: "ainda não foi criada." });
+    expect(check.lines[0].problem).toBe("Última tentativa em 2026-12-23 19:44: a senha não abriu o arquivo.");
   });
 
   it("criar com o token errado aparece na própria etapa", () => {
-    expect(view({ keysCreateRefused: { at: at("16:21"), reason: "token" } })[0]!.problem).toMatch(/o token do servidor estava incorreto/);
+    expect(view({ keysCreateRefused: { at: at("16:21"), reason: "token" } })[0].lines[0].problem).toMatch(/o token do servidor estava incorreto/);
+  });
+
+  it("uma etapa só termina com os dois arquivos", () => {
+    const both: Partial<CopiesStatus> = { keys: "nao_conferida", keysCreatedAt: at("16:21"), keysCreatedCurrent: true, database: "nao_conferida", databaseCreatedAt: at("16:22"), databaseRows: 1234 };
+    expect(view(both).map((s) => s.done)).toEqual([true, false]);
+    expect(copyHeadline(view(both))).toBe("Falta 1 de 2 etapas");
+    expect(view(both)[0].lines[1].detail).toBe("criada em 2026-12-23 16:22, com 1.234 registros.");
+    expect(view({ ...both, keys: "conferida", keysCheckedAt: at("16:30") }).map((s) => s.done)).toEqual([true, false]);
   });
 
   it("tudo conferido: acabou, e recusas antigas não voltam a aparecer", () => {
-    const steps = view({
+    const status: Partial<CopiesStatus> = {
       keys: "conferida",
       keysCreatedAt: at("10:00"),
       keysCreatedCurrent: true,
@@ -57,9 +68,10 @@ describe("etapas das cópias de segurança", () => {
       databaseCheckedCopyAt: at("10:10"),
       databaseAgeDays: 0,
       databaseCheckRefused: { at: at("10:11"), reason: "arquivo" },
-    });
-    expect(steps.every((s) => s.done && s.problem === null)).toBe(true);
-    expect(copyHeadline(steps)).toBe("As duas cópias estão guardadas e conferidas");
+    };
+    expect(done(status)).toEqual([true, true, true, true]);
+    expect(problems(status)).toEqual([null, null, null, null]);
+    expect(copyHeadline(view(status))).toBe("As duas cópias estão guardadas e conferidas");
   });
 
   it("criar outro arquivo depois de tudo conferido não desfaz o que já estava pronto", () => {
@@ -67,14 +79,12 @@ describe("etapas das cópias de segurança", () => {
   });
 
   it("chaves trocadas e banco com mais de uma semana pedem de novo só o necessário", () => {
-    const changed = view({ keys: "desatualizada", keysCreatedAt: at("10:00"), keysCheckedAt: at("10:05"), database: "atrasada", databaseCreatedAt: at("09:00"), databaseAgeDays: 9 });
-    expect(changed.map((s) => s.done)).toEqual([false, false, false, false]);
-    expect(changed[0]!.detail).toMatch(/As chaves do servidor mudaram/);
-    expect(changed[2]!.detail).toMatch(/já passou de uma semana/);
+    const changed: Partial<CopiesStatus> = { keys: "desatualizada", keysCreatedAt: at("10:00"), keysCheckedAt: at("10:05"), database: "atrasada", databaseCreatedAt: at("09:00"), databaseAgeDays: 9 };
+    expect(done(changed)).toEqual([false, false, false, false]);
+    expect(view(changed)[0].lines[0].detail).toMatch(/as chaves do servidor mudaram/);
+    expect(view(changed)[0].lines[1].detail).toMatch(/Já passou de uma semana/);
     // Arquivo novo criado, falta conferir.
-    expect(done({ keys: "desatualizada", keysCreatedAt: at("11:00"), keysCreatedCurrent: true, keysCheckedAt: at("10:05") }).slice(0, 2)).toEqual([true, false]);
-    expect(copyHeadline(view({ keys: "conferida", keysCheckedAt: at("10:00"), database: "nao_conferida", databaseCreatedAt: at("10:00"), databaseRows: 1234 }))).toBe("Falta 1 de 4 etapas");
-    expect(view({ database: "nao_conferida", databaseCreatedAt: at("10:00"), databaseRows: 1234 })[2]!.detail).toBe("Criada em 2026-12-23 10:00, com 1.234 registros.");
+    expect(done({ keys: "desatualizada", keysCreatedAt: at("11:00"), keysCreatedCurrent: true, keysCheckedAt: at("10:05") })).toEqual([true, false, false, false]);
   });
 
   it("só motivos conhecidos são lidos da auditoria", () => {
