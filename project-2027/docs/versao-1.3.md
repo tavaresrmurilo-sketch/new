@@ -41,4 +41,4 @@ Uma migração, que só acrescenta colunas (`drizzle/0031_google_na_ia.sql`): a 
 
 ## Voltar à 1.2.1
 
-Promova a publicação anterior na Vercel ([`reversao.md`](reversao.md), item 2). O nome volta a ser o anterior, e os dados ficam como estão. Um cuidado: compromissos salvos com "Sem lembrete" na 1.3 avisam um minuto depois do início na 1.2.1, e a sincronização deles com o Google pode ser recusada até que o lembrete seja escolhido de novo.
+Promova a publicação anterior na Vercel ([`reversao.md`](reversao.md), item 2). O nome volta a ser o anterior, e os dados ficam como estão. Quem estiver com o app aberto continua salvando, na ida e na volta: a tela se recarrega sozinha na versão que está no ar. Um cuidado: compromissos salvos com "Sem lembrete" na 1.3 avisam um minuto depois do início na 1.2.1, e a sincronização deles com o Google pode ser recusada até que o lembrete seja escolhido de novo.
