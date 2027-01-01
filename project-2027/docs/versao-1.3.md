@@ -26,6 +26,8 @@ O PROJECT 2027 passa a se chamar NEXVITA. Parte da 1.2.1, sem reconstruir o app:
 
 Na hospedagem, as telas e as rotas internas rodam em servidores separados, e cada um dorme alguns minutos depois do último uso. A visita dos lembretes, a cada 15 minutos, só acordava o das rotas. Agora ela também abre a tela Hoje por dentro, sem entrar em conta nenhuma (`src/lib/warm-up.ts`).
 
+Uma visita leve a cada 5 minutos, opcional e desligada, cobriria o intervalo que sobra. O consumo estimado e o teste de 3 dias recomendado estão no [README](../README.md) ("Servidor sempre acordado").
+
 Receitas e o painel Sistema tinham um limite de tempo próprio, e por isso rodavam em servidores só deles, que ligavam do zero. O limite próprio saiu de todas as telas e rotas; um teste impede que volte.
 
 O que continua igual: o banco gratuito dorme depois de 5 minutos sem uso e leva cerca de meio segundo para acordar. As consultas da tela Hoje não são a causa: somam 4 ms com o banco acordado e cerca de 0,1 s logo depois de ele acordar.

@@ -446,8 +446,8 @@ export default function PrivacyPage() {
         <ul>
           <li>O {FORMER_NAME} passou a se chamar {APP_NAME}. O responsável, os seus dados e as suas escolhas não mudaram.</li>
           <li>
-            A seção 6 é nova: reúne o que fazemos com os dados da sua conta Google. Os eventos do Google Agenda deixaram de acompanhar as perguntas feitas à IA externa e
-            passaram a depender de uma autorização à parte, que começa desligada.
+            A seção 6 é nova: reúne o que fazemos com os dados da sua conta Google. O app passou a pedir acesso só aos eventos das suas próprias agendas. E os eventos do
+            Google Agenda deixaram de acompanhar as perguntas feitas à IA externa: dependem de uma autorização à parte, que começa desligada.
           </li>
           <li>As seções 7 e 11 ficaram mais completas: hospedagem, agendador, cookies temporários e o que fica guardado no seu aparelho.</li>
         </ul>
