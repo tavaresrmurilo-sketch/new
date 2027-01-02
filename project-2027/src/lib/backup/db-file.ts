@@ -20,6 +20,8 @@ import { DATABASE_COPY_MAGIC } from "./file-kind";
 const MAGIC = Buffer.from(DATABASE_COPY_MAGIC, "utf8");
 const TAG = 16;
 const BATCH = 500;
+/** As linhas vão para o compressor em blocos: uma a uma, um banco grande não caberia no tempo máximo da hospedagem. */
+const BLOCK_CHARS = 64 * 1024;
 
 /**
  * Tabelas que não vão para a cópia. Todas as outras vão, inclusive as que vierem a existir
@@ -143,16 +145,20 @@ export async function databaseCopyStream(client: PoolClient, options: { app: str
     const summary: CopySummary = { tabelas: {}, linhas: 0 };
 
     const lines = async function* () {
+      let block = "";
       for (const [table, columns] of Object.entries(colunas)) {
         const digest = new RowDigest();
         for await (const row of rowsOf(client, table, columns)) {
           digest.add(row);
-          yield `${table}\t${row}\n`;
+          block += `${table}\t${row}\n`;
+          if (block.length < BLOCK_CHARS) continue;
+          yield block;
+          block = "";
         }
         summary.tabelas[table] = digest.value();
         summary.linhas += digest.rows;
       }
-      yield `#fim\t${JSON.stringify(summary)}\n`;
+      yield `${block}#fim\t${JSON.stringify(summary)}\n`;
     };
     let started = false;
     const sealed = new Transform({
