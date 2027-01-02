@@ -101,7 +101,12 @@ export const config = {
         // Arquivos públicos ficam fora do middleware, inclusive os de verificação de propriedade do
         // Google Search Console (google + código + .html, em public/), que não podem redirecionar.
         "/((?!api|_next/static|_next/image|favicon.ico|sw.js|offline.html|icons/|landing/|fonts/|ocr/|manifest.webmanifest|robots.txt|sitemap.xml|abertura|google[0-9a-f]+\\.html|apple-touch-icon|apple-icon|icon).*)",
+      // Só quem recebe um documento precisa dos cabeçalhos montados aqui. Trocar de tela e salvar um registro com o app já
+      // aberto devolvem dados, não uma página: a própria tela confere a sessão, e cada passagem por aqui contaria como
+      // mais uma chamada na hospedagem. O navegador não deixa um link ou formulário de fora mandar estes cabeçalhos.
       missing: [
+        { type: "header", key: "rsc" },
+        { type: "header", key: "next-action" },
         { type: "header", key: "next-router-prefetch" },
         { type: "header", key: "purpose", value: "prefetch" },
       ],

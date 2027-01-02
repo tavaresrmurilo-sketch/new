@@ -54,6 +54,11 @@ describe("porta de entrada (src/middleware.ts)", () => {
     expect(response.headers.get("x-middleware-request-x-nonce")).toBe(nonce(response.headers.get("content-security-policy")!));
   });
 
+  // Nesses pedidos, quem confere a sessão é cada tela e cada ação (seguranca.test.ts).
+  it("fica de fora quando o app, já aberto, pede só dados: trocar de tela e salvar um registro", () => {
+    expect(config.matcher[0]!.missing.map((m) => m.key)).toEqual(["rsc", "next-action", "next-router-prefetch", "purpose"]);
+  });
+
   it("passa por todas as telas e deixa de fora só os arquivos públicos", () => {
     const rule = new RegExp(`^${config.matcher[0]!.source}$`);
     for (const path of ["/", "/hoje", "/treino/sessao/1", "/admin", "/admin/pessoas", "/ajustes", "/familia", "/entrar", "/instrutor/abc"]) expect(rule.test(path), path).toBe(true);

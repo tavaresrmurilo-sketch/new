@@ -2,12 +2,14 @@ import { ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 import { SectionTop } from "@/components/shell/section-top";
 import { Card, CardBody } from "@/components/ui/card";
+import { requireUser } from "@/lib/auth/session";
 import { isSupportArea, isSupportKind, SUPPORT_LIMITS } from "@/lib/support-options";
 import { TicketForm } from "../_components/forms";
 
 export const metadata: Metadata = { title: "Falar com a equipe" };
 
 export default async function ContactPage({ searchParams }: PageProps<"/ajuda/contato">) {
+  await requireUser();
   const sp = await searchParams;
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
   const kind = one(sp.tipo);

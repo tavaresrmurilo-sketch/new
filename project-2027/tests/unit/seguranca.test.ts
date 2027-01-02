@@ -105,12 +105,12 @@ describe("cada tela, rota e ação confere o acesso por conta própria", () => {
     }
   });
 
-  it("todas as telas do app exigem login; as exceções são conteúdo público", () => {
-    const PUBLIC = ["src/app/(app)/ajuda/contato/page.tsx", "src/app/(app)/recuperacao/mobilidade/[slug]/page.tsx"];
+  // A porta de entrada (middleware.ts) não vê os pedidos de dados feitos com o app aberto: a conferência é de cada tela.
+  it("todas as telas do app exigem login", () => {
     const pages = globSync(["src/app/(app)/**/page.tsx", "src/app/familia/**/page.tsx", "src/app/onboarding/**/page.tsx"]);
     expect(pages.length).toBeGreaterThan(35);
     const open = pages.filter((file) => !/await (?:requireUser|requireProfile|requireGuardian|getContext|getSession)\(/.test(read(file)));
-    expect(open.sort()).toEqual(PUBLIC);
+    expect(open).toEqual([]);
   });
 
   it("todas as ações do app exigem login ou uma prova própria (link do profissional, convite do responsável)", () => {
