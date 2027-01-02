@@ -1,3 +1,5 @@
+import { readdirSync } from "node:fs";
+import path from "node:path";
 import type { APIRequestContext, BrowserContext } from "@playwright/test";
 import { E2E, todayInTestZone } from "./env";
 import { expect, test } from "./fixtures";
@@ -13,14 +15,30 @@ const ADMIN_PAGES = ["/admin/usuarios?testes=1", "/admin/auditoria", "/admin/sup
 /** Aparelho novo, sem login: sem o storageState vazio, o contexto herdaria a sessão da conta de testes. */
 const LOGGED_OUT = { baseURL: E2E.baseURL, locale: "pt-BR", timezoneId: E2E.timezone, storageState: { cookies: [], origins: [] } };
 
-/** Pedido de navegação do roteador forjado: diz que o layout do painel "já está na tela". */
-async function forgedNavigation(request: APIRequestContext, path: string): Promise<{ status: number; body: string }> {
-  const tree = JSON.stringify(["", { children: ["admin", { children: ["(painel)", { children: ["__PAGE__", {}, null, null, 0] }, null, null, 4] }, null, null, 12] }, null, null, 24]);
-  const headers = { rsc: "1", "next-router-state-tree": encodeURIComponent(tree) };
+type Tree = [segment: string, children: Record<string, Tree>, null, null, number];
+
+/** Pedido de navegação do roteador forjado: diz que os layouts de fora (`shown`) "já estão na tela". */
+async function forgedNavigation(request: APIRequestContext, path: string, shown = ["admin", "(painel)"], cookie?: string): Promise<{ status: number; body: string }> {
+  const tree = ["", ...shown].reduceRight<Tree>((children, segment) => [segment, { children }, null, null, 4], ["__PAGE__", {}, null, null, 0]);
+  const headers = { rsc: "1", "next-router-state-tree": encodeURIComponent(JSON.stringify(tree)), ...(cookie ? { cookie } : {}) };
   let res = await request.get(path, { headers, maxRedirects: 0 });
   const location = res.headers()["location"];
   if (res.status() === 307 && location?.includes("_rsc")) res = await request.get(location, { headers, maxRedirects: 0 });
   return { status: res.status(), body: await res.text() };
+}
+
+/** Todas as telas que exigem login, lidas da pasta do app: uma tela nova entra no teste sozinha. */
+function privateScreens(): Array<{ url: string; shown: string[] }> {
+  const root = path.resolve("src/app");
+  const find = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? find(path.join(dir, e.name)) : e.name === "page.tsx" ? [path.relative(root, dir)] : []));
+  return find(root)
+    .map((dir) => dir.split(path.sep))
+    .filter(([first]) => ["(app)", "admin", "familia", "onboarding", "personalizar"].includes(first))
+    .map((parts) => ({
+      url: `/${parts.filter((p) => !p.startsWith("(")).map((p) => (p === "[slug]" ? "primeiros-passos" : p.startsWith("[") ? crypto.randomUUID() : p)).join("/")}`,
+      shown: parts[1] === "(painel)" ? parts.slice(0, 2) : parts.slice(0, 1),
+    }));
 }
 
 async function newAccount(context: BrowserContext, email: string) {
@@ -45,6 +63,52 @@ test.describe("Ataques simulados (ambiente de testes)", () => {
       // "/admin" com a mesma árvore não tem o que renderizar; as demais respondem "não encontrado".
       if (path !== "/admin") expect(body, path).toContain("NEXT_HTTP_ERROR_FALLBACK;404");
     }
+    await context.close();
+  });
+
+  test("sem entrar, nenhuma tela entrega dados pedidos direto, sem passar pela página", async ({ browser }) => {
+    const context = await browser.newContext(LOGGED_OUT);
+    const screens = privateScreens();
+    expect(screens.length).toBeGreaterThan(60);
+    await Promise.all(
+      [undefined, `p27_session=${"A".repeat(43)}`].map(async (cookie) => {
+        for (const { url, shown } of screens) {
+          const { body } = await forgedNavigation(context.request, url, shown, cookie);
+          // Manda entrar, responde "não encontrado" ou, se a árvore já era a da própria tela, não tem o que montar.
+          expect(body, url).toMatch(/NEXT_REDIRECT;\w+;\/entrar|NEXT_HTTP_ERROR_FALLBACK;404|^0:\{"q":"[^"]*","i":false,"S":false,"r":"\$undefined","b":"[^"]+"\}\s*$/);
+        }
+      }),
+    );
+    await context.close();
+  });
+
+  test("sessão encerrada com o app aberto: registro reenviado não grava e a próxima tela pede para entrar", async ({ browser }) => {
+    const context = await browser.newContext(LOGGED_OUT);
+    const page = await newAccount(context, `encerrada.${Date.now()}@example.com`);
+    const title = `Tarefa sem sessão ${Date.now()}`;
+    await page.goto("/agenda/tarefas");
+    await page.getByRole("button", { name: "Nova", exact: true }).click();
+    const sheet = page.getByRole("dialog");
+    await sheet.locator("#task-title").fill("Tarefa com sessão");
+    const captured = page.waitForRequest((r) => r.method() === "POST" && Boolean(r.headers()["next-action"]));
+    await sheet.getByRole("button", { name: "Adicionar tarefa" }).click();
+    const action = await captured;
+    await expect(page.getByRole("checkbox", { name: "Concluir: Tarefa com sessão" })).toBeVisible();
+
+    const session = (await context.cookies()).filter((c) => c.name === "p27_session");
+    await context.clearCookies({ name: "p27_session" });
+    const keep = ["next-action", "content-type", "accept", "next-router-state-tree", "origin"];
+    const headers = Object.fromEntries(Object.entries(action.headers()).filter(([k]) => keep.includes(k)));
+    const body = (action.postDataBuffer() ?? Buffer.from("")).toString("utf8").replace("Tarefa com sessão", title);
+    const replay = await page.request.post(action.url(), { headers: { ...headers, origin: E2E.baseURL }, data: Buffer.from(body, "utf8"), maxRedirects: 0 });
+    expect(`${replay.headers()["x-action-redirect"] ?? replay.headers()["location"]}`).toContain("/entrar");
+    await page.getByRole("link", { name: "Assistente" }).first().click();
+    await expect(page).toHaveURL(/\/entrar/);
+
+    await context.addCookies(session);
+    await page.goto("/agenda/tarefas");
+    await expect(page.getByRole("checkbox", { name: "Concluir: Tarefa com sessão" })).toBeVisible();
+    await expect(page.getByText(title)).toHaveCount(0);
     await context.close();
   });
 
