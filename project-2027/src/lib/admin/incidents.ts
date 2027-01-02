@@ -2,41 +2,78 @@ import "server-only";
 import { and, count, desc, eq, gte, isNotNull, isNull, sql } from "drizzle-orm";
 import { copiesStatus, type CopiesStatus } from "@/lib/admin/backups";
 import { REFUSED_ACCESS } from "@/lib/admin/audit";
-import { computeUsage, type ComputeUsage } from "@/lib/admin/compute";
+import { brakeFor, economyFor, quotas, type Quota, type QuotaKey } from "@/lib/admin/consumption";
 import { lastCronRun } from "@/lib/admin/system";
 import { currentKeyId } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
 import { adminAuditLog, apiUsage, emailLog, errorLog, incidents, users } from "@/lib/db/schema";
-import { cronSecret, databaseStorageBytes, emailConfig } from "@/lib/env";
-import { setStorageBrake, storageBrake } from "@/lib/flags";
+import { formatDayMonth } from "@/lib/dates";
+import type { EconomyLevel } from "@/lib/economy";
+import { cronSecret, emailConfig } from "@/lib/env";
+import { economyLevel, growthBrake, setEconomyLevel, setGrowthBrake } from "@/lib/flags";
 import { notify } from "@/lib/notifications";
 import { lastPass } from "@/lib/visits";
 
 /**
  * Monitoramento de incidentes: a cada execução dos agendadores, confere sinais simples de
- * problema (erros do servidor, agendador parado, falhas de notificação, banco perto dos limites do
- * plano, falhas de e-mail, cópias de segurança atrasadas e tentativas de entrar no painel). Cada tipo tem
- * no máximo um incidente aberto; ele fecha sozinho quando o sinal volta ao normal. Ao abrir, avisa os
- * administradores.
+ * problema (erros do servidor, agendador parado, falhas de notificação, cotas perto do fim, falhas de
+ * e-mail, cópias de segurança atrasadas e tentativas de entrar no painel). Cada tipo tem no máximo um
+ * incidente aberto; ele fecha sozinho quando o sinal volta ao normal. Ao abrir, e ao ficar grave, avisa
+ * os administradores. Aqui também mudam sozinhos o nível de economia e o freio (ver consumption.ts).
  */
 
-export type IncidentKind = "erros" | "agendador" | "push" | "armazenamento" | "processamento" | "email" | "copias" | "painel";
+export type IncidentKind = "erros" | "agendador" | "push" | "hospedagem" | "armazenamento" | "processamento" | "transferencia" | "emails_do_dia" | "ia_do_dia" | "email" | "copias" | "painel";
 export type Finding = { kind: IncidentKind; severity: "aviso" | "grave"; title: string; detail: string };
 
 export const INCIDENT_LABEL: Record<IncidentKind, string> = {
   erros: "Erros do servidor",
   agendador: "Agendador de lembretes",
   push: "Entrega de notificações",
+  hospedagem: "Consumo da hospedagem",
   armazenamento: "Armazenamento do banco",
   processamento: "Horas de uso do banco",
+  transferencia: "Dados enviados pelo banco",
+  emails_do_dia: "E-mails do dia",
+  ia_do_dia: "IA do dia",
   email: "Envio de e-mails",
   copias: "Cópias de segurança",
   painel: "Acesso ao painel",
 };
 
-/** Freio de espaço: liga com 90% do banco usado e só solta abaixo de 85%, para não ficar ligando e desligando. */
-export function brakeFor(usedShare: number, on: boolean): boolean {
-  return usedShare >= (on ? 0.85 : 0.9);
+const number = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: n < 10 ? 1 : 0 });
+const withUnit = (n: number, unit: string) => `${number(n)}${unit ? ` ${unit}` : ""}`;
+
+const HOSTING_END = "Se acabar, a Vercel tira o app do ar, e pode levar até 30 dias para voltar.";
+const DATABASE_END = "Se acabar, a Neon desliga o banco e o app para até o mês virar.";
+
+/** Cada cota: em que incidente ela entra, a partir de quanto avisa e o que acontece se acabar. */
+const QUOTA_ALERT: Record<QuotaKey, { kind: IncidentKind; title: string; from: number; grave: number; end: string }> = {
+  chamadas: { kind: "hospedagem", title: "Hospedagem perto do limite de chamadas", from: 0.8, grave: 0.95, end: HOSTING_END },
+  processador: { kind: "hospedagem", title: "Hospedagem perto do limite de processador", from: 0.8, grave: 0.95, end: HOSTING_END },
+  memoria: { kind: "hospedagem", title: "Hospedagem perto do limite de memória", from: 0.8, grave: 0.95, end: HOSTING_END },
+  banco_horas: { kind: "processamento", title: "Banco perto do limite de horas do mês", from: 0.8, grave: 0.95, end: DATABASE_END },
+  banco_transferencia: { kind: "transferencia", title: "Banco perto do limite de dados enviados", from: 0.8, grave: 0.95, end: DATABASE_END },
+  banco_espaco: { kind: "armazenamento", title: "Banco perto do limite de espaço", from: 0.8, grave: 0.95, end: "Cheio, o banco deixa de aceitar registros novos." },
+  emails: { kind: "emails_do_dia", title: "E-mails do dia perto do limite", from: 0.8, grave: 1, end: "Se acabar, ninguém recebe código de acesso até 21h (Brasília)." },
+  ia: { kind: "ia_do_dia", title: "A IA de hoje acabou", from: 1, grave: Infinity, end: "Até 21h (Brasília), o assistente responde no modo básico." },
+};
+const SOON_MS = 3 * 86_400_000;
+
+/** O aviso de uma cota, ou nada se ela está longe do fim. */
+function quotaFinding(q: Quota, s: { economy: EconomyLevel; brake: boolean }, now: Date): Finding | null {
+  const alert = QUOTA_ALERT[q.key];
+  if (q.share < alert.from && !(q.projected >= 1 && q.endsAt)) return null;
+  const period = { "30 dias": "nos últimos 30 dias", mês: "neste mês", dia: "hoje", total: "do plano" }[q.period];
+  const ends = q.endsAt && q.endsAt > now ? ` No ritmo atual, acaba por volta de ${formatDayMonth(q.endsAt.toISOString().slice(0, 10))}.` : "";
+  const eased = alert.kind === "hospedagem" || q.key === "banco_transferencia";
+  const economy = eased && s.economy !== "normal" ? " Para poupar, o app já deixa menos telas prontas antes do toque." : "";
+  const brake = s.brake && brakeFor([q], true) ? " Contas novas estão pausadas, e cada conta pode fazer menos alterações por dia." : "";
+  return {
+    kind: alert.kind,
+    severity: q.share >= alert.grave || (q.endsAt !== null && q.endsAt.getTime() - now.getTime() < SOON_MS && alert.grave < Infinity) ? "grave" : "aviso",
+    title: alert.title,
+    detail: `${withUnit(q.used, q.unit)} de ${withUnit(q.limit, q.unit)} ${period} (${Math.round(q.share * 100)}%).${ends} ${alert.end}${economy}${brake}`,
+  };
 }
 
 /** Regras de decisão (puras, para testar sem banco). */
@@ -48,9 +85,9 @@ export function evaluateSignals(s: {
   schedulerExpected: boolean;
   pushSent24h: number;
   pushFailed24h: number;
-  dbBytes: number;
-  storageBrake: boolean;
-  compute: ComputeUsage;
+  quotas: Quota[];
+  economy: EconomyLevel;
+  brake: boolean;
   emailConfigured: boolean;
   emailErrors24h: number;
   /** null: ainda não dá para criar cópias (falta a chave de dados no servidor). */
@@ -59,7 +96,7 @@ export function evaluateSignals(s: {
   adminRefused24h: number;
   /** Verificações de identidade de administradores que falharam. */
   adminFailed24h: number;
-}): Finding[] {
+}, now = new Date()): Finding[] {
   const out: Finding[] = [];
   if (s.errorsLastHour >= 10) {
     out.push({ kind: "erros", severity: s.errorsLastHour >= 50 ? "grave" : "aviso", title: "Muitos erros no servidor", detail: `${s.errorsLastHour} erros na última hora.` });
@@ -75,26 +112,14 @@ export function evaluateSignals(s: {
   if (s.pushFailed24h >= 10 && s.pushFailed24h > s.pushSent24h) {
     out.push({ kind: "push", severity: "aviso", title: "Notificações falhando", detail: `${s.pushFailed24h} falhas e ${s.pushSent24h} entregas nas últimas 24 h.` });
   }
-  const storage = databaseStorageBytes();
-  const ratio = s.dbBytes / storage;
-  if (ratio >= 0.8) {
-    const brake = s.storageBrake ? " Até baixar de 85%, contas novas ficam pausadas e cada conta pode fazer menos alterações por dia." : "";
-    out.push({
-      kind: "armazenamento",
-      severity: ratio >= 0.95 ? "grave" : "aviso",
-      title: "Banco perto do limite de espaço",
-      detail: `${Math.round(ratio * 100)}% dos ${Math.round(storage / 1024 / 1024)} MB do plano da Neon.${brake}`,
-    });
+  // Da hospedagem, só a cota mais perto do fim: as três param o app do mesmo jeito.
+  const worst = new Map<IncidentKind, { finding: Finding; weight: number }>();
+  for (const q of s.quotas) {
+    const finding = quotaFinding(q, s, now);
+    const weight = Math.max(q.projected, q.share);
+    if (finding && weight > (worst.get(finding.kind)?.weight ?? 0)) worst.set(finding.kind, { finding, weight });
   }
-  if (s.compute.share >= 0.8 || s.compute.projected >= 1) {
-    const pace = s.compute.projected >= 1 ? " No ritmo atual, elas acabam antes do fim do mês." : "";
-    out.push({
-      kind: "processamento",
-      severity: s.compute.share >= 0.95 ? "grave" : "aviso",
-      title: "Banco perto do limite de horas do mês",
-      detail: `Cerca de ${Math.round(s.compute.hours)} das ${s.compute.limit} horas de processamento do plano da Neon já foram usadas.${pace} Sem elas, o app para até o mês virar.`,
-    });
-  }
+  out.push(...[...worst.values()].map((w) => w.finding));
   if (s.emailConfigured && s.emailErrors24h >= 5) {
     out.push({ kind: "email", severity: "aviso", title: "E-mails falhando", detail: `${s.emailErrors24h} e-mails com erro, barrados pelo limite do dia ou não entregues nas últimas 24 h (veja Sistema → E-mails).` });
   }
@@ -127,7 +152,7 @@ async function readSignals(now: Date) {
   const dayAgo = new Date(now.getTime() - 86_400_000);
   const today = now.toISOString().slice(0, 10);
   const yesterday = new Date(now.getTime() - 86_400_000).toISOString().slice(0, 10);
-  const [errors, run, pushRows, size, mail, copies, admin, compute, brake] = await Promise.all([
+  const [errors, run, pushRows, mail, copies, admin, usage, level, brake] = await Promise.all([
     db.select({ n: count() }).from(errorLog).where(gte(errorLog.createdAt, hourAgo)),
     lastCronRun("lembretes"),
     db
@@ -135,7 +160,6 @@ async function readSignals(now: Date) {
       .from(apiUsage)
       .where(and(eq(apiUsage.service, "push"), gte(apiUsage.date, yesterday), sql`${apiUsage.date} <= ${today}`))
       .groupBy(apiUsage.metric),
-    db.execute<{ bytes: string }>(sql`select pg_database_size(current_database())::text as bytes`),
     db
       .select({ n: count() })
       .from(emailLog)
@@ -149,11 +173,11 @@ async function readSignals(now: Date) {
       })
       .from(adminAuditLog)
       .where(gte(adminAuditLog.createdAt, dayAgo)),
-    computeUsage(now),
-    storageBrake(),
+    quotas(now),
+    economyLevel(),
+    growthBrake(),
   ]);
   const pass = await lastPass(run, now);
-  const dbBytes = Number(size.rows[0]?.bytes ?? 0);
   const push = Object.fromEntries(pushRows.map((r) => [r.metric, Number(r.total)])) as Record<string, number>;
   return {
     errorsLastHour: errors[0]?.n ?? 0,
@@ -162,9 +186,9 @@ async function readSignals(now: Date) {
     schedulerExpected: Boolean(cronSecret()),
     pushSent24h: push.enviadas ?? 0,
     pushFailed24h: push.falhas ?? 0,
-    dbBytes,
-    storageBrake: brakeFor(dbBytes / databaseStorageBytes(), brake),
-    compute,
+    quotas: usage,
+    economy: economyFor(usage, level),
+    brake: brakeFor(usage, brake),
     emailConfigured: emailConfig() !== null,
     emailErrors24h: mail[0]?.n ?? 0,
     copies,
@@ -176,22 +200,23 @@ async function readSignals(now: Date) {
 /** Abre, atualiza e resolve incidentes; avisa os administradores quando um novo abre. */
 export async function checkIncidents(now = new Date()): Promise<{ opened: number; resolved: number }> {
   const signals = await readSignals(now);
-  await setStorageBrake(signals.storageBrake);
-  const findings = evaluateSignals(signals);
+  await setEconomyLevel(signals.economy);
+  await setGrowthBrake(signals.brake);
+  const findings = evaluateSignals(signals, now);
   const open = await db.select().from(incidents).where(isNull(incidents.resolvedAt));
   let opened = 0;
   let resolved = 0;
   for (const f of findings) {
     const current = open.find((i) => i.kind === f.kind);
-    if (current) {
-      await db.update(incidents).set({ lastSeenAt: now, detail: f.detail, severity: f.severity, title: f.title }).where(eq(incidents.id, current.id));
-      continue;
-    }
-    const [row] = await db.insert(incidents).values({ kind: f.kind, severity: f.severity, title: f.title, detail: f.detail, openedAt: now, lastSeenAt: now }).returning({ id: incidents.id });
-    opened++;
+    const seen = { severity: f.severity, title: f.title, detail: f.detail, lastSeenAt: now };
+    if (current) await db.update(incidents).set(seen).where(eq(incidents.id, current.id));
+    const worse = current !== undefined && f.severity === "grave" && current.severity !== "grave";
+    if (current && !worse) continue;
+    const id = current?.id ?? (await db.insert(incidents).values({ kind: f.kind, openedAt: now, ...seen }).returning({ id: incidents.id }))[0]!.id;
+    if (!current) opened++;
     const admins = await db.select({ id: users.id }).from(users).where(and(eq(users.role, "admin"), isNull(users.suspendedAt)));
     for (const a of admins) {
-      await notify(a.id, { category: "sistema", title: `Incidente: ${f.title}`, body: f.detail, url: "/admin/sistema#incidentes", tag: `incidente-${f.kind}`, dedupeKey: `incidente:${row!.id}` }, { push: true, now }).catch(() => undefined);
+      await notify(a.id, { category: "sistema", title: `${worse ? "Ficou grave" : "Incidente"}: ${f.title}`, body: f.detail, url: "/admin/sistema#incidentes", tag: `incidente-${f.kind}`, dedupeKey: `incidente:${id}${worse ? ":grave" : ""}` }, { push: true, now }).catch(() => undefined);
     }
   }
   for (const i of open) {

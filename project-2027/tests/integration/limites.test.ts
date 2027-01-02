@@ -17,7 +17,7 @@ import { createSession } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import * as t from "@/lib/db/schema";
 import { logError } from "@/lib/errors";
-import { isEnabled, setStorageBrake, storageBrake } from "@/lib/flags";
+import { isEnabled, setGrowthBrake, growthBrake } from "@/lib/flags";
 import { DAILY_LIMIT_DIGEST, LIMITS, PLAN_ITEMS_FULL, PLANS_FULL, WORKOUTS_FULL } from "@/lib/limits";
 import { saveSubscription } from "@/lib/push";
 import { addPersonMessage, createTicket } from "@/lib/support";
@@ -97,8 +97,8 @@ describe("teto diário de alterações", () => {
   it("banco quase cheio: o teto cai e ninguém cria conta nova; ao liberar espaço, tudo volta", async () => {
     const register = () => registerAction(signupForm());
     try {
-      await setStorageBrake(true);
-      expect(await storageBrake()).toBe(true);
+      await setGrowthBrake(true);
+      expect(await growthBrake()).toBe(true);
       expect(await isEnabled("cadastro")).toBe(false);
       expect(await isEnabled("assistente")).toBe(true);
       signOut();
@@ -107,7 +107,7 @@ describe("teto diário de alterações", () => {
       await setUsed(A.id, LIMITS.actionsPerDayOnBrake - 1);
       expect([await takeAction(A.id), await takeAction(A.id)]).toEqual([true, false]);
     } finally {
-      await setStorageBrake(false);
+      await setGrowthBrake(false);
     }
     expect(await isEnabled("cadastro")).toBe(true);
     expect(await takeAction(A.id)).toBe(true);

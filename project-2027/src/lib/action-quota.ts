@@ -5,7 +5,7 @@ import { requireUser, type SessionUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { actionQuota } from "@/lib/db/schema";
 import { logError } from "@/lib/errors";
-import { storageBrake } from "@/lib/flags";
+import { growthBrake } from "@/lib/flags";
 import { DAILY_LIMIT_DIGEST, LIMITS } from "@/lib/limits";
 
 export class DailyLimitError extends Error {
@@ -30,7 +30,7 @@ export async function takeAction(userId: string, weight = 1): Promise<boolean> {
     })
     .returning({ count: actionQuota.count });
   const total = row?.count ?? 0;
-  const limit = (await storageBrake()) ? LIMITS.actionsPerDayOnBrake : LIMITS.actionsPerDay;
+  const limit = (await growthBrake()) ? LIMITS.actionsPerDayOnBrake : LIMITS.actionsPerDay;
   if (total <= limit) return true;
   // Um aviso no painel por conta e por dia, sem dizer qual conta.
   if (total - weight <= limit) await logError("limite", new Error("Uma conta passou do limite diário de alterações."));

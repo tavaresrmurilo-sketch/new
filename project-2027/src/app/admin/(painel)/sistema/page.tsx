@@ -5,16 +5,18 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ActionButton } from "@/components/ui/confirm-button";
 import { PageHeader } from "@/components/ui/page-header";
 import { INCIDENT_LABEL, openIncidents, resolvedIncidents, type IncidentKind } from "@/lib/admin/incidents";
+import { capacity, quotas } from "@/lib/admin/consumption";
 import { apiUsageSummary, costEstimate, dbStats, notificationStats, recentCronRuns, recentErrors, servicesStatus, usageByDay } from "@/lib/admin/system";
 import { NOTIFICATION_CATEGORIES, type NotificationCategory } from "@/lib/notification-categories";
 import { formatDayMonth } from "@/lib/dates";
 import { databaseStorageBytes } from "@/lib/env";
-import { allFlags } from "@/lib/flags";
+import { allFlags, economyLevel, growthBrake } from "@/lib/flags";
 import { aiAdminStatus } from "@/lib/ai/diagnostic";
 import { recentEmails } from "@/lib/email/send";
 import { toggleFlag } from "../../actions";
 import { AiCard } from "./ai-card";
 import { EmailCard } from "./email-card";
+import { QuotaCard } from "./quota-card";
 import { logAdminView } from "@/lib/admin/audit";
 import { requireAdmin } from "@/lib/admin/auth";
 
@@ -28,13 +30,18 @@ const STATE: Record<string, { tone: "ok" | "warn" | "danger" | "neutral"; label:
   desligado: { tone: "neutral", label: "Não configurado" },
 };
 
-const SERVICE_LABEL: Record<string, string> = { ia: "IA", email: "E-mail", push: "Notificações", google: "Google", openfoodfacts: "Open Food Facts", banco: "Banco de dados" };
+const SERVICE_LABEL: Record<string, string> = { ia: "IA", email: "E-mail", push: "Notificações", google: "Google", openfoodfacts: "Open Food Facts", banco: "Banco de dados", vercel: "Hospedagem" };
 const mb = (b: number) => `${(b / 1024 / 1024).toFixed(1)} MB`;
 
 export default async function AdminSystemPage() {
   // A checagem fica na própria página (o layout pode não rodar de novo numa navegação).
   await logAdminView(await requireAdmin(), "viu_sistema");
-  const [services, stats, usage, aiDaily, cron, errors, flags, costs, incidentsOpen, incidentsDone, notifStats, emails, aiStatus, aiNeurons] = await Promise.all([
+  const quotaList = quotas();
+  const [consumption, room, level, brake, services, stats, usage, aiDaily, cron, errors, flags, costs, incidentsOpen, incidentsDone, notifStats, emails, aiStatus, aiNeurons] = await Promise.all([
+    quotaList,
+    capacity(),
+    economyLevel(),
+    growthBrake(),
     servicesStatus(),
     dbStats(),
     apiUsageSummary(),
@@ -42,7 +49,7 @@ export default async function AdminSystemPage() {
     recentCronRuns(15),
     recentErrors(25),
     allFlags(),
-    costEstimate(),
+    quotaList.then((list) => costEstimate(list)),
     openIncidents(),
     resolvedIncidents(10),
     notificationStats(7),
@@ -62,8 +69,8 @@ export default async function AdminSystemPage() {
         <CardHeader label="Monitoramento" title={incidentsOpen.length === 0 ? "Nenhum incidente aberto" : `${incidentsOpen.length} ${incidentsOpen.length === 1 ? "incidente aberto" : "incidentes abertos"}`} />
         <CardBody>
           <p className="mb-3 text-xs text-muted">
-            A cada execução dos agendadores, o app confere erros do servidor, atraso dos lembretes, falhas de notificação, espaço e horas de uso do banco, e-mails, cópias de segurança e tentativas de
-            entrar no painel. Um incidente abre sozinho, avisa os administradores (central de notificações e celular) e fecha quando o sinal volta ao normal.
+            A cada visita completa dos agendadores, o app confere erros do servidor, atraso dos lembretes, falhas de notificação, cotas perto do fim, e-mails, cópias de segurança e tentativas de entrar no
+            painel. Um incidente abre sozinho, avisa os administradores (central de notificações e celular), avisa de novo se ficar grave e fecha quando o sinal volta ao normal.
           </p>
           {incidentsOpen.length > 0 && (
             <ul className="mb-3 space-y-2">
@@ -97,6 +104,8 @@ export default async function AdminSystemPage() {
           )}
         </CardBody>
       </Card>
+
+      <QuotaCard quotas={consumption} level={level} brake={brake} capacity={room} />
 
       <Card>
         <CardHeader label="Agora" title="Status dos serviços" />
@@ -217,7 +226,7 @@ export default async function AdminSystemPage() {
             </tbody>
           </table>
         </div>
-        <p className="px-4 pb-4 pt-2 text-xs text-dim">Limites de referência de dezembro de 2026. Confirme nos painéis de cada provedor antes de crescer.</p>
+        <p className="px-4 pb-4 pt-2 text-xs text-dim">Limites de referência de janeiro de 2027. Confirme nos painéis de cada provedor antes de crescer.</p>
       </Card>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">

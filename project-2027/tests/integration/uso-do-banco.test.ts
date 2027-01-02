@@ -1,43 +1,133 @@
-import { and, desc, eq, sql } from "drizzle-orm";
-import { NextRequest } from "next/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { GET as cronReminders } from "@/app/api/cron/reminders/route";
-import { computeUsage, recordComputeTime } from "@/lib/admin/compute";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { Pool } from "pg";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { quotas } from "@/lib/admin/consumption";
 import { utcDay } from "@/lib/activity";
 import { db } from "@/lib/db";
-import { apiUsage, cronRuns } from "@/lib/db/schema";
+import { apiUsage, cronLocks } from "@/lib/db/schema";
+import { noteDocument } from "@/lib/meter";
 
-/** O banco tem horas limitadas por mês: o app mede quantas usa e não gasta com visitas anônimas. */
+/** O banco e a hospedagem têm cotas por mês: o app mede quanto gasta e não gasta com visitas anônimas. */
 
-afterEach(() => vi.restoreAllMocks());
+// O que fica para depois da resposta só roda quando ela sai, como no servidor de verdade (ver `serve`).
+const later = vi.hoisted(() => [] as Array<() => unknown>);
+vi.mock("next/server", async (original) => ({ ...(await original<typeof import("next/server")>()), after: (task: () => unknown) => void later.push(task) }));
 
-const activeToday = async () =>
-  (
-    await db
-      .select({ value: apiUsage.value })
-      .from(apiUsage)
-      .where(and(eq(apiUsage.service, "banco"), eq(apiUsage.metric, "segundos_ativos"), eq(apiUsage.date, utcDay())))
-  )[0]?.value ?? 0;
+const HOST = Symbol.for("@vercel/request-context");
+type Meter = { pool: Pool; lastSave: number; lastQuery: number; calls: number };
+const host = globalThis as unknown as { [HOST]?: { get: () => unknown }; __p27meter?: Meter };
+const meter = host.__p27meter!;
+const AWAKE = 320;
 
-describe("horas de uso do banco", () => {
-  it("cada execução dos lembretes soma o tempo desde a anterior e guarda desde quando o banco está ligado", async () => {
-    await db.delete(cronRuns).where(eq(cronRuns.job, "lembretes"));
-    await db.delete(apiUsage).where(eq(apiUsage.service, "banco"));
-    const run = () => cronReminders(new NextRequest("http://localhost/api/cron/reminders", { headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } }));
+const measured = async () => {
+  const rows = await db.select().from(apiUsage).where(and(inArray(apiUsage.service, ["vercel", "banco"]), eq(apiUsage.date, utcDay())));
+  return Object.fromEntries(rows.map((r) => [`${r.service}/${r.metric}`, r.value]));
+};
+/** O banco "acordado até" daqui a tantos segundos (negativo: dormiu há esse tempo). */
+const awakeFor = (seconds: number) => db.insert(cronLocks).values({ job: "banco", lockedUntil: new Date(Date.now() + seconds * 1000) }).onConflictDoUpdate({ target: cronLocks.job, set: { lockedUntil: sql`excluded.locked_until` } });
+/** Atende um pedido, como a hospedagem entrega, e espera o que vem depois da resposta. */
+const serve = async (work: () => Promise<unknown>) => {
+  host[HOST] = { get: () => context };
+  const context = { deadline: Date.now() + 60_000 + Math.random() };
+  process.env.VERCEL = "1";
+  try {
+    await work();
+  } finally {
+    delete host[HOST];
+    delete process.env.VERCEL;
+  }
+  await Promise.all(later.splice(0).map((task) => task()));
+};
+const query = () => db.execute(sql`select 1`);
 
-    expect((await run()).status).toBe(200);
-    // Primeira medição: ainda não há com o que comparar.
-    expect(await activeToday()).toBe(0);
-    const last = async () => (await db.select().from(cronRuns).where(eq(cronRuns.job, "lembretes")).orderBy(desc(cronRuns.startedAt)).limit(1))[0]!;
-    const { rows } = await db.execute<{ since: Date }>(sql`select pg_postmaster_start_time() as since`);
-    expect(new Date((await last()).details.bancoDesde as string)).toEqual(new Date(rows[0]!.since));
+describe("medidor de consumo", () => {
+  beforeEach(async () => {
+    await db.delete(apiUsage).where(inArray(apiUsage.service, ["vercel", "banco"]));
+    await db.delete(cronLocks).where(eq(cronLocks.job, "banco"));
+    meter.calls = 0;
+    meter.lastSave = 0;
+  });
+  afterEach(() => vi.restoreAllMocks());
 
-    // Execução anterior há 15 minutos, com o banco ligado desde antes dela.
-    await db.update(cronRuns).set({ startedAt: sql`now() - interval '15 minutes'`, details: { bancoDesde: "2020-01-01T00:00:00.000Z" } }).where(eq(cronRuns.job, "lembretes"));
-    const since = await recordComputeTime();
-    const expected = Math.min(300, Math.max(0, (Date.parse(since) - (Date.now() - 900_000)) / 1000)) + Math.min(900, (Date.now() - Date.parse(since)) / 1000);
-    expect(Math.abs((await activeToday()) - expected)).toBeLessThanOrEqual(3);
-    expect((await computeUsage()).hours).toBeCloseTo(((await activeToday()) / 3600) * 0.25, 5);
+  it("um pedido conta uma vez, tenha quantas consultas tiver; um documento conta também a porta de entrada", async () => {
+    await serve(async () => {
+      await Promise.all([query(), query()]);
+      await query();
+    });
+    expect(await measured()).toMatchObject({ "vercel/chamadas": 1, "banco/segundos_ativos": AWAKE, "vercel/cpu_ms": expect.any(Number), "banco/bytes": expect.any(Number) });
+    meter.lastSave = 0;
+    await serve(async () => {
+      noteDocument();
+      await query();
+    });
+    expect((await measured())["vercel/chamadas"]).toBe(3);
+  });
+
+  it("soma no máximo a cada 5 segundos, e o que ficou para trás vai na soma seguinte", async () => {
+    for (let i = 0; i < 4; i++) await serve(query);
+    expect((await measured())["vercel/chamadas"]).toBe(1);
+    meter.lastSave = Date.now() - 6_000;
+    await serve(query);
+    expect((await measured())["vercel/chamadas"]).toBe(5);
+  });
+
+  it("visita que não usa o banco não o acorda: fica para quando ele já estiver em uso", async () => {
+    await serve(query);
+    meter.lastSave = meter.lastQuery = Date.now() - 60_000;
+    await serve(async () => noteDocument());
+    expect((await measured())["vercel/chamadas"]).toBe(1);
+    expect(meter.calls).toBe(2);
+    await serve(query);
+    expect((await measured())["vercel/chamadas"]).toBe(4);
+  });
+
+  it("horas do banco: conta só o que cada uso acrescenta ao tempo acordado", async () => {
+    const add = async (seconds: number) => {
+      await awakeFor(seconds);
+      const before = (await measured())["banco/segundos_ativos"] ?? 0;
+      meter.lastSave = 0;
+      await serve(query);
+      return (await measured())["banco/segundos_ativos"]! - before;
+    };
+    // Já tinha dormido: os 5 minutos inteiros, mais o que ele leva para dormir.
+    expect(await add(-3_600)).toBe(AWAKE);
+    // Usado há 20 segundos: só os 20 que o novo uso acrescenta.
+    expect(Math.abs((await add(AWAKE - 20)) - 20)).toBeLessThanOrEqual(1);
+    expect((await quotas()).find((q) => q.key === "banco_horas")!.used).toBeCloseTo((((await measured())["banco/segundos_ativos"]! / 3600) * 0.25), 5);
+  });
+
+  it("vários servidores ao mesmo tempo não contam as mesmas horas duas vezes", async () => {
+    await awakeFor(-60);
+    const pools = Array.from({ length: 6 }, () => new Pool({ connectionString: process.env.DATABASE_URL, max: 1 }));
+    const servers = [];
+    for (const pool of pools) {
+      vi.resetModules();
+      host.__p27meter = undefined;
+      const own = await import("@/lib/meter");
+      own.watchDatabase(pool);
+      servers.push(own);
+    }
+    host.__p27meter = meter;
+    await Promise.all(servers.map((server) => serve(async () => server.noteQuery())));
+    await Promise.all(pools.map((pool) => pool.end()));
+    const total = await measured();
+    expect(total["vercel/chamadas"]).toBe(6);
+    expect(total["banco/segundos_ativos"]).toBeGreaterThanOrEqual(AWAKE);
+    expect(total["banco/segundos_ativos"]).toBeLessThanOrEqual(AWAKE + 2);
+  });
+
+  it("se a soma falhar, nada se perde: vai tudo na próxima", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const pool = meter.pool;
+    const send = pool.query.bind(pool) as (...args: unknown[]) => unknown;
+    const spy = vi.spyOn(pool, "query").mockImplementation(((...args: unknown[]) => (String(args[0]).includes("insert into api_usage") ? Promise.reject(new Error("banco fora do ar")) : send(...args))) as never);
+    await serve(query);
+    spy.mockRestore();
+    expect(warn).toHaveBeenCalledWith("[medidor]", "banco fora do ar");
+    expect(await measured()).toEqual({});
+    meter.lastSave = 0;
+    await serve(query);
+    expect((await measured())["vercel/chamadas"]).toBe(2);
   });
 });
 

@@ -6,16 +6,22 @@ type HostContext = { deadline?: string | number | Date; waitUntil?: (promise: Pr
 
 const source = () => (globalThis as { [key: symbol]: { get?: () => HostContext | undefined } | undefined })[Symbol.for("@vercel/request-context")];
 
+const deadlines = new WeakMap<object, number>();
+
 /**
- * Identifica o pedido em andamento: pelo prazo dele, que é contado do instante em que começou, ou pelo próprio registro
- * da hospedagem, se ela sempre devolver o mesmo. `null`: não há como saber.
+ * Identifica o pedido em andamento: pelo registro que a hospedagem fez dele ou pelo prazo, que é contado do instante em
+ * que ele começou. O prazo decide quando ela monta um registro novo a cada consulta ou usa o mesmo para todos os pedidos.
+ * `null`: não há como saber.
  */
 export function currentRequest(): unknown {
   const context = source()?.get?.();
   if (!context) return null;
+  const own = source()?.get?.() === context;
   const deadline = context.deadline === undefined ? NaN : new Date(context.deadline).getTime();
-  if (!Number.isNaN(deadline)) return deadline;
-  return source()?.get?.() === context ? context : null;
+  if (Number.isNaN(deadline)) return own ? context : null;
+  if (!own || (deadlines.get(context) ?? deadline) !== deadline) return deadline;
+  deadlines.set(context, deadline);
+  return context;
 }
 
 /** Segura o servidor ligado até `work` terminar, mesmo que a resposta já tenha saído. */

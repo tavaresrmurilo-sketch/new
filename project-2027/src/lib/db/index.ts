@@ -1,5 +1,6 @@
 import "server-only";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
+import { noteQuery, watchDatabase } from "@/lib/meter";
 import { noteWrite } from "@/lib/visits";
 import { takePool } from "./connection";
 import * as schema from "./schema";
@@ -11,7 +12,13 @@ export type Db = NodePgDatabase<typeof schema>;
  * computador. Como as conexões sobrevivem às pausas do servidor na Vercel: ver reuse.ts.
  */
 function createDb(): Db {
-  return drizzle({ client: takePool(), schema, logger: { logQuery: noteWrite } });
+  const client = takePool();
+  watchDatabase(client);
+  const logQuery = (query: string) => {
+    noteQuery();
+    noteWrite(query);
+  };
+  return drizzle({ client, schema, logger: { logQuery } });
 }
 
 const globalForDb = globalThis as unknown as { __p27db?: Db };

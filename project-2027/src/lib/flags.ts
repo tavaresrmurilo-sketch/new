@@ -57,24 +57,24 @@ async function load(): Promise<Map<string, boolean>> {
 export async function isEnabled(key: FlagKey): Promise<boolean> {
   if (isLockedFlag(key)) return FLAGS[key].default;
   const values = await load();
-  if (key === "cadastro" && values.get(STORAGE_BRAKE)) return false;
+  if (key === "cadastro" && values.get(BRAKE)) return false;
   return values.get(key) ?? FLAGS[key].default;
 }
 
 /**
- * Freio de espaço: o monitoramento liga sozinho quando o banco passa de 90% do plano gratuito e solta
- * abaixo de 85% (ver admin/incidents.ts). Enquanto está ligado, ninguém cria conta nova e o teto diário de
- * alterações por conta cai: um abuso não chega a lotar o banco e parar o app para todos.
+ * Freio: o monitoramento liga sozinho quando o banco está quase cheio ou uma cota do mês está para acabar, e solta quando
+ * volta a sobrar (a regra está em admin/consumption.ts). Enquanto está ligado, ninguém cria conta nova e o teto diário de
+ * alterações por conta cai: o que resta fica para quem já usa o app.
  */
-const STORAGE_BRAKE = "freio_de_espaco";
+const BRAKE = "freio_de_espaco";
 
-export async function storageBrake(): Promise<boolean> {
-  return (await load()).get(STORAGE_BRAKE) ?? false;
+export async function growthBrake(): Promise<boolean> {
+  return (await load()).get(BRAKE) ?? false;
 }
 
-export async function setStorageBrake(enabled: boolean): Promise<void> {
+export async function setGrowthBrake(enabled: boolean): Promise<void> {
   cache = null;
-  if ((await storageBrake()) !== enabled) await save(STORAGE_BRAKE, enabled, null);
+  if ((await growthBrake()) !== enabled) await save(BRAKE, enabled, null);
 }
 
 /*

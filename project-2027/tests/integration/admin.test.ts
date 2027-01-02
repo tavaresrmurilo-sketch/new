@@ -23,6 +23,7 @@ import { checkIncidents } from "@/lib/admin/incidents";
 import { startTotpSetup } from "@/lib/admin/mfa";
 import { totpAt, totpStep } from "@/lib/auth/totp";
 import { activeByDay, overview, retentionCohorts, signupsByDay, topFeatures } from "@/lib/admin/metrics";
+import { quotas } from "@/lib/admin/consumption";
 import { apiUsageSummary, costEstimate, dbStats, servicesStatus } from "@/lib/admin/system";
 import { activeAnnouncementsFor } from "@/lib/announcements";
 import { getSession } from "@/lib/auth/session";
@@ -253,7 +254,10 @@ describe("métricas, sistema e operação", () => {
     const services = await servicesStatus();
     expect(services.find((s) => s.key === "banco")?.state).toBe("ok");
     expect(services.find((s) => s.key === "email")?.state).toBe("desligado");
-    expect((await costEstimate()).every((c) => c.monthly.startsWith("R$ 0"))).toBe(true);
+    const list = await quotas();
+    expect(list.map((q) => q.key)).toEqual(["chamadas", "processador", "memoria", "banco_horas", "banco_transferencia", "banco_espaco"]);
+    expect(list.every((q) => q.share >= 0 && q.share < 0.5 && q.endsAt === null)).toBe(true);
+    expect((await costEstimate(list)).every((c) => c.monthly.startsWith("R$ 0"))).toBe(true);
   });
 
   it("tarefa agendada não roda em dobro ao mesmo tempo e fica registrada", async () => {

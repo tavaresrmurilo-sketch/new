@@ -119,15 +119,32 @@ describe("qual é o pedido em andamento", () => {
     expect(currentRequest()).toBeNull();
   });
 
-  it("é o prazo dele, mesmo que a hospedagem monte um objeto novo a cada consulta", () => {
+  it("é o registro dele: dois pedidos no mesmo instante são dois", () => {
+    const [first, second] = [{ deadline: 1_800_000_000_123 }, { deadline: 1_800_000_000_123 }];
+    host[HOST] = { get: () => first };
+    expect(currentRequest()).toBe(first);
+    expect(currentRequest()).toBe(first);
+    host[HOST] = { get: () => second };
+    expect(currentRequest()).toBe(second);
+  });
+
+  it("se a hospedagem montar um registro a cada consulta, é o prazo", () => {
     host[HOST] = { get: () => ({ deadline: 1_800_000_000_123 }) };
-    expect(currentRequest()).toBe(currentRequest());
     expect(currentRequest()).toBe(1_800_000_000_123);
     host[HOST] = { get: () => ({ deadline: new Date(1_800_000_000_123).toISOString() }) };
     expect(currentRequest()).toBe(1_800_000_000_123);
   });
 
-  it("sem prazo, é o próprio objeto; se ele muda a cada consulta, não há como saber", () => {
+  it("se ela usar o mesmo registro para todos os pedidos, também", () => {
+    const shared = { deadline: 1_800_000_000_123 };
+    host[HOST] = { get: () => shared };
+    const first = currentRequest();
+    shared.deadline += 5_000;
+    expect(currentRequest()).not.toBe(first);
+    expect(currentRequest()).toBe(1_800_000_005_123);
+  });
+
+  it("sem prazo, é o registro; se ele muda a cada consulta, não há como saber", () => {
     const context = {};
     host[HOST] = { get: () => context };
     expect(currentRequest()).toBe(context);

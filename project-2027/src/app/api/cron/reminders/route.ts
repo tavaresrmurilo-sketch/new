@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { cronAuthorized } from "@/lib/cron-auth";
 import { runCronJob } from "@/lib/cron-lock";
-import { recordComputeTime } from "@/lib/admin/compute";
 import { checkIncidents } from "@/lib/admin/incidents";
 import { markRunningRelease } from "@/lib/admin/releases";
 import { syncEmailDeliveries } from "@/lib/email/provider-status";
@@ -23,12 +22,12 @@ async function handle(request: Request) {
   const visit = await startVisit(at).catch((err) => (console.error("[visita]", safeErrorMessage(err)), null));
   if (visit?.quietUntil) return NextResponse.json({ ok: true, quiet: true, until: visit.quietUntil.toISOString(), at: at.toISOString() });
   const run = await runCronJob("lembretes", 90, async () => {
-    // Uso do banco, entrega dos e-mails, monitoramento de incidentes e versão no ar: nunca atrapalham os lembretes.
-    const [result, bancoDesde] = await Promise.all([runReminders(), recordComputeTime().catch((err) => (console.error("[banco] tempo de uso", safeErrorMessage(err)), null))]);
+    const result = await runReminders();
+    // Entrega dos e-mails, monitoramento de incidentes e versão no ar: nunca atrapalham os lembretes.
     const emails = await syncEmailDeliveries().catch((err) => (console.error("[email] entrega", safeErrorMessage(err)), null));
     const incidents = await checkIncidents().catch((err) => (console.error("[incidentes]", safeErrorMessage(err)), null));
     await markRunningRelease().catch(() => undefined);
-    return { ...result, emails, incidents, bancoDesde, next: emails?.waiting || !incidents ? null : result.next };
+    return { ...result, emails, incidents, next: emails?.waiting || !incidents ? null : result.next };
   });
   if (!run.ran) return NextResponse.json({ ok: true, skipped: run.reason, at: at.toISOString() });
   await visit?.done(run.result.next).catch((err) => console.error("[visita]", safeErrorMessage(err)));

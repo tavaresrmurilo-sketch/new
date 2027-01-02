@@ -3,8 +3,12 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/db", () => ({ db: {} }));
 
-const { brakeFor, evaluateSignals } = await import("@/lib/admin/incidents");
+const { evaluateSignals } = await import("@/lib/admin/incidents");
 const { isLockedFree, normalizeCouponCode } = await import("@/lib/monetization");
+
+type Quota = Parameters<typeof evaluateSignals>[0]["quotas"][number];
+const now = new Date("2027-01-12T12:00:00Z");
+const quota = (key: Quota["key"], values: Partial<Quota>): Quota => ({ key, service: "", label: "", period: "mês", used: 0, limit: 100, unit: "", share: 0.2, projected: 0.6, endsAt: null, ...values });
 
 const calm = {
   errorsLastHour: 0,
@@ -13,9 +17,9 @@ const calm = {
   schedulerExpected: true,
   pushSent24h: 100,
   pushFailed24h: 2,
-  dbBytes: 50 * 1024 * 1024,
-  storageBrake: false,
-  compute: { hours: 20, limit: 100, share: 0.2, projected: 0.6 },
+  quotas: [quota("banco_horas", {}), quota("banco_espaco", { period: "total", share: 0.1, projected: 0.1 }), quota("chamadas", { period: "30 dias" })],
+  economy: "normal" as "normal" | "atencao" | "economia",
+  brake: false,
   emailConfigured: true,
   emailErrors24h: 0,
   copies: { keys: "conferida", database: "conferida", databaseAgeDays: 2 } as Parameters<typeof evaluateSignals>[0]["copies"],
@@ -29,40 +33,51 @@ describe("monitoramento de incidentes", () => {
   });
 
   it("cada sinal abre o seu tipo, com a gravidade certa", () => {
-    const kinds = (s: Partial<typeof calm>) => evaluateSignals({ ...calm, ...s }).map((f) => `${f.kind}:${f.severity}`);
+    const kinds = (s: Partial<typeof calm>) => evaluateSignals({ ...calm, ...s }, now).map((f) => `${f.kind}:${f.severity}`);
     expect(kinds({ errorsLastHour: 12 })).toEqual(["erros:aviso"]);
     expect(kinds({ errorsLastHour: 60 })).toEqual(["erros:grave"]);
     expect(kinds({ reminderRunMinutesAgo: 50 })).toEqual(["agendador:aviso"]);
     expect(kinds({ reminderRunMinutesAgo: 200 })).toEqual(["agendador:grave"]);
     expect(kinds({ reminderLastStatus: "erro" })).toEqual(["agendador:aviso"]);
     expect(kinds({ pushSent24h: 3, pushFailed24h: 15 })).toEqual(["push:aviso"]);
-    expect(kinds({ dbBytes: 430 * 1024 * 1024 })).toEqual(["armazenamento:aviso"]);
-    expect(kinds({ dbBytes: 500 * 1024 * 1024 })).toEqual(["armazenamento:grave"]);
     expect(kinds({ emailErrors24h: 6 })).toEqual(["email:aviso"]);
     expect(kinds({ copies: { keys: "conferida", database: "atrasada", databaseAgeDays: 8 } })).toEqual(["copias:aviso"]);
-    expect(kinds({ compute: { hours: 81, limit: 100, share: 0.81, projected: 0.9 } })).toEqual(["processamento:aviso"]);
-    expect(kinds({ compute: { hours: 30, limit: 100, share: 0.3, projected: 1.1 } })).toEqual(["processamento:aviso"]);
-    expect(kinds({ compute: { hours: 96, limit: 100, share: 0.96, projected: 1 } })).toEqual(["processamento:grave"]);
     expect(kinds({ adminRefused24h: 3 })).toEqual(["painel:aviso"]);
     expect(kinds({ adminFailed24h: 5 })).toEqual(["painel:aviso"]);
     expect(kinds({ adminRefused24h: 10 })).toEqual(["painel:grave"]);
     expect(kinds({ adminFailed24h: 15 })).toEqual(["painel:grave"]);
   });
 
-  it("freio de espaço: liga com 90%, solta abaixo de 85%, e o aviso explica o que muda", () => {
-    expect([0.84, 0.89, 0.9, 1].map((share) => brakeFor(share, false))).toEqual([false, false, true, true]);
-    expect([0.84, 0.85, 0.9].map((share) => brakeFor(share, true))).toEqual([false, true, true]);
-    const detail = (storageBrake: boolean) => evaluateSignals({ ...calm, dbBytes: 470 * 1024 * 1024, storageBrake })[0]?.detail;
-    expect(detail(true)).toBe("92% dos 512 MB do plano da Neon. Até baixar de 85%, contas novas ficam pausadas e cada conta pode fazer menos alterações por dia.");
-    expect(detail(false)).toBe("92% dos 512 MB do plano da Neon.");
+  it("cotas: avisa com 80% ou quando vai acabar antes da hora, e fica grave perto do fim", () => {
+    const alert = (...list: Quota[]) => evaluateSignals({ ...calm, quotas: list }, now).map((f) => `${f.kind}:${f.severity}`);
+    const inDays = (n: number) => new Date(now.getTime() + n * 86_400_000);
+    expect(alert(quota("banco_horas", { share: 0.79, projected: 0.99 }))).toEqual([]);
+    expect(alert(quota("banco_horas", { share: 0.81, projected: 0.9 }))).toEqual(["processamento:aviso"]);
+    expect(alert(quota("banco_horas", { share: 0.3, projected: 1.1, endsAt: inDays(12) }))).toEqual(["processamento:aviso"]);
+    expect(alert(quota("banco_horas", { share: 0.7, projected: 1.4, endsAt: inDays(2) }))).toEqual(["processamento:grave"]);
+    expect(alert(quota("banco_horas", { share: 0.96, projected: 0.99 }))).toEqual(["processamento:grave"]);
+    expect(alert(quota("banco_espaco", { period: "total", share: 0.84, projected: 0.84 }))).toEqual(["armazenamento:aviso"]);
+    expect(alert(quota("banco_transferencia", { share: 0.5, projected: 1.2, endsAt: inDays(8) }))).toEqual(["transferencia:aviso"]);
+    // As três cotas da hospedagem dão um aviso só, o da mais apertada.
+    const host = [quota("chamadas", { period: "30 dias", share: 0.85, projected: 0.9 }), quota("processador", { period: "30 dias", share: 0.6, projected: 1.3, endsAt: inDays(9) })];
+    expect(alert(...host)).toEqual(["hospedagem:aviso"]);
+    expect(evaluateSignals({ ...calm, quotas: host }, now)[0]!.title).toBe("Hospedagem perto do limite de processador");
+    // Do dia: e-mails avisam antes de acabar; a IA, só quando acaba, porque o modo básico continua.
+    expect(alert(quota("emails", { period: "dia", share: 0.8, projected: 0.8 }))).toEqual(["emails_do_dia:aviso"]);
+    expect(alert(quota("emails", { period: "dia", share: 1, projected: 1, endsAt: now }))).toEqual(["emails_do_dia:grave"]);
+    expect(alert(quota("ia", { period: "dia", share: 0.99, projected: 0.99 }))).toEqual([]);
+    expect(alert(quota("ia", { period: "dia", share: 1, projected: 1, endsAt: now }))).toEqual(["ia_do_dia:aviso"]);
   });
 
-  it("plano maior do banco: os limites vêm das variáveis", () => {
-    vi.stubEnv("DATABASE_STORAGE_MB", "10240");
-    expect(evaluateSignals({ ...calm, dbBytes: 500 * 1024 * 1024 })).toEqual([]);
-    vi.stubEnv("DATABASE_STORAGE_MB", "sem número");
-    expect(evaluateSignals({ ...calm, dbBytes: 500 * 1024 * 1024 }).map((f) => f.kind)).toEqual(["armazenamento"]);
-    vi.unstubAllEnvs();
+  it("o aviso de uma cota diz quanto foi, quando acaba, o que acontece e o que o app já fez", () => {
+    const detail = (list: Quota[], more: Partial<typeof calm> = {}) => evaluateSignals({ ...calm, quotas: list, ...more }, now)[0]?.detail;
+    const hours = quota("banco_horas", { used: 92, unit: "CU-h", share: 0.92, projected: 1.6, endsAt: new Date("2027-01-15T12:00:00Z") });
+    expect(detail([hours])).toBe("92 CU-h de 100 CU-h neste mês (92%). No ritmo atual, acaba por volta de 15 jan. Se acabar, a Neon desliga o banco e o app para até o mês virar.");
+    expect(detail([hours], { brake: true, economy: "economia" })).toMatch(/até o mês virar\. Contas novas estão pausadas, e cada conta pode fazer menos alterações por dia\.$/);
+    const calls = quota("chamadas", { period: "30 dias", used: 700_000, limit: 1_000_000, share: 0.7, projected: 1.2, endsAt: new Date("2027-01-20T12:00:00Z") });
+    expect(detail([calls], { brake: true, economy: "economia" })).toBe(
+      "700.000 de 1.000.000 nos últimos 30 dias (70%). No ritmo atual, acaba por volta de 20 jan. Se acabar, a Vercel tira o app do ar, e pode levar até 30 dias para voltar. Para poupar, o app já deixa menos telas prontas antes do toque.",
+    );
   });
 
   it("cópias de segurança: diz o que falta e some quando está em dia", () => {

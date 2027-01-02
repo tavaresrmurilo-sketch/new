@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { preload } from "react-dom";
 import { Toaster } from "sonner";
 import { appUrl } from "@/lib/env";
+import { noteDocument } from "@/lib/meter";
 import { splashLinks } from "@/lib/splash";
 import { THEME_COLOR } from "@/lib/theme";
 import { currentTheme } from "@/lib/theme-cookie";
@@ -70,6 +71,8 @@ const CONTINUE_ECG = `try{var a=sessionStorage.getItem("p27-abertura");if(a){ses
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [theme, request] = await Promise.all([currentTheme(), headers()]);
+  // Uma troca de tela que peça a página inteira também passa por aqui; só o documento passa pelo middleware.
+  if (request.get("accept")?.includes("text/html")) noteDocument();
   const agent = request.get("user-agent") ?? "";
   // O Android não tem a Times New Roman: busca logo a equivalente, para o texto não trocar de letra na tela.
   if (/Android/i.test(agent)) {

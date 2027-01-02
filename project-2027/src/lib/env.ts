@@ -174,9 +174,22 @@ function planLimit(name: string, fallback: number): number {
   return Number.isFinite(n) && n > 0 ? n : fallback;
 }
 
-/** Espaço do plano do banco, em bytes (DATABASE_STORAGE_MB; padrão: os 512 MB do plano gratuito da Neon). */
+/** Espaço do plano do banco, em bytes (DATABASE_STORAGE_MB; padrão: 1 GB, do plano gratuito da Neon). */
 export function databaseStorageBytes(): number {
-  return planLimit("DATABASE_STORAGE_MB", 512) * 1024 * 1024;
+  return planLimit("DATABASE_STORAGE_MB", 1_024) * 1024 * 1024;
+}
+
+/** Dados que o banco pode enviar por mês, em bytes (DATABASE_TRANSFER_GB; padrão: 5 GB, do plano gratuito da Neon). */
+export function databaseTransferBytes(): number {
+  return planLimit("DATABASE_TRANSFER_GB", 5) * 1024 ** 3;
+}
+
+/**
+ * O que a hospedagem inclui a cada 30 dias (padrão: plano gratuito da Vercel). A cota é da conta inteira: se outros
+ * projetos dela gastam bastante, diminua aqui a parte deste app.
+ */
+export function hostingLimits(): { calls: number; cpuHours: number; memoryGbHours: number } {
+  return { calls: planLimit("HOSTING_CALLS", 1_000_000), cpuHours: planLimit("HOSTING_CPU_HOURS", 4), memoryGbHours: planLimit("HOSTING_MEMORY_GB_HOURS", 360) };
 }
 
 /** Horas de processamento por mês do plano do banco (DATABASE_COMPUTE_HOURS; padrão: 100 CU-horas do plano gratuito da Neon). */

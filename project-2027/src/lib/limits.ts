@@ -5,7 +5,7 @@
 export const LIMITS = {
   /** Alterações por dia (uma pessoa muito ativa faz umas 200). Importar fichas conta cada exercício. */
   actionsPerDay: 2_000,
-  /** O mesmo teto enquanto o banco está quase cheio (ver storageBrake). */
+  /** O mesmo teto enquanto uma cota está para acabar (ver growthBrake em flags.ts). */
   actionsPerDayOnBrake: 300,
   plans: 100,
   itemsPerPlan: 60,

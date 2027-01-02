@@ -3,14 +3,14 @@ import { and, count, desc, eq, gte, sql } from "drizzle-orm";
 import { utcDay } from "@/lib/activity";
 import { db } from "@/lib/db";
 import { apiUsage, cronRuns, emailLog, errorLog, pushSubscriptions } from "@/lib/db/schema";
-import { aiConfig, aiDailyNeuronLimit, aiUserDailyNeuronLimit, databaseStorageBytes, emailConfig, emailDailyLimit, emailFromVariable, googleConfig, vapidConfig } from "@/lib/env";
+import { aiConfig, aiDailyNeuronLimit, aiUserDailyNeuronLimit, emailConfig, emailDailyLimit, emailFromVariable, googleConfig, vapidConfig } from "@/lib/env";
 import { isEnabled } from "@/lib/flags";
 import { PROVIDER_LABEL } from "@/lib/ai/mode";
 import { quotaToday } from "@/lib/ai/quota";
 import { googleUsage } from "@/lib/google-status";
 import { safeErrorMessage } from "@/lib/safe-log";
 import { lastPass } from "@/lib/visits";
-import { computeUsage } from "./compute";
+import type { Quota, QuotaKey } from "./consumption";
 import { addUtcDays } from "./metrics";
 
 /* --------------------------------- Banco ---------------------------------- */
@@ -205,16 +205,14 @@ export async function servicesStatus(now = new Date()): Promise<ServiceStatus[]>
 export type CostLine = { service: string; plan: string; usage: string; limit: string; share: number | null; monthly: string; note?: string };
 
 /**
- * Estimativa de custos operacionais: o app foi pensado para caber nos planos gratuitos. Onde há
- * medida (banco, e-mails, IA, agendador), mostramos o uso em relação ao limite do plano gratuito.
- * Limites de referência de dezembro de 2026; confirme sempre no site de cada provedor.
+ * Estimativa de custos operacionais: o app foi pensado para caber nos planos gratuitos. As cotas que podem
+ * acabar vêm de admin/consumption.ts e têm um cartão próprio no painel.
+ * Limites de referência de janeiro de 2027; confirme sempre no site de cada provedor.
  */
-export async function costEstimate(now = new Date()): Promise<CostLine[]> {
+export async function costEstimate(list: Quota[], now = new Date()): Promise<CostLine[]> {
   const today = utcDay(now);
   const monthStart = `${today.slice(0, 8)}01`;
-  const [stats, compute, usage, [emailsToday], cronMonth] = await Promise.all([
-    dbStats(),
-    computeUsage(now),
+  const [usage, [emailsToday], cronMonth] = await Promise.all([
     db
       .select({ service: apiUsage.service, metric: apiUsage.metric, value: sql<number>`sum(${apiUsage.value})::int` })
       .from(apiUsage)
@@ -228,17 +226,30 @@ export async function costEstimate(now = new Date()): Promise<CostLine[]> {
   ]);
   const used = (service: string, metric: string) => usage.find((u) => u.service === service && u.metric === metric)?.value ?? 0;
   const mail = emailConfig();
-  const storage = databaseStorageBytes();
+  const quota = (key: QuotaKey) => list.find((q) => q.key === key)!;
+  const part = (key: QuotaKey, of: "used" | "limit") => {
+    const q = quota(key);
+    return `${q[of].toLocaleString("pt-BR", { maximumFractionDigits: q[of] < 10 ? 1 : 0 })} ${q.unit || q.label.toLowerCase()}`;
+  };
+  const worst = (...keys: QuotaKey[]) => Math.max(...keys.map((key) => quota(key).share));
   return [
-    { service: "Vercel (hospedagem)", plan: "Hobby (gratuito)", usage: "Ver no painel da Vercel → Usage", limit: "Limites do plano Hobby", share: null, monthly: "R$ 0" },
+    {
+      service: "Vercel (hospedagem)",
+      plan: "Hobby (gratuito)",
+      usage: `${part("chamadas", "used")} e ${part("processador", "used")} de processador em 30 dias`,
+      limit: `${part("chamadas", "limit")} e ${part("processador", "limit")} a cada 30 dias`,
+      share: worst("chamadas", "processador", "memoria"),
+      monthly: "R$ 0",
+      note: "Só este app, contado por ele mesmo. A cota é da conta inteira; o total exato está no painel da Vercel → Usage.",
+    },
     {
       service: "Neon (banco de dados)",
       plan: "Free",
-      usage: `${(stats.sizeBytes / 1024 / 1024).toFixed(1)} MB armazenados · cerca de ${Math.round(compute.hours)} horas de processamento no mês`,
-      limit: `${Math.round(storage / 1024 / 1024)} MB e ${compute.limit} horas de processamento por mês`,
-      share: Math.max(stats.sizeBytes / storage, compute.share),
+      usage: `${part("banco_espaco", "used")} guardados · ${part("banco_horas", "used")} e ${part("banco_transferencia", "used")} enviados no mês`,
+      limit: `${part("banco_espaco", "limit")} guardados, ${part("banco_horas", "limit")} e ${part("banco_transferencia", "limit")} por mês`,
+      share: worst("banco_espaco", "banco_horas", "banco_transferencia"),
       monthly: "R$ 0",
-      note: "As horas de processamento são uma estimativa mínima, medida a cada 15 minutos. O valor exato está no painel da Neon.",
+      note: "Horas e dados enviados são contados pelo app e ficam um pouco abaixo do real. O valor exato está no painel da Neon.",
     },
     {
       service: mail ? `E-mails (${mail.provider === "brevo" ? "Brevo" : "Resend"})` : "E-mails",

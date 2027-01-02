@@ -304,11 +304,10 @@ O que o painel mostra (só números agregados e dados de cadastro, nunca dados d
 - **Sistema:**
   - status dos serviços (banco, agendador, e-mail, notificações, IA, Google);
   - tamanho e tabelas do banco;
-  - consumo de APIs;
-  - custos estimados frente aos limites gratuitos;
-  - **monitoramento de incidentes**: a cada execução dos agendadores, o app confere erros do servidor (10 ou mais por hora), atraso dos lembretes (mais de 40 min sem rodar), falhas de notificação, espaço e horas de uso do banco (80% do limite do plano), e-mails com erro ou barrados pelo teto, cópias de segurança atrasadas e tentativas recusadas de entrar no painel; um incidente abre sozinho, avisa os administradores pela central de notificações e pelo celular, aparece em destaque na visão geral e fecha quando o sinal volta ao normal;
-  - **freio de espaço:** com 90% do banco ocupado, os novos cadastros param e o limite diário de alterações por conta cai de 2.000 para 300; abaixo de 85%, tudo volta sozinho;
-  - **horas de uso do banco:** estimativa mínima, somada a cada execução dos lembretes (o valor exato está no painel da Neon);
+  - consumo de APIs e custos estimados frente aos limites gratuitos;
+  - **cotas gratuitas:** quanto já foi de cada uma (Vercel, Neon, e-mails e IA), para onde vai no ritmo atual, em que dia acaba e quantas pessoas ativas por dia ainda cabem. Como o app mede e o que ele faz sozinho para poupar: [`docs/cotas-e-crescimento.md`](docs/cotas-e-crescimento.md);
+  - **monitoramento de incidentes**: a cada visita completa dos agendadores, o app confere erros do servidor (10 ou mais por hora), atraso dos lembretes (mais de 40 min sem passar), falhas de notificação, cotas perto do fim, e-mails com erro ou barrados pelo teto, cópias de segurança atrasadas e tentativas recusadas de entrar no painel; um incidente abre sozinho, avisa os administradores pela central de notificações e pelo celular, avisa de novo se ficar grave, aparece em destaque na visão geral e fecha quando o sinal volta ao normal;
+  - **freio:** com 90% do banco ocupado, ou de uma cota do mês que vai acabar antes da hora, os novos cadastros param e o limite diário de alterações por conta cai de 2.000 para 300; abaixo de 85%, tudo volta sozinho;
   - **central de notificações** (7 dias): avisos por categoria, quanto chegou ao celular e quanto foi lido (só números);
   - execuções agendadas e histórico de erros;
   - **feature flags** para ligar e desligar o assistente, as receitas com IA, os comunicados, o link do profissional, o Google Agenda e os novos cadastros, sem novo deploy.
@@ -381,7 +380,8 @@ Modelo comentado: [`.env.example`](./.env.example).
 | `SIGNUP_MODE` | não | `aberto` (padrão: qualquer pessoa cria conta), `convite` (exige `SIGNUP_CODE`) ou `fechado`. |
 | `SIGNUP_CODE` | só com `convite` | Código exigido no cadastro quando `SIGNUP_MODE=convite`. |
 | `SIGNUP_HOURLY_LIMIT` | não | Máximo de contas novas por hora em todo o app (padrão 200). |
-| `DATABASE_STORAGE_MB`, `DATABASE_COMPUTE_HOURS` | não | Limites do plano do banco usados nos avisos e no freio de espaço (padrão: 512 MB e 100 CU-horas por mês, do plano gratuito da Neon). Ajuste ao mudar de plano. |
+| `DATABASE_STORAGE_MB`, `DATABASE_COMPUTE_HOURS`, `DATABASE_TRANSFER_GB` | não | Limites do plano do banco usados nos avisos e no freio (padrão: 1.024 MB, 100 CU-horas e 5 GB enviados por mês, do plano gratuito da Neon). Ajuste ao mudar de plano. |
+| `HOSTING_CALLS`, `HOSTING_CPU_HOURS`, `HOSTING_MEMORY_GB_HOURS` | não | Limites da hospedagem usados nos avisos (padrão: 1.000.000 de chamadas, 4 h de processador e 360 GB-h a cada 30 dias, do plano Hobby da Vercel). Ajuste ao mudar de plano. |
 | `RETENTION_HOLD_UNTIL` | não | `AAAA-MM-DD`: até esse dia, a limpeza diária não apaga registros de erros, execuções, envios de e-mail e auditoria. Para a [apuração de um incidente](docs/protecao-de-dados/plano-de-incidentes.md). |
 | `PRIVACY_CONTROLLER` | recomendada | Quem é o controlador dos dados (nome ou razão social e CPF/CNPJ), exibido na Política de Privacidade. |
 | `PRIVACY_CONTACT` | recomendada | Contato do encarregado de dados (e-mail ou página), exibido na Política de Privacidade. |
