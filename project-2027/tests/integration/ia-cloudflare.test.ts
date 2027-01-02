@@ -241,7 +241,7 @@ describe("conversa pela Cloudflare (simulada)", () => {
     await consent(adult.id, "cloudflare");
     actAs(adult);
     script = [calling("mais_ferramentas", { assuntos: ["alimentacao"] }), calling("sugerir_refeicoes", {}), saying("Que tal uma omelete?")];
-    const reply = await ask("Estou sem tempo, quero algo rápido e leve para agora");
+    const reply = await ask("Me surpreenda: o que você sugere para agora?");
     expect(reply).toContain("omelete");
     expect(calls).toHaveLength(3);
     expect(toolsOf(calls[0])).toEqual(expect.arrayContaining(["ver_agenda", "propor_tarefa", "mais_ferramentas"]));

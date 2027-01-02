@@ -18,7 +18,7 @@ export const TOPICS = {
     tools: ["ver_treino_do_dia", "ver_historico_de_treinos", "ver_evolucao_do_exercicio", "buscar_exercicios", "explicar_exercicio", "ver_recuperacao", "propor_descanso"],
     about: "ficha do dia, histórico, recordes, exercícios, descanso",
     words:
-      /\b(?:trein|malh|academia|exercici|muscula|series?\b|carga|repetic|repos\b|supino|agachament|remada|rosca|prancha|barra|flex(?:ao|oes)|levantamento|peito|costas|ombro|biceps|triceps|pernas?\b|gluteo|abdom|quadriceps|panturrilha|cardio|corr(?:er|ida|endo)|caminh|pedal|nada(?:r|cao)|along|aquec|recorde|aparelho|halter|anilha|esteira|descans|folga|cansad|fadiga|dor(?:es|ido|ida)?\b|lesao|machuq|joelho|lombar|volume)/,
+      /\b(?:trein|malh|academia|exercici|muscul|hipertrof|(?:mais|ficar|fic[oa]|sou|estou) fortes?\b|(?:ganh|aument|mais)\w*\b.{0,12}\bforca|series?\b|carga|repetic|repos\b|supino|agachament|remada|rosca|prancha|barra|flex(?:ao|oes)|levantamento|peito|costas|ombro|biceps|triceps|pernas?\b|gluteo|abdom|quadriceps|panturrilha|cardio|corr(?:er|ida|endo)|caminh|pedal|nada(?:r|cao)|along|aquec|recorde|aparelho|halter|anilha|esteira|descans|folga|cansad|fadiga|dor(?:es|ido|ida)?\b|lesao|machuq|joelho|lombar|volume)/,
   },
   fichas: {
     tools: ["propor_ficha", "propor_rotina_treino", "buscar_exercicios"],
@@ -29,7 +29,7 @@ export const TOPICS = {
     tools: ["sugerir_refeicoes", "receitas_com_ingredientes", "ver_receita", "ver_diario_alimentar", "ver_geladeira", "propor_refeicao", "propor_lista_de_compras", "propor_itens_geladeira", "propor_gostos"],
     about: "refeições, receitas, geladeira, compras, diário alimentar, gostos e alergias",
     words:
-      /\b(?:com(?:er|ida|i|o bem|endo|eu)\b|aliment|refeic|receit|cozinh|prepar(?:o|ar) (?:o |um |uma |meu |minha )?(?:almoco|janta|jantar|lanche|cafe|ceia)|cafe da manha|almoc|jant|lanch|ceia|geladeira|despensa|compr|mercado|feira|ingrediente|caloria|kcal|proteina|carboidrato|gordura|fibra|macros?\b|dieta|nutri|fome|prato|sobremesa|doce|fruta|verdura|legume|salada|arroz|feijao|frango|carne|peixe|ovos?\b|leite|queijo|pao\b|massa|aveia|banana|iogurte|gluten|lactose|vegan|vegetarian|alerg|intoler|(?:nao |de que |que )?gost|diario|pre treino|pre-treino|pos treino|pos-treino|suco|cafe\b)/,
+      /\b(?:com(?:er|ida|i|o bem|endo|eu)\b|aliment|refeic|receit|cozinh|prepar(?:o|ar) (?:o |um |uma |meu |minha )?(?:almoco|janta|jantar|lanche|cafe|ceia)|cafe da manha|almoc|jant|lanch|ceia|geladeira|despensa|compr|mercado|feira|ingrediente|caloria|kcal|proteina|carboidrato|gordura|fibra|macros?\b|dieta|nutri|fome|prato|sobremesa|doce|fruta|verdura|legume|salada|arroz|feijao|frango|carne|peixe|ovos?\b|leite|queijo|pao\b|massa|aveia|banana|iogurte|gluten|lactose|vegan|vegetarian|alerg|intoler|(?:nao |de que |que )?gost|diario|pre treino|pre-treino|pos treino|pos-treino|suco|cafe\b|(?:algo|alguma coisa|opcao|opcoes|ideias?)\b.{0,12}\b(?:rapid|leves?\b|pratic|saudave))/,
   },
   evolucao: {
     tools: ["ver_resumo_semanal", "ver_evolucao", "ver_recuperacao"],
