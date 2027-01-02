@@ -123,7 +123,7 @@ test.describe("Etapa 6: aparência", () => {
     }
     await chooseTheme(page, "Claro");
     // Descarta o treino aberto só para a verificação.
-    await page.goto(pages[pages.length - 1]!);
+    await page.goto(pages[pages.length - 1]!, { waitUntil: "networkidle" });
     await page.getByRole("button", { name: "Descartar treino" }).click();
     await page.getByRole("button", { name: "Descartar mesmo?" }).click();
     await page.waitForURL(/\/treino(?!\/sessao)/);
