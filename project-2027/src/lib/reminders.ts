@@ -1,5 +1,5 @@
 import type { MealSlot, NotificationPrefs, SummaryItem } from "@/lib/db/schema";
-import { addDays, minutesToTime, timeToMinutes, zonedNow } from "@/lib/dates";
+import { addDays, minutesToTime, timeToMinutes } from "@/lib/dates";
 import { DEFAULT_SUMMARY_ITEMS } from "@/lib/notification-categories";
 import { decimalText } from "@/lib/number";
 import { plural } from "@/lib/plural";
@@ -347,6 +347,41 @@ export function computeReminders(input: ReminderInput): Reminder[] {
   return quiet.sort((a, b) => a.at - b.at);
 }
 
+/** O que vem só do perfil e da agenda: define os horários possíveis, sem olhar o que a pessoa já fez. */
+export type ReminderPlan = Pick<ReminderInput, "date" | "weekday" | "prefs" | "wakeTime" | "sleepTime" | "gymTime" | "hydrationGoalMl" | "tomorrowEvents"> & {
+  /** Compromissos e tarefas com horário. */
+  timed: ReminderItem[];
+  /** Refeições no dia com treino e no dia sem treino: os horários mudam. */
+  meals: { gym: ReminderItem[]; rest: ReminderItem[] };
+  /** Horários próprios das fichas do dia. */
+  planTimes: string[];
+};
+
+/**
+ * Tudo o que ainda pode virar lembrete no dia: a mesma conta de `computeReminders`, como se nada tivesse sido feito, nos
+ * dois casos de treino. O executor usa só os horários e as chaves, para não ler os registros de quem não tem nada a
+ * receber agora.
+ */
+export function possibleReminders(plan: ReminderPlan): Reminder[] {
+  const nothingDone = {
+    ...plan,
+    restDay: false,
+    sessionDone: false,
+    planName: null,
+    untimedTaskCount: 0,
+    hydrationMl: 0,
+    hasCheckin: false,
+    hasSleepLog: false,
+    pendingHabits: [""],
+    stretchDone: false,
+    intenseYesterday: true,
+  };
+  return [
+    ...computeReminders({ ...nothingDone, gymDay: false, items: [...plan.timed, ...plan.meals.rest] }),
+    ...[null, ...plan.planTimes].flatMap((planTime) => computeReminders({ ...nothingDone, gymDay: true, planTime, items: plan.meals.gym })),
+  ];
+}
+
 /**
  * Janela de envio. O agendador roda a cada 15 minutos (o plano gratuito da Neon não comporta
  * execuções mais frequentes 24 h por dia): cada lembrete sai na execução mais próxima do
@@ -355,22 +390,6 @@ export function computeReminders(input: ReminderInput): Reminder[] {
  * textos usam horários absolutos ("Começa às 16:00"), corretos mesmo saindo alguns minutos antes.
  */
 export const REMINDER_WINDOW = { early: 8, late: 20 } as const;
-
-/**
- * A pessoa está acordada (com a tolerância da janela de envio)? Fora desse horário não sai nenhum lembrete do app, e
- * o executor pula a conta: só o compromisso e a tarefa com horário que ela mesma marcou continuam avisando.
- */
-export function withinAwakeWindow(
-  profile: { timezone: string; wakeTime: string; sleepTime: string },
-  now: Date,
-  window: { early: number; late: number } = REMINDER_WINDOW,
-): boolean {
-  const zn = zonedNow(profile.timezone, now);
-  const wake = timeToMinutes(profile.wakeTime);
-  const sleepRaw = timeToMinutes(profile.sleepTime);
-  const dayEnd = sleepRaw > wake ? sleepRaw : 24 * 60 - 1;
-  return zn.minutes >= wake - window.early && zn.minutes <= dayEnd + window.late;
-}
 
 /** Lembretes a enviar agora (ver REMINDER_WINDOW). */
 export function selectDue(reminders: Reminder[], nowMinutes: number, window: { early: number; late: number } = REMINDER_WINDOW): Reminder[] {

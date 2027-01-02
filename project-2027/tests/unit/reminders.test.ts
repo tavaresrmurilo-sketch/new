@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_NOTIFICATION_PREFS } from "@/lib/profile-defaults";
 import type { SummaryItem } from "@/lib/db/schema";
-import { applyDailyCap, computeReminders, inQuietHours, selectDue, summaryMinutes, withinAwakeWindow, type ReminderInput } from "@/lib/reminders";
+import { applyDailyCap, computeReminders, inQuietHours, possibleReminders, selectDue, summaryMinutes, type ReminderInput, type ReminderItem } from "@/lib/reminders";
 
 const input = (patch: Partial<ReminderInput> = {}): ReminderInput => ({
   date: "2026-12-07",
@@ -185,17 +185,6 @@ describe("lembretes do dia", () => {
     expect(byKey(computeReminders(input({ prefs: { ...prefs, movement: false }, gymDay: false }))).has("movimento:2026-12-07")).toBe(false);
   });
 
-  it("o executor pula contas fora do horário acordado (com a tolerância da janela)", () => {
-    const profile = { timezone: "America/Sao_Paulo", wakeTime: "07:00", sleepTime: "22:30" };
-    // 10:00 UTC = 07:00 em São Paulo (UTC-3)
-    expect(withinAwakeWindow(profile, new Date("2026-12-07T10:00:00Z"))).toBe(true);
-    expect(withinAwakeWindow(profile, new Date("2026-12-07T09:53:00Z"))).toBe(true); // 06:53 (8 min antes)
-    expect(withinAwakeWindow(profile, new Date("2026-12-07T09:50:00Z"))).toBe(false); // 06:50
-    expect(withinAwakeWindow(profile, new Date("2026-12-08T01:50:00Z"))).toBe(true); // 22:50 (20 min depois)
-    expect(withinAwakeWindow(profile, new Date("2026-12-08T02:00:00Z"))).toBe(false); // 23:00
-    expect(withinAwakeWindow({ ...profile, sleepTime: "00:30" }, new Date("2026-12-08T02:50:00Z"))).toBe(true); // 23:50
-  });
-
   it("textos de compromisso usam horário absoluto (podem sair alguns minutos antes)", () => {
     const list = computeReminders(input({ items: [{ kind: "evento", key: "ev:z", title: "Avaliação", start: "18:00", allDay: false, sourceId: "z", leadMinutes: 0 }] }));
     const ev = list.find((r) => r.key.startsWith("evento:z"));
@@ -280,5 +269,71 @@ describe("resumo do dia personalizável", () => {
     expect(summaryMinutes({}, "06:30")).toBe(6 * 60 + 35);
     const prefs = { ...DEFAULT_NOTIFICATION_PREFS, summaryItems: ["habitos"] as SummaryItem[] };
     expect(byKey(computeReminders(input({ prefs }))).get("resumo:2026-12-07")!.body).toBe("Nada marcado para hoje. Bom dia para recuperar e organizar a semana.");
+  });
+});
+
+describe("horários possíveis do dia", () => {
+  // Sorteio com semente fixa: os mesmos dias em toda execução.
+  let seed = 7;
+  const random = () => ((seed = (seed * 48271) % 2147483647) - 1) / 2147483646;
+  const chance = (p: number) => random() < p;
+  const pick = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)]!;
+  const time = () => `${String(Math.floor(random() * 24)).padStart(2, "0")}:${pick(["00", "05", "15", "30", "45", "59"])}`;
+
+  it("nenhum lembrete de verdade fica fora da lista de possíveis, com a mesma chave e o mesmo horário", () => {
+    const kinds = new Set<string>();
+    for (let day = 0; day < 3000; day++) {
+      const date = "2026-12-07";
+      const meal = (slot: NonNullable<ReminderItem["slot"]>): ReminderItem => ({ kind: "refeicao", key: `meal:${date}:${slot}`, title: "Refeição", start: time(), allDay: false, slot });
+      const meals = { gym: [meal("almoco"), meal("pre_treino"), meal("pos_treino")], rest: [meal("almoco"), meal("lanche_tarde")] };
+      const event = (id: string): ReminderItem => ({ kind: "evento", key: `ev:${id}`, title: "Compromisso", start: time(), allDay: false, sourceId: id, leadMinutes: pick([null, -1, 0, 15, 60, 1440]) });
+      const timed: ReminderItem[] = [event("a"), { kind: "tarefa", key: "task:t", title: "Tarefa", start: time(), allDay: false, sourceId: "t" }];
+      const planTimes = chance(0.5) ? [time(), time()] : [];
+      const plan = {
+        date,
+        weekday: pick([0, 1]),
+        prefs: {
+          ...DEFAULT_NOTIFICATION_PREFS,
+          gymMinutesBefore: pick([0, 60, 240]),
+          hydrationIntervalMin: pick([60, 90, 240]),
+          stretchTime: time(),
+          habitsTime: time(),
+          movement: chance(0.7),
+          movementTime: time(),
+          quietHours: chance(0.4),
+          quietStart: time(),
+          quietEnd: time(),
+          summaryTime: chance(0.5) ? time() : "",
+          [pick(["agenda", "tasks", "gym", "meals", "hydration", "sleep", "dailySummary", "checkin", "stretch", "habits"])]: false,
+        },
+        wakeTime: time(),
+        sleepTime: time(),
+        gymTime: time(),
+        hydrationGoalMl: pick([0, 2000]),
+        tomorrowEvents: [event("b")],
+      };
+      const gymDay = chance(0.5);
+      const real = computeReminders({
+        ...plan,
+        gymDay,
+        restDay: !gymDay && chance(0.3),
+        sessionDone: chance(0.3),
+        planName: "Ficha A",
+        planTime: planTimes.length > 0 && chance(0.7) ? pick(planTimes) : null,
+        items: [...timed, ...(gymDay ? meals.gym : meals.rest).map((item) => ({ ...item, done: chance(0.3) }))],
+        untimedTaskCount: 1,
+        hydrationMl: pick([0, 300, 1500, 2500]),
+        hasCheckin: chance(0.3),
+        hasSleepLog: chance(0.5),
+        pendingHabits: chance(0.7) ? ["Ler"] : [],
+        stretchDone: chance(0.3),
+        intenseYesterday: chance(0.5),
+      });
+      const possible = new Set(possibleReminders({ ...plan, timed, meals, planTimes }).map((r) => `${r.key} ${r.at}`));
+      expect(real.filter((r) => !possible.has(`${r.key} ${r.at}`))).toEqual([]);
+      for (const r of real) kinds.add(r.key.split(":")[0]!);
+    }
+    // O sorteio passou por todos os tipos de lembrete.
+    expect([...kinds].sort()).toEqual(["academia", "agua", "alongamento", "checkin", "evento", "habitos", "movimento", "recuperacao", "refeicao", "resumo", "revisao", "sono", "tarefa"]);
   });
 });
