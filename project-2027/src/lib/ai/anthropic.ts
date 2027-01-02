@@ -4,6 +4,7 @@ import type { AssistantActionView } from "@/lib/db/schema";
 import type { AiConfig } from "@/lib/env";
 import { AiTurnError } from "./errors";
 import { buildContextBlock, SYSTEM_PROMPT } from "./prompt";
+import { datesNote } from "./said-day";
 import { ASSISTANT_TOOLS, runTool, toolJsonSchema } from "./tools";
 import type { ChatTurn, StreamCallbacks, ToolContext } from "./types";
 
@@ -53,7 +54,7 @@ export async function runAnthropicTurn(
   ];
   const messages: Anthropic.MessageParam[] = [
     ...history.map((h) => ({ role: h.role, content: h.content }) as Anthropic.MessageParam),
-    { role: "user", content: message },
+    { role: "user", content: message + datesNote(ctx.saidDay ?? message, ctx.today) },
   ];
 
   const actions: AssistantActionView[] = [];

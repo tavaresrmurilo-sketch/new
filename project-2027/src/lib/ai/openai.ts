@@ -8,6 +8,7 @@ import { buildContextBlock, SYSTEM_PROMPT } from "./prompt";
 import { addToolCallDelta, finishedToolCalls, isRetryableStatus, sseData, trimHistory, type ToolCallDelta, type ToolCallSlot } from "./openai-stream";
 import { Redactor, REDACTION_NOTE } from "./privacy";
 import { AiQuotaError, UsageMeter, type AiFeature, type UsageNumbers } from "./quota";
+import { datesNote } from "./said-day";
 import { MORE_TOOLS, moreTools, openTools, requestedTopics, topicsOf, topicsWith } from "./tool-choice";
 import { ASSISTANT_TOOLS, runTool, toolJsonSchema } from "./tools";
 import type { ChatTurn, StreamCallbacks, ToolContext, ToolOutcome } from "./types";
@@ -127,7 +128,7 @@ export async function runOpenAiTurn(
   const recent = cloudflare ? trimHistory(history, CLOUDFLARE_LIMITS.history) : history;
   const contextBlock = hide(buildContextBlock(ctx));
   const turns = recent.map((h) => ({ role: h.role, content: hide(h.content) }) as OpenAiMessage);
-  const userMessage = hide(message);
+  const userMessage = hide(message) + datesNote(ctx.saidDay ?? message, ctx.today);
   const note = redactor && redactor.count > 0 ? `\n${REDACTION_NOTE}` : "";
   const messages: OpenAiMessage[] = [{ role: "system", content: `${SYSTEM_PROMPT}\n\n${contextBlock}${note}` }, ...turns, { role: "user", content: userMessage }];
   const actions: AssistantActionView[] = [];

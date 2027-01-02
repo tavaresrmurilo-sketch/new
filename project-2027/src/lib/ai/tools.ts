@@ -29,6 +29,7 @@ import { outsideText } from "./outside-text";
 import { cleanMemory, getMemories, MAX_MEMORIES, memoryKey } from "./memory";
 import { lastingText, matchBySubject, replacedMemory } from "./memory-match";
 import { createPendingAction } from "./pending";
+import { wrongDay } from "./said-day";
 import { exerciseFacts, trainingFacts } from "./training-facts";
 import type { ToolContext, ToolOutcome } from "./types";
 import { safeErrorMessage } from "@/lib/safe-log";
@@ -55,7 +56,8 @@ function tool<S extends z.ZodType>(def: { name: string; description: string; sch
 
 const json = (value: unknown): ToolOutcome => ({ content: JSON.stringify(value) });
 const error = (message: string): ToolOutcome => ({ content: message, isError: true });
-const br = (date: string) => formatDateBr(date).slice(0, 5);
+/** "05/01 (terça)": no cartão, o dia da semana deixa um engano de data à vista antes de confirmar. */
+const br = (date: string) => `${formatDateBr(date).slice(0, 5)} (${weekdayLong(weekdayOf(date)).replace("-feira", "")})`;
 
 function restSet(rows: Array<{ date: string }>) {
   return new Set(rows.map((r) => r.date));
@@ -953,6 +955,13 @@ export async function runTool(ctx: ToolContext, name: string, rawInput: unknown)
   const parsed = t.schema.safeParse(rawInput ?? {});
   if (!parsed.success) {
     return { content: JSON.stringify({ INVALID_INPUT: parsed.error.issues.slice(0, 3).map((i) => `${i.path.join(".") || "entrada"}: ${i.message}`) }), isError: true };
+  }
+  // Uma vez por resposta: se a IA insistir na data, a pessoa decide no cartão.
+  const date = name.startsWith("propor_") ? (parsed.data as { data?: unknown }).data : undefined;
+  const wrong = ctx.saidDay && typeof date === "string" ? wrongDay(ctx.saidDay, date, ctx.today) : null;
+  if (wrong) {
+    ctx.saidDay = undefined;
+    return error(wrong);
   }
   try {
     return await t.run(ctx, parsed.data as never);

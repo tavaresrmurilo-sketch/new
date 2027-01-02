@@ -16,6 +16,7 @@ import { getActionStatuses } from "./pending";
 import { AiQuotaError, quotaMessage, quotaToday } from "./quota";
 import { SAVE_FROM } from "./quota-math";
 import { screenMessage } from "./safety";
+import { saidAboutDay } from "./said-day";
 import { nextQuestions } from "./suggestions";
 import { earlierTopics, readThread } from "./thread";
 import type { ChatTurn, StreamCallbacks, ToolContext, TurnResult } from "./types";
@@ -196,7 +197,7 @@ async function respond(ctx: ToolContext, history: ChatTurn[], message: string, c
   }
 
   const sent = await historyForAi(ctx.userId, trimHistory(history, config.provider === "cloudflare" ? CLOUDFLARE_LIMITS.history : PROVIDER_HISTORY));
-  const aiCtx = { ...ctx, external: true, earlier: earlierTopics(history.slice(0, history.length - sent.length)) };
+  const aiCtx = { ...ctx, external: true, earlier: earlierTopics(history.slice(0, history.length - sent.length)), saidDay: saidAboutDay(message, history, ctx.today) };
   try {
     await recordApiUsage("ia", "requisicoes");
     const result = config.provider === "anthropic" ? await (await import("./anthropic")).runAnthropicTurn(config, aiCtx, sent, message, out) : await runOpenAiTurn(config, aiCtx, sent, message, out);

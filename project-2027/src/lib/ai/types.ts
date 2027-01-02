@@ -18,6 +18,8 @@ export type ToolContext = {
   earlier?: string | null;
   /** O que as ferramentas devolvem vai para o provedor de IA externa (ausente no modo básico, que fica no app). */
   external?: boolean;
+  /** O que a pessoa disse sobre o dia, para conferir a data que a IA propõe (ver said-day.ts). */
+  saidDay?: string;
   /** Preenchido pelas ferramentas: o que a resposta usou. */
   used?: { google: boolean };
 };

@@ -7,7 +7,7 @@ import { assistantMode } from "@/lib/ai/mode";
 import { addMemory } from "@/lib/ai/memory";
 import { UsageMeter, quotaToday } from "@/lib/ai/quota";
 import { utcDay } from "@/lib/activity";
-import { addDays, zonedNow } from "@/lib/dates";
+import { addDays, weekdayLong, weekdayOf, zonedNow } from "@/lib/dates";
 import { openRow, sealFor } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
 import { aiConversations, aiMessages, aiPendingActions, aiUsage, apiUsage, events, profiles, users } from "@/lib/db/schema";
@@ -266,6 +266,29 @@ describe("conversa pela Cloudflare (simulada)", () => {
     await db.insert(apiUsage).values({ date, service: "ia", metric: "neuronios", value: app }).onConflictDoUpdate({ target: [apiUsage.date, apiUsage.service, apiUsage.metric], set: { value: app } });
     await db.insert(aiUsage).values({ userId: adult.id, date, neurons: person }).onConflictDoUpdate({ target: [aiUsage.userId, aiUsage.date], set: { neurons: person } });
   }
+
+  it("data que não bate com o dia da semana pedido volta para a IA, e o cartão sai no dia certo", async () => {
+    configure();
+    await setFlag("ia_externa", true, admin.id);
+    resetFlagCache();
+    await consent(adult.id, "cloudflare");
+    actAs(adult);
+    const today = zonedNow("America/Sao_Paulo").date;
+    const [right, wrong] = [addDays(today, 3), addDays(today, 4)];
+    const propose = (id: string, data: string) => () =>
+      sse([{ choices: [{ delta: { tool_calls: [{ index: 0, id, type: "function", function: { name: "propor_compromisso", arguments: JSON.stringify({ titulo: "Reunião do condomínio", data, inicio: "19:00" }) } }] } }] }]);
+    script = [propose("c1", wrong), propose("c2", right), () => sse([{ choices: [{ delta: { content: "Deixei a proposta pronta." } }] }])];
+    const reply = await ask(`Não sei se consigo ir à reunião do condomínio na ${weekdayLong(weekdayOf(right))} às 19h, o que você acha de deixar anotado?`);
+
+    expect(calls).toHaveLength(3);
+    expect(JSON.stringify(calls[0]!.body)).toContain(`${weekdayLong(weekdayOf(right))}: próxima data ${right}`);
+    expect(JSON.stringify(calls[1]!.body)).toContain(`a próxima é ${right}`);
+    const proposals = await db.select().from(aiPendingActions).where(eq(aiPendingActions.userId, adult.id));
+    const mine = proposals.map((row) => openRow(adult.id, row)).filter((row) => String(row.summary).includes("condomínio"));
+    expect(mine).toHaveLength(1);
+    expect(mine[0]).toMatchObject({ payload: { date: right } });
+    expect(reply).toContain(`(${weekdayLong(weekdayOf(right)).replace("-feira", "")})`);
+  });
 
   it("com metade da cota do dia usada, perguntas diretas são respondidas pelo app; as abertas continuam com a IA", async () => {
     configure({ AI_DAILY_NEURONS: "1000", AI_DAILY_NEURONS_PER_USER: "600" });

@@ -5,7 +5,7 @@ O PROJECT 2027 passa a se chamar NEXVITA. Parte da 1.2.1, sem reconstruir o app:
 ## O que muda para quem usa
 
 - **Nome e marca.** NEXVITA em todas as telas, na página inicial, no ícone, na abertura, nas notificações, nos e-mails, no PDF e nos arquivos baixados. Durante a transição aparece "NEXVITA — anteriormente PROJECT 2027", e quem já usava o app vê um aviso que explica a mudança. Ver [`marca-nexvita.md`](marca-nexvita.md).
-- **Assistente.** Pediu para criar um lembrete, tarefa ou compromisso? O cartão de confirmação aparece sempre, mesmo quando a IA responde só com texto. Duas coisas na mesma frase viram dois cartões, e "toda segunda" vira repetição. Nada é gravado sem o toque em Confirmar.
+- **Assistente.** Pediu para criar um lembrete, tarefa ou compromisso? O cartão de confirmação aparece sempre, mesmo quando a IA responde só com texto. Duas coisas na mesma frase viram dois cartões, e "toda segunda" vira repetição. Nada é gravado sem o toque em Confirmar. O cartão mostra o dia da semana ao lado da data. Se a IA propõe um dia diferente do que a pessoa falou ("terça"), o app devolve a proposta antes de mostrar o cartão.
 - **Lembretes.** Os que a pessoa marcou avisam a qualquer hora, também durante o período de sono e na véspera. Quem não quer aviso escolhe "Sem lembrete". O padrão continua 30 minutos antes.
 - **Treino.** Dias anteriores ao cadastro não aparecem mais como treino perdido.
 - **Google Agenda e IA.** Os eventos do Google só vão para a IA externa com uma autorização à parte, em Ajustes › Assistente, desligada por padrão. No modo básico eles continuam nas respostas, montadas no próprio app.
