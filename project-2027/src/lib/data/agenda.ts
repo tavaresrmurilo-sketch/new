@@ -4,6 +4,7 @@ import { addDays, formatDuration, minutesToTime, timeToMinutes, weekdayOf } from
 import { openRows } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
 import { batchedByRange, batchedPerUser } from "./batch";
+import { mealCols, type MealRow } from "./nutrition";
 import {
   events,
   meals,
@@ -12,7 +13,6 @@ import {
   workoutPlans,
   workoutSessions,
   type CalendarEvent,
-  type Meal,
   type Profile,
   type Task,
   type WorkoutPlan,
@@ -20,7 +20,7 @@ import {
 import { getGoogleAccount, listGoogleEvents } from "@/lib/google";
 import { daySchedule, SLOT_LABEL } from "@/lib/nutrition/slots";
 import { workoutNoun } from "@/lib/profile-options";
-import { occurrencesInRange } from "@/lib/recurrence";
+import { occurrencesInRange, type RecurringLike } from "@/lib/recurrence";
 
 export type AgendaKind = "evento" | "treino" | "refeicao" | "sono" | "tarefa" | "google" | "descanso";
 
@@ -50,14 +50,14 @@ export async function getEventsBetween(userId: string, start: string, end: strin
   return rows.filter((e) => e.recurrence === "none" || !e.recurrenceUntil || e.recurrenceUntil >= start);
 }
 
-export function expandEvents(list: CalendarEvent[], start: string, end: string): Array<{ event: CalendarEvent; date: string }> {
-  const out: Array<{ event: CalendarEvent; date: string }> = [];
+export function expandEvents<E extends RecurringLike>(list: E[], start: string, end: string): Array<{ event: E; date: string }> {
+  const out: Array<{ event: E; date: string }> = [];
   for (const event of list) for (const date of occurrencesInRange(event, start, end)) out.push({ event, date });
   return out;
 }
 
 /** Plano de treino previsto para o dia da semana (o primeiro ativo pela ordem). */
-export function planForWeekday<T extends WorkoutPlan>(plans: T[], weekday: number): T | null {
+export function planForWeekday<T extends Pick<WorkoutPlan, "isActive" | "weekdays" | "sortOrder">>(plans: T[], weekday: number): T | null {
   return plans.filter((p) => p.isActive && p.weekdays.includes(weekday)).sort((a, b) => a.sortOrder - b.sortOrder)[0] ?? null;
 }
 
@@ -89,11 +89,12 @@ export async function getRestDaysBetween(userId: string, start: string, end: str
 }
 
 /** Dias de treino programados: dias da semana do perfil, menos os descansos marcados. */
-export function isGymDay(profile: Profile, date: string, restDates: Set<string>): boolean {
+export function isGymDay(profile: Pick<Profile, "gymDays">, date: string, restDates: Set<string>): boolean {
   return profile.gymDays.includes(weekdayOf(date)) && !restDates.has(date);
 }
 
-function compareItems(a: AgendaItem, b: AgendaItem): number {
+/** Ordem da agenda: o dia inteiro primeiro, depois o relógio e, no empate, o nome. */
+export function compareItems(a: Pick<AgendaItem, "allDay" | "start" | "title">, b: Pick<AgendaItem, "allDay" | "start" | "title">): number {
   if (a.allDay !== b.allDay) return a.allDay ? -1 : 1;
   return (a.start ?? "99:99").localeCompare(b.start ?? "99:99") || a.title.localeCompare(b.title, "pt-BR");
 }
@@ -106,7 +107,7 @@ export type DayAgenda = {
   sessionDone: boolean;
   untimedTasks: Task[];
   /** Refeições planejadas ou feitas no dia (quando a agenda inclui as refeições). */
-  meals: Meal[];
+  meals: MealRow[];
 };
 
 type RangeOptions = { includeMeals?: boolean; includeRoutine?: boolean; includeGoogle?: boolean };
@@ -136,7 +137,7 @@ export async function getAgendaRange(
       .orderBy(asc(tasks.createdAt)),
     includeMeals
       ? db
-          .select()
+          .select(mealCols)
           .from(meals)
           .where(and(eq(meals.userId, userId), gte(meals.date, start), lte(meals.date, end)))
           .orderBy(asc(meals.createdAt))

@@ -1,4 +1,5 @@
 import type { AgendaItem } from "@/lib/data/agenda";
+import type { MealRow } from "@/lib/data/nutrition";
 import { timeToMinutes } from "@/lib/dates";
 import type { FoodEntry, Meal, MealSlot, MealTimes } from "@/lib/db/schema";
 import { DEFAULT_MEAL_TIMES, isMealSlot, type SlotSchedule } from "@/lib/nutrition/slots";
@@ -81,7 +82,7 @@ export function buildRoutine(items: AgendaItem[], nowMinutes: number, wakeTime: 
   };
 }
 
-export type MealView<M = Meal, E = FoodEntry> = {
+export type MealView<M = MealRow, E = FoodEntry> = {
   slot: MealSlot;
   time: string;
   minutes: number;

@@ -127,14 +127,22 @@ export async function getPreviousPlanSession(userId: string, planId: string, bef
   return { ...prev, summary: summarizeSets(sets) };
 }
 
-export type SessionListItem = WorkoutSession & { summary: SessionSummary };
+/** O que as listas e os totais mostram de cada treino. As anotações e os recordes, só no histórico e ao abrir um treino. */
+const listCols = {
+  id: workoutSessions.id,
+  planId: workoutSessions.planId,
+  planName: workoutSessions.planName,
+  date: workoutSessions.date,
+  startedAt: workoutSessions.startedAt,
+  finishedAt: workoutSessions.finishedAt,
+  durationSec: workoutSessions.durationSec,
+  perceivedEffort: workoutSessions.perceivedEffort,
+};
+export type SessionListItem = Pick<WorkoutSession, keyof typeof listCols> & { summary: SessionSummary };
 
-// Treinos concluídos por período: consultas do mesmo instante da renderização viram uma só.
-const doneSessionsByRange = batchedByRange((userId: string, start: string, end: string) => loadSessionsBetween(userId, start, end, true), (row) => row.date);
-
-export async function getSessionsBetween(userId: string, start: string, end: string, onlyDone = true): Promise<SessionListItem[]> {
-  return onlyDone ? doneSessionsByRange(userId, start, end) : loadSessionsBetween(userId, start, end, false);
-}
+const newestFirst = [desc(workoutSessions.date), desc(workoutSessions.startedAt)];
+const doneBetween = (userId: string, start: string, end: string) =>
+  and(eq(workoutSessions.userId, userId), gte(workoutSessions.date, start), lte(workoutSessions.date, end), eq(workoutSessions.status, "concluida"));
 
 const NOTHING: SessionSummary = { completedSets: 0, totalReps: 0, volumeKg: 0, exercises: 0 };
 
@@ -153,29 +161,24 @@ async function summariesOf(which: SQL | undefined): Promise<Map<string, SessionS
   return new Map(rows.map((r) => [r.sessionId, { completedSets: r.sets, totalReps: r.reps, volumeKg: Math.round(r.volumeKg), exercises: r.exercises }]));
 }
 
-async function loadSessionsBetween(userId: string, start: string, end: string, onlyDone: boolean): Promise<SessionListItem[]> {
-  const which = and(
-    eq(workoutSessions.userId, userId),
-    gte(workoutSessions.date, start),
-    lte(workoutSessions.date, end),
-    onlyDone ? eq(workoutSessions.status, "concluida") : undefined,
-  );
-  const [sessions, summaries] = await Promise.all([
-    db.select().from(workoutSessions).where(which).orderBy(desc(workoutSessions.date), desc(workoutSessions.startedAt)),
-    summariesOf(which),
-  ]);
-  return sessions.map((s) => ({ ...s, summary: summaries.get(s.id) ?? NOTHING }));
-}
+const withSummaries = <S extends { id: string }>(sessions: S[], summaries: Map<string, SessionSummary>) =>
+  sessions.map((s) => ({ ...s, summary: summaries.get(s.id) ?? NOTHING }));
+
+/** Treinos concluídos no período. Consultas do mesmo instante da renderização viram uma só. */
+export const getSessionsBetween: (userId: string, start: string, end: string) => Promise<SessionListItem[]> = batchedByRange(
+  async (userId: string, start: string, end: string) => {
+    const which = doneBetween(userId, start, end);
+    return withSummaries(...(await Promise.all([db.select(listCols).from(workoutSessions).where(which).orderBy(...newestFirst), summariesOf(which)])));
+  },
+  (row) => row.date,
+);
 
 export async function getRecentSessions(userId: string, limit = 20): Promise<SessionListItem[]> {
   const which = and(eq(workoutSessions.userId, userId), eq(workoutSessions.status, "concluida"));
-  const order = [desc(workoutSessions.date), desc(workoutSessions.startedAt)];
-  const latest = db.select({ id: workoutSessions.id }).from(workoutSessions).where(which).orderBy(...order).limit(limit);
-  const [sessions, summaries] = await Promise.all([
-    db.select().from(workoutSessions).where(which).orderBy(...order).limit(limit),
-    summariesOf(inArray(workoutSets.sessionId, latest)),
-  ]);
-  return sessions.map((s) => ({ ...s, summary: summaries.get(s.id) ?? NOTHING }));
+  const latest = db.select({ id: workoutSessions.id }).from(workoutSessions).where(which).orderBy(...newestFirst).limit(limit);
+  return withSummaries(
+    ...(await Promise.all([db.select(listCols).from(workoutSessions).where(which).orderBy(...newestFirst).limit(limit), summariesOf(inArray(workoutSets.sessionId, latest))])),
+  );
 }
 
 /** Última carga e repetições usadas em cada exercício (para sugerir a mesma carga na próxima vez). */
@@ -260,11 +263,16 @@ export type HistoryExercise = {
   measure: string;
   sets: Array<{ setNumber: number; reps: number | null; loadKg: number | null; durationSec: number | null }>;
 };
-export type HistorySession = SessionListItem & { exercises: HistoryExercise[] };
+export type HistorySession = SessionListItem & Pick<WorkoutSession, "notes" | "records"> & { exercises: HistoryExercise[] };
 
 /** Treinos concluídos no período, com as séries feitas agrupadas por exercício. */
 export async function getHistory(userId: string, start: string, end: string): Promise<HistorySession[]> {
-  const sessions = await getSessionsBetween(userId, start, end, true);
+  const which = doneBetween(userId, start, end);
+  const [found, summaries] = await Promise.all([
+    db.select({ ...listCols, notes: workoutSessions.notes, records: workoutSessions.records }).from(workoutSessions).where(which).orderBy(...newestFirst),
+    summariesOf(which),
+  ]);
+  const sessions = withSummaries(found, summaries);
   if (sessions.length === 0) return [];
   const rows = await db
     .select({ set: workoutSets, name: exercises.name, measure: exercises.measure })

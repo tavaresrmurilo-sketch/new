@@ -30,14 +30,14 @@ export const GAMIFICATION_DAYS = 84;
 /** Fatos de cada dia do período (o que foi registrado), a partir das tabelas de cada área. */
 export async function getDayFacts(userId: string, profile: Profile, start: string, end: string, sleepRange: { min: number; max: number }): Promise<Map<string, DayFacts>> {
   const [marks, rests, water, habitList, sleeps] = await Promise.all([
-    // Só os dias com algum registro de cada tipo, numa consulta.
-    db.execute<{ fact: "workout" | "mobility" | "checkin" | "diary"; date: string }>(sql`
-      select fact, to_char(date, 'YYYY-MM-DD') as date from (
+    // Só os dias com algum registro de cada tipo, numa consulta e numa linha por tipo.
+    db.execute<{ fact: "workout" | "mobility" | "checkin" | "diary"; dates: string }>(sql`
+      select fact, string_agg(to_char(date, 'YYYY-MM-DD'), ',') as dates from (
         select 'workout' as fact, date from workout_sessions where user_id = ${userId} and status = 'concluida' and date between ${start}::date and ${end}::date
         union select 'mobility', date from mobility_logs where user_id = ${userId} and date between ${start}::date and ${end}::date
         union select 'checkin', date from wellness_checkins where user_id = ${userId} and date between ${start}::date and ${end}::date
         union select 'diary', date from food_entries where user_id = ${userId} and date between ${start}::date and ${end}::date
-      ) registros
+      ) registros group by fact
     `),
     getRestDaysBetween(userId, start, end),
     getHydrationByDay(userId, start, end),
@@ -53,7 +53,7 @@ export async function getDayFacts(userId: string, profile: Profile, start: strin
     }
     return f;
   };
-  for (const { fact, date } of marks.rows) get(date)[fact] = true;
+  for (const { fact, dates } of marks.rows) for (const date of dates.split(",")) get(date)[fact] = true;
   for (const r of rests) get(r.date).rest = true;
   for (const [d, ml] of water) if (ml >= profile.hydrationGoalMl) get(d).water = true;
   for (const s of sleeps) {

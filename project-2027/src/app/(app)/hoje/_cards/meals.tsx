@@ -6,7 +6,8 @@ import { SheetButton } from "@/components/ui/sheet";
 import { AppleIcon, ArrowIcon } from "@/components/ui/symbols";
 import type { suggestForSlot } from "@/lib/data/nutrition";
 import { addDays } from "@/lib/dates";
-import type { Meal, MealSlot } from "@/lib/db/schema";
+import type { MealRow } from "@/lib/data/nutrition";
+import type { MealSlot } from "@/lib/db/schema";
 import { MEAL_SLOTS } from "@/lib/nutrition/slots";
 import type { MealView } from "@/lib/routine";
 import { planRecipeQuick, setMealStatus } from "../../nutricao/actions";
@@ -54,7 +55,7 @@ export function MealsPanel({ minor }: { minor: boolean }) {
 }
 
 /** Uma refeição do plano: o que é, em que ponto está e o que dá para fazer com ela. */
-function PlannedMeal({ meal }: { meal: Meal }) {
+function PlannedMeal({ meal }: { meal: MealRow }) {
   const status = meal.status === "feita" ? "Feita" : meal.status === "pulada" ? "Pulada" : "Planejada";
   return (
     <div>

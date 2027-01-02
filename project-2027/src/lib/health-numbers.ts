@@ -10,7 +10,7 @@
  * só aparece junto de um lacre se uma versão anterior do app gravou depois. Por isso ela vence.
  */
 import { encryptionMode, openRow, sealFor, type Opened, type Sealed } from "./data-crypto";
-import type { BodyNumbers, CheckinNumbers, Profile, SleepNumbers, sleepLogs, wellnessCheckins } from "./db/schema";
+import { sleepLogs, wellnessCheckins, type BodyNumbers, type CheckinNumbers, type Profile, type SleepNumbers } from "./db/schema";
 
 type Field = { column: string; property: string; type: "real" | "smallint" | "integer" | "text" | "boolean"; empty: null | 0 | "" | false };
 export type HealthGroup = { table: string; column: string; property: string; fields: readonly Field[] };
@@ -72,10 +72,36 @@ export const bodyColumns = (owner: string, values: BodyNumbers) => columns(BODY,
 export const sleepColumns = (owner: string, values: SleepNumbers) => columns(SLEEP, owner, values) as SleepNumbers & { details: Sealed<SleepNumbers> | null };
 export const checkinColumns = (owner: string, values: CheckinNumbers) => columns(CHECKIN, owner, values) as CheckinNumbers & { answers: Sealed<CheckinNumbers> | null };
 
-/* Para ler: a linha inteira aberta, com os números no lugar de sempre e sem o campo lacrado. */
+type SleepRow = typeof sleepLogs.$inferSelect;
+type CheckinRow = typeof wellnessCheckins.$inferSelect;
+
+/** O que as telas usam de cada noite e de cada check-in, para não trazer a linha inteira. As colunas do grupo e o lacre vêm sempre juntos. */
+export const SLEEP_COLUMNS = {
+  id: sleepLogs.id,
+  date: sleepLogs.date,
+  bedtime: sleepLogs.bedtime,
+  wakeTime: sleepLogs.wakeTime,
+  durationMin: sleepLogs.durationMin,
+  quality: sleepLogs.quality,
+  details: sleepLogs.details,
+  notes: sleepLogs.notes,
+};
+export const CHECKIN_COLUMNS = {
+  date: wellnessCheckins.date,
+  energy: wellnessCheckins.energy,
+  soreness: wellnessCheckins.soreness,
+  mood: wellnessCheckins.mood,
+  stress: wellnessCheckins.stress,
+  pain: wellnessCheckins.pain,
+  answers: wellnessCheckins.answers,
+  painNotes: wellnessCheckins.painNotes,
+  notes: wellnessCheckins.notes,
+};
+
+/* Para ler: a linha aberta, com os números no lugar de sempre e sem o campo lacrado. */
 export const openProfile = (owner: string, row: Profile) => open(BODY, owner, row) as Omit<Opened<Profile>, "body">;
-export const openSleep = (owner: string, row: typeof sleepLogs.$inferSelect) => open(SLEEP, owner, row) as Omit<Opened<typeof sleepLogs.$inferSelect>, "details">;
-export const openCheckin = (owner: string, row: typeof wellnessCheckins.$inferSelect) => open(CHECKIN, owner, row) as Omit<Opened<typeof wellnessCheckins.$inferSelect>, "answers">;
+export const openSleep = <R extends Pick<SleepRow, keyof SleepNumbers | "details">>(owner: string, row: R) => open(SLEEP, owner, row) as Omit<Opened<R>, "details">;
+export const openCheckin = <R extends Pick<CheckinRow, keyof CheckinNumbers | "answers">>(owner: string, row: R) => open(CHECKIN, owner, row) as Omit<Opened<R>, "answers">;
 
 /** Só peso e altura do perfil. */
 export function bodyOf(owner: string, row: Pick<Profile, "weightKg" | "heightCm" | "body">): BodyNumbers {

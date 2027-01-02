@@ -83,14 +83,15 @@ describe("uso das colunas protegidas", () => {
 
   it("números de saúde só passam por lib/health-numbers", () => {
     // Com a criptografia ativa as colunas comuns ficam vazias: ler direto mostraria zeros.
-    const direct = /\b(?:sleepLogs\.(?:bedtime|wakeTime|durationMin|quality)|wellnessCheckins\.(?:energy|soreness|mood|stress|pain)|profile\??\.(?:weightKg|heightCm|body)|(?:bedtime|wake_time|duration_min|soreness|weight_kg|height_cm|details_sealed|answers_sealed|body_sealed)\b.*\bfrom\b)/;
+    const direct = /\} = (?:sleepLogs|wellnessCheckins)\b|\b(?:sleepLogs\.(?:bedtime|wakeTime|durationMin|quality)|wellnessCheckins\.(?:energy|soreness|mood|stress|pain)|profile\??\.(?:weightKg|heightCm|body)|(?:bedtime|wake_time|duration_min|soreness|weight_kg|height_cm|details_sealed|answers_sealed|body_sealed)\b.*\bfrom\b)/;
     const problems = sources
       .filter(({ file }) => !["lib/db/schema.ts", "lib/health-numbers.ts"].includes(file))
       .flatMap(({ file, text }) => text.split("\n").flatMap((line, i) => (direct.test(line) ? [`${file}:${i + 1} ${line.trim()}`] : [])));
     expect(problems).toEqual([]);
     expect(direct.test("gte(sleepLogs.durationMin, 60)")).toBe(true);
-    // Quem lê a linha inteira dessas tabelas abre com as funções do módulo.
-    const readers = sources.filter(({ text }) => /\.select\(\)\s*\.from\((?:t\.)?(?:sleepLogs|wellnessCheckins)\)/.test(text));
+    expect(direct.test("const { date, bedtime } = sleepLogs;")).toBe(true);
+    // Quem lê as linhas dessas tabelas (inteiras ou só as colunas do módulo) abre com as funções dele.
+    const readers = sources.filter(({ text }) => /\.select\((?:SLEEP_COLUMNS|CHECKIN_COLUMNS)?\)\s*\.from\((?:t\.)?(?:sleepLogs|wellnessCheckins)\)/.test(text));
     expect(readers.map((r) => r.file).sort()).toEqual(["app/api/export/route.ts", "lib/data/recovery.ts"]);
     for (const { file, text } of readers) expect(text, file).toMatch(/import \{[^}]*openCheckin[^}]*openSleep[^}]*\} from "@\/lib\/health-numbers"/);
   });

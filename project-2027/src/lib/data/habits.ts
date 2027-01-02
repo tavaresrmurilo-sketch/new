@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, gte, isNull, lte } from "drizzle-orm";
+import { and, asc, eq, gte, isNull, lte, sql } from "drizzle-orm";
 import { weekdayOf, zonedNow } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { batchedByRange, batchedPerUser } from "./batch";
@@ -16,12 +16,16 @@ const activeHabits = batchedPerUser((userId: string) =>
     .orderBy(asc(habits.sortOrder), asc(habits.createdAt)),
 );
 
+// Uma linha por hábito, com os dias juntos: uma linha por dia cumprido eram 14 KB a cada abertura da tela Hoje.
 const habitLogsByRange = batchedByRange(
-  (userId: string, start: string, end: string) =>
-    db
-      .select({ habitId: habitLogs.habitId, date: habitLogs.date })
+  async (userId: string, start: string, end: string) => {
+    const rows = await db
+      .select({ habitId: habitLogs.habitId, dates: sql<string>`string_agg(to_char(${habitLogs.date}, 'YYYY-MM-DD'), ',' order by ${habitLogs.date})` })
       .from(habitLogs)
-      .where(and(eq(habitLogs.userId, userId), gte(habitLogs.date, start), lte(habitLogs.date, end))),
+      .where(and(eq(habitLogs.userId, userId), gte(habitLogs.date, start), lte(habitLogs.date, end)))
+      .groupBy(habitLogs.habitId);
+    return rows.flatMap(({ habitId, dates }) => dates.split(",").map((date) => ({ habitId, date })));
+  },
   (row) => row.date,
 );
 

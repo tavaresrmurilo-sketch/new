@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, or } from "drizzle-orm";
 import { addDays } from "@/lib/dates";
 import { db } from "@/lib/db";
-import { foodEntries, meals, pantryItems, recipeFavorites, recipes, shoppingItems, type MealSlot, type Profile, type Recipe } from "@/lib/db/schema";
+import { foodEntries, meals, pantryItems, recipeFavorites, recipes, shoppingItems, type Meal, type MealSlot, type Profile, type Recipe } from "@/lib/db/schema";
 import { evaluateRecipe, pantryKeySet, suggestRecipes, type NutritionProfile, type RecipeEvaluation, type RecipeLike } from "@/lib/nutrition/engine";
 
 export function nutritionProfile(profile: Profile): NutritionProfile {
@@ -31,6 +31,12 @@ export function toRecipeLike(r: Recipe): RecipeLike {
 
 export async function getPantry(userId: string) {
   return db.select().from(pantryItems).where(eq(pantryItems.userId, userId)).orderBy(asc(pantryItems.category), asc(pantryItems.name));
+}
+
+/** Só os nomes, na mesma ordem: é o que as sugestões de receita usam. */
+async function getPantryNames(userId: string): Promise<string[]> {
+  const rows = await db.select({ name: pantryItems.name }).from(pantryItems).where(eq(pantryItems.userId, userId)).orderBy(asc(pantryItems.category), asc(pantryItems.name));
+  return rows.map((row) => row.name);
 }
 
 /**
@@ -81,9 +87,13 @@ export async function getFavoriteIds(userId: string): Promise<Set<string>> {
   return new Set(rows.map((r) => r.id));
 }
 
-export async function getMealsBetween(userId: string, start: string, end: string) {
+/** O que as telas mostram de cada refeição planejada. */
+export const mealCols = { id: meals.id, date: meals.date, slot: meals.slot, title: meals.title, recipeId: meals.recipeId, notes: meals.notes, status: meals.status, createdBy: meals.createdBy };
+export type MealRow = Pick<Meal, keyof typeof mealCols>;
+
+export async function getMealsBetween(userId: string, start: string, end: string): Promise<MealRow[]> {
   return db
-    .select()
+    .select(mealCols)
     .from(meals)
     .where(and(eq(meals.userId, userId), gte(meals.date, start), lte(meals.date, end)))
     .orderBy(asc(meals.date), asc(meals.createdAt));
@@ -118,8 +128,7 @@ export type NutritionKit = {
 
 /** Tudo o que o motor de sugestões precisa, em uma ida ao banco. */
 export async function getNutritionKit(userId: string, profile: Profile, today: string): Promise<NutritionKit> {
-  const [recipeRows, pantryRows, recent] = await Promise.all([getRecipes(userId), getPantry(userId), getRecentRecipeIds(userId, today)]);
-  const pantryNames = pantryRows.map((p) => p.name);
+  const [recipeRows, pantryNames, recent] = await Promise.all([getRecipes(userId), getPantryNames(userId), getRecentRecipeIds(userId, today)]);
   return {
     recipes: recipeRows,
     recipeLikes: recipeRows.map(toRecipeLike),
