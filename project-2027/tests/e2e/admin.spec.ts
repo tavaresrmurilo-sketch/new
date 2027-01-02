@@ -131,6 +131,12 @@ test.describe("Painel administrativo", () => {
     await page.goto("/admin/sistema");
     await expect(page.getByText("Status dos serviços", { exact: true })).toBeVisible();
     await expect(page.getByText("Banco de dados (Neon)", { exact: true })).toBeVisible();
+    // Cotas gratuitas: as oito, com quanto já foi de cada uma, e o que o app faz para poupar.
+    const quotas = page.locator("#cotas").locator("..");
+    await expect(quotas.getByRole("listitem")).toHaveCount(8);
+    await expect(quotas.getByRole("listitem").filter({ hasText: /% do limite|\(\d+%\)/ })).toHaveCount(8);
+    await expect(quotas.getByText(/^Economia desligada/)).toBeVisible();
+    await expect(quotas.getByText(/pelo menos 10 pessoas ativas por dia/)).toBeVisible();
     const row = page.locator("li", { hasText: "Receitas com IA" });
     await row.getByRole("button", { name: "Desligar" }).click();
     await expect(row.getByText("Desligado", { exact: true })).toBeVisible();

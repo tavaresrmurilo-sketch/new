@@ -41,12 +41,21 @@ Em **Administração › Sistema › Cotas gratuitas** ficam as oito cotas, o n�
 | 95% usados (nos e-mails, 100%), ou fim previsto para os próximos 3 dias | O aviso passa a grave e chega de novo | O mesmo |
 | Hospedagem ou dados do banco: previsão de 80% do período | Nível **atenção**: só a tela mais provável fica pronta antes do toque | 10 pontos abaixo |
 | Hospedagem ou dados do banco: previsão de acabar antes | Nível **economia**: nenhuma tela é adiantada. Trocar de aba espera o servidor por um instante | 10 pontos abaixo |
+| 80% do espaço do banco | Os lembretes que se repetem todo dia (água, refeições, treino, sono, hábitos e resumos) ficam 30 dias na central, e não 90. Agenda, suporte, convites, comunicados e avisos do sistema não mudam | Abaixo de 80% |
 | 90% do espaço, ou 90% de uma cota que vai acabar antes da hora | **Freio**: novos cadastros param, e cada conta faz até 300 alterações por dia em vez de 2.000 | Abaixo de 85% |
 | Metade da IA do dia | Consultas simples ("qual é meu treino de hoje?") são respondidas pelo próprio app, com os mesmos dados | 21h de Brasília |
 | 60% da IA do dia | Cada pessoa pode usar até um terço do limite dela | 21h de Brasília |
 | 60% dos e-mails do dia | Contas novas esperam, e quem já tem conta continua recebendo códigos | 21h de Brasília |
 
-Nenhuma função é desligada, e nenhum registro é perdido: o nível de economia mexe só no que é adiantado. As regras estão em `src/lib/admin/consumption.ts` (cotas, nível e freio), `src/lib/economy.ts` (telas adiantadas) e `src/lib/ai/quota-math.ts` (IA).
+Nenhuma função é desligada, e nada do que a pessoa registrou se perde: o nível de economia mexe só no que é adiantado. As regras estão em `src/lib/admin/consumption.ts` (cotas, nível e freio), `src/lib/economy.ts` (telas adiantadas), `src/lib/notifications.ts` (histórico dos lembretes) e `src/lib/ai/quota-math.ts` (IA).
+
+## Muita gente de uma vez
+
+Três trabalhos crescem com o número de contas, e não com o de pessoas ativas. A hospedagem encerra um pedido aos 5 minutos, e cada um deles cabe nesse tempo:
+
+- **Visita do agendador** (`src/app/api/cron/reminders/route.ts`): a resposta sai em até 20 segundos, porque o cron-job.org desiste de esperar aos 30 e conta como falha, e o envio continua depois dela. Aos 4 minutos a visita para de começar envios; o que faltou sai na seguinte, 15 minutos depois. No cron diário, o resumo da manhã usa no máximo 2 minutos.
+- **Comunicado com notificação** (`src/app/admin/actions.ts`): a tela responde em até 15 segundos e o envio continua. A vaga de um comunicado por dia é marcada antes de começar: se o envio for interrompido, um segundo clique não manda tudo de novo.
+- **Cópia do banco** (`src/lib/backup/db-file.ts`): as linhas vão para o compressor em blocos, e não uma a uma. Cada cópia gasta, dos dados que o banco envia no mês, cerca de 1,7 vez o tamanho dele.
 
 ## O que já foi feito para gastar menos
 
@@ -87,5 +96,7 @@ Trocar de provedor de banco exige mais do que o endereço. `hasConnectionPooler`
 | Conexões que atravessam a pausa | `tests/integration/uso-do-banco.test.ts` |
 | Visitas do agendador sem acordar o banco | `tests/integration/visitas-sem-banco.test.ts` |
 | Lembretes em grupo | `tests/integration/lembretes-em-grupo.test.ts` |
+| Envios a muita gente | `tests/integration/envio-demorado.test.ts`, `tests/unit/resposta-a-tempo.test.ts` |
+| Histórico dos lembretes com o banco perto de encher | `tests/integration/central-notificacoes.test.ts` |
 | Economia da IA | `tests/unit/economia-da-ia.test.ts` |
 | Telas e registros sem sessão | `tests/e2e/seguranca-ataques.spec.ts` |
