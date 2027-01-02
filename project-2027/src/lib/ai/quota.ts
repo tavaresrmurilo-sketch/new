@@ -6,7 +6,7 @@ import { aiUsage, apiUsage } from "@/lib/db/schema";
 import { aiDailyNeuronLimit, aiUserDailyNeuronLimit } from "@/lib/env";
 import { recordApiUsage } from "@/lib/usage";
 import { AiMessageError } from "./errors";
-import { estimateInputTokens, neuronsFor, outputBudget } from "./quota-math";
+import { estimateInputTokens, fairShare, neuronsFor, outputBudget, SHARE_FROM } from "./quota-math";
 import { safeErrorMessage } from "@/lib/safe-log";
 
 /**
@@ -17,13 +17,18 @@ import { safeErrorMessage } from "@/lib/safe-log";
  * Cada pedido reserva antes o custo estimado (entrada + saída máxima). A reserva é atômica no
  * banco: com muitos pedidos ao mesmo tempo, o total nunca passa do teto. Depois da resposta, a
  * reserva vira o consumo real informado pela Cloudflare (tokens de entrada e de saída).
+ *
+ * Quando a cota do dia está acabando (SHARE_FROM), quem já usou a própria parte espera: o que resta fica
+ * para quem ainda usou pouco, em vez de acabar nas mãos de poucas pessoas.
  */
 
 export type AiFeature = "assistente" | "receitas" | "foto" | "ficha" | "diagnostico";
+/** Qual limite segurou o pedido: o da pessoa, o do app ou a divisão do que resta no dia. */
+export type QuotaScope = "usuario" | "global" | "partilha";
 
 export class AiQuotaError extends AiMessageError {
   constructor(
-    readonly scope: "usuario" | "global",
+    readonly scope: QuotaScope,
     message: string,
   ) {
     super(message);
@@ -41,8 +46,9 @@ export function quotaResetLabel(timeZone = "America/Sao_Paulo", now = new Date()
   }
 }
 
-export function quotaMessage(scope: "usuario" | "global", timeZone?: string): string {
+export function quotaMessage(scope: QuotaScope, timeZone?: string): string {
   const reset = quotaResetLabel(timeZone);
+  if (scope === "partilha") return `A cota gratuita de IA de hoje está acabando, e o que resta fica para quem ainda usou pouco. O modo básico continua funcionando; a cota renova às ${reset}.`;
   return scope === "usuario"
     ? `Você usou toda a sua cota diária de IA. O modo básico continua funcionando; a cota renova às ${reset}.`
     : `A cota diária gratuita de IA do app acabou. O modo básico continua funcionando; a cota renova às ${reset}.`;
@@ -59,13 +65,17 @@ async function addGlobal(date: string, neurons: number, limit: number | null): P
   return result.rows.length > 0;
 }
 
-async function addUser(userId: string, date: string, neurons: number, limit: number | null): Promise<boolean> {
+/** `share`: com `from` neurônios já usados pelo app no dia, só entra quem usou menos de `each`. */
+async function addUser(userId: string, date: string, neurons: number, limit: number, share: { from: number; each: number } | null): Promise<boolean> {
   if (neurons <= 0) return true;
-  if (limit !== null && neurons > limit) return false;
+  if (neurons > limit) return false;
+  const inShare = share
+    ? sql`and (${aiUsage.neurons} < ${share.each} or coalesce((select value from ${apiUsage} where date = ${date} and service = 'ia' and metric = 'neuronios'), 0) < ${share.from})`
+    : sql``;
   const result = await db.execute(sql`
     insert into ${aiUsage} (user_id, date, neurons) values (${userId}, ${date}, ${neurons})
     on conflict (user_id, date) do update set neurons = ${aiUsage.neurons} + excluded.neurons
-    ${limit !== null ? sql`where ${aiUsage.neurons} + excluded.neurons <= ${limit}` : sql``}
+    where ${aiUsage.neurons} + excluded.neurons <= ${limit} ${inShare}
     returning neurons`);
   return result.rows.length > 0;
 }
@@ -127,8 +137,12 @@ export class UsageMeter {
     await this.settle(undefined);
     this.date = utcDay();
     const estimate = Math.ceil(neuronsFor(this.model, estimateInputTokens(body), outputBudget(body)));
-    if (this.userId && !(await addUser(this.userId, this.date, estimate, this.limits.user))) {
-      throw new AiQuotaError("usuario", quotaMessage("usuario"));
+    // A divisão vale para começar: uma resposta já em andamento termina.
+    const share = this.totals.requests === 0 ? { from: this.limits.global * SHARE_FROM, each: fairShare(this.limits.user) } : null;
+    if (this.userId && !(await addUser(this.userId, this.date, estimate, this.limits.user, share))) {
+      const used = (await quotaToday(this.userId)).user?.used ?? 0;
+      const scope = used + estimate > this.limits.user ? "usuario" : "partilha";
+      throw new AiQuotaError(scope, quotaMessage(scope));
     }
     if (!(await addGlobal(this.date, estimate, this.limits.global))) {
       if (this.userId) await adjust(this.userId, this.date, -estimate, { input: 0, output: 0 }).catch(() => undefined);
@@ -181,13 +195,4 @@ export async function quotaToday(userId?: string, now = new Date()): Promise<Quo
   const snapshot: QuotaSnapshot = { date, global: { used: Number(global?.value ?? 0), limit: aiDailyNeuronLimit() } };
   if (userId) snapshot.user = { used: userRows[0]?.neurons ?? 0, limit: aiUserDailyNeuronLimit(), requests: userRows[0]?.requests ?? 0 };
   return snapshot;
-}
-
-/** A pessoa (ou o app) já não tem cota para um pedido típico hoje. */
-export async function quotaExhausted(userId: string): Promise<"usuario" | "global" | null> {
-  const q = await quotaToday(userId);
-  // Um pedido típico do assistente custa por volta de 80 neurônios.
-  if (q.user && q.user.used + 80 > q.user.limit) return "usuario";
-  if (q.global.used + 80 > q.global.limit) return "global";
-  return null;
 }

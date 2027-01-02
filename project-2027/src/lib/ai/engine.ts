@@ -13,12 +13,13 @@ import { assistantMode } from "./mode";
 import { CLOUDFLARE_LIMITS, runOpenAiTurn } from "./openai";
 import { trimHistory } from "./openai-stream";
 import { getActionStatuses } from "./pending";
-import { AiQuotaError, quotaMessage } from "./quota";
+import { AiQuotaError, quotaMessage, quotaToday } from "./quota";
+import { SAVE_FROM } from "./quota-math";
 import { screenMessage } from "./safety";
 import { nextQuestions } from "./suggestions";
 import { earlierTopics, readThread } from "./thread";
 import type { ChatTurn, StreamCallbacks, ToolContext, TurnResult } from "./types";
-import { understand } from "./understand";
+import { plainLookup, understand } from "./understand";
 import { safeErrorMessage } from "@/lib/safe-log";
 
 export const MESSAGES_PER_HOUR = 60;
@@ -187,6 +188,12 @@ async function respond(ctx: ToolContext, history: ChatTurn[], message: string, c
   // Criar algo com o pedido completo, memória, propostas abertas e números dos treinos: resolvidos no app, mesmo sem cota.
   const here = await answerHere(ctx, ask, thread, message, history.at(-1)?.content ?? "");
   if (here) return reply(here);
+
+  // Com metade da cota do dia usada, o que o app responde por inteiro com os próprios dados deixa a IA para o resto.
+  if (config.provider === "cloudflare" && plainLookup(ask, message)) {
+    const { global } = await quotaToday();
+    if (global.used >= global.limit * SAVE_FROM) return local();
+  }
 
   const sent = await historyForAi(ctx.userId, trimHistory(history, config.provider === "cloudflare" ? CLOUDFLARE_LIMITS.history : PROVIDER_HISTORY));
   const aiCtx = { ...ctx, external: true, earlier: earlierTopics(history.slice(0, history.length - sent.length)) };

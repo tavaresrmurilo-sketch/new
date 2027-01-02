@@ -8,6 +8,7 @@ import { buildContextBlock, SYSTEM_PROMPT } from "./prompt";
 import { addToolCallDelta, finishedToolCalls, isRetryableStatus, sseData, trimHistory, type ToolCallDelta, type ToolCallSlot } from "./openai-stream";
 import { Redactor, REDACTION_NOTE } from "./privacy";
 import { AiQuotaError, UsageMeter, type AiFeature, type UsageNumbers } from "./quota";
+import { MORE_TOOLS, moreTools, openTools, requestedTopics, topicsOf, topicsWith } from "./tool-choice";
 import { ASSISTANT_TOOLS, runTool, toolJsonSchema } from "./tools";
 import type { ChatTurn, StreamCallbacks, ToolContext, ToolOutcome } from "./types";
 
@@ -113,7 +114,16 @@ export async function runOpenAiTurn(
   const hide = (value: string) => (redactor ? redactor.redact(value) : value);
   const meter = opts.meter ?? (cloudflare ? new UsageMeter(ctx.userId, "assistente", config.model) : undefined);
   const execute = opts.runTool ?? runTool;
-  const tools = ASSISTANT_TOOLS.map((t) => ({ type: "function" as const, function: { name: t.name, description: t.description, parameters: toolJsonSchema(t) } }));
+  const definition = (t: { name: string; description: string; parameters: Record<string, unknown> }) => ({ type: "function" as const, function: t });
+  const all = ASSISTANT_TOOLS.map((t) => definition({ name: t.name, description: t.description, parameters: toolJsonSchema(t) }));
+  // Na Cloudflare, só as ferramentas dos assuntos da conversa: as descrições eram a maior parte do gasto.
+  const topics = cloudflare ? topicsOf(message, history) : null;
+  const tools = () => {
+    if (!topics) return all;
+    const open = openTools(topics);
+    const more = moreTools(topics);
+    return [...all.filter((t) => open.has(t.function.name)), ...(more ? [definition(more)] : [])];
+  };
   const recent = cloudflare ? trimHistory(history, CLOUDFLARE_LIMITS.history) : history;
   const contextBlock = hide(buildContextBlock(ctx));
   const turns = recent.map((h) => ({ role: h.role, content: hide(h.content) }) as OpenAiMessage);
@@ -121,7 +131,7 @@ export async function runOpenAiTurn(
   const note = redactor && redactor.count > 0 ? `\n${REDACTION_NOTE}` : "";
   const messages: OpenAiMessage[] = [{ role: "system", content: `${SYSTEM_PROMPT}\n\n${contextBlock}${note}` }, ...turns, { role: "user", content: userMessage }];
   const actions: AssistantActionView[] = [];
-  const maxRounds = cloudflare ? CLOUDFLARE_LIMITS.toolRounds : MAX_TOOL_ROUNDS;
+  let maxRounds: number = cloudflare ? CLOUDFLARE_LIMITS.toolRounds : MAX_TOOL_ROUNDS;
   const restorer = redactor?.streamRestorer();
   let text = "";
   let pendingBreak = false;
@@ -147,8 +157,8 @@ export async function runOpenAiTurn(
   const state = { model: config.model };
   const body = (extra: Record<string, unknown>) =>
     cloudflare
-      ? { stream: true, messages, tools, max_tokens: CLOUDFLARE_LIMITS.maxTokens, temperature: 0.4, stream_options: { include_usage: true }, ...extra }
-      : { stream: true, messages, tools, max_tokens: 8000, ...extra };
+      ? { stream: true, messages, tools: tools(), max_tokens: CLOUDFLARE_LIMITS.maxTokens, temperature: 0.4, stream_options: { include_usage: true }, ...extra }
+      : { stream: true, messages, tools: tools(), max_tokens: 8000, ...extra };
   for (let round = 0; round <= maxRounds; round++) {
     let res: Response;
     try {
@@ -213,8 +223,10 @@ export async function runOpenAiTurn(
         ...(c.extra !== undefined ? { extra_content: c.extra } : {}),
       })),
     });
+    // Abrir ferramentas é um passo a mais, só do app: não conta no limite de consultas.
+    if (validCalls.every((c) => c.name === MORE_TOOLS) && maxRounds === CLOUDFLARE_LIMITS.toolRounds) maxRounds++;
     for (const c of validCalls) {
-      cb.onTool?.(c.name);
+      if (c.name !== MORE_TOOLS) cb.onTool?.(c.name);
       let input: unknown;
       let content: string;
       try {
@@ -222,9 +234,16 @@ export async function runOpenAiTurn(
       } catch {
         input = undefined;
       }
-      if (input === undefined) {
+      if (topics && c.name === MORE_TOOLS) {
+        const opened = requestedTopics(input);
+        for (const topic of opened) topics.add(topic);
+        content = `Abertas: ${[...openTools(new Set(opened))].join(", ")}. Use a que precisar.`;
+      } else if (input === undefined) {
         content = JSON.stringify({ INVALID_JSON: "Os argumentos da ferramenta não são um JSON válido. Envie novamente." });
       } else {
+        // Chamou uma que conhece pelas instruções e não estava aberta: roda do mesmo jeito e fica aberta.
+        const closed = topics && !openTools(topics).has(c.name) ? topicsWith(c.name)[0] : undefined;
+        if (closed) topics!.add(closed);
         const outcome = await execute(ctx, c.name, redactor ? redactor.restoreDeep(input) : input);
         content = hide(outcome.content);
         if (outcome.action) {

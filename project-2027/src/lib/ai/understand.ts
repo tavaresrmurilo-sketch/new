@@ -548,6 +548,22 @@ export function readyToCreate(ask: Ask, message: string, today: string): boolean
   return asks.every((a) => !AND_MORE.test(normalizeMessage(a.text)));
 }
 
+/** Consultas que o app responde por inteiro com os próprios dados, sem opinar. */
+const FACTS = new Set<Ask["do"]>(["treino", "proximo-treino", "ultimo-treino", "carga", "treino-e-agenda", "exercicios-de", "agenda", "evento", "horario", "tarefas", "pendencias", "geladeira", "compras", "diario", "termo", "exercicio", "agua", "sono", "habitos", "peso", "contagem", "tela", "ajuda"]);
+const FOOD_IDEAS = new Set<Ask["do"]>(["refeicao", "buscar-receita", "receitas-com", "ver-receita"]);
+/** A pessoa quer opinião, motivo ou ajuda: isso é com a IA. */
+const WANTS_OPINION = /\b(?:por ?que|pq|dev(?:o|eria|emos)|melhor(?:es|ar)?|pior|ajud\w*|dicas?|conselhos?|sug(?:er|ir)\w*|recomend\w*|ach(?:a|as|ou)|compar\w*|analis\w*|motivo|atrapalh\w*|vale a pena|bo[am]s?|ruim|ruins|suficiente|certo|errad[oa]|normal|saudave(?:l|is)|ideal|enquanto|mas|porem|troc\w*|mud\w*|adapt\w*|organiz\w*|mont\w*)\b/;
+
+/** Uma pergunta direta, de uma frase só, que o app responde sozinho tão bem quanto a IA. */
+export function plainLookup(ask: Ask, message: string): boolean {
+  const text = message.trim();
+  if (text.length > 90 || /\n\s*\S|[.!?]\s+\S/.test(text)) return false;
+  const n = normalizeMessage(text);
+  if (WANTS_OPINION.test(n) || AND_MORE.test(n)) return false;
+  if (ask.do === "exercicio") return ask.sure;
+  return FOOD_IDEAS.has(ask.do) || (FACTS.has(ask.do) && !/\b(?:posso|preciso|consigo)\b/.test(n));
+}
+
 const HAVE_EVENT = /^(?:eu\s+)?(?:tenho|vou ter|terei|vai ter)\s+(?:(?:um|uma|o|a)\s+)?/;
 /** "preciso ir no médico", "vou ao cinema sexta": o compromisso é o lugar. */
 const GO_TO = /^(?:eu\s+)?(?:preciso|tenho\s+que|tenho\s+de|vou|devo)\s+(?:(?:ir|passar)\s+)?(?:n[oa]s?|ao?s?|em)\s+(?:um\s+|uma\s+)?/;

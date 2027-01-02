@@ -77,6 +77,13 @@ export function estimateInputTokens(body: Record<string, unknown>): number {
   return Math.ceil(chars / 3) + messages * 8 + images * IMAGE_TOKENS;
 }
 
+/** Com esta parte da cota do dia usada, perguntas que o app responde por inteiro não gastam mais IA. */
+export const SAVE_FROM = 0.5;
+/** Com esta parte usada, o que resta fica para quem ainda usou pouco. */
+export const SHARE_FROM = 0.6;
+/** A parte de cada pessoa quando a cota do dia está acabando: um terço do limite dela (3 ou 4 perguntas). */
+export const fairShare = (userLimit: number): number => Math.round(userLimit / 3);
+
 /** Saída máxima pedida (o que o modelo pode gerar no pior caso). */
 export function outputBudget(body: Record<string, unknown>): number {
   const value = body.max_completion_tokens ?? body.max_tokens;

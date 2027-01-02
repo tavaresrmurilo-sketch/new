@@ -229,6 +229,95 @@ describe("conversa pela Cloudflare (simulada)", () => {
     expect(JSON.stringify(calls[2]!.body)).not.toContain('"proposals"');
   });
 
+  const toolsOf = (call: Call | undefined) => ((call?.body?.tools ?? []) as Array<{ function: { name: string } }>).map((t) => t.function.name);
+  const calling = (name: string, args: unknown) => () =>
+    sse([{ choices: [{ delta: { tool_calls: [{ index: 0, id: `c-${name}`, type: "function", function: { name, arguments: JSON.stringify(args) } }] }, finish_reason: null }] }, { choices: [{ delta: {}, finish_reason: "tool_calls" }] }, { choices: [], usage: { prompt_tokens: 100, completion_tokens: 10 } }]);
+  const saying = (text: string) => () => sse([{ choices: [{ delta: { content: text }, finish_reason: "stop" }] }, { choices: [], usage: { prompt_tokens: 100, completion_tokens: 10 } }]);
+
+  it("vão só as ferramentas do assunto; a IA abre as outras quando precisa, e uma fechada que ela já conhece roda do mesmo jeito", async () => {
+    configure();
+    await setFlag("ia_externa", true, admin.id);
+    resetFlagCache();
+    await consent(adult.id, "cloudflare");
+    actAs(adult);
+    script = [calling("mais_ferramentas", { assuntos: ["alimentacao"] }), calling("sugerir_refeicoes", {}), saying("Que tal uma omelete?")];
+    const reply = await ask("Estou sem tempo, quero algo rápido e leve para agora");
+    expect(reply).toContain("omelete");
+    expect(calls).toHaveLength(3);
+    expect(toolsOf(calls[0])).toEqual(expect.arrayContaining(["ver_agenda", "propor_tarefa", "mais_ferramentas"]));
+    expect(toolsOf(calls[0])).not.toContain("sugerir_refeicoes");
+    expect(toolsOf(calls[1])).toEqual(expect.arrayContaining(["sugerir_refeicoes", "ver_receita", "mais_ferramentas"]));
+    expect(toolsOf(calls[1])).not.toContain("propor_ficha");
+    // Abrir ferramentas é assunto interno: a pessoa vê só o que foi consultado de verdade.
+    expect(reply).toContain('"name":"sugerir_refeicoes"');
+    expect(reply).not.toContain("mais_ferramentas");
+
+    calls = [];
+    script = [calling("ver_geladeira", {}), saying("Sua despensa está vazia.")];
+    expect(await ask("Estou sem ideia nenhuma hoje")).toContain("despensa está vazia");
+    expect(toolsOf(calls[0])).not.toContain("ver_geladeira");
+    expect(JSON.stringify(calls[1]!.body)).not.toContain("Ferramenta desconhecida");
+    expect(toolsOf(calls[1])).toContain("ver_geladeira");
+  });
+
+  /** Deixa o consumo de hoje do app e da pessoa nestes valores. */
+  async function usedToday(app: number, person: number) {
+    const date = utcDay();
+    await db.insert(apiUsage).values({ date, service: "ia", metric: "neuronios", value: app }).onConflictDoUpdate({ target: [apiUsage.date, apiUsage.service, apiUsage.metric], set: { value: app } });
+    await db.insert(aiUsage).values({ userId: adult.id, date, neurons: person }).onConflictDoUpdate({ target: [aiUsage.userId, aiUsage.date], set: { neurons: person } });
+  }
+
+  it("com metade da cota do dia usada, perguntas diretas são respondidas pelo app; as abertas continuam com a IA", async () => {
+    configure({ AI_DAILY_NEURONS: "1000", AI_DAILY_NEURONS_PER_USER: "600" });
+    await setFlag("ia_externa", true, admin.id);
+    resetFlagCache();
+    await consent(adult.id, "cloudflare");
+    actAs(adult);
+    await usedToday(400, 0);
+    script = [saying("Hoje não há treino.")];
+    expect(await ask("Qual é meu treino de hoje?")).toContain('"engine":"cloudflare"');
+    await usedToday(500, 0);
+    calls = [];
+    const direct = await ask("Qual é meu treino de hoje?");
+    expect(direct).toContain('"engine":"local"');
+    expect(direct).not.toMatch(/cota/);
+    expect(calls).toHaveLength(0);
+    script = [saying("Descansar ajuda a recuperar.")];
+    expect(await ask("Por que o descanso importa?")).toContain('"engine":"cloudflare"');
+  });
+
+  it("com a cota do dia acabando, quem já usou a sua parte espera e quem usou pouco continua; uma resposta em andamento termina", async () => {
+    configure({ AI_DAILY_NEURONS: "1000", AI_DAILY_NEURONS_PER_USER: "600" });
+    await setFlag("ia_externa", true, admin.id);
+    resetFlagCache();
+    await consent(adult.id, "cloudflare");
+    actAs(adult);
+    await usedToday(500, 250);
+    script = [saying("Com folga, responde.")];
+    expect(await ask("Por que o descanso importa?")).toContain('"engine":"cloudflare"');
+
+    await usedToday(620, 250);
+    calls = [];
+    const waits = await ask("Por que o descanso importa?");
+    expect(waits).toContain('"engine":"local"');
+    expect(waits).toMatch(/fica para quem ainda usou pouco/);
+    expect(calls).toHaveLength(0);
+    expect((await quotaToday(adult.id)).user!.used).toBe(250);
+
+    // Começou com 190 e passou de 200 no meio: a segunda consulta da mesma resposta não é barrada.
+    await usedToday(620, 190);
+    script = [
+      () => sse([{ choices: [{ delta: { tool_calls: [{ index: 0, id: "c1", type: "function", function: { name: "ver_agenda", arguments: "{}" } }] }, finish_reason: null }] }, { choices: [{ delta: {}, finish_reason: "tool_calls" }] }, { choices: [], usage: { prompt_tokens: 2500, completion_tokens: 20 } }]),
+      saying("Resposta completa."),
+    ];
+    expect(await ask("Por que o descanso importa para a minha agenda?")).toContain("Resposta completa.");
+    expect((await quotaToday(adult.id)).user!.used).toBeGreaterThan(200);
+
+    // O limite da própria pessoa continua com o aviso de sempre.
+    await usedToday(100, 590);
+    expect(await ask("Por que o descanso importa?")).toMatch(/Você usou toda a sua cota diária de IA/);
+  });
+
   it("sem cota da pessoa, o modo básico responde com aviso e nada é enviado", async () => {
     configure({ AI_DAILY_NEURONS_PER_USER: "50" });
     await setFlag("ia_externa", true, admin.id);
