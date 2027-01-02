@@ -182,7 +182,7 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/no
             filtered ? (
               <EmptyState
                 title="Nada por aqui"
-                description={filters.unread ? "Nenhuma notificação não lida com esse filtro." : "Nenhuma notificação desse tipo nos últimos 90 dias."}
+                description={filters.unread ? "Nenhuma notificação não lida com esse filtro." : "Nenhuma notificação desse tipo no histórico."}
                 action={
                   <LinkButton href="/notificacoes" variant="secondary" size="sm">
                     Ver todas

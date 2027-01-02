@@ -347,7 +347,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Toque num aviso para abrir a tela dele; ele passa a contar como lido.",
       "Filtre por categoria ou por não lidas, e use “Marcar todas como lidas” quando quiser.",
     ],
-    tips: ["O histórico fica guardado por 90 dias. Um aviso repetido, como o da água, substitui o anterior ainda não lido."],
+    tips: ["O histórico fica guardado por até 90 dias. Um aviso repetido, como o da água, substitui o anterior ainda não lido."],
     action: { href: "/notificacoes", label: "Abrir a central" },
     keywords: "central notificacoes sino historico lidas nao lidas",
   },

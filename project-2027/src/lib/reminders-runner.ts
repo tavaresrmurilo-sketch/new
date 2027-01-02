@@ -2,6 +2,7 @@ import "server-only";
 import { and, count, eq, gte, inArray, isNull, lt, lte, notExists, sql } from "drizzle-orm";
 import { zonedNow } from "@/lib/dates";
 import { db } from "@/lib/db";
+import { spaceIsTight } from "@/lib/db/size";
 import { adminAuditLog, aiDiagnostics, aiUsage, cronRuns, dailyActivity, emailLog, errorLog, familyEvents, featureUsage, foodProducts, notificationLog, profiles, snoozedReminders, usageMinutes, users } from "@/lib/db/schema";
 import { endLinksAtAdulthood, purgeScheduledDeletions } from "@/lib/family/service";
 import { purgeEmailTokens } from "@/lib/auth/email-tokens";
@@ -14,19 +15,9 @@ import { purgeOldTickets } from "@/lib/support";
 import { applyDailyCap, computeReminders, selectDue, summaryMinutes, type Reminder, type ReminderInput } from "@/lib/reminders";
 import { LOOK_AHEAD_MIN, needsOf, personAt, possibleNow, recipientsWithDevice, reminderInputs, startOfDay, type Person, type Recipient } from "@/lib/reminders-data";
 import { recordsOnHold } from "@/lib/env";
+import { forEachLimited } from "@/lib/parallel";
+import { recordPushes, type PushCount } from "@/lib/push";
 import { safeErrorMessage } from "@/lib/safe-log";
-
-/** Executa `fn` para cada item com no máximo `limit` execuções simultâneas. */
-async function forEachLimited<T>(items: T[], limit: number, fn: (item: T) => Promise<void>): Promise<void> {
-  let next = 0;
-  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (next < items.length) {
-      const item = items[next++];
-      await fn(item);
-    }
-  });
-  await Promise.all(workers);
-}
 
 /** Lembretes do dia da pessoa (todos, não só os que vencem agora), no fuso dela. */
 export async function remindersFor(owner: Recipient, now: Date): Promise<{ reminders: Reminder[]; nowMinutes: number; dayStart: Date }> {
@@ -46,12 +37,12 @@ async function sentSince(userId: string, since: Date): Promise<number> {
 }
 
 /** Entrega os lembretes adiados que venceram (uma tentativa cada); cada um volta à central como aviso novo. */
-async function deliverSnoozed(now: Date): Promise<number> {
+async function deliverSnoozed(now: Date, pushes: PushCount): Promise<number> {
   const due = await db.select().from(snoozedReminders).where(lte(snoozedReminders.sendAt, now)).limit(200);
   let sent = 0;
   for (const r of due) {
     await db.delete(snoozedReminders).where(eq(snoozedReminders.id, r.id));
-    const result = await notify(r.userId, { title: r.title, body: r.body, url: r.url, tag: r.tag, dedupeKey: `adiado:${r.id}` }, { push: true, snooze: true, now });
+    const result = await notify(r.userId, { title: r.title, body: r.body, url: r.url, tag: r.tag, dedupeKey: `adiado:${r.id}` }, { push: true, snooze: true, now, count: pushes });
     sent += result.sent;
   }
   return sent;
@@ -61,10 +52,10 @@ async function deliverSnoozed(now: Date): Promise<number> {
  * Envia um lembrete só se ainda não tiver saído (chave única por conta). Ele também entra na
  * central de notificações, e o toque no aviso abre a tela dele marcando-o como lido.
  */
-async function deliver(userId: string, r: Reminder, now: Date): Promise<{ sent: number; retry: boolean }> {
+async function deliver(userId: string, r: Reminder, now: Date, pushes: PushCount): Promise<{ sent: number; retry: boolean }> {
   const claimed = await db.insert(notificationLog).values({ userId, key: r.key }).onConflictDoNothing().returning({ key: notificationLog.key });
   if (claimed.length === 0) return { sent: 0, retry: false };
-  const result = await notify(userId, { title: r.title, body: r.body, url: r.url, tag: r.tag, dedupeKey: r.key }, { push: true, snooze: true, now });
+  const result = await notify(userId, { title: r.title, body: r.body, url: r.url, tag: r.tag, dedupeKey: r.key }, { push: true, snooze: true, now, count: pushes });
   // Nenhum aparelho recebeu por falha temporária: libera para nova tentativa na próxima execução.
   const retry = result.sent === 0 && result.failed > 0;
   if (retry) await db.delete(notificationLog).where(and(eq(notificationLog.userId, userId), eq(notificationLog.key, r.key)));
@@ -134,18 +125,23 @@ export type ReminderRun = {
   next: Date | null;
 };
 
+/** A hospedagem encerra um pedido aos 5 minutos: antes disso, a visita para de começar envios e deixa o resto para a próxima. */
+const STOP_AFTER_MS = 4 * 60_000;
+
 /**
  * Executado a cada 15 minutos por um agendador externo (ver README). Primeiro calcula, só com os horários de cada
  * conta, o que pode vencer agora; depois lê os registros apenas de quem tem algo que ainda não saiu. As consultas são
  * de todas as contas juntas, e uma falha numa conta não afeta as outras.
  */
 export async function runReminders(now = new Date()): Promise<ReminderRun> {
+  const started = performance.now();
+  const pushes: PushCount = { sent: 0, failed: 0 };
   let retry = false;
   const failed = (what: string) => (err: unknown) => {
     console.error(`[lembretes] falha ${what}`, safeErrorMessage(err));
     retry = true;
   };
-  const snoozed = (await deliverSnoozed(now).catch(failed("nos adiados"))) ?? 0;
+  const snoozed = (await deliverSnoozed(now, pushes).catch(failed("nos adiados"))) ?? 0;
   const people = await peopleWithDevice(now);
   const possible = await possibleNow(people, failed("para uma conta"));
   const openNow = (person: Person) => possible.get(idOf(person))?.now ?? [];
@@ -156,6 +152,7 @@ export async function runReminders(now = new Date()): Promise<ReminderRun> {
   let sent = 0;
   // As conexões com o banco são poucas (o pool serverless tem 5); quase todo o tempo daqui é esperando o envio.
   await forEachLimited(toCheck, 8, async (person) => {
+    if (performance.now() - started > STOP_AFTER_MS) return void (retry = true);
     const userId = idOf(person);
     try {
       const input = inputs.get(userId);
@@ -165,7 +162,7 @@ export async function runReminders(now = new Date()): Promise<ReminderRun> {
       if (cap > 0 && list.length > 0) list = applyDailyCap(list, await sentSince(userId, startOfDay(person, now)), cap);
       for (const r of list) {
         due += 1;
-        const result = await deliver(userId, r, now);
+        const result = await deliver(userId, r, now, pushes);
         sent += result.sent;
         retry ||= result.retry;
       }
@@ -173,31 +170,38 @@ export async function runReminders(now = new Date()): Promise<ReminderRun> {
       failed("para uma conta")(err);
     }
   });
+  await recordPushes(pushes);
   const next = retry ? null : await nothingUntil(people, [...possible.values()].map((p) => p.next), now);
   return { users: people.length, checked: toCheck.length, due, sent, snoozed, next };
 }
+
+/** O cron diário tem outras tarefas depois do resumo, nos mesmos 5 minutos. */
+const DIGEST_STOP_AFTER_MS = 2 * 60_000;
 
 /**
  * Resumo do dia para quem só tem o cron diário da Vercel (plano gratuito): envia uma vez por dia,
  * depois do horário escolhido para o resumo (padrão: logo depois de acordar) e antes do meio-dia.
  */
 export async function runMorningDigest(now = new Date()): Promise<number> {
+  const started = performance.now();
   const summaryKey = (person: Person) => `resumo:${person.date}`;
   const eligible = (await peopleWithDevice(now)).filter(
     ({ profile, prefs, minutes }) => prefs.dailySummary && minutes >= summaryMinutes(prefs, profile.wakeTime) && minutes < 12 * 60,
   );
   const out = await alreadyOut(eligible.map((person) => ({ userId: idOf(person), key: summaryKey(person) })));
   const inputs = await inputsOf(eligible.filter((person) => !out.has(logKey(idOf(person), summaryKey(person)))), () => needsOf([{ key: "resumo:" }]));
-  let sent = 0;
+  const pushes: PushCount = { sent: 0, failed: 0 };
   await forEachLimited([...inputs], 8, async ([userId, input]) => {
+    if (performance.now() - started > DIGEST_STOP_AFTER_MS) return;
     try {
       const summary = computeReminders(input).find((r) => r.key.startsWith("resumo:"));
-      if (summary) sent += (await deliver(userId, summary, now)).sent;
+      if (summary) await deliver(userId, summary, now, pushes);
     } catch (err) {
       console.error("[resumo] falha para uma conta", safeErrorMessage(err));
     }
   });
-  return sent;
+  await recordPushes(pushes);
+  return pushes.sent;
 }
 
 /** Nome usado pelas contas dos testes ponta a ponta (tests/e2e/env.ts). */
@@ -221,8 +225,8 @@ export async function dailyCleanup(now = new Date()): Promise<void> {
   const quarterAgo = new Date(now.getTime() - 90 * 86_400_000);
   await Promise.all([
     db.delete(notificationLog).where(lt(notificationLog.sentAt, weekAgo)),
-    // Central de notificações: histórico de 90 dias. Suporte: resolvidas há mais de 1 ano.
-    purgeOldNotifications(now),
+    // Central de notificações: histórico de 90 dias (menos para a rotina, com o banco perto de encher). Suporte: resolvidas há mais de 1 ano.
+    spaceIsTight().then((tight) => purgeOldNotifications(now, tight)),
     purgeOldTickets(now),
     purgeSessions(now),
     purgeAttempts(now),

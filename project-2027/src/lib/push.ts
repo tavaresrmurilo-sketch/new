@@ -62,13 +62,22 @@ export async function countSubscriptions(userId: string): Promise<number> {
   return row?.n ?? 0;
 }
 
+export type PushCount = { sent: number; failed: number };
+
+/** Soma os envios no consumo do dia. Quem envia para muita gente junta tudo num `PushCount` e chama no fim. */
+export async function recordPushes({ sent, failed }: PushCount): Promise<void> {
+  if (sent > 0) await recordApiUsage("push", "enviadas", sent);
+  if (failed > 0) await recordApiUsage("push", "falhas", failed);
+}
+
 /**
  * Envia a notificação para todos os aparelhos da pessoa. Inscrições expiradas (404/410) são
  * removidas na hora; outras falhas só depois de muitas tentativas seguidas sem sucesso.
  */
-export async function sendPush(userId: string, payload: PushPayload): Promise<{ sent: number; failed: number }> {
+export async function sendPush(userId: string, payload: PushPayload, count?: PushCount): Promise<PushCount> {
   if (!pushAvailable()) return { sent: 0, failed: 0 };
-  const subs = await db.select().from(pushSubscriptions).where(eq(pushSubscriptions.userId, userId));
+  const { id, endpoint, p256dh, auth, failureCount } = pushSubscriptions;
+  const subs = await db.select({ id, endpoint, p256dh, auth, failureCount }).from(pushSubscriptions).where(eq(pushSubscriptions.userId, userId));
   const service = subs.length > 0 ? await pushService() : null;
   if (!service) return { sent: 0, failed: 0 };
   let sent = 0;
@@ -92,7 +101,9 @@ export async function sendPush(userId: string, payload: PushPayload): Promise<{ 
       }
     }),
   );
-  if (sent > 0) await recordApiUsage("push", "enviadas", sent);
-  if (failed > 0) await recordApiUsage("push", "falhas", failed);
+  if (count) {
+    count.sent += sent;
+    count.failed += failed;
+  } else await recordPushes({ sent, failed });
   return { sent, failed };
 }

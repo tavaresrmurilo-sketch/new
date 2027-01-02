@@ -14,6 +14,12 @@ import { requireAdmin } from "@/lib/admin/auth";
 export const metadata: Metadata = { title: "Comunicados" };
 export const dynamic = "force-dynamic";
 
+/** O envio a muita gente continua depois da resposta. Passados 6 minutos (a hospedagem encerra aos 5), ele parou no meio. */
+function pushLine(sentAt: Date, devices: number | null, now: Date): string {
+  if (devices !== null) return `notificação em ${devices} ${devices === 1 ? "aparelho" : "aparelhos"}`;
+  return now.getTime() - sentAt.getTime() < 6 * 60_000 ? "notificação saindo agora" : "a notificação parou antes de chegar a todos";
+}
+
 export default async function AdminAnnouncementsPage() {
   // A checagem fica na própria página (o layout pode não rodar de novo numa navegação).
   await requireAdmin();
@@ -50,7 +56,7 @@ export default async function AdminAnnouncementsPage() {
                       <p className="mt-1 text-xs text-dim">
                         {AUDIENCE_LABEL[a.audience] ?? a.audience} · desde {fmt.format(a.startsAt)}
                         {a.endsAt ? ` até ${fmt.format(a.endsAt)}` : ""}
-                        {a.pushSentAt ? ` · notificação em ${a.pushRecipients ?? 0} aparelhos` : ""}
+                        {a.pushSentAt ? ` · ${pushLine(a.pushSentAt, a.pushRecipients, now)}` : ""}
                       </p>
                     </div>
                     {active && (

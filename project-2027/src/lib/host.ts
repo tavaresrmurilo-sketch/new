@@ -28,3 +28,17 @@ export function currentRequest(): unknown {
 export function keepServerOn(work: Promise<unknown>): void {
   source()?.get?.()?.waitUntil?.(work);
 }
+
+/**
+ * O resultado de `work`, se ele sair em até `ms`. Se demorar mais, devolve `null` para quem chamou responder, e o servidor
+ * fica ligado até o trabalho terminar. Um erro depois disso precisa ter sido registrado pelo próprio trabalho.
+ */
+export async function withinTime<T extends object>(work: Promise<T>, ms: number): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(resolve, ms, null);
+  });
+  const result = await Promise.race([work, late]).finally(() => clearTimeout(timer));
+  if (!result) keepServerOn(work.catch(() => undefined));
+  return result;
+}

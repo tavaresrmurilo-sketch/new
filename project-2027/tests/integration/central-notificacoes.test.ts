@@ -9,7 +9,7 @@ import { db } from "@/lib/db";
 import { announcements, dailyActivity, notifications, profiles, pushSubscriptions, referrals, snoozedReminders, users } from "@/lib/db/schema";
 import { countUnread, listNotifications, notify, purgeOldNotifications } from "@/lib/notifications";
 import { evaluateReferrals, getOrCreateReferralCode } from "@/lib/referrals";
-import { runMorningDigest, runReminders } from "@/lib/reminders-runner";
+import { dailyCleanup, runMorningDigest, runReminders } from "@/lib/reminders-runner";
 import { actAs, createUser, form, signOut, today, type TestUser, makeAdmin } from "./helpers";
 
 const push = vi.hoisted(() => ({ sent: [] as Array<{ endpoint: string; title: string; body: string; url: string; tag?: string }> }));
@@ -247,5 +247,19 @@ describe("central de notificações", () => {
     await purgeOldNotifications();
     expect(await db.select().from(notifications).where(eq(notifications.id, old.id!))).toEqual([]);
     expect(await db.select().from(notifications).where(eq(notifications.id, recent.id!))).toHaveLength(1);
+  });
+
+  it("com o banco perto de encher, só os lembretes de rotina passam a ficar 30 dias", async () => {
+    const save = async (days: number, tag: string) =>
+      (await notify(bia.id, { title: `${tag} ${days}`, body: "", url: "/hoje", tag, dedupeKey: `t:espaco:${tag}:${days}` }, { now: new Date(Date.now() - days * 86_400_000) })).id!;
+    const ids = [await save(31, "agua"), await save(31, "refeicao"), await save(29, "agua"), await save(31, "tarefa-1"), await save(31, "suporte")];
+    const left = async () => (await db.select({ title: notifications.title }).from(notifications).where(inArray(notifications.id, ids))).map((n) => n.title).sort();
+    // Com espaço, nada muda.
+    await dailyCleanup();
+    expect(await left()).toHaveLength(5);
+    vi.stubEnv("DATABASE_STORAGE_MB", "1");
+    await dailyCleanup();
+    vi.unstubAllEnvs();
+    expect(await left()).toEqual(["agua 29", "suporte 31", "tarefa-1 31"]);
   });
 });

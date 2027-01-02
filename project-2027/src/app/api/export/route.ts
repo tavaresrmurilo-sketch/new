@@ -167,7 +167,7 @@ export async function GET() {
     instructorLinks: shareLinks,
     // Pontos por dia e a participação no ranking (com o apelido), se houver.
     points: await pointsExport(userId),
-    // Central de notificações (últimos 90 dias).
+    // Central de notificações: todo o histórico guardado.
     notifications: inbox,
     // Central de suporte: solicitações, mensagens e a avaliação do app.
     support: await supportExport(userId),

@@ -1,11 +1,11 @@
 import "server-only";
-import { and, count, desc, eq, gt, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, count, desc, eq, gt, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import { cache } from "react";
 import { protectedValue } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
 import { notifications, profiles } from "@/lib/db/schema";
 import { categoryOfTag, notificationIdFromPath, openPath, safeAppPath, type NotificationCategory } from "@/lib/notification-categories";
-import { sendPush } from "@/lib/push";
+import { sendPush, type PushCount } from "@/lib/push";
 
 /**
  * Central de notificações. Todo aviso do app passa por `notify`: entra no histórico da pessoa uma
@@ -32,7 +32,14 @@ const COLLAPSE_WINDOW_MS = 24 * 3_600_000;
 /** Histórico guardado por 90 dias (limpeza diária). */
 export const NOTIFICATION_RETENTION_DAYS = 90;
 
-export async function notify(userId: string, input: NotifyInput, options: { push?: boolean; snooze?: boolean; now?: Date } = {}): Promise<NotifyResult> {
+/**
+ * Com o banco perto de encher, os lembretes que o app repete todo dia ficam só por este tempo: são o que mais ocupa
+ * espaço e o que menos faz falta. Agenda, suporte, convites, comunicados e avisos do sistema continuam com 90 dias.
+ */
+export const ROUTINE_RETENTION_DAYS = 30;
+const ROUTINE: NotificationCategory[] = ["treino", "alimentacao", "hidratacao", "sono", "habitos", "resumos"];
+
+export async function notify(userId: string, input: NotifyInput, options: { push?: boolean; snooze?: boolean; now?: Date; count?: PushCount } = {}): Promise<NotifyResult> {
   const now = options.now ?? new Date();
   const url = safeAppPath(input.url);
   const tag = input.tag ?? null;
@@ -68,7 +75,7 @@ export async function notify(userId: string, input: NotifyInput, options: { push
     if (!existing || existing.pushedAt) return { id, created: false, sent: 0, failed: 0 };
   }
   if (!options.push) return { id, created: Boolean(created), sent: 0, failed: 0 };
-  const result = await sendPush(userId, { title: input.title, body: input.body, url: id ? openPath(id) : url, tag: tag ?? undefined, snooze: options.snooze });
+  const result = await sendPush(userId, { title: input.title, body: input.body, url: id ? openPath(id) : url, tag: tag ?? undefined, snooze: options.snooze }, options.count);
   if (result.sent > 0 && id) await db.update(notifications).set({ pushedAt: now }).where(eq(notifications.id, id));
   return { id, created: Boolean(created), ...result };
 }
@@ -225,7 +232,9 @@ export async function markPushed(id: string, now = new Date()): Promise<void> {
   await db.update(notifications).set({ pushedAt: now }).where(eq(notifications.id, id));
 }
 
-/** Limpeza diária: remove o histórico com mais de 90 dias. */
-export async function purgeOldNotifications(now = new Date()): Promise<void> {
-  await db.delete(notifications).where(lt(notifications.createdAt, new Date(now.getTime() - NOTIFICATION_RETENTION_DAYS * 86_400_000)));
+/** Limpeza diária: remove o histórico com mais de 90 dias e, para poupar espaço, os lembretes de rotina com mais de 30. */
+export async function purgeOldNotifications(now = new Date(), saveSpace = false): Promise<void> {
+  const olderThan = (days: number) => lt(notifications.createdAt, new Date(now.getTime() - days * 86_400_000));
+  await db.delete(notifications).where(olderThan(NOTIFICATION_RETENTION_DAYS));
+  if (saveSpace) await db.delete(notifications).where(and(inArray(notifications.category, ROUTINE), olderThan(ROUTINE_RETENTION_DAYS)));
 }

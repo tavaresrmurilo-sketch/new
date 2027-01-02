@@ -6,12 +6,13 @@ import { brakeFor, economyFor, quotas, type Quota, type QuotaKey } from "@/lib/a
 import { lastCronRun } from "@/lib/admin/system";
 import { currentKeyId } from "@/lib/data-crypto";
 import { db } from "@/lib/db";
+import { SPACE_WARNING } from "@/lib/db/size";
 import { adminAuditLog, apiUsage, emailLog, errorLog, incidents, users } from "@/lib/db/schema";
 import { formatDayMonth } from "@/lib/dates";
 import type { EconomyLevel } from "@/lib/economy";
 import { cronSecret, emailConfig } from "@/lib/env";
 import { economyLevel, growthBrake, setEconomyLevel, setGrowthBrake } from "@/lib/flags";
-import { notify } from "@/lib/notifications";
+import { NOTIFICATION_RETENTION_DAYS, notify, ROUTINE_RETENTION_DAYS } from "@/lib/notifications";
 import { lastPass } from "@/lib/visits";
 
 /**
@@ -53,7 +54,7 @@ const QUOTA_ALERT: Record<QuotaKey, { kind: IncidentKind; title: string; from: n
   memoria: { kind: "hospedagem", title: "Hospedagem perto do limite de memória", from: 0.8, grave: 0.95, end: HOSTING_END },
   banco_horas: { kind: "processamento", title: "Banco perto do limite de horas do mês", from: 0.8, grave: 0.95, end: DATABASE_END },
   banco_transferencia: { kind: "transferencia", title: "Banco perto do limite de dados enviados", from: 0.8, grave: 0.95, end: DATABASE_END },
-  banco_espaco: { kind: "armazenamento", title: "Banco perto do limite de espaço", from: 0.8, grave: 0.95, end: "Cheio, o banco deixa de aceitar registros novos." },
+  banco_espaco: { kind: "armazenamento", title: "Banco perto do limite de espaço", from: SPACE_WARNING, grave: 0.95, end: `Cheio, o banco deixa de aceitar registros novos. Para poupar, os lembretes de rotina já ficam ${ROUTINE_RETENTION_DAYS} dias na central, e não ${NOTIFICATION_RETENTION_DAYS}.` },
   emails: { kind: "emails_do_dia", title: "E-mails do dia perto do limite", from: 0.8, grave: 1, end: "Se acabar, ninguém recebe código de acesso até 21h (Brasília)." },
   ia: { kind: "ia_do_dia", title: "A IA de hoje acabou", from: 1, grave: Infinity, end: "Até 21h (Brasília), o assistente responde no modo básico." },
 };

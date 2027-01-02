@@ -18,7 +18,7 @@ async function handle(request: Request) {
   const auth = cronAuthorized(request);
   if (auth === "missing_secret") return NextResponse.json({ error: "CRON_SECRET não configurado." }, { status: 503 });
   if (auth === "denied") return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
-  const run = await runCronJob("diario", 120, async () => {
+  const run = await runCronJob("diario", 300, async () => {
     await dailyCleanup();
     const digests = await runMorningDigest();
     // Convites pendentes: valem com uso real ou deixam de valer depois de 14 dias sem uso.

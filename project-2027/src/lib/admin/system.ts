@@ -2,6 +2,7 @@ import "server-only";
 import { and, count, desc, eq, gte, sql } from "drizzle-orm";
 import { utcDay } from "@/lib/activity";
 import { db } from "@/lib/db";
+import { databaseBytes } from "@/lib/db/size";
 import { apiUsage, cronRuns, emailLog, errorLog, pushSubscriptions } from "@/lib/db/schema";
 import { aiConfig, aiDailyNeuronLimit, aiUserDailyNeuronLimit, emailConfig, emailDailyLimit, emailFromVariable, googleConfig, vapidConfig } from "@/lib/env";
 import { isEnabled } from "@/lib/flags";
@@ -27,7 +28,7 @@ export async function dbStats(): Promise<DbStats> {
   await db.execute(sql`select 1`);
   const latencyMs = Date.now() - started;
   const [size, conns, tables] = await Promise.all([
-    db.execute<{ bytes: string }>(sql`select pg_database_size(current_database())::text as bytes`),
+    databaseBytes(),
     db.execute<{ n: string }>(sql`select count(*)::text as n from pg_stat_activity where datname = current_database()`),
     db.execute<{ name: string; rows: string; bytes: string }>(
       sql`select relname as name, n_live_tup::text as rows, pg_total_relation_size(relid)::text as bytes from pg_stat_user_tables order by pg_total_relation_size(relid) desc limit 12`,
@@ -35,7 +36,7 @@ export async function dbStats(): Promise<DbStats> {
   ]);
   return {
     latencyMs,
-    sizeBytes: Number(size.rows[0]?.bytes ?? 0),
+    sizeBytes: size,
     connections: Number(conns.rows[0]?.n ?? 0),
     tables: tables.rows.map((t) => ({ name: t.name, rows: Number(t.rows), bytes: Number(t.bytes) })),
   };

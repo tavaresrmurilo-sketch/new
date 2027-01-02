@@ -4,6 +4,7 @@ import { utcDay } from "@/lib/activity";
 import { quotaToday } from "@/lib/ai/quota";
 import { addUtcDays } from "@/lib/admin/metrics";
 import { db } from "@/lib/db";
+import { databaseBytes } from "@/lib/db/size";
 import { apiUsage, dailyActivity, emailLog, users } from "@/lib/db/schema";
 import type { EconomyLevel } from "@/lib/economy";
 import { aiConfig, databaseComputeHours, databaseStorageBytes, databaseTransferBytes, emailConfig, emailDailyLimit, hostingLimits } from "@/lib/env";
@@ -100,7 +101,7 @@ const GB = 1024 ** 3;
 export async function quotas(now = new Date()): Promise<Quota[]> {
   const [usage, size, [mail], ai] = await Promise.all([
     usageByDay(now),
-    db.execute<{ bytes: string }>(sql`select pg_database_size(current_database())::text as bytes`),
+    databaseBytes(),
     db
       .select({ n: count() })
       .from(emailLog)
@@ -116,7 +117,7 @@ export async function quotas(now = new Date()): Promise<Quota[]> {
     { key: "memoria", service: "Vercel", label: "Memória", period: "30 dias", unit: "GB-h", limit: hosting.memoryGbHours, ...projectWindow(scaled("vercel", "ligado_ms", HOUR_MS / SERVER_GB), hosting.memoryGbHours, now) },
     { key: "banco_horas", service: "Neon", label: "Horas do banco", period: "mês", unit: "CU-h", limit: databaseComputeHours(), ...projectMonth(scaled("banco", "segundos_ativos", 3600 / COMPUTE_UNITS), databaseComputeHours(), now) },
     { key: "banco_transferencia", service: "Neon", label: "Dados enviados pelo banco", period: "mês", unit: "GB", limit: databaseTransferBytes() / GB, ...projectMonth(scaled("banco", "bytes", GB), databaseTransferBytes() / GB, now) },
-    { key: "banco_espaco", service: "Neon", label: "Espaço do banco", period: "total", unit: "MB", limit: databaseStorageBytes() / 1024 ** 2, ...simple(Number(size.rows[0]?.bytes ?? 0) / 1024 ** 2, databaseStorageBytes() / 1024 ** 2, now) },
+    { key: "banco_espaco", service: "Neon", label: "Espaço do banco", period: "total", unit: "MB", limit: databaseStorageBytes() / 1024 ** 2, ...simple(size / 1024 ** 2, databaseStorageBytes() / 1024 ** 2, now) },
     ...(emailConfig() ? [{ key: "emails" as const, service: mailService, label: "E-mails", period: "dia" as const, unit: "", limit: emailDailyLimit(), ...simple(mail?.n ?? 0, emailDailyLimit(), now) }] : []),
     ...(ai ? [{ key: "ia" as const, service: "Cloudflare", label: "IA (neurônios)", period: "dia" as const, unit: "", limit: ai.global.limit, ...simple(ai.global.used, ai.global.limit, now) }] : []),
   ];

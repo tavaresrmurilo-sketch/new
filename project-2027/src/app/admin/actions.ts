@@ -19,13 +19,16 @@ import { emailAvailable } from "@/lib/email/send";
 import { dropDeletionRequestsBy } from "@/lib/family/service";
 import { FLAGS, isLockedFlag, setFlag, type FlagKey } from "@/lib/flags";
 import { disconnectGoogle } from "@/lib/google";
+import { withinTime } from "@/lib/host";
+import { safeErrorMessage } from "@/lib/safe-log";
 import { runAiDiagnostic, type DiagnosticKind } from "@/lib/ai/diagnostic";
 import { setReleaseNotes } from "@/lib/admin/releases";
 import { createCoupon, grantPremium, revokePremium, setCouponActive, setPlanEntitlement } from "@/lib/monetization";
 import { ENTITLEMENT_LABEL, isPlan, type Entitlement } from "@/lib/plans";
 import { openPath } from "@/lib/notification-categories";
 import { markPushed, recordAnnouncement } from "@/lib/notifications";
-import { sendPush } from "@/lib/push";
+import { forEachLimited } from "@/lib/parallel";
+import { recordPushes, sendPush, type PushCount } from "@/lib/push";
 import { revalidatePath } from "next/cache";
 import { adminReply, adminSetStatus } from "@/lib/support";
 import { isSupportStatus, SUPPORT_LIMITS, SUPPORT_STATUS } from "@/lib/support-options";
@@ -207,6 +210,23 @@ export async function deleteUserAccount(formData: FormData): Promise<ActionResul
 
 /* -------------------------------- Comunicados ------------------------------- */
 
+/** Envia o comunicado aos aparelhos destas contas. Uma falha numa conta não para as outras. */
+async function pushAnnouncement(a: { id: string; title: string; body: string }, recipients: Array<{ userId: string }>, inbox: Map<string, string>, now: Date): Promise<PushCount> {
+  const count: PushCount = { sent: 0, failed: 0 };
+  await forEachLimited(recipients, 16, async ({ userId }) => {
+    try {
+      const notificationId = inbox.get(userId);
+      const result = await sendPush(userId, { title: a.title, body: a.body, url: notificationId ? openPath(notificationId) : "/hoje", tag: "comunicado" }, count);
+      if (result.sent > 0 && notificationId) await markPushed(notificationId, now);
+    } catch (err) {
+      console.error("[comunicado] falha para uma conta", safeErrorMessage(err));
+    }
+  });
+  await recordPushes(count);
+  await db.update(announcements).set({ pushRecipients: count.sent }).where(eq(announcements.id, a.id));
+  return count;
+}
+
 const announcementSchema = z.object({
   title: z.string().trim().min(3, { error: "Escreva um título." }).max(80),
   body: z.string().trim().min(5, { error: "Escreva a mensagem." }).max(600),
@@ -248,21 +268,12 @@ export async function createAnnouncement(formData: FormData): Promise<ActionResu
         .innerJoin(users, eq(users.id, pushSubscriptions.userId))
         .innerJoin(profiles, eq(profiles.userId, pushSubscriptions.userId))
         .where(and(inArray(users.plan, audiencePlans), sql`coalesce(${profiles.notificationPrefs}->>'announcements', 'true') <> 'false'`));
-      let delivered = 0;
-      for (let i = 0; i < recipients.length; i += 4) {
-        const batch = recipients.slice(i, i + 4);
-        const results = await Promise.all(
-          batch.map(async (r) => {
-            const notificationId = inbox.get(r.userId);
-            const result = await sendPush(r.userId, { title: parsed.data.title, body: parsed.data.body, url: notificationId ? openPath(notificationId) : "/hoje", tag: "comunicado" });
-            if (result.sent > 0 && notificationId) await markPushed(notificationId, now);
-            return result;
-          }),
-        );
-        delivered += results.reduce((n, r) => n + r.sent, 0);
-      }
-      await db.update(announcements).set({ pushSentAt: now, pushRecipients: delivered }).where(eq(announcements.id, row.id));
-      pushNote = ` Notificação entregue em ${delivered} ${delivered === 1 ? "aparelho" : "aparelhos"}.`;
+      // Marcado antes do envio: se ele for interrompido, um segundo clique não manda tudo de novo.
+      await db.update(announcements).set({ pushSentAt: now }).where(eq(announcements.id, row.id));
+      const finished = await withinTime(pushAnnouncement({ id: row.id, title: parsed.data.title, body: parsed.data.body }, recipients, inbox, now), 15_000);
+      pushNote = finished
+        ? ` Notificação entregue em ${finished.sent} ${finished.sent === 1 ? "aparelho" : "aparelhos"}.`
+        : ` A notificação está saindo para ${recipients.length} pessoas; o total aparece na lista quando terminar.`;
     }
   }
   await logAdminAction(admin, "criou_comunicado", null, { titulo: parsed.data.title, publico: parsed.data.audience, notificacao: formData.get("push") === "on" });
