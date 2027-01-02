@@ -1,7 +1,8 @@
 import { Pool } from "pg";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { retryConnections } from "@/lib/db/retry";
-import { checkBeforeReuse, currentRequest } from "@/lib/db/reuse";
+import { checkBeforeReuse } from "@/lib/db/reuse";
+import { currentRequest } from "@/lib/host";
 import { FakeDatabase, type Mode } from "./fake-database";
 
 const HOST = Symbol.for("@vercel/request-context");

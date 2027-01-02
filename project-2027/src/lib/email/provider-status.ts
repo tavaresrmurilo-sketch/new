@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, gte, isNotNull, isNull, lt, lte, or } from "drizzle-orm";
+import { and, asc, eq, gte, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { APP_NAME } from "@/lib/brand";
 import { db } from "@/lib/db";
 import { emailLog } from "@/lib/db/schema";
@@ -105,15 +105,18 @@ export function providerCheckProblems(check: ProviderCheck): string[] {
 export const DELIVERY_LOOKUPS_PER_RUN = 4;
 const LOOKUP_SPACING_MS = 600;
 
+/** Por quanto tempo a resposta de um e-mail é aguardada visita a visita; depois, ela vem quando houver outra visita. */
+const WAIT_FOR_DELIVERY_MS = 60 * 60_000;
+
 /**
- * Consulta na Brevo o que aconteceu com os e-mails aceitos nos últimos 3 dias (entregue,
- * devolvido, bloqueado, spam). Roda junto com os lembretes (a cada 15 minutos).
+ * Consulta na Brevo o que aconteceu com os e-mails aceitos nos últimos 3 dias (entregue, devolvido, bloqueado, spam).
+ * Roda junto com os lembretes. `waiting`: ainda há o que conferir, e a próxima visita do agendador não deve ser pulada.
  */
-export async function syncEmailDeliveries(now = new Date()): Promise<{ checked: number; updated: number } | null> {
+export async function syncEmailDeliveries(now = new Date()): Promise<{ checked: number; updated: number; waiting: boolean } | null> {
   const cfg = emailConfig();
   if (!cfg || cfg.provider !== "brevo") return null;
   const pending = await db
-    .select({ id: emailLog.id, messageId: emailLog.providerMessageId })
+    .select({ id: emailLog.id, messageId: emailLog.providerMessageId, createdAt: emailLog.createdAt, checkedAt: emailLog.deliveryCheckedAt })
     .from(emailLog)
     .where(
       and(
@@ -126,9 +129,12 @@ export async function syncEmailDeliveries(now = new Date()): Promise<{ checked: 
         or(isNull(emailLog.deliveryCheckedAt), lt(emailLog.deliveryCheckedAt, new Date(now.getTime() - 10 * 60_000))),
       ),
     )
-    .orderBy(asc(emailLog.createdAt))
+    // Primeiro os que nunca foram conferidos: um endereço que não responde não segura a fila.
+    .orderBy(sql`${emailLog.deliveryCheckedAt} asc nulls first`, asc(emailLog.createdAt))
     .limit(DELIVERY_LOOKUPS_PER_RUN);
   let updated = 0;
+  let waiting = pending.length === DELIVERY_LOOKUPS_PER_RUN && pending.at(-1)!.checkedAt === null;
+  const recent = (sentAt: Date) => now.getTime() - sentAt.getTime() < WAIT_FOR_DELIVERY_MS;
   for (const [i, row] of pending.entries()) {
     if (i > 0) await new Promise((resolve) => setTimeout(resolve, LOOKUP_SPACING_MS));
     const query = new URLSearchParams({ messageId: row.messageId!, limit: "50", sort: "desc" });
@@ -136,6 +142,7 @@ export async function syncEmailDeliveries(now = new Date()): Promise<{ checked: 
     if (!res.ok) {
       // Chave sem acesso às estatísticas ou instabilidade: tenta de novo na próxima rodada.
       console.warn("[email] status de entrega indisponível", res.code);
+      waiting ||= recent(row.createdAt);
       break;
     }
     const events = ((res.body ?? {}) as { events?: ProviderEvent[] }).events ?? [];
@@ -145,6 +152,7 @@ export async function syncEmailDeliveries(now = new Date()): Promise<{ checked: 
       .set({ deliveryCheckedAt: now, ...(state ? { delivery: state.state, deliveryDetail: state.detail } : {}) })
       .where(eq(emailLog.id, row.id));
     if (state) updated++;
+    if (!state || state.state === "adiado") waiting ||= recent(row.createdAt);
   }
-  return { checked: pending.length, updated };
+  return { checked: pending.length, updated, waiting };
 }

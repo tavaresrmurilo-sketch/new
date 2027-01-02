@@ -3,10 +3,11 @@ import "server-only";
 import { attachDatabasePool } from "@vercel/functions/db-connections";
 import { Pool } from "pg";
 import { databaseUrl } from "@/lib/env";
+import { currentRequest } from "@/lib/host";
 import { safeErrorMessage } from "@/lib/safe-log";
 import { hasConnectionPooler, poolOptions } from "./pool";
 import { retryConnections } from "./retry";
-import { checkBeforeReuse, currentRequest } from "./reuse";
+import { checkBeforeReuse } from "./reuse";
 
 const early = globalThis as unknown as { __p27pool?: Pool };
 

@@ -9,6 +9,7 @@ import { PROVIDER_LABEL } from "@/lib/ai/mode";
 import { quotaToday } from "@/lib/ai/quota";
 import { googleUsage } from "@/lib/google-status";
 import { safeErrorMessage } from "@/lib/safe-log";
+import { lastPass } from "@/lib/visits";
 import { computeUsage } from "./compute";
 import { addUtcDays } from "./metrics";
 
@@ -115,9 +116,11 @@ export async function servicesStatus(now = new Date()): Promise<ServiceStatus[]>
   if (!reminders) {
     out.push({ key: "agendador", name: "Lembretes (agendador externo)", state: "aviso", detail: "Nenhuma execução registrada ainda." });
   } else {
-    const minutes = Math.round((now.getTime() - reminders.startedAt.getTime()) / 60_000);
-    const state = reminders.status === "erro" ? "erro" : minutes > 35 ? "aviso" : "ok";
-    out.push({ key: "agendador", name: "Lembretes (agendador externo)", state, detail: `Última execução há ${minutes} min (${reminders.status}).` });
+    const minutesSince = (date: Date) => Math.max(0, Math.round((now.getTime() - date.getTime()) / 60_000));
+    const [passed, ran] = [minutesSince((await lastPass(reminders, now))!), minutesSince(reminders.startedAt)];
+    const state = reminders.status === "erro" ? "erro" : passed > 35 ? "aviso" : "ok";
+    const quiet = passed < ran ? `Última passagem há ${passed} min, sem nada a enviar. ` : "";
+    out.push({ key: "agendador", name: "Lembretes (agendador externo)", state, detail: `${quiet}Última visita completa há ${ran} min (${reminders.status}).` });
   }
   const daily = await lastCronRun("diario");
   out.push({

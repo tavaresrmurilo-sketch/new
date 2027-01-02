@@ -10,6 +10,7 @@ import { adminAuditLog, apiUsage, emailLog, errorLog, incidents, users } from "@
 import { cronSecret, databaseStorageBytes, emailConfig } from "@/lib/env";
 import { setStorageBrake, storageBrake } from "@/lib/flags";
 import { notify } from "@/lib/notifications";
+import { lastPass } from "@/lib/visits";
 
 /**
  * Monitoramento de incidentes: a cada execução dos agendadores, confere sinais simples de
@@ -41,6 +42,7 @@ export function brakeFor(usedShare: number, on: boolean): boolean {
 /** Regras de decisão (puras, para testar sem banco). */
 export function evaluateSignals(s: {
   errorsLastHour: number;
+  /** Minutos desde a última passagem do agendador, contando as que não precisaram do banco. */
   reminderRunMinutesAgo: number | null;
   reminderLastStatus: string | null;
   schedulerExpected: boolean;
@@ -67,7 +69,7 @@ export function evaluateSignals(s: {
       kind: "agendador",
       severity: s.reminderRunMinutesAgo > 120 ? "grave" : "aviso",
       title: "Lembretes atrasados",
-      detail: s.reminderLastStatus === "erro" ? "A última execução dos lembretes falhou." : `A última execução dos lembretes foi há ${s.reminderRunMinutesAgo} minutos (o esperado é a cada 15).`,
+      detail: s.reminderLastStatus === "erro" ? "A última execução dos lembretes falhou." : `O agendador dos lembretes passou pela última vez há ${s.reminderRunMinutesAgo} minutos (o esperado é a cada 15).`,
     });
   }
   if (s.pushFailed24h >= 10 && s.pushFailed24h > s.pushSent24h) {
@@ -150,11 +152,12 @@ async function readSignals(now: Date) {
     computeUsage(now),
     storageBrake(),
   ]);
+  const pass = await lastPass(run, now);
   const dbBytes = Number(size.rows[0]?.bytes ?? 0);
   const push = Object.fromEntries(pushRows.map((r) => [r.metric, Number(r.total)])) as Record<string, number>;
   return {
     errorsLastHour: errors[0]?.n ?? 0,
-    reminderRunMinutesAgo: run ? Math.round((now.getTime() - run.startedAt.getTime()) / 60_000) : null,
+    reminderRunMinutesAgo: pass ? Math.round((now.getTime() - pass.getTime()) / 60_000) : null,
     reminderLastStatus: run?.status ?? null,
     schedulerExpected: Boolean(cronSecret()),
     pushSent24h: push.enviadas ?? 0,

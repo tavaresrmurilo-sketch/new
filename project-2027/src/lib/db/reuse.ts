@@ -55,18 +55,3 @@ export function checkBeforeReuse<P extends Pool>(pool: P, currentRequest: () => 
   pool.connect = take as Pool["connect"];
   return pool;
 }
-
-type HostContext = { deadline?: string | number | Date };
-
-/**
- * O pedido em andamento, como a hospedagem o identifica: pelo prazo dele, que é contado do instante em que começou.
- * É o mesmo lugar que `attachDatabasePool` e `getDeadline` (@vercel/functions) consultam.
- */
-export function currentRequest(): unknown {
-  const host = (globalThis as { [key: symbol]: { get?: () => HostContext | undefined } | undefined })[Symbol.for("@vercel/request-context")];
-  const context = host?.get?.();
-  if (!context) return null;
-  const deadline = context.deadline === undefined ? NaN : new Date(context.deadline).getTime();
-  if (!Number.isNaN(deadline)) return deadline;
-  return host?.get?.() === context ? context : null;
-}
