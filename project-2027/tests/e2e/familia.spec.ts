@@ -142,15 +142,22 @@ test.describe("Painel da família", () => {
         await route.fulfill({ json: { ok: true, counted: true, minutes: total(), limit: 30 } });
       });
       await usage.clock.install();
-      await usage.goto("/hoje");
+      // Adiantar o relógio antes de a tela ligar o contador não contaria minuto nenhum.
+      await usage.goto("/hoje", { waitUntil: "networkidle" });
       await expect(usage.getByTestId("supervisao-ativa")).toBeVisible();
+      // De minuto em minuto, como no aparelho: a resposta de um envio chega bem antes de o próximo estar pronto.
+      const fiveMinutes = async () => {
+        const answered = usage.waitForResponse("**/api/uso").then((res) => res.finished());
+        for (let i = 0; i < 5; i++) await usage.clock.runFor("01:00");
+        await answered;
+      };
       for (let block = 1; block <= 5; block++) {
-        await usage.clock.runFor("05:00");
-        await expect.poll(total).toBe(block * 5);
+        await fiveMinutes();
+        expect(total()).toBe(block * 5);
       }
       expect(sent).toHaveLength(5);
       await expect(usage.getByTestId("aviso-tempo")).toHaveCount(0);
-      await usage.clock.runFor("05:00");
+      await fiveMinutes();
       await expect(usage.getByTestId("aviso-tempo")).toContainText("Você já usou o app por 30 min hoje");
       await usage.clock.runFor("02:10");
       await expect(usage.getByTestId("aviso-tempo")).toContainText("32 min");
