@@ -17,6 +17,7 @@ O PROJECT 2027 passa a se chamar NEXVITA. Parte da 1.2.1, sem reconstruir o app:
 
 ## Para quem administra
 
+- **Cotas gratuitas** em Administração › Sistema: quanto já foi de cada uma, em que dia acaba no ritmo atual, avisos antes do fim e proteções automáticas. O app também gasta menos hospedagem, banco e IA, com as mesmas telas e funções. Ver [`cotas-e-crescimento.md`](cotas-e-crescimento.md).
 - **Cópias de segurança em duas etapas**, no lugar de quatro: criar e guardar os dois arquivos; conferir os dois juntos. As provas exigidas são as mesmas. Ver [`recuperacao-de-desastre.md`](recuperacao-de-desastre.md).
 - **Dois endereços ao mesmo tempo**, prontos para uma futura troca de domínio e desligados por padrão. Ver [`dominio-e-continuidade.md`](dominio-e-continuidade.md).
 - **Verificação do Google:** o que já está atendido, a ordem dos passos, os textos e o roteiro do vídeo em [`verificacao-do-google.md`](verificacao-do-google.md).
@@ -45,6 +46,7 @@ Uma migração, que só acrescenta colunas (`drizzle/0031_google_na_ia.sql`): a 
 3. Avisar as pessoas sobre o nome e a política, com antecedência.
 4. Juntar na branch principal; a Vercel publica.
 5. Conferir: entrar com senha, código e Google; Hoje; água; treino; compromisso com lembrete; assistente; PDF; e-mail; notificação; painel; página inicial. Com uma conta Google de verdade: conectar a agenda com a permissão nova, ver um evento, enviar, alterar e apagar um compromisso e desconectar.
+6. No dia seguinte, abrir Administração › Sistema e ver se as oito cotas gratuitas mostram números.
 
 ## Voltar à 1.2.1
 
