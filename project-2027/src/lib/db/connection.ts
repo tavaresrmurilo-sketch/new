@@ -4,18 +4,25 @@ import { attachDatabasePool } from "@vercel/functions/db-connections";
 import { Pool } from "pg";
 import { databaseUrl } from "@/lib/env";
 import { safeErrorMessage } from "@/lib/safe-log";
-import { poolOptions } from "./pool";
+import { hasConnectionPooler, poolOptions } from "./pool";
 import { retryConnections } from "./retry";
+import { checkBeforeReuse, currentRequest } from "./reuse";
 
 const early = globalThis as unknown as { __p27pool?: Pool };
 
 function openPool(): Pool {
+  const url = databaseUrl();
+  const serverless = Boolean(process.env.VERCEL);
+  const keepOpen = serverless && hasConnectionPooler(url);
   // Até 8 s por tentativa: sobra para um banco que demora a acordar e, se ele não responder nunca, a espera total é de 16 s.
-  const pool = retryConnections(new Pool({ ...poolOptions(databaseUrl()), connectionTimeoutMillis: 8_000 }));
-  // Conexão ociosa derrubada pelo servidor (ex.: Neon suspenso): o pool descarta o cliente.
+  const base = new Pool({ ...poolOptions(url, { serverless, keepOpen }), connectionTimeoutMillis: 8_000 });
+  const pool = retryConnections(keepOpen ? checkBeforeReuse(base, currentRequest) : base);
+  // Conexão parada derrubada pelo servidor (ex.: Neon suspenso): o pool descarta o cliente.
   // Sem este ouvinte, o evento "error" derrubaria o processo.
-  pool.on("error", (err) => console.error("[db] conexão ociosa encerrada:", safeErrorMessage(err)));
-  if (process.env.VERCEL) attachDatabasePool(pool);
+  pool.on("error", (err) => console.warn("[db] conexão parada encerrada:", safeErrorMessage(err)));
+  // O mesmo para a que cai no meio de uma transação. O erro chega a quem fez a consulta de qualquer forma.
+  pool.on("connect", (client) => void client.on("error", () => undefined));
+  if (serverless && !keepOpen) attachDatabasePool(pool);
   return pool;
 }
 

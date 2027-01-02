@@ -7,9 +7,7 @@ export type Db = NodePgDatabase<typeof schema>;
 
 /**
  * Banco de dados via node-postgres (TCP) — o mesmo driver em produção (Neon), nos testes e no
- * computador. Na Vercel (Fluid compute), `attachDatabasePool` mantém a função ativa só o tempo
- * de fechar as conexões ociosas antes de ela ser suspensa: assim nenhuma conexão "morta" fica
- * no pool e o banco da Neon pode dormir (escala a zero) entre os acessos.
+ * computador. Como as conexões sobrevivem às pausas do servidor na Vercel: ver reuse.ts.
  */
 function createDb(): Db {
   return drizzle({ client: takePool(), schema });
