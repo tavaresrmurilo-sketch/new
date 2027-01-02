@@ -2,9 +2,9 @@
 
 import { Hourglass, X } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { REPORT_EVERY_MIN, screenTime, TICK_MS } from "@/lib/client/screen-time";
 import { formatMinutes } from "@/lib/family/rules";
 
-const PING_MS = 60_000;
 const DISMISS_EVENT = "p27-uso-aviso";
 
 const dismissKey = () => `p27-uso-aviso:${new Date().toDateString()}`;
@@ -21,9 +21,8 @@ const isDismissed = () => {
 };
 
 /**
- * Contas de menores: conta o tempo com o app aberto e visível (um aviso por minuto ao servidor, que
- * guarda só o total do dia) e mostra um aviso gentil quando passa do combinado com o responsável.
- * Não bloqueia nada e pode ser fechado.
+ * Contas de menores: conta o tempo com o app aberto e visível (o servidor guarda só o total do dia) e mostra um aviso
+ * gentil quando passa do combinado com o responsável. Não bloqueia nada e pode ser fechado.
  */
 export function UsageTracker({ initialMinutes, limit }: { initialMinutes: number; limit: number | null }) {
   const [minutes, setMinutes] = useState(initialMinutes);
@@ -31,35 +30,54 @@ export function UsageTracker({ initialMinutes, limit }: { initialMinutes: number
   const dismissed = useSyncExternalStore(subscribe, isDismissed, () => false);
 
   useEffect(() => {
+    const time = screenTime();
+    let total = initialMinutes; // o que o servidor já somou hoje
+    let sending = false;
     let timer: ReturnType<typeof setInterval> | null = null;
-    const ping = async () => {
-      if (document.visibilityState !== "visible") return;
+
+    const send = async () => {
+      const ready = time.minutes();
+      if (ready === 0 || sending) return;
+      sending = true;
       try {
-        const res = await fetch("/api/uso", { method: "POST", credentials: "same-origin" });
+        // `keepalive`: o pedido termina mesmo com a tela já escondida ou fechada.
+        const res = await fetch("/api/uso", { method: "POST", credentials: "same-origin", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ minutes: ready }) });
         if (!res.ok) return;
-        const data = (await res.json()) as { counted?: boolean; minutes?: number | null; limit?: number | null };
-        if (data.counted && typeof data.minutes === "number") {
-          setMinutes(data.minutes);
-          setCurrentLimit(data.limit ?? null);
-        }
+        time.sent(ready);
+        const data = (await res.json()) as { minutes?: number | null; limit?: number | null };
+        if (typeof data.minutes !== "number") return;
+        total = data.minutes;
+        setMinutes(total + time.minutes());
+        setCurrentLimit(data.limit ?? null);
       } catch {
-        // Sem conexão: o minuto simplesmente não é contado.
+        // Sem conexão: estes minutos vão junto na próxima vez.
+      } finally {
+        sending = false;
       }
-    };
-    const start = () => {
-      if (!timer) timer = setInterval(ping, PING_MS);
     };
     const stop = () => {
       if (timer) clearInterval(timer);
       timer = null;
+      time.hide();
+      void send();
+    };
+    const start = () => {
+      time.show();
+      timer ??= setInterval(() => {
+        time.measure();
+        setMinutes(total + time.minutes());
+        if (time.minutes() >= REPORT_EVERY_MIN) void send();
+      }, TICK_MS);
     };
     const onVisibility = () => (document.visibilityState === "visible" ? start() : stop());
     onVisibility();
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
-      stop();
       document.removeEventListener("visibilitychange", onVisibility);
+      stop();
     };
+    // O total inicial só vale na montagem; depois, quem manda é a resposta do servidor.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   if (currentLimit === null || minutes < currentLimit || dismissed) return null;

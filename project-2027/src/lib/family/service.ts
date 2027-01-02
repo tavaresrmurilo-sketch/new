@@ -22,8 +22,6 @@ import {
   MAX_GUARDIANS,
   PENDING_DELETION,
   PROTECTIVE_DEFAULTS,
-  shouldCountPing,
-  USAGE_PING_MIN_GAP_MS,
   type FamilyFeature,
   type TeenControls,
 } from "./rules";
@@ -414,21 +412,24 @@ export async function endLinksAtAdulthood(now = new Date()): Promise<number> {
 
 /* ------------------------------- Tempo de uso ------------------------------ */
 
-/** Um minuto de uso (só menores, que é o que o responsável vê); várias abas não somam em dobro. */
-export async function recordUsagePing(userId: string, now = new Date()): Promise<boolean> {
-  if (!(await isMinorAccount(userId))) return false;
+/**
+ * Soma minutos de uso (só de menores, que é o que o responsável vê). Conta no máximo o que passou desde a última soma,
+ * com 10 segundos de tolerância: duas abas abertas juntas não somam em dobro. `null`: a conta não é de menor.
+ */
+export async function recordUsage(userId: string, minutes: number, now = new Date()): Promise<boolean | null> {
+  if (!(await isMinorAccount(userId))) return null;
   const date = zonedNow("America/Sao_Paulo", now).date;
-  const [row] = await db.select({ lastPingAt: usageMinutes.lastPingAt }).from(usageMinutes).where(and(eq(usageMinutes.userId, userId), eq(usageMinutes.date, date))).limit(1);
-  if (row && !shouldCountPing(row.lastPingAt, now)) return false;
-  await db
+  const passed = sql`floor((extract(epoch from ${now}::timestamptz - ${usageMinutes.lastPingAt}) + 10) / 60)`;
+  const counted = await db
     .insert(usageMinutes)
-    .values({ userId, date, minutes: 1, lastPingAt: now })
+    .values({ userId, date, minutes, lastPingAt: now })
     .onConflictDoUpdate({
       target: [usageMinutes.userId, usageMinutes.date],
-      set: { minutes: sql`${usageMinutes.minutes} + 1`, lastPingAt: now },
-      setWhere: sql`${usageMinutes.lastPingAt} is null or ${usageMinutes.lastPingAt} <= ${new Date(now.getTime() - USAGE_PING_MIN_GAP_MS)}`,
-    });
-  return true;
+      set: { minutes: sql`${usageMinutes.minutes} + least(${minutes}, coalesce(${passed}, ${minutes}))::int`, lastPingAt: now },
+      setWhere: sql`coalesce(${passed}, 1) >= 1`,
+    })
+    .returning({ userId: usageMinutes.userId });
+  return counted.length > 0;
 }
 
 /** A conta tem responsável vinculado (para o aviso visível de supervisão ativa, ECA Digital art. 17, III). */

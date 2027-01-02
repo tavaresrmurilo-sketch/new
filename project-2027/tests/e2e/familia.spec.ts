@@ -133,6 +133,33 @@ test.describe("Painel da família", () => {
       // Menores não veem calorias: o cartão do alto fala em refeições.
       await expect(teen.getByRole("region", { name: "Refeições", exact: true })).toBeVisible();
       await expect(teen.locator("main").getByText(/caloria|kcal/i)).toHaveCount(0);
+      // Tempo de uso: os minutos vão juntos, a cada 5 ou quando a tela some, e o aviso combinado (30 min) aparece na hora.
+      const usage = await teenDevice.context.newPage();
+      const sent: number[] = [];
+      const total = () => sent.reduce((sum, n) => sum + n, 0);
+      await usage.route("**/api/uso", async (route) => {
+        sent.push((route.request().postDataJSON() as { minutes: number }).minutes);
+        await route.fulfill({ json: { ok: true, counted: true, minutes: total(), limit: 30 } });
+      });
+      await usage.clock.install();
+      await usage.goto("/hoje");
+      await expect(usage.getByTestId("supervisao-ativa")).toBeVisible();
+      for (let block = 1; block <= 5; block++) {
+        await usage.clock.runFor("05:00");
+        await expect.poll(total).toBe(block * 5);
+      }
+      expect(sent).toHaveLength(5);
+      await expect(usage.getByTestId("aviso-tempo")).toHaveCount(0);
+      await usage.clock.runFor("05:00");
+      await expect(usage.getByTestId("aviso-tempo")).toContainText("Você já usou o app por 30 min hoje");
+      await usage.clock.runFor("02:10");
+      await expect(usage.getByTestId("aviso-tempo")).toContainText("32 min");
+      await usage.evaluate(() => {
+        Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      await expect.poll(total).toBe(32);
+      await usage.close();
       // Os pontos do adolescente são só dele: sem ranking e sem convite para entrar, com qualquer permissão.
       await teen.goto("/evolucao/ranking");
       await expect(teen.getByTestId("pontos-hoje")).toBeVisible();

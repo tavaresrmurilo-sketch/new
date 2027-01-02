@@ -32,7 +32,7 @@ import {
   linkedTeens,
   peekFamilyInvite,
   purgeScheduledDeletions,
-  recordUsagePing,
+  recordUsage,
   teenOverview,
   usageByDay,
 } from "@/lib/family/service";
@@ -576,18 +576,43 @@ describe("exclusão da conta e dos dados", () => {
 });
 
 describe("tempo de uso e portabilidade", () => {
-  it("só conta para menores, um minuto por sinal, sem dobrar com várias abas; a rota só aceita o próprio site", async () => {
+  it("só conta para menores, e no máximo o tempo que passou: várias abas não dobram; a rota só aceita o próprio site", async () => {
     const { teen, guardian, linkId } = await family();
     const t0 = new Date();
-    expect(await recordUsagePing(teen.id, t0)).toBe(true);
-    expect(await recordUsagePing(teen.id, new Date(t0.getTime() + 20_000))).toBe(false);
-    expect(await recordUsagePing(teen.id, new Date(t0.getTime() + 61_000))).toBe(true);
-    expect(await recordUsagePing(adult.id, t0)).toBe(false);
+    const at = (seconds: number) => new Date(t0.getTime() + seconds * 1000);
+    // Versão antiga ainda aberta: um minuto por vez.
+    expect(await recordUsage(teen.id, 1, t0)).toBe(true);
+    expect(await recordUsage(teen.id, 1, at(20))).toBe(false);
+    expect(await recordUsage(teen.id, 1, at(61))).toBe(true);
+    expect(await recordUsage(adult.id, 5, t0)).toBeNull();
+    const total = async () => (await usageByDay(teen.id, 1)).at(-1)!.minutes;
+    expect(await total()).toBe(2);
+    // Cinco minutos de uma vez; a outra aba manda os mesmos cinco logo depois.
+    expect(await recordUsage(teen.id, 5, at(361))).toBe(true);
+    expect(await recordUsage(teen.id, 5, at(363))).toBe(false);
+    expect(await total()).toBe(7);
+    // Mais do que passou de verdade: só o que passou.
+    expect(await recordUsage(teen.id, 60, at(361 + 180))).toBe(true);
+    expect(await total()).toBe(10);
+    // Ao mesmo tempo: uma só conta.
+    const both = await Promise.all([recordUsage(teen.id, 5, at(900)), recordUsage(teen.id, 5, at(900)), recordUsage(teen.id, 5, at(901))]);
+    expect(both.filter(Boolean)).toHaveLength(1);
+    expect(await total()).toBe(15);
+    await db.update(usageMinutes).set({ minutes: 2 }).where(eq(usageMinutes.userId, teen.id));
     const days = await usageByDay(teen.id, 7);
     expect(days).toHaveLength(7);
     expect(days.at(-1)).toEqual({ date: today(), minutes: 2 });
     expect((await teenOverview(guardian.id, linkId))?.usage.at(-1)?.minutes).toBe(2);
 
+    actAs(teen);
+    const report = async (body?: string) => (await usageRoute(new Request("http://localhost:3000/api/uso", { method: "POST", body }))).json();
+    await db.update(usageMinutes).set({ lastPingAt: new Date(Date.now() - 200_000) }).where(eq(usageMinutes.userId, teen.id));
+    expect(await report('{"minutes":3}')).toMatchObject({ ok: true, counted: true, minutes: 5 });
+    // Logo depois, nada a somar; mesmo assim a tela recebe o total certo. Corpo estragado não quebra.
+    expect(await report('{"minutes":3}')).toMatchObject({ ok: true, counted: false, minutes: 5 });
+    expect(await report("{{")).toMatchObject({ ok: true, counted: false, minutes: 5 });
+    actAs(adult);
+    expect(await report('{"minutes":3}')).toMatchObject({ ok: true, counted: false, minutes: null });
     actAs(teen);
     const cross = await usageRoute(new Request("http://localhost:3000/api/uso", { method: "POST", headers: { origin: "https://site-malicioso.example" } }));
     expect(cross.status).toBe(403);
@@ -604,7 +629,7 @@ describe("tempo de uso e portabilidade", () => {
     const { teen, guardian, linkId } = await family();
     actAs(guardian);
     await saveTeenControlsAction(linkId, controlsForm({ dailyLimitMin: "120" }));
-    await recordUsagePing(teen.id);
+    await recordUsage(teen.id, 1);
     actAs(teen);
     const body = (await (await exportRoute()).json()) as { family: { guardians: unknown[]; controls: unknown; usageMinutesByDay: unknown[]; events: unknown[] } };
     expect(body.family.guardians).toEqual([expect.objectContaining({ name: "Carla Responsável", status: "ativo" })]);

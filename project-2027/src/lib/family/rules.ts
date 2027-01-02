@@ -56,11 +56,13 @@ export const DELETION_GRACE_DAYS = 7;
 /** Quem pediu a exclusão precisa poder desistir dela: não sai antes de cancelar ou de ela acontecer. */
 export const PENDING_DELETION = "Há uma exclusão de conta agendada por você. Cancele ou espere ela acontecer antes de";
 
-/** Tempo de uso: um minuto conta a cada sinal com pelo menos 50 s de intervalo (várias abas não somam em dobro). */
-export const USAGE_PING_MIN_GAP_MS = 50_000;
+/** Tempo de uso: quantos minutos a tela pode mandar de uma vez. */
+export const USAGE_MAX_REPORT_MIN = 60;
 
-export function shouldCountPing(lastPingAt: Date | null, now: Date): boolean {
-  return !lastPingAt || now.getTime() - lastPingAt.getTime() >= USAGE_PING_MIN_GAP_MS;
+/** Minutos informados pela tela. As versões antigas do app não informam: avisam a cada minuto. */
+export function reportedMinutes(body: unknown): number {
+  const minutes = body && typeof body === "object" && "minutes" in body ? body.minutes : 1;
+  return typeof minutes === "number" && Number.isInteger(minutes) && minutes >= 1 ? Math.min(minutes, USAGE_MAX_REPORT_MIN) : 1;
 }
 
 /** Aviso diário entre 15 min e 10 h, em passos de 5 min; vazio ou 0 = sem aviso. */

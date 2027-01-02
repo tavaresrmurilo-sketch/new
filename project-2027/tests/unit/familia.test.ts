@@ -8,8 +8,8 @@ import {
   formatMinutes,
   maskGuardianEmail,
   parseDailyLimit,
+  reportedMinutes,
   PROTECTIVE_DEFAULTS,
-  shouldCountPing,
   type TeenControls,
 } from "@/lib/family/rules";
 import { goalsForAge, sanitizeGoals } from "@/lib/profile-options";
@@ -78,16 +78,13 @@ describe("supervisão parental: regras auxiliares", () => {
     expect(describeChanges(all, { ...all, allowGoogleCalendar: false, dailyLimitMin: null })).toEqual(["desligou conectar o Google Agenda", "tirou o aviso de tempo de uso"]);
   });
 
-  it("tempo de uso: um minuto por sinal, sem contar em dobro com várias abas abertas", () => {
-    const now = new Date("2026-12-18T15:00:00Z");
-    expect(shouldCountPing(null, now)).toBe(true);
-    expect(shouldCountPing(new Date(now.getTime() - 20_000), now)).toBe(false);
-    expect(shouldCountPing(new Date(now.getTime() - 49_999), now)).toBe(false);
-    expect(shouldCountPing(new Date(now.getTime() - 50_000), now)).toBe(true);
-    expect(formatMinutes(0)).toBe("0 min");
-    expect(formatMinutes(45)).toBe("45 min");
-    expect(formatMinutes(60)).toBe("1 h");
-    expect(formatMinutes(135)).toBe("2 h 15 min");
+  it("tempo de uso: minutos informados pela tela, com teto; sem informar, é um (versão antiga aberta)", () => {
+    expect([{ minutes: 5 }, { minutes: 1 }, { minutes: 500 }].map(reportedMinutes)).toEqual([5, 1, 60]);
+    for (const odd of [null, undefined, "5", {}, [], { minutes: "5" }, { minutes: 0 }, { minutes: -3 }, { minutes: 2.5 }, { minutes: NaN }, { minutes: Infinity }]) expect(reportedMinutes(odd)).toBe(1);
+  });
+
+  it("tempo de uso: em horas e minutos", () => {
+    expect([0, 45, 60, 135].map(formatMinutes)).toEqual(["0 min", "45 min", "1 h", "2 h 15 min"]);
   });
 
   it("e-mail do responsável aparece mascarado", () => {
