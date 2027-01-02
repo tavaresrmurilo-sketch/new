@@ -48,10 +48,10 @@ const nextConfig: NextConfig = {
     // (útil na academia, onde o sinal costuma oscilar).
     useOffline: true,
     agentUpgrade: false,
-    // Voltar a uma tela visitada há menos de 30 s é instantâneo (usa a cópia já carregada). Ações
-    // que mudam dados revalidam as telas, então nada fica desatualizado depois de um registro.
-    // As telas carregadas antes (components/shell/smart-preload.tsx) valem por três minutos.
-    staleTimes: { dynamic: 30, static: 180 },
+    // Voltar a uma tela aberta ou carregada antes (components/shell/smart-preload.tsx) há menos de três minutos é
+    // instantâneo e não passa pelo servidor. Ações que mudam dados descartam essas cópias, então nada fica
+    // desatualizado depois de um registro.
+    staleTimes: { dynamic: 180, static: 180 },
   },
   async rewrites() {
     // O iPhone procura o ícone do app nestes endereços da raiz, mesmo com o <link> na página. Sem isto, cada

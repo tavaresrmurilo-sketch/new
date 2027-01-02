@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
-import { forgetVisits } from "@/lib/client/most-used";
+import { forgetHabits } from "@/lib/client/next-screen";
 import { forgetOpening, rememberOpening } from "@/lib/client/opening";
 import type { ThemeChoice } from "@/lib/theme";
 
@@ -24,7 +24,7 @@ export function OpeningMemory({ theme }: { theme: ThemeChoice }) {
 /** Nas telas de entrada: sem conta conectada, o app não abre mais com a moldura de dentro. */
 export function OpeningForget() {
   useEffect(() => {
-    forgetVisits();
+    forgetHabits();
     if ("caches" in window) void forgetOpening().catch(() => undefined);
   }, []);
   return null;

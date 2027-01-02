@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { featureFlags } from "@/lib/db/schema";
+import type { EconomyLevel } from "@/lib/economy";
 
 /** Funcionalidades que o painel pode ligar e desligar sem novo deploy. */
 export const FLAGS = {
@@ -74,6 +75,24 @@ export async function storageBrake(): Promise<boolean> {
 export async function setStorageBrake(enabled: boolean): Promise<void> {
   cache = null;
   if ((await storageBrake()) !== enabled) await save(STORAGE_BRAKE, enabled, null);
+}
+
+/*
+ * Nível de economia (lib/economy.ts): o monitoramento sobe conforme as cotas do mês vão acabando e desce quando sobra
+ * (admin/incidents.ts). Fica ao lado das opções do painel porque todo processo já as lê, em memória, a cada 30 s.
+ */
+const LEVEL_KEYS = { atencao: "nivel_atencao", economia: "nivel_economia" } as const;
+
+export async function economyLevel(): Promise<EconomyLevel> {
+  const values = await load();
+  return values.get(LEVEL_KEYS.economia) ? "economia" : values.get(LEVEL_KEYS.atencao) ? "atencao" : "normal";
+}
+
+export async function setEconomyLevel(level: EconomyLevel): Promise<void> {
+  cache = null;
+  if ((await economyLevel()) === level) return;
+  await save(LEVEL_KEYS.atencao, level === "atencao", null);
+  await save(LEVEL_KEYS.economia, level === "economia", null);
 }
 
 export async function allFlags(): Promise<Array<{ key: FlagKey; label: string; description: string; enabled: boolean; isDefault: boolean; locked: boolean }>> {

@@ -21,9 +21,10 @@ import { afterResponse } from "@/lib/after-response";
 import { anonymize } from "@/lib/auth/rate-limit";
 import { getSession, requireProfile } from "@/lib/auth/session";
 import { zonedNow } from "@/lib/dates";
+import { PRELOAD } from "@/lib/economy";
 import { vapidConfig } from "@/lib/env";
 import { isSupervised, todayUsage } from "@/lib/family/service";
-import { isEnabled } from "@/lib/flags";
+import { economyLevel, isEnabled } from "@/lib/flags";
 import { countUnread } from "@/lib/notifications";
 import { ageOn, isMinorOrUnknown } from "@/lib/profile-options";
 import { currentTheme } from "@/lib/theme-cookie";
@@ -66,7 +67,7 @@ async function MinorNotices({ userId }: { userId: string }) {
 
 /** Daqui para dentro, só com a conta conferida: sem sessão, a pessoa vai para "Entrar" e a tela não é montada. */
 async function SignedIn({ children }: { children: ReactNode }) {
-  const [{ user }, theme] = await Promise.all([requireProfile(), currentTheme()]);
+  const [{ user }, theme, level] = await Promise.all([requireProfile(), currentTheme(), economyLevel()]);
   afterResponse("atividade", () => recordActivity(user.id));
   return (
     <>
@@ -77,7 +78,7 @@ async function SignedIn({ children }: { children: ReactNode }) {
       </Suspense>
       {children}
       <OpeningMemory theme={theme} />
-      <SmartPreload />
+      <SmartPreload {...PRELOAD[level]} />
     </>
   );
 }

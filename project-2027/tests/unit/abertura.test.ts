@@ -3,7 +3,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { NAV_ITEMS } from "@/components/shell/nav-items";
 import { OPENING_CACHE, openingFile, rememberOpening, themeTags, withTheme } from "@/lib/client/opening";
-import { addVisit, mostUsed, parseVisits, PRELOADABLE } from "@/lib/client/most-used";
+import { addMoment, addMove, likelyNext, momentOf, parseHabits, PRELOADABLE, type Habits } from "@/lib/client/next-screen";
+import { PRELOAD } from "@/lib/economy";
 import { SPLASH_SCREENS, splashFile, splashLinks } from "@/lib/splash";
 import { openingPages } from "../../scripts/gerar-abertura";
 import { FakeCaches } from "./fake-caches";
@@ -105,29 +106,50 @@ describe("o que fica guardado no aparelho (lib/client/opening.ts)", () => {
   });
 });
 
-describe("telas mais usadas (lib/client/most-used.ts)", () => {
-  it("sem uso para comparar, vale a ordem padrão, sem a tela atual", () => {
-    expect(mostUsed({}, "/hoje", 3)).toEqual(["/treino", "/nutricao", "/agenda"]);
-    expect(mostUsed({}, "/treino", 3)).toEqual(["/hoje", "/nutricao", "/agenda"]);
+describe("telas que ficam prontas antes (lib/client/next-screen.ts)", () => {
+  /** `times` vezes o mesmo momento; em `moves` delas, a pessoa foi para a tela. */
+  const live = (habits: Habits, moment: string, times: number, path = "/treino", moves = 0) => {
+    for (let i = 0; i < times; i++) {
+      habits = addMoment(habits, moment);
+      if (i < moves) habits = addMove(habits, moment, path);
+    }
+    return habits;
+  };
+
+  it("sem conhecer a pessoa, vale a ordem padrão, sem a tela atual", () => {
+    expect(likelyNext({}, "/hoje", PRELOAD.normal)).toEqual(["/treino", "/nutricao", "/agenda"]);
+    expect(likelyNext({}, "/treino+", PRELOAD.normal)).toEqual(["/hoje", "/nutricao", "/agenda"]);
+    expect(likelyNext({}, momentOf("/ajustes/perfil"), PRELOAD.normal)).toEqual(["/hoje", "/treino", "/nutricao"]);
   });
 
-  it("as mais abertas vêm primeiro", () => {
-    let visits = {};
-    for (const path of ["/evolucao", "/evolucao", "/evolucao", "/agenda", "/agenda", "/treino"]) visits = addVisit(visits, path);
-    expect(mostUsed(visits, "/hoje", 3)).toEqual(["/evolucao", "/agenda", "/treino"]);
+  it("depois, só as telas para onde ela costuma ir em seguida", () => {
+    const habits = live(live({}, "/hoje", 12, "/evolucao", 8), "/hoje", 8, "/treino", 4);
+    expect(likelyNext(habits, "/hoje", PRELOAD.normal)).toEqual(["/evolucao", "/treino"]);
+    expect(likelyNext(habits, "/hoje", PRELOAD.atencao)).toEqual(["/evolucao"]);
+    // Quem abre, registra e fecha não gasta nada com outras telas.
+    expect(likelyNext(live({}, "/hoje+", 10), "/hoje+", PRELOAD.normal)).toEqual([]);
+    expect(likelyNext(live({}, momentOf("/treino/sessao/1", true), 18), momentOf("/treino/sessao/2", true), PRELOAD.normal)).toEqual([]);
   });
 
-  it("só conta as telas principais, e o costume recente pesa mais", () => {
-    expect(addVisit({}, "/ajustes")).toEqual({});
-    let visits = {};
-    for (let i = 0; i < 70; i++) visits = addVisit(visits, "/treino");
-    for (let i = 0; i < 60; i++) visits = addVisit(visits, "/recuperacao");
-    expect(mostUsed(visits, "/hoje", 1)).toEqual(["/recuperacao"]);
+  it("com as cotas apertadas: uma tela só, se for provável; depois, nenhuma", () => {
+    expect(likelyNext({}, "/hoje", PRELOAD.atencao)).toEqual([]);
+    expect(likelyNext(live({}, "/hoje", 10, "/treino", 10), "/hoje", PRELOAD.economia)).toEqual([]);
   });
 
-  it("dado estragado no aparelho não quebra nada", () => {
-    for (const raw of [null, "", "{", "[]", "7", '{"/treino":"muitas","/agenda":-2,"/outra":9}']) expect(parseVisits(raw)).toEqual({});
-    expect(parseVisits('{"/treino":3}')).toEqual({ "/treino": 3 });
+  it("o costume recente pesa mais", () => {
+    const habits = live(live({}, "/hoje", 60, "/nutricao", 60), "/hoje", 60, "/recuperacao", 60);
+    expect(likelyNext(habits, "/hoje", PRELOAD.atencao)).toEqual(["/recuperacao"]);
+    expect(habits["/hoje"]!.n).toBeLessThanOrEqual(41);
+  });
+
+  it("só conta telas principais, e só depois de o momento acontecer", () => {
+    expect(addMove({}, "/hoje", "/treino")).toEqual({});
+    expect(addMove(addMoment({}, "/hoje"), "/hoje", "/ajustes")).toEqual({ "/hoje": { n: 1, to: {} } });
+  });
+
+  it("dado estragado ou do formato anterior não quebra nada", () => {
+    for (const raw of [null, "", "{", "[]", "7", '{"/treino":3}', '{"/hoje":{"n":"x","to":{}}}', '{"/hoje":{"n":2,"to":null}}', '{"/outra":{"n":2,"to":{}}}']) expect(parseHabits(raw), String(raw)).toEqual({});
+    expect(parseHabits('{"/hoje+":{"n":2,"to":{"/treino":1,"/x":9,"/agenda":-1}}}')).toEqual({ "/hoje+": { n: 2, to: { "/treino": 1 } } });
   });
 
   it("nenhuma das telas carregadas antes grava ou conta uso ao ser montada", () => {

@@ -11,7 +11,6 @@ import { NavMoreIcon } from "@/components/ui/symbols";
 import { LogoutForm } from "./logout-form";
 import { BOTTOM_ITEMS, isActive, NAV_ITEMS, unreadLabel } from "./nav-items";
 import { useDestination } from "./navigation";
-import { usePreloadOnTouch } from "./smart-preload";
 import { Unread } from "./unread";
 
 const EXTRA_LINKS = [
@@ -33,7 +32,6 @@ const itemLabel = "u-text-34 -mt-0.5 leading-tight";
 export function BottomNav({ logout, unread }: { logout: () => Promise<void>; unread: Promise<number> }) {
   const pathname = usePathname();
   const destination = useDestination();
-  const preload = usePreloadOnTouch();
   // O destaque vai para a aba tocada já no toque, antes de a tela chegar.
   const shown = destination ?? pathname;
   // Guarda em qual página o painel foi aberto: ao navegar, ele fecha sem precisar de efeito.
@@ -59,7 +57,6 @@ export function BottomNav({ logout, unread }: { logout: () => Promise<void>; unr
               <li key={href}>
                 <Link
                   href={href}
-                  onPointerDown={() => preload(href)}
                   aria-current={isActive(pathname, href) ? "page" : undefined}
                   className={cn(item, active ? "text-accent-bright" : "text-nav")}
                 >
@@ -94,7 +91,6 @@ export function BottomNav({ logout, unread }: { logout: () => Promise<void>; unr
             <Link
               key={href}
               href={href}
-              onPointerDown={() => preload(href)}
               onClick={closeMore}
               className={cn(
                 "relative flex min-w-0 items-center gap-2.5 rounded-card border p-2.5 transition-colors",

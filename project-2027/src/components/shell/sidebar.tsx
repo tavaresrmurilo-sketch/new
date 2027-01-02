@@ -10,7 +10,6 @@ import { LogoutForm } from "./logout-form";
 import { BrandLockup } from "./logo";
 import { isActive, NAV_ITEMS, unreadLabel } from "./nav-items";
 import { useDestination } from "./navigation";
-import { usePreloadOnTouch } from "./smart-preload";
 import { Unread } from "./unread";
 
 const initial = "num flex size-10 shrink-0 items-center justify-center rounded-full border-[1.5px] border-leaf bg-tile-green text-xl font-bold text-fg";
@@ -32,7 +31,6 @@ function Person({ name }: { name: Promise<string> }) {
 export function Sidebar({ name, logout, unread }: { name: Promise<string>; logout: () => Promise<void>; unread: Promise<number> }) {
   const pathname = usePathname();
   const shown = useDestination() ?? pathname;
-  const preload = usePreloadOnTouch();
   return (
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-[248px] flex-col border-r border-line bg-bg px-4 py-6 lg:flex">
       <Link href="/hoje" className="mb-7 rounded-xl px-1" aria-label={`${APP_NAME}, ir para Hoje`}>
@@ -46,7 +44,6 @@ export function Sidebar({ name, logout, unread }: { name: Promise<string>; logou
               <li key={href}>
                 <Link
                   href={href}
-                  onPointerDown={() => preload(href)}
                   aria-current={isActive(pathname, href) ? "page" : undefined}
                   className={cn(
                     "num flex h-11 items-center gap-3 rounded-xl px-3 text-[18px] transition-colors",
